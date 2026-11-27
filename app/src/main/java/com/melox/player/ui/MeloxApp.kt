@@ -1747,7 +1747,7 @@ fun MeloxApp(
             }
         }
         val missingLibraryDetails = if (uiState.settingsLoaded && uiState.scanStatus !is ScanStatus.Scanning) {
-            desiredNavBackStack.missingLibraryDetailCount(uiState.albums, uiState.artists)
+            desiredNavBackStack.missingLibraryDetailCount(uiState.albums, uiState.artists, uiState.folders)
         } else 0
         val hapticFeedback = LocalHapticFeedback.current
         val onNavigationTabSelected: (Int) -> Unit = { selectedTab ->
@@ -2488,7 +2488,7 @@ fun MeloxApp(
                                                                 it.key == route.contentKey
                                                             }
                                                         }
-                                                        folder?.let {
+                                                        rememberLibraryDetailForExit(route.contentKey, folder)?.let {
                                                             FolderDetailScreen(
                                                                 currentTrackContentUri = compactPlayback.currentItem?.contentUri,
                                                                 miniPlayerTop = miniPlayerTop,

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.melox.player.data.library.AlbumGroup
 import com.melox.player.data.library.ArtistGroup
+import com.melox.player.data.library.FolderGroup
 import com.melox.player.ui.AppNavDestination
 import com.melox.player.ui.AppRoute
 import com.melox.player.ui.component.adjustPadding
@@ -238,11 +239,37 @@ class NavigationChromeMotionTest {
         val albums = listOf(AlbumGroup("album", null, null, null, emptyList()))
         val artists = listOf(ArtistGroup("artist", null, emptyList(), albumCount = 1))
 
-        assertEquals(0, destinations.missingLibraryDetailCount(albums, artists))
-        assertEquals(1, destinations.missingLibraryDetailCount(emptyList(), artists))
-        assertEquals(2, destinations.missingLibraryDetailCount(emptyList(), emptyList()))
-        assertEquals(1, destinations.dropLast(1).missingLibraryDetailCount(albums, emptyList()))
-        assertEquals(0, destinations.missingLibraryDetailCount(albums, emptyList()))
+        assertEquals(0, destinations.missingLibraryDetailCount(albums, artists, emptyList()))
+        assertEquals(1, destinations.missingLibraryDetailCount(emptyList(), artists, emptyList()))
+        assertEquals(2, destinations.missingLibraryDetailCount(emptyList(), emptyList(), emptyList()))
+        assertEquals(1, destinations.dropLast(1).missingLibraryDetailCount(albums, emptyList(), emptyList()))
+        assertEquals(0, destinations.missingLibraryDetailCount(albums, emptyList(), emptyList()))
+    }
+
+    @Test
+    fun deletingTheFinalFolderTrackPopsTheFlatFolderDetail() {
+        val root = AppNavDestination(AppRoute.ROOT, depth = 0)
+        val foldersPage = AppNavDestination(AppRoute.FOLDERS, depth = 1)
+        val folder = FolderGroup("/music", "Music", "/music", "/music", emptyList())
+        val folderDetail = AppNavDestination(AppRoute.FOLDER_DETAIL, folder.key, depth = 2)
+        val stack = listOf(root, foldersPage, folderDetail)
+        val sibling = folder.copy(key = "/other")
+
+        assertEquals(0, stack.missingLibraryDetailCount(emptyList(), emptyList(), listOf(folder, sibling)))
+        assertEquals(1, stack.missingLibraryDetailCount(emptyList(), emptyList(), listOf(sibling)))
+        assertEquals(1, listOf(root, folderDetail.copy(depth = 1)).missingLibraryDetailCount(
+            emptyList(), emptyList(), emptyList(),
+        ))
+    }
+
+    @Test
+    fun emptyPlaylistAndInternalStorageKeepTheirPage() {
+        val root = AppNavDestination(AppRoute.ROOT, depth = 0)
+        val playlist = AppNavDestination(AppRoute.PLAYLIST_DETAIL, "playlist", depth = 1)
+        val storage = AppNavDestination(AppRoute.INTERNAL_STORAGE, "/storage/emulated/0", depth = 1)
+
+        assertEquals(0, listOf(root, playlist).missingLibraryDetailCount(emptyList(), emptyList(), emptyList()))
+        assertEquals(0, listOf(root, storage).missingLibraryDetailCount(emptyList(), emptyList(), emptyList()))
     }
 
     @Test

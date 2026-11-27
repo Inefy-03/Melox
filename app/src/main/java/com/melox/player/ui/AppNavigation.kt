@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.melox.player.data.library.AlbumGroup
 import com.melox.player.data.library.ArtistGroup
+import com.melox.player.data.library.FolderGroup
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -74,10 +75,12 @@ internal fun AppNavDestination.entryContentKey(): String =
 internal fun List<AppNavDestination>.missingLibraryDetailCount(
     albums: List<AlbumGroup>,
     artists: List<ArtistGroup>,
+    folders: List<FolderGroup>,
 ): Int = lastIndex - indexOfLast { destination ->
     when (destination.route) {
         AppRoute.ALBUM_DETAIL -> albums.any { it.key == destination.contentKey }
         AppRoute.ARTIST_DETAIL -> artists.any { it.key == destination.contentKey }
+        AppRoute.FOLDER_DETAIL -> folders.any { it.key == destination.contentKey }
         else -> true
     }
 }

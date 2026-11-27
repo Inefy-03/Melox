@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -26,6 +28,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -245,15 +248,17 @@ class ImmersivePlayerLayoutTest {
     }
 
     @Test
-    fun portraitImmersionExtendsViewportWithoutMovingContent() {
+    fun portraitChromeChangesExtendViewportWithoutMovingLyrics() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ready = CountDownLatch(1)
         val immersive = mutableStateOf(false)
+        val controlsHiddenProgress = mutableFloatStateOf(0f)
         val page = AtomicReference(Rect.Zero)
         val header = AtomicReference(Rect.Zero)
         val lyrics = AtomicReference(Rect.Zero)
         val artwork = AtomicReference(Rect.Zero)
         val details = AtomicReference(Rect.Zero)
+        val detailsCoordinates = AtomicReference<LayoutCoordinates>()
         val fadeSamples = java.util.Collections.synchronizedList(mutableListOf<Float>())
         val document = LyricsDocument(
             List(12) { index -> LyricLine("", index * 10_000L, (index + 1) * 10_000L,
@@ -261,6 +266,7 @@ class ImmersivePlayerLayoutTest {
             LyricsFormat.LRC, LyricsSource.SIDECAR,
         )
         val topClicks = AtomicInteger()
+        val lyricMounts = AtomicInteger()
         val headerHeight = 88.dp
         lateinit var view: ComposeView
         val spacing = PlayerVerticalSpacing(artworkToProgress = 0.dp, panelBottom = 32.dp)
@@ -285,6 +291,7 @@ class ImmersivePlayerLayoutTest {
                                         artworkBottomOverlap = overlap,
                                         artworkTopPadding = headerHeight,
                                         overlayDetails = true,
+                                        controlsHiddenProgress = controlsHiddenProgress,
                                         modifier = Modifier.fillMaxSize(),
                                         artworkContent = { artworkHeight ->
                                             val focusOffset = headerHeight + (artworkHeight - pageHeight) / 2f
@@ -297,12 +304,17 @@ class ImmersivePlayerLayoutTest {
                                                     showBottomFade = true,
                                                     immersiveMode = immersive.value,
                                                     immersiveAlpha = alpha,
+                                                    controlsHiddenProgress = controlsHiddenProgress,
                                                 )
                                                 .drawWithContent {
                                                     fadeSamples.add(alpha.value)
                                                     drawContent()
                                                 }
                                                 .clickable { topClicks.incrementAndGet() }) {
+                                                DisposableEffect(document) {
+                                                    lyricMounts.incrementAndGet()
+                                                    onDispose {}
+                                                }
                                                 LyricsView(
                                                     document = document, positionMs = 35_000L,
                                                     positionUpdateElapsedRealtimeMs = 0L,
@@ -336,6 +348,7 @@ class ImmersivePlayerLayoutTest {
                                                 spacing = spacing,
                                                 modifier = Modifier.fillMaxWidth().onGloballyPositioned {
                                                     details.set(it.boundsInRoot())
+                                                    detailsCoordinates.set(it)
                                                     ready.countDown()
                                                 },
                                             )
@@ -404,6 +417,31 @@ class ImmersivePlayerLayoutTest {
             assertEquals(originalLyrics, lyrics.get())
             assertEquals(originalArtwork, artwork.get())
             assertEquals(originalDetails, details.get())
+
+            val controlTravel = page.get().bottom - originalDetails.top
+            val playLabel = instrumentation.targetContext.getString(R.string.play)
+            for (progress in listOf(0.4f, 1f, 0.6f, 0f)) {
+                instrumentation.runOnMainSync { controlsHiddenProgress.floatValue = progress }
+                SystemClock.sleep(50)
+                instrumentation.waitForIdleSync()
+                assertEquals(originalFocus, focusedRowBounds())
+                assertEquals(originalLyrics, lyrics.get())
+                assertEquals(originalArtwork, artwork.get())
+                if (progress < 1f) {
+                    instrumentation.runOnMainSync {
+                        assertEquals(
+                            originalDetails.top + controlTravel * progress,
+                            detailsCoordinates.get().positionInRoot().y,
+                            1f,
+                        )
+                    }
+                } else {
+                    assertFalse(findNode(instrumentation.uiAutomation.rootInActiveWindow) {
+                        it.isVisibleToUser && it.contentDescription?.toString() == playLabel
+                    } != null)
+                }
+            }
+            assertEquals(1, lyricMounts.get())
         }
     }
 
@@ -417,6 +455,7 @@ class ImmersivePlayerLayoutTest {
         val pane = AtomicReference(Rect.Zero)
         val controls = AtomicReference(Rect.Zero)
         val lyrics = AtomicReference(Rect.Zero)
+        val lyricAnchorOffset = AtomicReference(0.dp)
         val selectedPage = AtomicInteger()
         val immersive = mutableStateOf(false)
         val controlClicks = AtomicInteger()
@@ -458,7 +497,8 @@ class ImmersivePlayerLayoutTest {
                                         .clickable { controlClicks.incrementAndGet() }
                                         .semantics { contentDescription = "Compact controls" })
                                 },
-                                lyricsContent = { width, _, height, _ ->
+                                lyricsContent = { width, _, height, centerOffset, _ ->
+                                    SideEffect { lyricAnchorOffset.set(centerOffset) }
                                     Box(Modifier.width(width).height(height)
                                         .onGloballyPositioned { lyrics.set(Rect(it.positionInRoot(), Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
                                         .semantics { contentDescription = "Compact lyrics" })
@@ -498,6 +538,7 @@ class ImmersivePlayerLayoutTest {
             assertEquals(originalHeader.top - 12f * density, header.get().top, 1f)
             assertEquals(header.get().bottom, lyrics.get().top, 1f)
             assertEquals(pane.get().bottom - (chromeInset.value - 12f) * density, lyrics.get().bottom, 1f)
+            assertEquals(cover.get().center.y, lyrics.get().center.y + lyricAnchorOffset.get().value * density, 1f)
             assertEquals(originalPageGap, controls.get().top - lyrics.get().bottom, 1f)
             assertEquals(controls.get().width, lyrics.get().width, 1f)
             assertFalse(hasDescription(instrumentation.uiAutomation.rootInActiveWindow, "Compact controls"))
@@ -521,6 +562,7 @@ class ImmersivePlayerLayoutTest {
             assertEquals(1, selectedPage.get())
             assertEquals(pane.get().top, lyrics.get().top, 1f)
             assertEquals(pane.get().bottom, lyrics.get().bottom, 1f)
+            assertEquals(cover.get().center.y, lyrics.get().center.y + lyricAnchorOffset.get().value * density, 1f)
             assertTrue(controls.get().top > pane.get().bottom)
             tap(cover.get().center)
             assertEquals(0, selectedPage.get())

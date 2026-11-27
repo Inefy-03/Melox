@@ -3,8 +3,7 @@ package com.melox.player
 import androidx.compose.ui.geometry.Offset
 import com.melox.player.ui.screen.playback.characterMotion
 import com.melox.player.ui.screen.playback.lyricCenterScrollDelta
-import com.melox.player.ui.screen.playback.lyricFocusCenterOffset
-import com.melox.player.ui.screen.playback.LyricVisualRow
+import com.melox.player.ui.screen.playback.lyricTargetScrollOffset
 import com.melox.player.ui.screen.playback.lyricCharacterPivot
 import com.melox.player.ui.screen.playback.lyricGlyphOutsetPx
 import com.melox.player.ui.screen.playback.lyricRetainedTravelPx
@@ -36,21 +35,16 @@ class LyricRenderingGeometryTest {
     }
 
     @Test
-    fun duetCenterTracksUnequalCaptionHeightsAndFallsBackWhenTheGroupCannotFit() {
-        for (captionHeight in listOf(0, 1, 24, 73, 120, 73, 24, 1, 0)) {
-            val rows = listOf(
-                LyricVisualRow(3, 120f, 48 + captionHeight),
-                LyricVisualRow(4, 168f + captionHeight, 72 + captionHeight * 2),
-            )
-            val offset = lyricFocusCenterOffset(3, rows, listOf(3, 4), 600, -30f)
-            val delta = lyricCenterScrollDelta(120, rows[0].height, 0, 600, offset)
-            val groupCenter = (rows.first().top + rows.last().top + rows.last().height) / 2f
-            assertEquals(270f, groupCenter - delta, 0.0001f)
+    fun firstMainLineBottomReachesTheArtworkCenterAsPronunciationHeightChanges() {
+        val artworkCenter = 270f
+        val itemTop = 120
+        for (pronunciationHeight in listOf(0f, 1f, 24f, 73f, 120f, 24f, 0f)) {
+            val firstLineBottom = pronunciationHeight + 48f
+            val delta = lyricCenterScrollDelta(itemTop, firstLineBottom, 0, 600, -30f)
+            assertEquals(artworkCenter, itemTop + firstLineBottom - delta, 0f)
+            val snapOffset = lyricTargetScrollOffset(firstLineBottom, 0, 600, -30f)
+            assertEquals(artworkCenter, -snapOffset + firstLineBottom, 0f)
         }
-        val rows = listOf(LyricVisualRow(3, 120f, 200), LyricVisualRow(4, 320f, 400))
-        assertEquals(-30f, lyricFocusCenterOffset(3, rows, listOf(3, 4), 600, -30f), 0f)
-        assertEquals(-30f, lyricFocusCenterOffset(3, rows.take(1), listOf(3, 4), 600, -30f), 0f)
-        assertEquals(-30f, lyricFocusCenterOffset(3, rows, listOf(3), 600, -30f), 0f)
     }
 
     @Test
@@ -102,6 +96,9 @@ class LyricRenderingGeometryTest {
         assertFalse(lyricRetentionIsMeasured(640, 580, 1800, 420, 420))
         assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 900, 900))
         assertTrue(lyricRetentionIsMeasured(641, 580, 1801, 900, 900))
+        assertFalse(lyricRetentionIsMeasured(640, 580, 1800, 900, 900, -32))
+        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 900, 932, -32))
+        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 932, 900, 32))
     }
 
     @Test
@@ -188,7 +185,7 @@ class LyricRenderingGeometryTest {
                 240f,
                 lyricCenterScrollDelta(
                     itemOffset = 220,
-                    itemSize = 40,
+                    anchorFromItemTopPx = 20f,
                     viewportStartOffset = -beforePadding,
                     viewportEndOffset = measuredHeight - beforePadding,
                 ),

@@ -128,16 +128,6 @@ internal fun playerHeaderTopPadding(layout: PlayerLayout, safeTop: Dp): Dp =
         PlayerLayout.WIDE_TWO_PANE -> PLAYER_LANDSCAPE_VERTICAL_PADDING
     }
 
-internal fun hiddenLyricsCenterOffsetY(
-    pageHeight: Dp,
-    headerTopPadding: Dp,
-    headerContentHeight: Dp,
-    headerSpacing: Dp,
-): Dp {
-    val headerHeight = headerTopPadding + headerContentHeight + headerSpacing
-    return pageHeight * 0.4f - (pageHeight + headerHeight).div(2f)
-}
-
 internal fun landscapePlayerDesignContentWidth(availableWidth: Dp): Dp =
     (availableWidth - PLAYER_WIDE_FIXED_START_INSET).coerceAtLeast(0.dp)
 

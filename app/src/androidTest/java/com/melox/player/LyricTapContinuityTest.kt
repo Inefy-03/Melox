@@ -9,12 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,7 +34,11 @@ import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
+import com.melox.player.ui.screen.playback.LYRIC_PRIMARY_FONT_SIZE_SP
+import com.melox.player.ui.screen.playback.LYRIC_PRIMARY_LINE_HEIGHT_SP
+import com.melox.player.ui.screen.playback.LyricLineHeightStyle
 import com.melox.player.ui.screen.playback.LyricsView
+import com.melox.player.ui.screen.playback.rememberLyricFontFamily
 import com.melox.player.ui.theme.MeloxTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +48,7 @@ import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @RunWith(AndroidJUnit4::class)
 class LyricTapContinuityTest {
@@ -49,6 +63,7 @@ class LyricTapContinuityTest {
     private var sampledFrames = 15
     private val cachedRows = mutableMapOf<Int, AccessibilityNodeInfo>()
     private var centerY = 0
+    private lateinit var firstLineHeights: List<Float>
     private var focusedIndex = 0
     private val clock = BroadcastFrameClock()
     private var frameNanos = 0L
@@ -64,11 +79,11 @@ class LyricTapContinuityTest {
     fun wordLyricTapsKeepIntermediatePositionsContinuous() = checkTapContinuity(LyricAnimationMode.ALWAYS)
 
     @Test
-    fun plainLyricCaptionsStayCenteredThroughoutTogglesAndReversals() =
+    fun plainLyricsKeepTheFirstLineAlignedThroughoutCaptionToggles() =
         checkTapContinuity(LyricAnimationMode.NEVER, toggleCaptions = true)
 
     @Test
-    fun wordLyricCaptionsStayCenteredThroughoutTogglesAndReversals() =
+    fun wordLyricsKeepTheFirstLineAlignedThroughoutCaptionToggles() =
         checkTapContinuity(LyricAnimationMode.ALWAYS, toggleCaptions = true)
 
     @Test
@@ -115,6 +130,24 @@ class LyricTapContinuityTest {
                     setParentCompositionContext(recomposer)
                     setContent {
                         MeloxTheme(AppSettings()) {
+                            val measurer = rememberTextMeasurer()
+                            val widthPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+                            val style = MiuixTheme.textStyles.title3.copy(
+                                fontSize = LYRIC_PRIMARY_FONT_SIZE_SP.sp,
+                                lineHeight = LYRIC_PRIMARY_LINE_HEIGHT_SP.sp,
+                                fontFamily = rememberLyricFontFamily(400),
+                                fontWeight = FontWeight.Normal,
+                                fontSynthesis = FontSynthesis.None,
+                                textDirection = TextDirection.Content,
+                                lineHeightStyle = LyricLineHeightStyle,
+                            )
+                            val lineHeights = remember(measurer, widthPx, style) {
+                                texts.map { text ->
+                                    measurer.measure(text, style, constraints = Constraints(maxWidth = widthPx))
+                                        .getLineBottom(0)
+                                }
+                            }
+                            SideEffect { firstLineHeights = lineHeights }
                             Box(Modifier.fillMaxSize().background(Color.Black)) {
                                 val state = playback.value
                                 LyricsView(document = document, positionMs = state.position,
@@ -142,7 +175,7 @@ class LyricTapContinuityTest {
                 centerY = location[1] + content.height / 2
             }
             repeat(90) { frame() }
-            assertCentered(0)
+            assertFirstLineBottomAligned(0)
             if (toggleCaptions) {
                 fun toggle(translated: Boolean, romanized: Boolean, frames: Int = 90) {
                     scenario.onActivity {
@@ -151,11 +184,8 @@ class LyricTapContinuityTest {
                     var settledTop: Int? = null
                     repeat(frames) { sample ->
                         frame()
-                        var target = row(0)
-                        while (!target.isClickable && target.parent != null) target = target.parent
-                        val bounds = Rect().also { target.getBoundsInScreen(it) }
-                        assertTrue("Caption toggle drifted at frame $sample: $bounds, center=$centerY",
-                            abs(bounds.centerY() - centerY) <= 3)
+                        assertFirstLineBottomAligned(0)
+                        val bounds = Rect().also { row(0).getBoundsInScreen(it) }
                         if (frames == 90 && sample >= 70) {
                             settledTop?.let { assertTrue("Caption toggle moved after settling",
                                 abs(bounds.top - it) <= 1) }
@@ -172,7 +202,7 @@ class LyricTapContinuityTest {
                 toggle(false, false, 6)
                 toggle(true, true)
                 toggle(false, false)
-                assertCentered(0)
+                assertFirstLineBottomAligned(0)
             }
             val gestureBounds = Rect().also { row(0).getBoundsInScreen(it) }
             val downTime = SystemClock.uptimeMillis()
@@ -207,7 +237,7 @@ class LyricTapContinuityTest {
                 repeat(3) { transitionAndSample(2) {} }
             }
             repeat(90) { frame() }
-            assertCentered(if (shortLine) 2 else 1)
+            assertFirstLineBottomAligned(if (shortLine) 2 else 1)
             tapAndSample(1)
             if (shortLine) {
                 // Match the video: a short line resumes playback after seek acknowledgement.
@@ -224,12 +254,12 @@ class LyricTapContinuityTest {
                 }
                 frameNanos += 120_000_000_000L
                 repeat(150) { frame() }
-                assertCentered(2)
+                assertFirstLineBottomAligned(2)
                 focusedIndex = 2
                 transitionAndSample(3) {
                     scenario.onActivity { playback.value = playback.value.copy(position = starts[3]) }
                 }
-                assertCentered(3)
+                assertFirstLineBottomAligned(3)
             }
             scenario.onActivity { recomposer.cancel(); recomposition.cancel() }
         }
@@ -258,10 +288,10 @@ class LyricTapContinuityTest {
 
     private fun top(index: Int): Int = Rect().also { row(index).getBoundsInScreen(it) }.top
 
-    private fun assertCentered(index: Int) {
-        val bounds = Rect().also { row(index).getBoundsInScreen(it) }
-        assertTrue("Lyric $index did not reach the center: ${bounds.centerY()} != $centerY",
-            abs(bounds.centerY() - centerY) <= 3)
+    private fun assertFirstLineBottomAligned(index: Int) {
+        val lineBottom = top(index) + firstLineHeights[index]
+        assertTrue("Lyric $index first line bottom did not reach the center: $lineBottom != $centerY",
+            abs(lineBottom - centerY) <= 3)
     }
 
     private fun frame() {
@@ -284,9 +314,8 @@ class LyricTapContinuityTest {
         frame()
         val initialBounds = Rect().also { row(index).getBoundsInScreen(it) }
         val initial = initialBounds.top
-        val travel = abs(initialBounds.centerY() - centerY)
-        val oldBounds = Rect().also { row(focusedIndex).getBoundsInScreen(it) }
-        val oldTravel = abs(oldBounds.centerY() - centerY)
+        val travel = abs(initial + firstLineHeights[index] - centerY)
+        val oldTravel = abs(top(focusedIndex) + firstLineHeights[focusedIndex] - centerY)
         val inheritedSpeed = abs(initial - velocitySample) * 60.0
         change()
         focusedIndex = index

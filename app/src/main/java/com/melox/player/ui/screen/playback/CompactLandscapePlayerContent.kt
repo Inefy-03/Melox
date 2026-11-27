@@ -1,8 +1,6 @@
 package com.melox.player.ui.screen.playback
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -51,7 +49,13 @@ internal fun CompactLandscapePlayerLayout(
     artworkContent: @Composable (Dp) -> Unit,
     headerContent: @Composable (contentWidth: Dp) -> Unit,
     lyricsToggleContent: @Composable (showLyrics: Boolean, enabled: Boolean, onToggle: () -> Unit) -> Unit,
-    lyricsContent: @Composable (paneWidth: Dp, contentWidth: Dp, contentHeight: Dp, active: Boolean) -> Unit,
+    lyricsContent: @Composable (
+        paneWidth: Dp,
+        contentWidth: Dp,
+        contentHeight: Dp,
+        centerOffsetY: Dp,
+        active: Boolean,
+    ) -> Unit,
     controlsContent: @Composable (paneWidth: Dp, contentWidth: Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,7 +68,7 @@ internal fun CompactLandscapePlayerLayout(
     )
     val transition = updateTransition(showLyrics, label = "compactLandscapePage")
     val lyricsProgress = transition.animateFloat(
-        transitionSpec = { tween(300, easing = FastOutSlowInEasing) },
+        transitionSpec = { PlayerPaneSlideSpec },
         label = "compactLandscapeLyricsProgress",
     ) { if (it) 1f else 0f }
     val lyricsActive = transition.currentState || transition.targetState
@@ -160,13 +164,16 @@ internal fun CompactLandscapePlayerLayout(
                                 val viewportHeight = if (immersiveMode) paneHeight else {
                                     (chromeBottom - headerBottom).coerceAtLeast(0) + extensionPx * 2
                                 }
+                                // Use the settled viewport origin so the page can still slide in.
+                                val lyricsTop = if (immersiveMode) 0 else headerBottom - extensionPx
+                                val centerOffsetY = (paneHeight / 2f - lyricsTop - viewportHeight / 2f).toDp()
                                 val lyrics = subcompose("lyrics") {
                                     Box(
                                         modifier = Modifier.compactLandscapePaneInput(showLyrics),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         lyricsContent(controlsPaneWidth, contentWidth,
-                                            viewportHeight.toDp(), lyricsActive)
+                                            viewportHeight.toDp(), centerOffsetY, lyricsActive)
                                     }
                                 }.single().measure(Constraints.fixed(paneWidth, viewportHeight))
                                 // At progress zero, the viewport origin and track offset cancel out this gap.

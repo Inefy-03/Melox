@@ -204,7 +204,7 @@ class LyricPagerGestureTest {
                     return@use
                 }
                 selectPage(pager, 1)
-                assertCentered(0, bounds.centerY())
+                assertFirstLineBottomAligned(0, bounds.centerY())
                 if (checkEntry) {
                     // Hidden playback must be positioned before any visible catch-up spring.
                     selectPage(pager, 0)
@@ -214,9 +214,9 @@ class LyricPagerGestureTest {
                     }
                     frames(30)
                     selectPage(pager, 1)
-                    assertCentered(8, bounds.centerY())
+                    assertFirstLineBottomAligned(8, bounds.centerY())
                     frames(6)
-                    assertCentered(8, bounds.centerY())
+                    assertFirstLineBottomAligned(8, bounds.centerY())
 
                     // A paused system-media seek has no frame loop to repair stale time.
                     selectPage(pager, 0)
@@ -228,7 +228,7 @@ class LyricPagerGestureTest {
                     }
                     frames(30)
                     selectPage(pager, 1)
-                    assertCentered(1, bounds.centerY())
+                    assertFirstLineBottomAligned(1, bounds.centerY())
 
                     // Resident host collapse must stop the clock even with Lyrics selected.
                     scenario.onActivity { playerActive.value = false }
@@ -240,7 +240,7 @@ class LyricPagerGestureTest {
                     frames(30)
                     scenario.onActivity { playerActive.value = true }
                     frames(4)
-                    assertCentered(2, bounds.centerY())
+                    assertFirstLineBottomAligned(2, bounds.centerY())
 
                     // Reopen artwork after an external seek, then enter Lyrics immediately.
                     selectPage(pager, 0)
@@ -254,9 +254,9 @@ class LyricPagerGestureTest {
                     scenario.onActivity { playerActive.value = true }
                     frames(4)
                     selectPage(pager, 1)
-                    assertCentered(6, bounds.centerY())
+                    assertFirstLineBottomAligned(6, bounds.centerY())
                     frames(6)
-                    assertCentered(6, bounds.centerY())
+                    assertFirstLineBottomAligned(6, bounds.centerY())
                     return@use
                 }
                 // Vertical noise exceeds slop after the pager has acquired the horizontal drag.
@@ -266,10 +266,10 @@ class LyricPagerGestureTest {
                 swipe(bounds, 0.8f, 0.2f, -28f * density)
                 frames(90)
                 assertEquals(1, pager.settledPage)
-                assertCentered(0, bounds.centerY())
+                assertFirstLineBottomAligned(0, bounds.centerY())
                 scenario.onActivity { position.value = 60_000L; updateTime.value = SystemClock.elapsedRealtime() }
                 frames(120)
-                assertCentered(1, bounds.centerY())
+                assertFirstLineBottomAligned(1, bounds.centerY())
 
                 scenario.onActivity { playing.value = false }
                 frames(2)
@@ -286,7 +286,7 @@ class LyricPagerGestureTest {
                 assertTrue("Browsing failed to suspend automatic centering", abs(rowBounds(2).centerY() - before) <= 3)
                 scenario.onActivity { resumeKey.value++ }
                 frames(120)
-                assertCentered(2, bounds.centerY())
+                assertFirstLineBottomAligned(2, bounds.centerY())
 
                 // Page visibility must not cancel the playback-based browsing timeout.
                 scenario.onActivity { playing.value = false }
@@ -309,13 +309,13 @@ class LyricPagerGestureTest {
                 swipe(bounds, 0.8f, 0.2f, 0f)
                 frames(90)
                 assertEquals(1, pager.settledPage)
-                assertCentered(3, bounds.centerY())
+                assertFirstLineBottomAligned(3, bounds.centerY())
                 scenario.onActivity {
                     position.value = 240_000L
                     updateTime.value = SystemClock.elapsedRealtime()
                 }
                 frames(120)
-                assertCentered(4, bounds.centerY())
+                assertFirstLineBottomAligned(4, bounds.centerY())
 
             } finally {
                 scenario.onActivity { recomposer.cancel(); recomposition.cancel() }
@@ -388,8 +388,8 @@ class LyricPagerGestureTest {
         return null
     }
 
-    private fun assertCentered(index: Int, centerY: Int) {
-        assertTrue("Lyric $index did not follow to center", abs(rowBounds(index).centerY() - centerY) <= 3)
+    private fun assertFirstLineBottomAligned(index: Int, centerY: Int) {
+        assertTrue("Lyric $index bottom did not follow to center", abs(rowBounds(index).bottom - centerY) <= 3)
     }
 
     private fun frames(count: Int) {

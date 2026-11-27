@@ -25,7 +25,6 @@ internal data class LyricCenteringEvent(
     val previewing: Boolean,
     val geometry: List<Any>,
     val active: Boolean = true,
-    val focusLineIndices: List<Int> = emptyList(),
 )
 
 internal data class LyricVisualRow(val index: Int, val top: Float, val height: Int)

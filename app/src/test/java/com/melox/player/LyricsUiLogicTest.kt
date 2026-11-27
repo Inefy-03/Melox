@@ -1,6 +1,5 @@
 package com.melox.player
 
-import androidx.compose.ui.unit.dp
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.migrateLegacyLyricFontScale
 import com.melox.player.data.repository.normalizeLyricFontWeight
@@ -21,7 +20,6 @@ import com.melox.player.ui.screen.playback.LYRIC_TRANSLATION_FONT_SIZE_SP
 import com.melox.player.ui.screen.playback.LYRIC_TRANSLATION_LINE_HEIGHT_SP
 import com.melox.player.ui.screen.playback.characterMotion
 import com.melox.player.ui.screen.playback.characterProgress
-import com.melox.player.ui.screen.playback.hiddenLyricsCenterOffsetY
 import com.melox.player.ui.screen.playback.lyricBlurRadiusTarget
 import com.melox.player.ui.screen.playback.lyricBlurShouldDisableForBrowsing
 import com.melox.player.ui.screen.playback.lyricCenterScrollDelta
@@ -89,25 +87,12 @@ class LyricsUiLogicTest {
     }
 
     @Test
-    fun hiddenLyricsFocusesAtFortyPercentOfThePageHeight() {
-        assertEquals(
-            (-132).dp,
-            hiddenLyricsCenterOffsetY(
-                pageHeight = 800.dp,
-                headerTopPadding = 40.dp,
-                headerContentHeight = 52.dp,
-                headerSpacing = 12.dp,
-            ),
-        )
-    }
-
-    @Test
     fun activeLyricScrollTargetUsesTheViewportCenter() {
         assertEquals(
             0f,
             lyricCenterScrollDelta(
                 itemOffset = 380,
-                itemSize = 40,
+                anchorFromItemTopPx = 20f,
                 viewportStartOffset = 0,
                 viewportEndOffset = 800,
             ),
@@ -117,7 +102,7 @@ class LyricsUiLogicTest {
             120f,
             lyricCenterScrollDelta(
                 itemOffset = 500,
-                itemSize = 40,
+                anchorFromItemTopPx = 20f,
                 viewportStartOffset = 0,
                 viewportEndOffset = 800,
             ),
@@ -127,7 +112,7 @@ class LyricsUiLogicTest {
             50f,
             lyricCenterScrollDelta(
                 itemOffset = 380,
-                itemSize = 40,
+                anchorFromItemTopPx = 20f,
                 viewportStartOffset = 0,
                 viewportEndOffset = 800,
                 centerOffsetPx = -50f,
@@ -138,7 +123,7 @@ class LyricsUiLogicTest {
             80f,
             lyricCenterScrollDelta(
                 itemOffset = 60,
-                itemSize = 40,
+                anchorFromItemTopPx = 20f,
                 viewportStartOffset = -500,
                 viewportEndOffset = 500,
             ),
@@ -147,7 +132,7 @@ class LyricsUiLogicTest {
         assertEquals(
             120,
             lyricTargetScrollOffset(
-                itemSize = 40,
+                anchorFromItemTopPx = 20f,
                 viewportStartOffset = -500,
                 viewportEndOffset = 300,
             ),

@@ -3,8 +3,10 @@ package com.melox.player.ui.screen.playback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -19,10 +21,11 @@ internal fun PortraitPlayerLayout(
     artworkBottomOverlap: Dp = 0.dp,
     artworkTopPadding: Dp = 0.dp,
     overlayDetails: Boolean = false,
+    controlsHiddenProgress: State<Float>? = null,
     artworkContent: @Composable (Dp) -> Unit,
     detailsContent: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(modifier) { constraints ->
+    SubcomposeLayout(if (controlsHiddenProgress != null) modifier.clipToBounds() else modifier) { constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val top = artworkTopPadding.roundToPx().coerceIn(0, height)
@@ -43,7 +46,14 @@ internal fun PortraitPlayerLayout(
         }.single().measure(Constraints.fixed(width, viewportHeight))
         layout(width, height) {
             artwork.place(0, if (overlayDetails) 0 else top)
-            details.place(0, height - details.height)
+            val hiddenProgress = controlsHiddenProgress?.value ?: 0f
+            if (hiddenProgress == 0f) {
+                details.place(0, height - details.height)
+            } else if (hiddenProgress < 1f) {
+                details.placeWithLayer(0, height - details.height) {
+                    translationY = details.height * hiddenProgress
+                }
+            }
         }
     }
 }

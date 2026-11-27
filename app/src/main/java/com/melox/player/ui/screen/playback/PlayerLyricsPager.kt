@@ -25,6 +25,7 @@ import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +79,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -101,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -195,13 +199,15 @@ internal fun PlayerContentPager(
     lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     playerActive: Boolean = true,
     positionDiscontinuityRevision: Long = 0L,
-    lyricsBottomContent: (@Composable (Backdrop?) -> Unit)? = null,
+    lyricsBottomContent: (@Composable BoxScope.(Backdrop?) -> Unit)? = null,
     lyricsBackground: Backdrop? = null,
     lyricsBackdrop: LayerBackdrop? = null,
     artworkAlignment: Alignment = Alignment.Center,
     lyricsViewportTopInset: Dp = 0.dp,
     lyricsViewportBottomInset: Dp = 0.dp,
+    controlsHiddenProgress: State<Float>? = null,
     immersiveMode: Boolean = false,
+    artworkCenterInRootY: State<Float?>? = null,
 ) {
     val immersiveAlpha = playerChromeAlpha(immersiveMode)
     val overscrollEffect = rememberOverscrollEffect()
@@ -259,6 +265,7 @@ internal fun PlayerContentPager(
                     lyricBlurEnabled = lyricBlurEnabled,
                     centerLyrics = centerLyrics,
                     lyricCenterOffsetY = lyricCenterOffsetY,
+                    artworkCenterInRootY = artworkCenterInRootY,
                     showLyricsTranslation = showLyricsTranslation,
                     showLyricsRomanization = showLyricsRomanization,
                     lyricsTranslationLanguage = lyricsTranslationLanguage,
@@ -278,16 +285,12 @@ internal fun PlayerContentPager(
                                 showBottomFade = showBottomFade,
                                 immersiveMode = immersiveMode,
                                 immersiveAlpha = immersiveAlpha,
+                                controlsHiddenProgress = controlsHiddenProgress,
                             )
                         } else Modifier,
                     ),
                 )
-                lyricsBottomContent?.let { content ->
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth().padding(bottom = lyricsViewportBottomInset),
-                    ) { content(actionBackdrop) }
-                }
+                lyricsBottomContent?.invoke(this, actionBackdrop)
             }
         }
     }
@@ -299,45 +302,47 @@ internal fun Modifier.portraitLyricViewport(
     showBottomFade: Boolean,
     immersiveMode: Boolean,
     immersiveAlpha: State<Float>,
+    controlsHiddenProgress: State<Float>? = null,
 ): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
         val top = topInset.toPx().coerceIn(0f, size.height)
-        val bottom = (size.height - bottomInset.toPx()).coerceIn(top, size.height)
+        val controlsVisible = 1f - (controlsHiddenProgress?.value ?: 0f)
+        val bottom = (size.height - bottomInset.toPx() * controlsVisible).coerceIn(top, size.height)
         val fade = lyricEdgeFadeHeights(showBottomFade).first.dp.toPx()
-        fun edgeAlpha(y: Float, start: Float, end: Float): Float {
-            val extent = (end - start).coerceAtLeast(0f)
-            if (extent == 0f || y < start || y > end) return 0f
-            val band = minOf(fade, extent / 2f).coerceAtLeast(1f)
-            val enter = ((y - start) / band).coerceIn(0f, 1f)
-            val exit = if (showBottomFade) ((end - y) / band).coerceIn(0f, 1f) else 1f
+        val bottomFadeProgress = if (showBottomFade) controlsVisible else 0f
+        fun edgeAlpha(y: Float, start: Float, end: Float, band: Float): Float {
+            if (start == end || y < start || y > end) return 0f
+            val enter = ((y - start) / band.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val bottomBand = band * bottomFadeProgress
+            val exit = if (bottomBand > 0f) ((end - y) / bottomBand).coerceIn(0f, 1f) else 1f
             return minOf(enter, exit)
         }
         val normalBand = minOf(fade, (bottom - top) / 2f)
         val fullBand = minOf(fade, size.height / 2f)
-        val stops = listOf(0f, top, top + normalBand, bottom - normalBand, bottom,
-            fullBand, size.height - fullBand, size.height).distinct().sorted()
-        val normal = stops.map { edgeAlpha(it, top, bottom) }
-        val full = stops.map { edgeAlpha(it, 0f, size.height) }
+        val stops = listOf(
+            0f, top, top + normalBand, bottom - normalBand * bottomFadeProgress, bottom,
+            fullBand, size.height - fullBand * bottomFadeProgress, size.height,
+        ).distinct().sorted()
+        val alpha = immersiveAlpha.value
+        val mask = Brush.verticalGradient(
+            colorStops = stops.map { y ->
+                val opacity = edgeAlpha(y, top, bottom, normalBand) * (1f - alpha) +
+                    edgeAlpha(y, 0f, size.height, fullBand) * alpha
+                y / size.height.coerceAtLeast(1f) to Color.Black.copy(alpha = opacity)
+            }.toTypedArray(),
+        )
         onDrawWithContent {
             drawContent()
-            val alpha = immersiveAlpha.value
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colorStops = stops.mapIndexed { index, y ->
-                        y / size.height.coerceAtLeast(1f) to
-                            Color.Black.copy(alpha = normal[index] * (1f - alpha) + full[index] * alpha)
-                    }.toTypedArray(),
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+            drawRect(brush = mask, blendMode = BlendMode.DstIn)
         }
     }
-    .pointerInput(topInset, bottomInset, immersiveMode) {
+    .pointerInput(topInset, bottomInset, immersiveMode, controlsHiddenProgress) {
         if (immersiveMode) return@pointerInput
         val top = topInset.toPx()
-        val bottom = size.height - bottomInset.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val controlsVisible = 1f - (controlsHiddenProgress?.value ?: 0f)
+            val bottom = size.height - bottomInset.toPx() * controlsVisible
             if (down.position.y < top || down.position.y >= bottom) {
                 down.consume()
                 do {
@@ -429,7 +434,31 @@ internal fun SyncedLyrics(
     playerActive: Boolean = true,
     positionDiscontinuityRevision: Long = 0L,
     applyEdgeFade: Boolean = true,
+    artworkCenterInRootY: State<Float?>? = null,
 ) {
+    val density = LocalDensity.current
+    var viewportInRoot by remember(artworkCenterInRootY) { mutableStateOf(Rect.Zero) }
+    var viewportHeightPx by remember(artworkCenterInRootY) { mutableIntStateOf(0) }
+    val artworkCenter = artworkCenterInRootY?.value
+    val lyricAnchorOffsetY = if (artworkCenter != null && viewportInRoot.height > 0f) {
+        with(density) {
+            ((artworkCenter - viewportInRoot.center.y) * viewportHeightPx / viewportInRoot.height)
+                .roundToInt().toDp()
+        }
+    } else {
+        lyricCenterOffsetY
+    }
+    val positionedModifier = if (artworkCenterInRootY != null) {
+        modifier.onGloballyPositioned { coordinates ->
+            viewportInRoot = coordinates.findRootCoordinates().localBoundingBoxOf(
+                sourceCoordinates = coordinates,
+                clipBounds = false,
+            )
+            viewportHeightPx = coordinates.size.height
+        }
+    } else {
+        modifier
+    }
     val displayedLyrics = rememberRetainedLyricDocument(lyrics)
     val hasAnnotations = remember(displayedLyrics?.document) {
         displayedLyrics?.document?.lines?.any { lyricPhonetics(it).hasAnnotations } == true
@@ -443,7 +472,7 @@ internal fun SyncedLyrics(
         label = "unavailableLyricsAlignment",
     )
 
-    LyricContentTransition(lyricPagePresentation(displayedLyrics), modifier, hasAnnotations && showLyricsRomanization,
+    LyricContentTransition(lyricPagePresentation(displayedLyrics), positionedModifier, hasAnnotations && showLyricsRomanization,
         contentAlignment = Alignment.Center) { frame, annotated, target ->
         val available = frame as? LyricsUiState.Available
         val document = available?.document
@@ -480,7 +509,7 @@ internal fun SyncedLyrics(
                         lyricAnimationMode = lyricAnimationMode,
                         lyricBlurEnabled = lyricBlurEnabled,
                         centerLyrics = centerLyrics,
-                        centerOffsetY = lyricCenterOffsetY,
+                        centerOffsetY = lyricAnchorOffsetY,
                         showLyricsTranslation = showLyricsTranslation,
                         showLyricsRomanization = if (!target && frame == displayedLyrics) annotated && showLyricsRomanization
                             else showLyricsRomanization,
@@ -502,7 +531,13 @@ internal fun SyncedLyrics(
                 Text(
                     text = stringResource(R.string.lyrics_unavailable),
                     modifier = Modifier.width(contentWidth)
-                        .offset(y = lyricCenterOffsetY)
+                        .offset {
+                            val layout = unavailableTextLayout
+                            val lineOffset = layout?.let {
+                                it.size.height / 2f - it.getLineBottom(0)
+                            } ?: 0f
+                            IntOffset(0, (lyricAnchorOffsetY.toPx() + lineOffset).roundToInt())
+                        }
                         .animatedPlayerTextAlignment(unavailableTextLayout, alignmentProgress),
                     style = MiuixTheme.textStyles.title3.copy(
                         fontSize = (LYRIC_PRIMARY_FONT_SIZE_SP * lyricFontScale).sp,

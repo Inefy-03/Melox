@@ -27,6 +27,7 @@ import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,11 +79,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextLayoutResult
@@ -163,39 +168,34 @@ internal fun lyricEdgeFadeHeights(showBottomFade: Boolean): Pair<Float, Float> =
 
 internal fun lyricCenterScrollDelta(
     itemOffset: Int,
-    itemSize: Int,
+    anchorFromItemTopPx: Float,
     viewportStartOffset: Int,
     viewportEndOffset: Int,
     centerOffsetPx: Float = 0f,
-): Float = itemOffset + itemSize / 2f -
+): Float = itemOffset + anchorFromItemTopPx -
     ((viewportStartOffset + viewportEndOffset) / 2f + centerOffsetPx)
 
 internal fun lyricTargetScrollOffset(
-    itemSize: Int,
+    anchorFromItemTopPx: Float,
     viewportStartOffset: Int,
     viewportEndOffset: Int,
     centerOffsetPx: Float = 0f,
 ): Int = -(
     (viewportStartOffset + viewportEndOffset) / 2f +
         centerOffsetPx -
-        itemSize / 2f
+        anchorFromItemTopPx
     ).roundToInt()
 
-internal fun lyricFocusCenterOffset(
-    targetIndex: Int,
-    rows: List<LyricVisualRow>,
-    focusLineIndices: List<Int>,
-    viewportHeightPx: Int,
-    centerOffsetPx: Float,
-): Float {
-    val target = rows.firstOrNull { it.index == targetIndex } ?: return centerOffsetPx
-    val focusRows = rows.filter { it.index in focusLineIndices }
-    if (focusRows.size <= 1 || focusRows.size != focusLineIndices.size) return centerOffsetPx
-    val groupTop = focusRows.minOf { it.top }
-    val groupBottom = focusRows.maxOf { it.top + it.height }
-    if (groupBottom - groupTop > viewportHeightPx - 2f * abs(centerOffsetPx)) return centerOffsetPx
-    return centerOffsetPx + target.top + target.height / 2f - (groupTop + groupBottom) / 2f
-}
+private val FirstMainLyricLineBottom = HorizontalAlignmentLine(::minOf)
+
+private fun Modifier.firstMainLyricLineBottom(lineBottom: () -> Float?): Modifier =
+    layout { measurable, constraints ->
+        val text = measurable.measure(constraints)
+        val alignmentLines = lineBottom()?.let {
+            mapOf<AlignmentLine, Int>(FirstMainLyricLineBottom to it.roundToInt())
+        }.orEmpty()
+        layout(text.width, text.height, alignmentLines) { text.place(0, 0) }
+    }
 
 internal fun lyricBlurRadiusTarget(
     lyricBlurEnabled: Boolean,
@@ -350,9 +350,10 @@ internal fun lyricRetentionIsMeasured(
     measuredHeightPx: Int,
     beforePaddingPx: Int,
     afterPaddingPx: Int,
+    anchorOffsetPx: Int = 0,
 ): Boolean = measuredHeightPx == viewportHeightPx + reservePx * 2 &&
-    beforePaddingPx == viewportHeightPx / 2 + reservePx &&
-    afterPaddingPx == beforePaddingPx
+    beforePaddingPx == viewportHeightPx / 2 + reservePx + anchorOffsetPx.coerceAtLeast(0) &&
+    afterPaddingPx == viewportHeightPx / 2 + reservePx + (-anchorOffsetPx).coerceAtLeast(0)
 
 internal fun lyricActualPlacementTranslation(
     previousTranslationPx: Float,
@@ -586,6 +587,13 @@ internal fun LyricsView(
     )
     val viewConfiguration = LocalViewConfiguration.current
     val centerOffsetPx = with(density) { centerOffsetY.toPx() }
+    val anchorPaddingOffsetPx = centerOffsetPx.roundToInt()
+    val firstLineBottoms = remember(document) { mutableStateMapOf<Int, Int>() }
+    val estimatedFirstLineBottom = with(density) {
+        (LYRIC_PRIMARY_LINE_HEIGHT_SP * lyricFontScale).sp.toPx()
+    }
+    fun firstLineBottom(index: Int): Float =
+        firstLineBottoms[index]?.toFloat() ?: estimatedFirstLineBottom
     val keepAliveZone = 100.dp
     val playbackFrame by remember(document, lyricTimeProvider) {
         derivedStateOf(structuralEqualityPolicy()) { document.playbackFrame(lyricTimeProvider()) }
@@ -661,8 +669,9 @@ internal fun LyricsView(
     val textMeasurer = rememberTextMeasurer()
     val layoutDirection = LocalLayoutDirection.current
     val fontResolver = LocalFontFamilyResolver.current
+    val localeList = LocalLocaleList.current
     val lineCache = remember(document, normalTextStyle, romanizationTextStyle, emphasisColor,
-        density, layoutDirection, fontResolver, prepareInlinePhonetics, appLanguageTag) {
+        density, layoutDirection, fontResolver, localeList, prepareInlinePhonetics, appLanguageTag) {
         PreparedLyricLineCache(romanizationTextStyle.takeIf { prepareInlinePhonetics },
             document.language ?: appLanguageTag)
     }
@@ -759,7 +768,6 @@ internal fun LyricsView(
         previewing = isPreviewing,
         geometry = centeringGeometry,
         active = active,
-        focusLineIndices = playbackFrame.anchorLineIndices,
     )
     LaunchedEffect(document, centeringEvent) {
         if (viewportHeightPx == 0) return@LaunchedEffect
@@ -790,7 +798,6 @@ internal fun LyricsView(
         var centeringSpringStiffness = LYRIC_CENTERING_BASE_STIFFNESS
         var visibleRowOrder = emptyList<Int>()
         var placementCommitted = false
-        var centeringOffsetPx = centerOffsetPx
         try {
             scrollInCode.value = true
             listState.scroll {
@@ -799,14 +806,6 @@ internal fun LyricsView(
                 val targetItem = layoutInfo.visibleItemsInfo.firstOrNull {
                     it.index == visualFocusRenderIndex
                 }
-                val focusItems = layoutInfo.visibleItemsInfo.filter { it.index in centeringEvent.focusLineIndices }
-                centeringOffsetPx = lyricFocusCenterOffset(
-                    targetIndex = visualFocusRenderIndex,
-                    rows = layoutInfo.visibleItemsInfo.map { LyricVisualRow(it.index, it.offset.toFloat(), it.size) },
-                    focusLineIndices = centeringEvent.focusLineIndices,
-                    viewportHeightPx = viewportHeightPx,
-                    centerOffsetPx = centerOffsetPx,
-                )
                 animateCentering = lyricSeekUsesAnimatedCentering(
                     hasPositionedInitialFocus = hasPositionedInitialFocus,
                     centerOffsetUnchanged = lastCenteringGeometry == centeringGeometry,
@@ -822,15 +821,15 @@ internal fun LyricsView(
                 }
                 centeringSpringStiffness = lyricCenteringSpringStiffness(nextTimestampGapMs)
                 val capturedSeekCenteringDelta = pendingSeekCenteringDeltaPx.takeIf {
-                    pendingSeekCenteringTargetIndex == visualFocusRenderIndex && focusItems.size <= 1
+                    pendingSeekCenteringTargetIndex == visualFocusRenderIndex
                 }
                 val measuredScrollDelta = capturedSeekCenteringDelta ?: targetItem?.let { visibleTarget ->
                     lyricCenterScrollDelta(
                         itemOffset = visibleTarget.offset,
-                        itemSize = visibleTarget.size,
                         viewportStartOffset = layoutInfo.viewportStartOffset,
                         viewportEndOffset = layoutInfo.viewportEndOffset,
-                        centerOffsetPx = centeringOffsetPx,
+                        centerOffsetPx = centerOffsetPx,
+                        anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
                     )
                 }
                 val estimatedItemSize = layoutInfo.visibleItemsInfo
@@ -882,6 +881,7 @@ internal fun LyricsView(
                         measuredHeightPx = measured.viewportSize.height,
                         beforePaddingPx = measured.beforeContentPadding,
                         afterPaddingPx = measured.afterContentPadding,
+                        anchorOffsetPx = anchorPaddingOffsetPx,
                     )
                 }
                 val placement = LazyLayoutScrollScope(listState, this)
@@ -889,9 +889,7 @@ internal fun LyricsView(
                 // A pre-wait snapshot may describe an obsolete native scroll anchor.
                 placementCommitted = withFrameNanos {
                     val currentFrame = document.playbackFrame(lyricTimeProvider())
-                    if (currentFrame.anchorIndex != visualFocusRenderIndex ||
-                        currentFrame.anchorLineIndices != centeringEvent.focusLineIndices
-                    ) {
+                    if (currentFrame.anchorIndex != visualFocusRenderIndex) {
                         return@withFrameNanos false
                     }
                     val readyLayout = listState.layoutInfo
@@ -914,10 +912,10 @@ internal fun LyricsView(
                     placement.snapToItem(
                         index = visualFocusRenderIndex,
                         offset = lyricTargetScrollOffset(
-                            itemSize = readyTarget?.size ?: targetItem?.size ?: estimatedItemSize,
                             viewportStartOffset = readyLayout.viewportStartOffset,
                             viewportEndOffset = readyLayout.viewportEndOffset,
-                            centerOffsetPx = centeringOffsetPx,
+                            centerOffsetPx = centerOffsetPx,
+                            anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
                         ),
                     )
                     listState.layoutInfo.visibleItemsInfo.firstOrNull {
@@ -926,20 +924,20 @@ internal fun LyricsView(
                         val centeredLayoutInfo = listState.layoutInfo
                         val correction = lyricCenterScrollDelta(
                             itemOffset = centeredItem.offset,
-                            itemSize = centeredItem.size,
                             viewportStartOffset = centeredLayoutInfo.viewportStartOffset,
                             viewportEndOffset = centeredLayoutInfo.viewportEndOffset,
-                            centerOffsetPx = centeringOffsetPx,
+                            centerOffsetPx = centerOffsetPx,
+                            anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
                         )
-                        // A delta may defer placement; snap with the measured size before compensation.
+                        // The first snap may have used an estimate for a row that was offscreen.
                         if (abs(correction) > 0.5f) {
                             placement.snapToItem(
                                 index = visualFocusRenderIndex,
                                 offset = lyricTargetScrollOffset(
-                                    itemSize = centeredItem.size,
                                     viewportStartOffset = centeredLayoutInfo.viewportStartOffset,
                                     viewportEndOffset = centeredLayoutInfo.viewportEndOffset,
-                                    centerOffsetPx = centeringOffsetPx,
+                                    centerOffsetPx = centerOffsetPx,
+                                    anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
                                 ),
                             )
                         }
@@ -977,21 +975,12 @@ internal fun LyricsView(
             val target = measured.visibleItemsInfo.firstOrNull {
                 it.index == visualFocusRenderIndex
             } ?: return null
-            val focusOffset = lyricFocusCenterOffset(
-                targetIndex = visualFocusRenderIndex,
-                rows = measured.visibleItemsInfo.map {
-                    LyricVisualRow(it.index, it.offset.toFloat(), it.size)
-                },
-                focusLineIndices = centeringEvent.focusLineIndices,
-                viewportHeightPx = viewportHeightPx,
-                centerOffsetPx = centerOffsetPx,
-            )
             return lyricCenterScrollDelta(
                 itemOffset = target.offset,
-                itemSize = target.size,
                 viewportStartOffset = measured.viewportStartOffset,
                 viewportEndOffset = measured.viewportEndOffset,
-                centerOffsetPx = focusOffset,
+                centerOffsetPx = centerOffsetPx,
+                anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
             )
         }
         coroutineScope {
@@ -1005,7 +994,7 @@ internal fun LyricsView(
                     retainedTravelPx = 0f
                 }
             }
-            // Follow measured caption height without restarting the independent row spring.
+            // Follow the first line's measured position as pronunciation expands or collapses.
             // Keep observing the last measurement too, including animation scale zero.
             snapshotFlow {
                 if (isUserBrowsingLyrics || isManualScrolling) null else measuredCenteringDelta()
@@ -1037,7 +1026,7 @@ internal fun LyricsView(
         }
         LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode) {
             withContext(Dispatchers.Default) {
-                val measurer = TextMeasurer(fontResolver, density, layoutDirection)
+                val measurer = TextMeasurer(fontResolver, localeList, density, layoutDirection)
                 val indices = listOf(focusLineIndex + 1, focusLineIndex + 2, focusLineIndex + 3, focusLineIndex - 1)
                 for (index in indices) {
                     if (!isActive) break
@@ -1053,15 +1042,17 @@ internal fun LyricsView(
         }
         val viewportHeight = maxHeight
         // Read retention during measurement so padding and viewport grow together before centering.
-        val listContentPadding = remember(document, horizontalPadding, viewportHeight, density) {
+        val listContentPadding = remember(document, horizontalPadding, viewportHeight, density, anchorPaddingOffsetPx) {
             object : PaddingValues {
                 override fun calculateLeftPadding(layoutDirection: LayoutDirection) = horizontalPadding
                 override fun calculateRightPadding(layoutDirection: LayoutDirection) = horizontalPadding
-                override fun calculateTopPadding() = with(density) {
+                override fun calculateTopPadding() = verticalPadding(anchorPaddingOffsetPx)
+                override fun calculateBottomPadding() = verticalPadding(-anchorPaddingOffsetPx)
+
+                private fun verticalPadding(offsetPx: Int) = with(density) {
                     (viewportHeight.roundToPx() / 2 + keepAliveZone.roundToPx() +
-                        retainedTravelPx.roundToInt()).toDp()
+                        retainedTravelPx.roundToInt() + offsetPx.coerceAtLeast(0)).toDp()
                 }
-                override fun calculateBottomPadding() = calculateTopPadding()
             }
         }
         val glyphOutset = with(density) {
@@ -1137,6 +1128,9 @@ internal fun LyricsView(
                         "line-${line.startTimeMs}-${line.endTimeMs}-$index"
                     },
                 ) { index, line ->
+                    DisposableEffect(firstLineBottoms, index) {
+                        onDispose { firstLineBottoms.remove(index) }
+                    }
                     val distanceFromFocus = activeLineIndices.minOfOrNull { kotlin.math.abs(index - it) }
                         ?: if (focusLineIndex >= 0) kotlin.math.abs(index - focusLineIndex) else 0
                     val lineAlignment = document.lineAlignment(index).takeIf { document.isDuet }
@@ -1164,6 +1158,14 @@ internal fun LyricsView(
                             .fillMaxWidth()
                             .graphicsLayer {
                                 translationY = rowMotion.offset(index)
+                            }
+                            .layout { measurable, constraints ->
+                                val row = measurable.measure(constraints)
+                                val lineBottom = row[FirstMainLyricLineBottom]
+                                if (lineBottom != AlignmentLine.Unspecified) {
+                                    firstLineBottoms[index] = lineBottom
+                                }
+                                layout(row.width, row.height) { row.place(0, 0) }
                             },
                     ) {
                         val isCurrentLine = index in activeLineIndices
@@ -1220,10 +1222,10 @@ internal fun LyricsView(
                                     val layoutInfo = listState.layoutInfo
                                     lyricCenterScrollDelta(
                                         itemOffset = visibleItem.offset,
-                                        itemSize = visibleItem.size,
                                         viewportStartOffset = layoutInfo.viewportStartOffset,
                                         viewportEndOffset = layoutInfo.viewportEndOffset,
                                         centerOffsetPx = centerOffsetPx,
+                                        anchorFromItemTopPx = firstLineBottom(index),
                                     )
                                 }
                                 val leavingTime = lyricTimeProvider()
@@ -1657,7 +1659,15 @@ private fun TimedLyricLine(
                         }
                     }
                 }
+                val primaryLineModifier = if (index == 0) {
+                    Modifier.firstMainLyricLineBottom {
+                        rows.firstOrNull()?.let { it.top + it.height - (row?.top ?: 0f) }
+                    }
+                } else {
+                    Modifier
+                }
                 Box(Modifier.fillMaxWidth().height(with(density) { height.toDp() })
+                    .then(primaryLineModifier)
                     .drawWithCache(drawTimedLyrics))
                 if (row != null && row.phonetics.isNotEmpty() && index < groups.lastIndex) {
                     val spacing = with(LocalDensity.current) { prepared.phoneticRowSpacing.toDp() }
@@ -1802,6 +1812,7 @@ private fun SyncedLyricLine(
         Text(
             text = line.displayText,
             modifier = Modifier.fillMaxWidth()
+                .firstMainLyricLineBottom { textLayout?.getLineBottom(0) }
                 .animatedPlayerTextAlignment(textLayout, alignmentProgress,
                     endAligned = lineAlignment == LyricAlignment.END),
             style = normalTextStyle,

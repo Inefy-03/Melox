@@ -580,9 +580,15 @@ internal fun FullPlayerScreen(
                             headerTopPadding,
                         preferredArtworkSize = portraitArtworkSize,
                     ).headerToArtwork
-                    val pageHeight = maxHeight
                     val portraitHeaderHeight = headerTopPadding + playerHeaderContentHeight + headerSpacing
                     val portraitChromeAlpha = playerChromeAlpha(!immersiveMode)
+                    val lyricArtworkCenterY = remember(playerLayout, safeContentWidth, maxHeight) {
+                        mutableStateOf<Float?>(null)
+                    }
+                    val reportArtworkBounds: (Rect) -> Unit = { bounds ->
+                        lyricArtworkCenterY.value = bounds.center.y
+                        onArtworkBoundsChanged(bounds)
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -591,16 +597,6 @@ internal fun FullPlayerScreen(
                                 end = playerSafeEnd,
                             ),
                     ) {
-                    val lyricsCenterOffsetY = if (hideLyricsControls) {
-                        hiddenLyricsCenterOffsetY(
-                            pageHeight = pageHeight,
-                            headerTopPadding = 0.dp,
-                            headerContentHeight = 0.dp,
-                            headerSpacing = 0.dp,
-                        )
-                    } else {
-                        0.dp
-                    }
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize(),
@@ -656,7 +652,7 @@ internal fun FullPlayerScreen(
                                             sharedArtworkVisible = sharedArtworkVisible,
                                             hideArtworkForPreview = hideArtworkForPreview,
                                             onPreview = openArtworkPreview,
-                                            onArtworkBoundsChanged = onArtworkBoundsChanged,
+                                            onArtworkBoundsChanged = reportArtworkBounds,
                                             onArtworkDisplaySizeChanged =
                                                 onArtworkDisplaySizeChanged,
                                         )
@@ -722,6 +718,7 @@ internal fun FullPlayerScreen(
                                             lyricBlurEnabled = displayedLyricBlurEnabled,
                                             centerLyrics = displayedCenterLyrics,
                                             lyricCenterOffsetY = 0.dp,
+                                            artworkCenterInRootY = lyricArtworkCenterY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
                                             showLyricsRomanization = displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
@@ -798,7 +795,7 @@ internal fun FullPlayerScreen(
                                         enabled = enabled,
                                     )
                                 },
-                                lyricsContent = { paneWidth, contentWidth, contentHeight, lyricsVisible ->
+                                lyricsContent = { paneWidth, contentWidth, contentHeight, centerOffsetY, lyricsVisible ->
                                     val lyricBackdrop = if (lyricActionsBackground != null) {
                                         rememberLayerBackdrop()
                                     } else null
@@ -833,7 +830,7 @@ internal fun FullPlayerScreen(
                                             lyricAnimationMode = displayedLyricAnimationMode,
                                             lyricBlurEnabled = displayedLyricBlurEnabled,
                                             centerLyrics = displayedCenterLyrics,
-                                            lyricCenterOffsetY = 0.dp,
+                                            lyricCenterOffsetY = centerOffsetY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
                                             showLyricsRomanization = displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
@@ -918,302 +915,179 @@ internal fun FullPlayerScreen(
                                 preferredArtworkSize = artworkSize,
                                 panelBottom = playerControlsBottomPadding,
                             )
-                            if (hideLyricsControls) {
-                                PlayerContentPager(
-                                    activeLyricAlpha = activeLyricAlpha,
-                                    pagerState = pagerState,
-                                    lyrics = lyrics,
-                                    currentMediaId = playback.currentItem?.mediaId,
-                                    positionMs = playback.positionMs,
-                                    positionUpdateElapsedRealtimeMs =
-                                        playback.positionUpdateElapsedRealtimeMs,
-                                    playbackIteration = playback.playbackIteration,
-                                    playbackSpeed = playback.playbackSpeed,
-                                    previewPositionMs = lyricsPreviewPositionMs,
-                                    isPlaying = playback.isPlaying,
-                                    lyricsActive = lyricsActive,
-                                    playerActive = playerActive,
-                                    positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
-                                    onSeek = onSeekFromPlayer,
-                                    contentWidth = artworkContentWidth,
-                                    controlColor = controlColor,
-                                    emphasisControlColor = emphasisControlColor,
-                                    lyricsPagingEnabled = lyricsPagingEnabled,
-                                    lyricFontScale = displayedLyricFontScale,
-                                    lyricFontWeight = displayedLyricFontWeight,
-                                    lyricAnimationMode = displayedLyricAnimationMode,
-                                    lyricBlurEnabled = displayedLyricBlurEnabled,
-                                    centerLyrics = displayedCenterLyrics,
-                                    lyricCenterOffsetY = lyricsCenterOffsetY,
-                                    showLyricsTranslation = displayedShowLyricsTranslation,
-                                    showLyricsRomanization = displayedShowLyricsRomanization,
-                                    lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
-                                    showBottomFade = false,
-                                    resumeFollowRequestKey = lyricsFollowRequestKey,
-                                    seekRequestKey = lyricsSeekRequestKey,
-                                    seekPositionMs = lyricsSeekPositionMs,
-                                    modifier = Modifier.fillMaxSize(),
-                                    lyricsBackground = lyricActionsBackground,
-                                    lyricsViewportTopInset = portraitHeaderHeight,
-                                    immersiveMode = immersiveMode,
-                                    lyricsBottomContent = { blurBackdrop ->
-                                        PlayerLyricActionsRow(
-                                            showLyricsTranslation = displayedShowLyricsTranslation,
-                                            emphasisControlColor = emphasisControlColor,
-                                            onOpenLyricsSettings = { showLyricsSettings = true },
-                                            onToggleLyricsTranslation = toggleLyricsTranslation,
-                                            onOpenTranslationSettings = { showTranslationSettings = true },
-                                            enabled = !immersiveMode,
-                                            blurBackdrop = blurBackdrop,
-                                            modifier = Modifier.fillMaxWidth()
-                                                .then(if (!immersiveMode) dismissGestureModifier else Modifier)
-                                                .padding(bottom = spacing.panelBottom)
-                                                .playerChromeVisibility(!immersiveMode),
-                                        )
-                                    },
-                                    artworkContent = { overscrollModifier ->
-                                        PortraitPlayerLayout(
-                                            spacing = spacing,
-                                            artworkTopPadding = portraitHeaderHeight,
-                                            artworkModifier = overscrollModifier,
-                                            artworkContent = { _ ->
-                                                PortraitArtworkWithLyrics(
-                                                    activeLyricAlpha = activeLyricAlpha,
-                                                    lyrics = lyrics,
-                                                    playback = playback,
-                                                    enabled = showArtworkLyrics,
-                                                    lyricsVisible = !immersiveMode,
-                                                    active = playerActive &&
-                                                        (pagerState.currentPage == 0 || pagerState.targetPage == 0),
-                                                    showTranslation = displayedShowLyricsTranslation,
-                                                    showRomanization = displayedShowLyricsRomanization,
-                                                    translationLanguage = displayedLyricsTranslationLanguage,
-                                                    centerLyrics = displayedCenterLyrics,
-                                                    animationMode = displayedLyricAnimationMode,
-                                                    lyricFontWeight = displayedLyricFontWeight,
-                                                    preferredArtworkSize = artworkSize,
-                                                    progressGap = spacing.artworkToProgress +
-                                                        PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
-                                                    contentWidth = artworkContentWidth,
-                                                    color = emphasisControlColor,
-                                                    previewPositionMs = lyricsPreviewPositionMs
-                                                        ?: lyricsSeekPositionMs.takeIf { lyricsSeekRequestKey != 0 },
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    artworkContent = { captionArtworkHeight ->
-                                                        PlayerArtwork(
-                                                            circularArtwork = circularArtwork, squareArtwork = squareArtwork,
-                                                            showArtwork = item != null,
-                                                            size = fitPlayerArtworkSize(
-                                                                artworkSize,
-                                                                captionArtworkHeight,
-                                                            ),
-                                                            artworkPadding = artworkPadding,
-                                                            artworkBlend = artworkBlend,
-                                                            cornerRadius = artworkCornerRadius,
-                                                            sharedArtworkVisible = sharedArtworkVisible,
-                                                            hideArtworkForPreview = hideArtworkForPreview,
-                                                            onPreview = openArtworkPreview,
-                                                            onArtworkBoundsChanged = onArtworkBoundsChanged,
-                                                            onArtworkDisplaySizeChanged =
-                                                                onArtworkDisplaySizeChanged,
-                                                        )
-                                                    },
-                                                )
-                                            },
-                                            detailsContent = {
-                                                PlayerDetails(
-                                                    primaryControlAlpha = primaryControlAlpha,
-                                                    immersiveMode = immersiveMode,
-                                                    onToggleImmersiveMode = onToggleImmersiveMode,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    contentWidth = artworkContentWidth,
-                                                    secondaryControlsWidth = maxWidth,
-                                                    spacing = spacing,
-                                                    playback = playback,
-                                                    emphasisControlColor = emphasisControlColor,
-                                                    onTogglePlayPause =
-                                                        onTogglePlayPauseFromPlayer,
-                                                    onPrevious = onPrevious,
-                                                    onNext = onNext,
-                                                    onSeek = onSeekFromPlayer,
-                                                    onPreviewPositionChange = onPreviewSeekFromPlayer,
-                                                    onCyclePlaybackMode = onCyclePlaybackMode,
-                                                    onOpenAudioSettings = { showAudioSettings = true },
-                                                    onOpenSleepTimer = { showSleepTimer = true },
-                                                    onOpenQueue = onOpenQueue,
-                                                    onOpenTrackActions = {
-                                                        if (currentTrack != null) {
-                                                            showTrackActions = true
-                                                        }
-                                                    },
-                                                )
-                                            },
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    },
-                                )
-                            } else {
-                                val progressTrackInset =
-                                    (PLAYER_PROGRESS_TOUCH_HEIGHT - PLAYER_PROGRESS_IDLE_HEIGHT) / 2f
-                                val lyricBackdrop = if (lyricActionsBackground != null) {
-                                    rememberLayerBackdrop()
-                                } else null
-                                val controlsBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
-                                    rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
-                                } else null
-                                PortraitPlayerLayout(
-                                    spacing = spacing.copy(artworkToProgress = 0.dp),
-                                    artworkBottomOverlap = progressTrackInset,
-                                    artworkTopPadding = portraitHeaderHeight,
-                                    overlayDetails = true,
-                                    detailsModifier = if (!immersiveMode) dismissGestureModifier else Modifier,
-                                    artworkContent = { artworkHeight ->
-                                        PlayerContentPager(
-                                            activeLyricAlpha = activeLyricAlpha,
-                                            pagerState = pagerState,
-                                            lyrics = lyrics,
-                                            currentMediaId = playback.currentItem?.mediaId,
-                                            positionMs = playback.positionMs,
-                                            positionUpdateElapsedRealtimeMs =
-                                                playback.positionUpdateElapsedRealtimeMs,
-                                            playbackIteration = playback.playbackIteration,
-                                            playbackSpeed = playback.playbackSpeed,
-                                            previewPositionMs = lyricsPreviewPositionMs,
-                                            isPlaying = playback.isPlaying,
-                                            lyricsActive = lyricsActive,
-                                            playerActive = playerActive,
-                                            positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
-                                            onSeek = onSeekFromPlayer,
-                                            contentWidth = artworkContentWidth,
-                                            controlColor = controlColor,
-                                            emphasisControlColor = emphasisControlColor,
-                                            lyricsPagingEnabled = lyricsPagingEnabled,
-                                            lyricFontScale = displayedLyricFontScale,
-                                            lyricFontWeight = displayedLyricFontWeight,
-                                            lyricAnimationMode = displayedLyricAnimationMode,
-                                            lyricBlurEnabled = displayedLyricBlurEnabled,
-                                            centerLyrics = displayedCenterLyrics,
-                                            lyricCenterOffsetY =
-                                                portraitHeaderHeight + (artworkHeight - maxHeight) / 2f,
-                                            showLyricsTranslation =
-                                                displayedShowLyricsTranslation,
-                                            showLyricsRomanization = displayedShowLyricsRomanization,
-                                            lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
-                                            showBottomFade = true,
-                                            resumeFollowRequestKey = lyricsFollowRequestKey,
-                                            seekRequestKey = lyricsSeekRequestKey,
-                                            seekPositionMs = lyricsSeekPositionMs,
-                                            modifier = Modifier.fillMaxSize(),
-                                            lyricsBackground = lyricActionsBackground,
-                                            lyricsBackdrop = lyricBackdrop,
-                                            lyricsViewportTopInset = portraitHeaderHeight,
-                                            lyricsViewportBottomInset =
-                                                (maxHeight - portraitHeaderHeight - artworkHeight).coerceAtLeast(0.dp),
-                                            immersiveMode = immersiveMode,
-                                            artworkAlignment = Alignment.TopCenter,
-                                            lyricsBottomContent = { blurBackdrop ->
-                                                PlayerLyricActionsRow(
-                                                    showLyricsTranslation = displayedShowLyricsTranslation,
-                                                    emphasisControlColor = emphasisControlColor,
-                                                    onOpenLyricsSettings = { showLyricsSettings = true },
-                                                    onToggleLyricsTranslation = toggleLyricsTranslation,
-                                                    onOpenTranslationSettings = { showTranslationSettings = true },
-                                                    enabled = !immersiveMode,
-                                                    blurBackdrop = blurBackdrop,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                        .then(if (!immersiveMode) dismissGestureModifier else Modifier)
-                                                        .padding(bottom = PLAYER_PROGRESS_TIME_SPACING + 12.dp)
-                                                        .playerChromeVisibility(!immersiveMode),
-                                                )
-                                            },
-                                            artworkContent = { overscrollModifier ->
-                                                PortraitArtworkWithLyrics(
-                                                    activeLyricAlpha = activeLyricAlpha,
-                                                    lyrics = lyrics,
-                                                    playback = playback,
-                                                    enabled = showArtworkLyrics,
-                                                    lyricsVisible = !immersiveMode,
-                                                    active = playerActive &&
-                                                        (pagerState.currentPage == 0 || pagerState.targetPage == 0),
-                                                    showTranslation = displayedShowLyricsTranslation,
-                                                    showRomanization = displayedShowLyricsRomanization,
-                                                    translationLanguage = displayedLyricsTranslationLanguage,
-                                                    centerLyrics = displayedCenterLyrics,
-                                                    animationMode = displayedLyricAnimationMode,
-                                                    lyricFontWeight = displayedLyricFontWeight,
-                                                    preferredArtworkSize = artworkSize,
-                                                    progressGap = spacing.artworkToProgress +
-                                                        PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
-                                                    contentWidth = artworkContentWidth,
-                                                    color = emphasisControlColor,
-                                                    previewPositionMs = lyricsPreviewPositionMs
-                                                        ?: lyricsSeekPositionMs.takeIf { lyricsSeekRequestKey != 0 },
-                                                    modifier = Modifier
-                                                        .padding(top = portraitHeaderHeight)
-                                                        .fillMaxWidth().height(artworkHeight)
-                                                        .padding(bottom = spacing.artworkToProgress + progressTrackInset)
-                                                        .then(overscrollModifier),
-                                                    artworkContent = { captionArtworkHeight ->
-                                                        PlayerArtwork(
-                                                            circularArtwork = circularArtwork, squareArtwork = squareArtwork,
-                                                            showArtwork = item != null,
-                                                            size = fitPlayerArtworkSize(
-                                                                artworkSize,
-                                                                captionArtworkHeight,
-                                                            ),
-                                                            artworkPadding = artworkPadding,
-                                                            artworkBlend = artworkBlend,
-                                                            cornerRadius = artworkCornerRadius,
-                                                            sharedArtworkVisible = sharedArtworkVisible,
-                                                            hideArtworkForPreview = hideArtworkForPreview,
-                                                            onPreview = openArtworkPreview,
-                                                            onArtworkBoundsChanged =
-                                                                onArtworkBoundsChanged,
-                                                            onArtworkDisplaySizeChanged =
-                                                                onArtworkDisplaySizeChanged,
-                                                        )
-                                                    },
-                                                )
-                                            },
-                                        )
-                                    },
-                                    detailsContent = {
-                                        PlayerDetails(
-                                            primaryControlAlpha = primaryControlAlpha,
-                                            primaryControlsBackdrop = controlsBackdrop,
-                                            primaryControlsBackdropAlpha = {
-                                                if (immersiveMode || portraitChromeAlpha.value < 1f) {
-                                                    (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                                                        .coerceIn(0f, 1f)
-                                                } else 0f
-                                            },
-                                            immersiveMode = immersiveMode,
-                                            onToggleImmersiveMode = onToggleImmersiveMode,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            contentWidth = artworkContentWidth,
-                                            secondaryControlsWidth = maxWidth,
-                                            spacing = spacing,
-                                            playback = playback,
-                                            emphasisControlColor = emphasisControlColor,
-                                            onTogglePlayPause = onTogglePlayPauseFromPlayer,
-                                            onPrevious = onPrevious,
-                                            onNext = onNext,
-                                            onSeek = onSeekFromPlayer,
-                                            onPreviewPositionChange = onPreviewSeekFromPlayer,
-                                            onCyclePlaybackMode = onCyclePlaybackMode,
-                                            onOpenAudioSettings = { showAudioSettings = true },
-                                            onOpenSleepTimer = { showSleepTimer = true },
-                                            onOpenQueue = onOpenQueue,
-                                            onOpenTrackActions = {
-                                                if (currentTrack != null) {
-                                                    showTrackActions = true
-                                                }
-                                            },
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                            val controlsHiddenProgress = animateFloatAsState(
+                                targetValue = if (hideLyricsControls && pagerState.currentPage == 1) 1f else 0f,
+                                animationSpec = PlayerPaneSlideSpec,
+                                label = "portraitLyricsControlsHiddenProgress",
+                            )
+                            val progressTrackInset =
+                                (PLAYER_PROGRESS_TOUCH_HEIGHT - PLAYER_PROGRESS_IDLE_HEIGHT) / 2f
+                            val lyricBackdrop = if (lyricActionsBackground != null) {
+                                rememberLayerBackdrop()
+                            } else null
+                            val controlsBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
+                                rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
+                            } else null
+                            PortraitPlayerLayout(
+                                spacing = spacing.copy(artworkToProgress = 0.dp),
+                                artworkBottomOverlap = progressTrackInset,
+                                artworkTopPadding = portraitHeaderHeight,
+                                overlayDetails = true,
+                                controlsHiddenProgress = controlsHiddenProgress,
+                                detailsModifier = if (!immersiveMode) dismissGestureModifier else Modifier,
+                                artworkContent = { artworkHeight ->
+                                    val lyricsBottomInset =
+                                        (maxHeight - portraitHeaderHeight - artworkHeight).coerceAtLeast(0.dp)
+                                    val visibleActionsBottomPadding =
+                                        lyricsBottomInset + PLAYER_PROGRESS_TIME_SPACING + 12.dp
+                                    PlayerContentPager(
+                                        activeLyricAlpha = activeLyricAlpha,
+                                        pagerState = pagerState,
+                                        lyrics = lyrics,
+                                        currentMediaId = playback.currentItem?.mediaId,
+                                        positionMs = playback.positionMs,
+                                        positionUpdateElapsedRealtimeMs =
+                                            playback.positionUpdateElapsedRealtimeMs,
+                                        playbackIteration = playback.playbackIteration,
+                                        playbackSpeed = playback.playbackSpeed,
+                                        previewPositionMs = lyricsPreviewPositionMs,
+                                        isPlaying = playback.isPlaying,
+                                        lyricsActive = lyricsActive,
+                                        playerActive = playerActive,
+                                        positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
+                                        onSeek = onSeekFromPlayer,
+                                        contentWidth = artworkContentWidth,
+                                        controlColor = controlColor,
+                                        emphasisControlColor = emphasisControlColor,
+                                        lyricsPagingEnabled = lyricsPagingEnabled,
+                                        lyricFontScale = displayedLyricFontScale,
+                                        lyricFontWeight = displayedLyricFontWeight,
+                                        lyricAnimationMode = displayedLyricAnimationMode,
+                                        lyricBlurEnabled = displayedLyricBlurEnabled,
+                                        centerLyrics = displayedCenterLyrics,
+                                        lyricCenterOffsetY = 0.dp,
+                                        artworkCenterInRootY = lyricArtworkCenterY,
+                                        showLyricsTranslation =
+                                            displayedShowLyricsTranslation,
+                                        showLyricsRomanization = displayedShowLyricsRomanization,
+                                        lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
+                                        showBottomFade = true,
+                                        resumeFollowRequestKey = lyricsFollowRequestKey,
+                                        seekRequestKey = lyricsSeekRequestKey,
+                                        seekPositionMs = lyricsSeekPositionMs,
+                                        modifier = Modifier.fillMaxSize(),
+                                        lyricsBackground = lyricActionsBackground,
+                                        lyricsBackdrop = lyricBackdrop,
+                                        lyricsViewportTopInset = portraitHeaderHeight,
+                                        lyricsViewportBottomInset = lyricsBottomInset,
+                                        controlsHiddenProgress = controlsHiddenProgress,
+                                        immersiveMode = immersiveMode,
+                                        artworkAlignment = Alignment.TopCenter,
+                                        lyricsBottomContent = { blurBackdrop ->
+                                            PlayerLyricActionsRow(
+                                                showLyricsTranslation = displayedShowLyricsTranslation,
+                                                emphasisControlColor = emphasisControlColor,
+                                                onOpenLyricsSettings = { showLyricsSettings = true },
+                                                onToggleLyricsTranslation = toggleLyricsTranslation,
+                                                onOpenTranslationSettings = { showTranslationSettings = true },
+                                                enabled = !immersiveMode,
+                                                blurBackdrop = blurBackdrop,
+                                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                                    .graphicsLayer {
+                                                        translationY = (spacing.panelBottom - visibleActionsBottomPadding)
+                                                            .toPx() * (1f - controlsHiddenProgress.value)
+                                                    }
+                                                    .then(if (!immersiveMode) dismissGestureModifier else Modifier)
+                                                    .padding(bottom = spacing.panelBottom)
+                                                    .playerChromeVisibility(!immersiveMode),
+                                            )
+                                        },
+                                        artworkContent = { overscrollModifier ->
+                                            PortraitArtworkWithLyrics(
+                                                activeLyricAlpha = activeLyricAlpha,
+                                                lyrics = lyrics,
+                                                playback = playback,
+                                                enabled = showArtworkLyrics,
+                                                lyricsVisible = !immersiveMode,
+                                                active = playerActive &&
+                                                    (pagerState.currentPage == 0 || pagerState.targetPage == 0),
+                                                showTranslation = displayedShowLyricsTranslation,
+                                                showRomanization = displayedShowLyricsRomanization,
+                                                translationLanguage = displayedLyricsTranslationLanguage,
+                                                centerLyrics = displayedCenterLyrics,
+                                                animationMode = displayedLyricAnimationMode,
+                                                lyricFontWeight = displayedLyricFontWeight,
+                                                preferredArtworkSize = artworkSize,
+                                                progressGap = spacing.artworkToProgress +
+                                                    PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
+                                                contentWidth = artworkContentWidth,
+                                                color = emphasisControlColor,
+                                                previewPositionMs = lyricsPreviewPositionMs
+                                                    ?: lyricsSeekPositionMs.takeIf { lyricsSeekRequestKey != 0 },
+                                                modifier = Modifier
+                                                    .padding(top = portraitHeaderHeight)
+                                                    .fillMaxWidth().height(artworkHeight)
+                                                    .padding(bottom = spacing.artworkToProgress + progressTrackInset)
+                                                    .then(overscrollModifier),
+                                                artworkContent = { captionArtworkHeight ->
+                                                    PlayerArtwork(
+                                                        circularArtwork = circularArtwork, squareArtwork = squareArtwork,
+                                                        showArtwork = item != null,
+                                                        size = fitPlayerArtworkSize(
+                                                            artworkSize,
+                                                            captionArtworkHeight,
+                                                        ),
+                                                        artworkPadding = artworkPadding,
+                                                        artworkBlend = artworkBlend,
+                                                        cornerRadius = artworkCornerRadius,
+                                                        sharedArtworkVisible = sharedArtworkVisible,
+                                                        hideArtworkForPreview = hideArtworkForPreview,
+                                                        onPreview = openArtworkPreview,
+                                                        onArtworkBoundsChanged = reportArtworkBounds,
+                                                        onArtworkDisplaySizeChanged =
+                                                            onArtworkDisplaySizeChanged,
+                                                    )
+                                                },
+                                            )
+                                        },
+                                    )
+                                },
+                                detailsContent = {
+                                    PlayerDetails(
+                                        primaryControlAlpha = primaryControlAlpha,
+                                        primaryControlsBackdrop = controlsBackdrop,
+                                        primaryControlsBackdropAlpha = {
+                                            if (immersiveMode || portraitChromeAlpha.value < 1f) {
+                                                (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                                    .coerceIn(0f, 1f)
+                                            } else 0f
+                                        },
+                                        immersiveMode = immersiveMode,
+                                        onToggleImmersiveMode = onToggleImmersiveMode,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentWidth = artworkContentWidth,
+                                        secondaryControlsWidth = maxWidth,
+                                        spacing = spacing,
+                                        playback = playback,
+                                        emphasisControlColor = emphasisControlColor,
+                                        onTogglePlayPause = onTogglePlayPauseFromPlayer,
+                                        onPrevious = onPrevious,
+                                        onNext = onNext,
+                                        onSeek = onSeekFromPlayer,
+                                        onPreviewPositionChange = onPreviewSeekFromPlayer,
+                                        onCyclePlaybackMode = onCyclePlaybackMode,
+                                        onOpenAudioSettings = { showAudioSettings = true },
+                                        onOpenSleepTimer = { showSleepTimer = true },
+                                        onOpenQueue = onOpenQueue,
+                                        onOpenTrackActions = {
+                                            if (currentTrack != null) {
+                                                showTrackActions = true
+                                            }
+                                        },
+                                    )
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                     if (playerLayout == PlayerLayout.PORTRAIT) {

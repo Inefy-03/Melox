@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.text.input.TextFieldState
@@ -22,7 +24,6 @@ import com.melox.player.ui.navigation.LocalOrdinaryBackDispatcherOwner
 import com.melox.player.ui.navigation.LocalWindowBackDispatcherOwner
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Search
 
 @Composable
 internal fun LibrarySearchButton(
@@ -41,7 +42,7 @@ internal fun LibrarySearchButton(
         holdDownState = visible,
     ) {
         Icon(
-            imageVector = MiuixIcons.Search,
+            imageVector = MiuixIcons.Symbol.Search.toImageVector(),
             contentDescription = contentDescription,
         )
     }

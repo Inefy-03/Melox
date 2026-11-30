@@ -1,5 +1,8 @@
 package com.melox.player.ui.component.playlist
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,7 +51,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -266,7 +268,7 @@ private fun PlaylistArtworkTile(
             PlaceholderArtwork(Modifier.fillMaxSize())
         } else if (showPlaceholderIcon) {
             Icon(
-                imageVector = MiuixIcons.Music,
+                imageVector = filledMusic1,
                 contentDescription = null,
                 modifier = Modifier.size(requestSize / 2f),
                 tint = MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.3f),

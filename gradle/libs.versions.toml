@@ -10,11 +10,11 @@ junitVersion = "1.1.5"
 espressoCore = "3.5.1"
 appcompat = "1.7.1"
 lifecycle = "2.10.0"
-materialKolor = "5.0.0"
+materialKolor = "6.1.0"
 media3 = "1.11.0"
 media3Exoplayer = "1.11.0.1-melox"
-miuix = "0.9.5-beta04"
-miuixSnapshot = "0.9.5-beta04.1-melox-542463a"
+miuix = "0.9.5-rc02"
+miuixSnapshot = "0.9.5-rc02-melox-a0d90ac"
 reorderable = "3.1.0"
 taglib = "1.0.6"
 tinypinyin = "2.0.3"
@@ -34,12 +34,12 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3Exoplayer" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 material-color-utilities = { module = "com.materialkolor:material-color-utilities-android", version.ref = "materialKolor" }
-miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }
+miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuixSnapshot" }
 miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuixSnapshot" }
-miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
 miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material-android", version.ref = "miuixSnapshot" }
 miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav-android", version.ref = "miuixSnapshot" }
 miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuixSnapshot" }
+miuix-symbols = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuixSnapshot" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuixSnapshot" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 taglib = { module = "io.github.kyant0:taglib", version.ref = "taglib" }

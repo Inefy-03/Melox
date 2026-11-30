@@ -1,11 +1,13 @@
 package com.melox.player.ui.screen.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.melox.player.ui.component.adjustPadding
-import com.melox.player.ui.icon.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -370,7 +372,7 @@ fun FolderDetailScreen(
                                 query = searchQuery.orEmpty(),
                                 emptyMessageRes = R.string.folder_empty,
                                 noSearchResultsRes = R.string.folder_no_search_results,
-                                icon = GlassIcons.FolderFill,
+                                icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
                                 modifier = emptyModifier,
                             )
                         }

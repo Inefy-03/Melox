@@ -1,5 +1,13 @@
 # Miuix Glass source integration
 
+## Main source synchronization (2026-11-29)
+
+The current Android snapshot and the relocated source manifest are pinned to
+`a0d90ac`. The shared Material graphics resource lifecycle drives backdrop and
+shader cache resets. Search retains the app's callbacks and localized
+descriptions. The Glass headers and relocated blur renderer use the
+progressive ramp and shader from `542463a`.
+
 ## Main source synchronization (2026-11-25)
 
 The app uses the Glass and UI Android snapshot from `542463a`.

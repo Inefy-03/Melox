@@ -1,0 +1,666 @@
+diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/BackdropEffects.kt b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/BackdropEffects.kt
+--- a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/BackdropEffects.kt
++++ b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/BackdropEffects.kt
+@@ -8,7 +8,6 @@
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.RenderEffect
+ import androidx.compose.ui.graphics.colorspace.ColorSpaces
+-import androidx.compose.ui.util.fastCoerceAtLeast
+ import androidx.compose.ui.util.fastCoerceIn
+ import top.yukonga.miuix.kmp.blur.internal.BLEND_MODE_SHADER_EXTENDED
+ import top.yukonga.miuix.kmp.blur.internal.BLEND_MODE_SHADER_STANDARD
+@@ -150,8 +149,8 @@
+ ) {
+     if (!isRuntimeShaderSupported()) return
+     val scope = impl
+-    val rX = radiusX.fastCoerceAtLeast(0f)
+-    val rY = radiusY.fastCoerceAtLeast(0f)
++    val rX = radiusX.coerceAtLeast(0f)
++    val rY = radiusY.coerceAtLeast(0f)
+     if (!scope.progressiveRampActive && rX <= 0f && rY <= 0f) return
+
+     val sigmaX = rX * BLUR_RADIUS_TO_SIGMA
+@@ -168,7 +167,7 @@
+
+     if (rX > 0f || rY > 0f) {
+         val maxAdjVar = adjustedVarianceForExp(sigma * sigma, exp)
+-        val maxLoopR = (2f * sqrt(maxAdjVar) - 1f).fastCoerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
++        val maxLoopR = (2f * sqrt(maxAdjVar) - 1f).coerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
+         if (maxLoopR >= 0.5f) {
+             val kernelPadding = (ceil(maxLoopR).toInt() + 1) * scale
+             if (kernelPadding > padding) {
+@@ -476,8 +475,8 @@
+     noiseCoefficient: Float = BlurDefaults.ProgressiveNoiseCoefficient,
+     colors: BlurColors = BlurColors(),
+ ) {
+-    val clampedX = blurRadiusX.fastCoerceIn(0f, BlurDefaults.MaxBlurRadius)
+-    val clampedY = blurRadiusY.fastCoerceIn(0f, BlurDefaults.MaxBlurRadius)
++    val clampedX = blurRadiusX.coerceIn(0f, BlurDefaults.MaxBlurRadius)
++    val clampedY = blurRadiusY.coerceIn(0f, BlurDefaults.MaxBlurRadius)
+     noiseDither(noiseCoefficient)
+     colorControls(colors.brightness, colors.contrast, colors.saturation)
+     progressiveBlur(clampedX * density, clampedY * density, gradient)
+diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/DrawBackdropModifier.kt b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/DrawBackdropModifier.kt
+--- a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/DrawBackdropModifier.kt
++++ b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/DrawBackdropModifier.kt
+@@ -61,7 +61,6 @@
+ import top.yukonga.miuix.kmp.blur.internal.DOWNSAMPLE_2X_SHADER
+ import top.yukonga.miuix.kmp.blur.internal.DOWNSAMPLE_4X_SHADER
+ import top.yukonga.miuix.kmp.blur.internal.NOISE_DITHER_SHADER
+-import top.yukonga.miuix.kmp.blur.internal.PROGRESSIVE_SHARP_MASK_MAX_DP
+ import top.yukonga.miuix.kmp.blur.internal.ShapeProvider
+ import top.yukonga.miuix.kmp.blur.internal.chain
+ import top.yukonga.miuix.kmp.blur.internal.computeProgressiveEdgePadding
+@@ -633,8 +632,7 @@
+                 active = false
+                 return
+             }
+-            val maskThresholdPx = PROGRESSIVE_SHARP_MASK_MAX_DP * scope.density
+-            val isMaskMode = !midDecay && downScale == 1 && maxRX < maskThresholdPx && maxRY < maskThresholdPx
++            val isMaskMode = !midDecay && downScale == 1 && maxRX < 5.5f && maxRY < 5.5f
+             val keyRX = if (isMaskMode) -1f else maxRX
+             val keyRY = if (isMaskMode) -1f else maxRY
+             if (cachedGradient != gradient || cachedW != sw || cachedH != sh ||
+@@ -663,8 +661,8 @@
+                 } else {
+                     val left = (floor(band.left).toInt() / downScale) * downScale
+                     val top = (floor(band.top).toInt() / downScale) * downScale
+-                    val texW = ((ceil(band.right).toInt() - left + downScale - 1) / downScale).fastCoerceAtLeast(1)
+-                    val texH = ((ceil(band.bottom).toInt() - top + downScale - 1) / downScale).fastCoerceAtLeast(1)
++                    val texW = ((ceil(band.right).toInt() - left + downScale - 1) / downScale).coerceAtLeast(1)
++                    val texH = ((ceil(band.bottom).toInt() - top + downScale - 1) / downScale).coerceAtLeast(1)
+                     bandOffset = IntOffset(left, top)
+                     bandTexSize = IntSize(texW, texH)
+                     effect = createProgressiveSharpOverlayEffect(
+@@ -722,21 +720,13 @@
+                 recordLayer(targetLayer, size = texSize, block = recordDirectBackdropBlock)
+             }
+             targetLayer.renderEffect = effect
+-            // Keep the unbounded RuntimeShader effect confined to the band while preserving its
+-            // tap-reach margin for Skia's zero-radius input bounds propagation.
+-            val bandLeft = offset.x.toFloat()
+-            val bandTop = offset.y.toFloat()
+-            val bandRight = (offset.x + texSize.width * downScale).toFloat()
+-            val bandBottom = (offset.y + texSize.height * downScale).toFloat()
+-            clipRect(bandLeft, bandTop, bandRight, bandBottom) {
+-                if (downScale == 1) {
+-                    targetLayer.topLeft = offset
+-                    drawLayer(targetLayer)
+-                } else {
+-                    targetLayer.topLeft = IntOffset.Zero
+-                    translate(bandLeft, bandTop) {
+-                        scale(dsFloat, dsFloat, Offset.Zero) { drawLayer(targetLayer) }
+-                    }
++            if (downScale == 1) {
++                targetLayer.topLeft = offset
++                drawLayer(targetLayer)
++            } else {
++                targetLayer.topLeft = IntOffset.Zero
++                translate(offset.x.toFloat(), offset.y.toFloat()) {
++                    scale(dsFloat, dsFloat, Offset.Zero) { drawLayer(targetLayer) }
+                 }
+             }
+         }
+diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
+--- a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
++++ b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
+@@ -15,6 +15,7 @@
+ import top.yukonga.miuix.kmp.blur.BackdropEffectScopeImpl
+ import kotlin.math.PI
+ import kotlin.math.abs
++import kotlin.math.asin
+ import kotlin.math.cos
+ import kotlin.math.exp
+ import kotlin.math.ln
+@@ -200,7 +201,7 @@
+     scope.progGradVecX = ax * invGradSpan
+     scope.progGradVecY = ay * invGradSpan
+     scope.progGradOffset = -projFull * invGradSpan
+-    scope.progClampedCurve = curve.fastCoerceIn(0.05f, 20f)
++    scope.progClampedCurve = curve.coerceIn(0.05f, 20f)
+ }
+
+ /**
+@@ -245,14 +246,14 @@
+     val gradVecY = scope.progGradVecY
+     val gradOffset = scope.progGradOffset
+     val clampedCurve = scope.progClampedCurve
+-    val texW = ((compW + padLeft + padRight) / downScale).fastCoerceAtLeast(1f)
+-    val texH = ((compH + padTop + padBottom) / downScale).fastCoerceAtLeast(1f)
++    val texW = ((compW + padLeft + padRight) / downScale).coerceAtLeast(1f)
++    val texH = ((compH + padTop + padBottom) / downScale).coerceAtLeast(1f)
+     val curveKind = progressiveCurveKind(clampedCurve)
+
+     // Shader uses σ = radius·0.5 + 0.5, so radius = 2·σ_ds − 1; capped at the constant loop bound.
+     val maxCap = PROGRESSIVE_BLUR_MAX_TAP.toFloat()
+-    val maxRadiusX = (2f * sqrt(adjustedVarianceX) - 1f).fastCoerceIn(0f, maxCap)
+-    val maxRadiusY = (2f * sqrt(adjustedVarianceY) - 1f).fastCoerceIn(0f, maxCap)
++    val maxRadiusX = (2f * sqrt(adjustedVarianceX) - 1f).coerceIn(0f, maxCap)
++    val maxRadiusY = (2f * sqrt(adjustedVarianceY) - 1f).coerceIn(0f, maxCap)
+
+     var effect: RenderEffect? = null
+
+@@ -348,26 +349,27 @@
+  * [primary] when `exp >= 2`, bridging 4×/8×/16× down to a narrow 1× sharp end.
+  */
+ internal fun progressiveMidSharpThreshold(exp: Int): Float = when {
+-    exp <= 2 -> 0.60f
+-    exp == 3 -> 0.68f
+-    else -> 0.72f
++    exp <= 2 -> 0.72f
++    exp == 3 -> 0.83f
++    else -> 0.80f
+ }
+
+ /** Normalized `smoothRaw` threshold where the 1× sharp band takes over for [exp]. */
+ internal fun progressiveSharpThreshold(exp: Int): Float = when (exp) {
+     1 -> 0.84f
+     2 -> 0.92f
+-    else -> 0.97f
++    3 -> 0.972f
++    else -> 0.967f
+ }
+
+ private fun progressivePrimarySigmaAt(radius: Float, exp: Int, threshold: Float): Float {
+     val downScale = (1 shl exp).toFloat()
+     val sigma = radius * BLUR_RADIUS_TO_SIGMA
+     val adjVar = adjustedVarianceForExp(sigma * sigma, exp)
+-    val maxRDs = (2f * sqrt(adjVar) - 1f).fastCoerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
++    val maxRDs = (2f * sqrt(adjVar) - 1f).coerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
+     val rThrDs = maxRDs * (1f - threshold)
+     val sigmaDsThr = if (rThrDs > 0.004f) rThrDs * 0.5f + 0.5f else 0f
+-    val impliedVar = IMPLIED_BOX_VARIANCE[exp.fastCoerceIn(0, 4)]
++    val impliedVar = IMPLIED_BOX_VARIANCE[exp.coerceIn(0, 4)]
+     return sqrt((sigmaDsThr * downScale) * (sigmaDsThr * downScale) + impliedVar)
+ }
+
+@@ -379,7 +381,7 @@
+     if (radius <= 0f || exp < 2) return 0f
+     val effSigma = progressivePrimarySigmaAt(radius, exp, progressiveMidSharpThreshold(exp))
+     val adjVar2x = adjustedVarianceForExp(effSigma * effSigma, 1)
+-    return (2f * sqrt(adjVar2x) - 1f).fastCoerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
++    return (2f * sqrt(adjVar2x) - 1f).coerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
+ }
+
+ /**
+@@ -390,23 +392,24 @@
+     if (radius <= 0f || exp <= 0) return 0f
+     if (exp < 2) {
+         val effSigma = progressivePrimarySigmaAt(radius, exp, progressiveSharpThreshold(exp))
+-        return (2f * effSigma - 1f).fastCoerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
++        return (2f * effSigma - 1f).coerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
+     }
+     val midMaxR = progressiveMidSharpLoopRadius(radius, exp)
+     val midThr = progressiveMidSharpThreshold(exp)
+     val sharpThr = progressiveSharpThreshold(exp)
+-    val m = ((sharpThr - midThr) / (1f - midThr)).fastCoerceIn(0f, 1f)
+-    val rMidAtSharp = midMaxR * (1f - m)
++    val m = ((sharpThr - midThr) / (1f - midThr)).coerceIn(0f, 1f)
++    val om = 1f - m
++    val rMidAtSharp = midMaxR * om * sqrt(om)
+     val sigma2x = if (rMidAtSharp > 0.004f) rMidAtSharp * 0.5f + 0.5f else 0f
+     val effSigma = sqrt((sigma2x * 2f) * (sigma2x * 2f) + IMPLIED_BOX_VARIANCE[1])
+-    return (2f * effSigma - 1f).fastCoerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
+-}
+-
+-/** Linear-raw position of the band's onset (`pow(raw, curve) = threshold`). */
+-private fun progressiveSharpRawThreshold(curve: Float, threshold: Float): Float = threshold.toDouble().pow(1.0 / curve.fastCoerceIn(0.05f, 20f)).coerceIn(0.0, 1.0).toFloat()
+-
+-/** Maximum 1× handoff radius (in dp) allowed to fall back to the blur-free alpha mask shader. */
+-internal const val PROGRESSIVE_SHARP_MASK_MAX_DP = 1.2f
++    return (2f * effSigma - 1f).coerceIn(0f, PROGRESSIVE_BLUR_MAX_TAP.toFloat())
++}
++
++/** Linear-raw position of the band's onset (`pow(smoothstep(raw), curve) = threshold`). */
++private fun progressiveSharpRawThreshold(curve: Float, threshold: Float): Float {
++    val ssThr = threshold.toDouble().pow(1.0 / curve.coerceIn(0.05f, 20f)).coerceIn(0.0, 1.0)
++    return (0.5 - sin(asin(1.0 - 2.0 * ssThr) / 3.0)).toFloat()
++}
+
+ /**
+  * Band-limited progressive blur overlay for `[threshold, 1]` at [downScale] (`2f` for the
+@@ -447,7 +450,7 @@
+     val gradVecX = ax * invSpan * downScale
+     val gradVecY = ay * invSpan * downScale
+     val gradOffset = -bandFull * invSpan
+-    val clampedCurve = curve.fastCoerceIn(0.05f, 20f)
++    val clampedCurve = curve.coerceIn(0.05f, 20f)
+     val curveKind = progressiveCurveKind(clampedCurve)
+     val invSharpSpan = 1f / (1f - threshold)
+
+@@ -455,8 +458,7 @@
+     val hasV = maxRadiusY >= 0.5f
+     if (!hasH && !hasV) return null
+
+-    val maskThresholdPx = PROGRESSIVE_SHARP_MASK_MAX_DP * scope.density
+-    if (!midDecay && downScale == 1f && maxRadiusX < maskThresholdPx && maxRadiusY < maskThresholdPx) {
++    if (!midDecay && downScale == 1f && maxRadiusX < 5.5f && maxRadiusY < 5.5f) {
+         val shader = scope.obtainRuntimeShader(
+             progressiveSharpMaskShaderKey(curveKind),
+             progressiveSharpMaskShader(curveKind),
+@@ -561,10 +563,10 @@
+     if (minX > maxX || minY > maxY) return null
+
+     return Rect(
+-        (minX - margin).fastCoerceAtLeast(0f),
+-        (minY - margin).fastCoerceAtLeast(0f),
+-        (maxX + margin).fastCoerceAtMost(compW),
+-        (maxY + margin).fastCoerceAtMost(compH),
++        (minX - margin).coerceAtLeast(0f),
++        (minY - margin).coerceAtLeast(0f),
++        (maxX + margin).coerceAtMost(compW),
++        (maxY + margin).coerceAtMost(compH),
+     )
+ }
+
+@@ -601,7 +603,7 @@
+     var projZero = projMin + endFraction * span
+     if (abs(projZero - projFull) < 1e-3f) projZero = projFull + 1e-3f
+     val invSpan = 1f / (projZero - projFull)
+-    val clampedCurve = curve.fastCoerceIn(0.05f, 20f)
++    val clampedCurve = curve.coerceIn(0.05f, 20f)
+
+     var pLeft = 0f
+     var pTop = 0f
+@@ -613,8 +615,9 @@
+         val y = compH * iy / steps
+         for (ix in 0..steps) {
+             val x = compW * ix / steps
+-            val raw = ((x * ax + y * ay - projFull) * invSpan).fastCoerceIn(0f, 1f)
+-            val smoothRaw = if (clampedCurve == 1f) raw else raw.pow(clampedCurve)
++            val raw = ((x * ax + y * ay - projFull) * invSpan).coerceIn(0f, 1f)
++            val s = raw * raw * (3f - 2f * raw)
++            val smoothRaw = if (clampedCurve == 1f) s else s.pow(clampedCurve)
+             val strength = 1f - smoothRaw
+             if (strength > 0f) {
+                 val rx = reachX * strength
+@@ -630,10 +633,10 @@
+             }
+         }
+     }
+-    outPadding[0] = pLeft.fastCoerceIn(0f, reachX)
+-    outPadding[1] = pTop.fastCoerceIn(0f, reachY)
+-    outPadding[2] = pRight.fastCoerceIn(0f, reachX)
+-    outPadding[3] = pBottom.fastCoerceIn(0f, reachY)
++    outPadding[0] = pLeft.coerceIn(0f, reachX)
++    outPadding[1] = pTop.coerceIn(0f, reachY)
++    outPadding[2] = pRight.coerceIn(0f, reachX)
++    outPadding[3] = pBottom.coerceIn(0f, reachY)
+ }
+
+ /**
+diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/Shaders.kt b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/Shaders.kt
+--- a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/Shaders.kt
++++ b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/Shaders.kt
+@@ -2,8 +2,6 @@
+ // SPDX-License-Identifier: Apache-2.0
+
+ package top.yukonga.miuix.kmp.blur.internal
+-
+-import androidx.compose.ui.util.fastCoerceIn
+
+ /** Builds a 1D separable Blur shader with [tapCount] symmetric tap pairs (1..7) along [axis] (0=X, 1=Y). */
+ internal fun buildBlurShader(tapCount: Int, axis: Int, unpremul: Boolean): String {
+@@ -115,7 +113,14 @@
+         ""
+     }
+     val maskSlope = if (midDecay) "1.8181818" else "1.5384615"
+-    val radiusDecay = "\n        float radius = in_maxRadius * (1.0 - m);"
++    val radiusDecay = if (midDecay) {
++        """
++        float om = 1.0 - m;
++        float radius = in_maxRadius * om * sqrt(om);"""
++    } else {
++        """
++        float radius = in_maxRadius * (1.0 - m * m);"""
++    }
+     val bandRamp = if (sharpBand && sharpMask) {
+         """
+         float m = clamp((smoothRaw - in_sharpThreshold) * in_invSharpSpan, 0.0, 1.0);
+@@ -188,7 +193,7 @@
+ $curveUniform$sharpUniforms
+     half4 main(float2 xy) {
+         float raw = clamp(dot(xy, in_gradVec) + in_gradOffset, 0.0, 1.0);
+-        float smoothRaw = raw;$curveExpr$bandRamp
++        float smoothRaw = raw * raw * (3.0 - 2.0 * raw);$curveExpr$bandRamp
+         if (radius <= 0.004) {$earlyReturn
+         }
+         float sigma = radius * 0.5 + 0.5;
+@@ -239,7 +244,7 @@
+     inlineNoise: Boolean = false,
+ ): String {
+     require(!sharpBand || (!inlineTint && !inlineNoise)) { "inlineTint/inlineNoise cannot be combined with sharpBand" }
+-    val tapIdx = ((tapBound / 4) - 1).fastCoerceIn(0, 5)
++    val tapIdx = ((tapBound / 4) - 1).coerceIn(0, 5)
+     val variant = when {
+         inlineTint && inlineNoise -> 8
+         unpremul && inlineNoise -> 7
+@@ -271,7 +276,7 @@
+  */
+ internal fun progressiveLoopTapBound(maxRadius: Float): Int {
+     val needed = kotlin.math.ceil(maxRadius).toInt()
+-    return (((needed + 3) / 4) * 4).fastCoerceIn(4, PROGRESSIVE_BLUR_MAX_TAP)
++    return (((needed + 3) / 4) * 4).coerceIn(4, PROGRESSIVE_BLUR_MAX_TAP)
+ }
+
+ private const val PROGRESSIVE_LOOP_MODE_COUNT = 5
+@@ -302,7 +307,7 @@
+         unpremul -> 1
+         else -> 0
+     }
+-    val tapIdx = ((tap / 4) - 1).fastCoerceIn(0, 5)
++    val tapIdx = ((tap / 4) - 1).coerceIn(0, 5)
+     val slot = ((axis * PROGRESSIVE_LOOP_MODE_COUNT + mode) * PROGRESSIVE_CURVE_KIND_COUNT + curveKind) *
+         PROGRESSIVE_TAP_COUNT + tapIdx
+     return PROGRESSIVE_LOOP_KEYS[slot]
+@@ -318,7 +323,7 @@
+ ): String {
+     val mid = if (midDecay) 1 else 0
+     val maskedIdx = if (masked) 1 else 0
+-    val tapIdx = ((tap / 4) - 1).fastCoerceIn(0, 5)
++    val tapIdx = ((tap / 4) - 1).coerceIn(0, 5)
+     val slot = (((mid * 2 + axis) * 2 + maskedIdx) * PROGRESSIVE_CURVE_KIND_COUNT + curveKind) * PROGRESSIVE_TAP_COUNT + tapIdx
+     return PROGRESSIVE_SHARP_KEYS[slot]
+         ?: "LMPSL_${mid}_${axis}_m${masked}_c${curveKind}_t${(tapIdx + 1) * 4}".also { PROGRESSIVE_SHARP_KEYS[slot] = it }
+@@ -359,9 +364,9 @@
+
+     half4 main(float2 xy) {
+         float raw = clamp(dot(xy, in_gradVec) + in_gradOffset, 0.0, 1.0);
+-        float smoothRaw = raw;$curveExpr
++        float smoothRaw = raw * raw * (3.0 - 2.0 * raw);$curveExpr
+         float m = clamp((smoothRaw - in_sharpThreshold) * in_invSharpSpan, 0.0, 1.0);
+-        half mw = half(m);
++        half mw = half(clamp(m * 1.5384615, 0.0, 1.0));
+         mw = mw * mw * (half(3.0) - half(2.0) * mw);
+         if (mw <= half(0.004)) {
+             return half4(0.0);
+@@ -980,7 +985,8 @@
+     uniform float in_gradOffset;$curveUniform
+
+     float evalRampRaw(float2 fragCoord) {
+-        float raw = clamp(dot(fragCoord, in_gradVec) + in_gradOffset, 0.0, 1.0);$curveExpr
++        float raw = clamp(dot(fragCoord, in_gradVec) + in_gradOffset, 0.0, 1.0);
++        raw = raw * raw * (3.0 - 2.0 * raw);$curveExpr
+         return raw;
+     }
+
+diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
+--- a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
++++ b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
+@@ -60,10 +60,9 @@
+  * screen edge and fills upward overscroll. Apply navigation-bar padding inside scrollable content
+  * when that spacing should scroll with the content.
+  *
+- * When [progressiveBlur] is `false` (default), the header sits above the sheet body and the
+- * provided [PaddingValues] is `0.dp`. When [progressiveBlur] is `true`, the header overlays the
+- * sheet body with a progressive blur band during scroll; apply the provided [PaddingValues] to the
+- * body or scrollable container so initial content clears the header.
++ * When [progressiveBlur] is enabled, the header overlays the sheet body with a progressive blur band
++ * during scroll; apply the provided [PaddingValues] to the scrollable container so initial content
++ * clears the header.
+  *
+  * It opens, closes and settles with [SheetMotion.Glass], the HyperOS launcher's sheet motion.
+  *
+@@ -76,7 +75,7 @@
+  * @param allowDismiss Whether outside taps, drags and back gestures may dismiss the sheet.
+  * @param enableNestedScroll Whether child scrolling can transfer motion to the sheet.
+  * @param renderInRootScaffold Whether the outermost Scaffold hosts the sheet.
+- * @param progressiveBlur Overlay the header with a progressive blur band while scrolling; requires applying the provided [PaddingValues] to [content].
++ * @param progressiveBlur Overlay the header with a progressive blur band while scrolling.
+  * @param title Optional title; header shows if any of [title], [startAction], or [endAction] is non-null.
+  * @param startAction Optional leading header action.
+  * @param endAction Optional trailing header action.
+@@ -92,7 +91,7 @@
+  * @param dimColor Scrim color before the host applies animation progress.
+  * @param onDismissFinished Called after the hide animation completes.
+  * @param scrollOffset External scroll offset in pixels (e.g. active pager page); `null` tracks nested scroll.
+- * @param content Sheet content receiving top header padding as [PaddingValues] when [progressiveBlur] is `true` (`0.dp` when `false`).
++ * @param content Sheet content receiving top header padding as [PaddingValues].
+  */
+ @Composable
+ fun GlassBottomSheet(
+@@ -105,7 +104,7 @@
+     allowDismiss: Boolean = true,
+     enableNestedScroll: Boolean = true,
+     renderInRootScaffold: Boolean = true,
+-    progressiveBlur: Boolean = false,
++    progressiveBlur: Boolean = true,
+     title: String? = null,
+     startAction: @Composable (() -> Unit)? = null,
+     endAction: @Composable (() -> Unit)? = null,
+@@ -157,14 +156,13 @@
+     val sheetSurfaceBackdrop = if (blurActive) rememberLayerBackdrop() else null
+     var bodyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+     val sheetSceneBackdrop = if (blurActive && sheetSurfaceBackdrop != null) {
+-        rememberLayerBackdrop(
+-            onDrawUnderlay = {
+-                val coords = bodyCoordinates?.takeIf { it.isAttached }
+-                with(sheetSurfaceBackdrop) {
+-                    drawBackdrop(this@rememberLayerBackdrop, coords)
+-                }
+-            },
+-        )
++        rememberLayerBackdrop {
++            val coords = bodyCoordinates?.takeIf { it.isAttached }
++            with(sheetSurfaceBackdrop) {
++                drawBackdrop(this@rememberLayerBackdrop, coords)
++            }
++            drawContent()
++        }
+     } else {
+         null
+     }
+diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt
+--- a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt
++++ b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt
+@@ -21,7 +21,6 @@
+ import androidx.compose.runtime.State
+ import androidx.compose.runtime.computedStateOf
+ import androidx.compose.runtime.getValue
+-import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.mutableIntStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+@@ -59,7 +58,8 @@
+ import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
+ import top.yukonga.miuix.kmp.basic.TopAppBarLayout
+ import top.yukonga.miuix.kmp.blur.Backdrop
+-import top.yukonga.miuix.kmp.blur.LayerBackdrop
++import top.yukonga.miuix.kmp.blur.BlendColorEntry
++import top.yukonga.miuix.kmp.blur.BlurDefaults
+ import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+ import top.yukonga.miuix.kmp.blur.layerBackdrop
+ import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+@@ -98,7 +98,7 @@
+     val ButtonSize: Dp = 44.dp
+
+     /** Maximum radius of the progressive background band. */
+-    val ProgressiveBlurRadius: Dp = 32.dp
++    val ProgressiveBlurRadius: Dp = 80.dp
+
+     /** Scroll distance over which the progressive band fades in. */
+     val ProgressiveBlurRampDistance: Dp = 48.dp
+@@ -177,6 +177,9 @@
+     @ReadOnlyComposable
+     private fun isDarkTheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
+ }
++
++private val TopBarProgressiveGradient = ProgressiveBlur.Top.copy(curve = 0.25f)
++private val ProgressiveBandOverhang = 32.dp
+
+ /** Starts fading inside the collapsed bar so the title area stays legible while avoiding an opaque shelf. */
+ private data class TopAppBarBandBrush(val color: Color) : ShaderBrush() {
+@@ -387,12 +390,11 @@
+         { delta -> buttonBackdropConsumers = (buttonBackdropConsumers + delta).fastCoerceAtLeast(0) }
+     }
+     val progressiveBackdrop = if (progressiveBlur && rawBackdrop != null) {
+-        rememberLayerBackdrop(
+-            onDrawUnderlay = {
+-                val coordinates = backgroundCoordinates?.takeIf { it.isAttached }
+-                with(rawBackdrop) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
+-            },
+-        )
++        rememberLayerBackdrop {
++            val coordinates = backgroundCoordinates?.takeIf { it.isAttached }
++            with(rawBackdrop) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
++            drawContent()
++        }
+     } else {
+         null
+     }
+@@ -405,18 +407,60 @@
+         useCollapseProgress = useCollapseProgress,
+         scrollBehavior = scrollBehavior,
+         measurements = measurements,
+-        gradientOverhang = if (bandBrush is TopAppBarBandBrush) bandOverhang else 0.dp,
++        gradientOverhang = when {
++            bandBrush !is TopAppBarBandBrush -> 0.dp
++            progressiveBackdrop != null && bandOverhang == GlassTopAppBarDefaults.BandOverhang -> ProgressiveBandOverhang
++            else -> bandOverhang
++        },
+     ) {
+         if (progressiveBackdrop != null && rawBackdrop != null) {
+-            ProgressiveTopAppBarBand(
+-                rawBackdrop = rawBackdrop,
+-                progressiveBackdrop = progressiveBackdrop,
+-                bandProgress = bandProgress,
+-                backgroundAlpha = backgroundAlpha,
+-                hasButtonBackdropConsumers = hasButtonBackdropConsumers,
+-                keepMaterial = keepMaterial,
+-                measurements = measurements,
+-                onBackgroundCoordinates = { backgroundCoordinates = it },
++            val surfaceColor = MiuixTheme.colorScheme.surface
++            val blendColors = remember(surfaceColor) {
++                listOf(BlendColorEntry(surfaceColor.copy(alpha = 0.2f)))
++            }
++            val blurColors = BlurDefaults.blurColors(blendColors = blendColors)
++            val scrimBrush = remember(surfaceColor) {
++                Brush.verticalGradient(
++                    0f to surfaceColor.copy(alpha = 0.50f),
++                    0.25f to surfaceColor.copy(alpha = 0.44f),
++                    0.5f to surfaceColor.copy(alpha = 0.32f),
++                    0.75f to surfaceColor.copy(alpha = 0.16f),
++                    0.9f to surfaceColor.copy(alpha = 0.05f),
++                    1f to Color.Transparent,
++                )
++            }
++            val currentBgAlpha by rememberUpdatedState(backgroundAlpha)
++            val bandActive by remember(useCollapseProgress, scrollBehavior, maskProgress) {
++                computedStateOf {
++                    bandProgress() * currentBgAlpha().coerceIn(0f, 1f) > 0.001f
++                }
++            }
++            val backdropCaptureModifier = if (hasButtonBackdropConsumers && (keepMaterial || bandActive)) {
++                Modifier
++                    .onGloballyPositioned { backgroundCoordinates = it }
++                    .layerBackdrop(progressiveBackdrop)
++            } else {
++                Modifier
++            }
++            Box(
++                modifier = backdropCaptureModifier
++                    .graphicsLayer {
++                        this.alpha = bandProgress() * backgroundAlpha().coerceIn(0f, 1f)
++                    }
++                    .progressiveTextureBlur(
++                        backdrop = rawBackdrop,
++                        shape = RectangleShape,
++                        gradient = TopBarProgressiveGradient,
++                        blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
++                        colors = blurColors,
++                        enabled = bandActive,
++                    )
++                    .drawWithContent {
++                        drawContent()
++                        if (bandActive) {
++                            drawRect(brush = scrimBrush)
++                        }
++                    },
+             )
+         } else {
+             val density = LocalDensity.current
+@@ -516,69 +560,8 @@
+     }
+ }
+
+-@Composable
+-private fun ProgressiveTopAppBarBand(
+-    rawBackdrop: Backdrop,
+-    progressiveBackdrop: LayerBackdrop,
+-    bandProgress: () -> Float,
+-    backgroundAlpha: () -> Float,
+-    hasButtonBackdropConsumers: Boolean,
+-    keepMaterial: Boolean,
+-    measurements: GlassTopAppBarMeasurements,
+-    onBackgroundCoordinates: (LayoutCoordinates) -> Unit,
+-) {
+-    val surfaceColor = MiuixTheme.colorScheme.surface
+-    val startFraction = measurements.progressiveStartFraction
+-    val progressiveGradient = remember(startFraction) {
+-        ProgressiveBlur.Top.copy(startFraction = startFraction, curve = 0.6f)
+-    }
+-    val scrimBrush = remember(surfaceColor) {
+-        Brush.verticalGradient(
+-            0f to surfaceColor.copy(alpha = 0.56f),
+-            0.25f to surfaceColor.copy(alpha = 0.48f),
+-            0.5f to surfaceColor.copy(alpha = 0.34f),
+-            0.75f to surfaceColor.copy(alpha = 0.16f),
+-            0.9f to surfaceColor.copy(alpha = 0.05f),
+-            1f to Color.Transparent,
+-        )
+-    }
+-    val currentBgAlpha by rememberUpdatedState(backgroundAlpha)
+-    val bandActive by remember(bandProgress) {
+-        computedStateOf {
+-            bandProgress() * currentBgAlpha().fastCoerceIn(0f, 1f) > 0.001f
+-        }
+-    }
+-    val backdropCaptureModifier = if (hasButtonBackdropConsumers && (keepMaterial || bandActive)) {
+-        Modifier
+-            .onGloballyPositioned(onBackgroundCoordinates)
+-            .layerBackdrop(progressiveBackdrop)
+-    } else {
+-        Modifier
+-    }
+-    Box(
+-        modifier = backdropCaptureModifier
+-            .graphicsLayer {
+-                this.alpha = bandProgress() * backgroundAlpha().fastCoerceIn(0f, 1f)
+-            }
+-            .progressiveTextureBlur(
+-                backdrop = rawBackdrop,
+-                shape = RectangleShape,
+-                gradient = progressiveGradient,
+-                blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
+-                enabled = bandActive,
+-            )
+-            .drawWithContent {
+-                drawContent()
+-                if (bandActive) {
+-                    drawRect(brush = scrimBrush)
+-                }
+-            },
+-    )
+-}
+-
+ private class GlassTopAppBarMeasurements {
+     var bottomContentHeight: Int = 0
+-    var progressiveStartFraction: Float by mutableFloatStateOf(0f)
+ }
+
+ @Composable
+@@ -623,14 +606,6 @@
+         } else {
+             height + gradientOverhang.roundToPx().coerceAtLeast(0)
+         }
+-        val nextStartFraction = if (progressiveBlur && bandHeight > 0 && measurements.bottomContentHeight > 0) {
+-            (measurements.bottomContentHeight.toFloat() / bandHeight.toFloat()).fastCoerceIn(0f, 0.95f)
+-        } else {
+-            0f
+-        }
+-        if (measurements.progressiveStartFraction != nextStartFraction) {
+-            measurements.progressiveStartFraction = nextStartFraction
+-        }
+         val background = measurables[0].measure(Constraints.fixed(width, bandHeight))
+         layout(width, height) {
+             background.placeRelative(0, 0)

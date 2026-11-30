@@ -1,79 +1,62 @@
 package com.melox.player.ui.component
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melox.player.ui.icon.*
+import androidx.compose.ui.graphics.vector.PathNode
+import androidx.compose.ui.graphics.vector.VectorPath
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
-internal fun glassIcon(icon: ImageVector): ImageVector {
-    if (".Glass." in icon.name) return icon
-    return when (icon.name.substringBefore('.')) {
-        "Add" -> GlassIcons.Add
-        "AddCircle" -> GlassIcons.AddCircle
-        "Album" -> GlassIcons.AiScan
-        "ArrowRight" -> GlassIcons.ChevronForward
-        "Back" -> GlassIcons.Back
-        "ChevronBackward" -> GlassIcons.ChevronBackward
-        "ChevronForward" -> GlassIcons.ChevronForward
-        "Check" -> GlassIcons.Ok
-        "Close" -> GlassIcons.Close
-        "Contacts" -> GlassIcons.Contacts
-        "ContactsCircle" -> GlassIcons.ContactsCircle
-        "Create" -> GlassIcons.Create
-        "Delete" -> GlassIcons.Delete
-        "Download" -> GlassIcons.Download
-        "Edit" -> GlassIcons.Edit
-        "Folder" -> GlassIcons.Folder
-        "FolderFill" -> GlassIcons.FolderFill
-        "Hide" -> GlassIcons.Hide
-        "Home" -> GlassIcons.HomeFill
-        "Info" -> GlassIcons.Info
-        "More" -> GlassIcons.More
-        "Music" -> GlassIcons.Music
-        "Notes" -> GlassIcons.Notes
-        "NotesFill" -> GlassIcons.NotesFill
-        "Playlist" -> GlassIcons.Playlist
-        "RecordingTape" -> GlassIcons.RecordingTape
-        "Reset" -> GlassIcons.Reset
-        "Search" -> GlassIcons.Search
-        "SearchCleanup" -> GlassIcons.Close
-        "SelectAll" -> GlassIcons.SelectAll
-        "Settings" -> GlassTopBarIcons.SettingsOutline
-        "Share" -> GlassIcons.Share
-        "Sidebar" -> GlassIcons.Sidebar
-        "Sort" -> GlassIcons.Tune
-        "Translate" -> GlassIcons.Translate
-        "Tune" -> GlassIcons.Tune
-        else -> icon
-    }
+internal val filledMusic1: ImageVector by lazy {
+    val original = MiuixIcons.Symbol.Music1.toImageVector()
+    val originalPath = original.root[0] as VectorPath
+    val outerContour = originalPath.pathData.takeWhile { it != PathNode.Close } + PathNode.Close
+    ImageVector.Builder(
+        name = "Music1Filled",
+        defaultWidth = original.defaultWidth,
+        defaultHeight = original.defaultHeight,
+        viewportWidth = original.viewportWidth,
+        viewportHeight = original.viewportHeight,
+    ).apply {
+        addPath(pathData = outerContour, fill = SolidColor(Color.Black))
+    }.build()
 }
 
-internal fun glassSidebarIcon(icon: ImageVector): ImageVector = when (icon.name.substringBefore('.')) {
-    "RecordingTape" -> GlassIcons.RecentTasks
-    "Album" -> GlassIcons.Item
-    "Contacts" -> GlassIcons.NavigationContacts
-    "Folder" -> GlassIcons.NavigationFolderFill
-    else -> glassIcon(icon)
-}
-
-internal fun topBarGlassIcon(icon: ImageVector): ImageVector = when (icon.name.substringBefore('.')) {
-    "Back", "ChevronBackward" -> GlassTopBarIcons.ChevronBackward
-    "Search" -> GlassTopBarIcons.Search
-    "Sort", "Tune" -> GlassIcons.Tune
-    "Settings", "SettingsOutline" -> GlassTopBarIcons.SettingsOutline
-    "More" -> GlassTopBarIcons.More
-    "Add" -> GlassTopBarIcons.Add
-    "SelectAll" -> GlassTopBarIcons.SelectAll
-    "Close", "SearchCleanup" -> GlassTopBarIcons.Close
-    "Check", "Ok" -> GlassTopBarIcons.Ok
-    else -> glassIcon(icon)
+@Composable
+internal fun PreferenceArrow(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    val flip = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Image(
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
+        contentDescription = contentDescription,
+        modifier = modifier.size(width = 10.dp, height = 16.dp)
+            .wrapContentSize(unbounded = true)
+            .size(width = 12.dp, height = 32.dp)
+            .graphicsLayer { scaleX = if (flip) -1f else 1f },
+        colorFilter = ColorFilter.tint(tint),
+    )
 }
 
 @Composable
@@ -83,10 +66,7 @@ internal fun Icon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) = MiuixIcon(
-    when {
-        LocalTopBarButtonHaptics.current -> topBarGlassIcon(imageVector)
-        else -> glassIcon(imageVector)
-    },
+    imageVector,
     contentDescription,
     if (LocalTopBarButtonHaptics.current) Modifier.size(28.dp).then(modifier) else modifier,
     tint,

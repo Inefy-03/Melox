@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.playback
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
@@ -60,10 +63,6 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import com.melox.player.ui.icon.Close
-import com.melox.player.ui.icon.Delete
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.Remove
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.BottomSheetHeaderButton
 import com.melox.player.ui.component.OverlayDialog
@@ -325,7 +324,7 @@ fun QueueSheet(
                 modifier = Modifier.padding(start = 12.dp),
             ) {
                 Icon(
-                    imageVector = GlassIcons.Close,
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.close),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
@@ -364,7 +363,7 @@ fun QueueSheet(
                     enabled = queueNotEmpty,
                 ) {
                     Icon(
-                        imageVector = GlassIcons.Delete,
+                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                         contentDescription = stringResource(R.string.clear_queue),
                         tint = if (queueNotEmpty) LocalContentColor.current
                         else MiuixTheme.colorScheme.disabledOnSurface,
@@ -545,7 +544,7 @@ fun QueueSheet(
                                     glassEnabled = false,
                                 ) {
                                     Icon(
-                                        imageVector = GlassIcons.Remove,
+                                        imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
                                         contentDescription =
                                             stringResource(R.string.remove_from_queue),
                                         modifier = Modifier.size(24.dp),

@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.melox.player.ui.component.adjustPadding
@@ -7,7 +9,6 @@ import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
 import com.melox.player.ui.component.library.offsetSectionIndices
 
-import com.melox.player.ui.icon.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import androidx.compose.foundation.Image
@@ -26,14 +27,12 @@ import androidx.compose.foundation.layout.width
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -59,8 +58,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.FolderFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -122,7 +119,7 @@ fun FolderLibraryScreen(
                         onClick = onOpenInternalStorage,
                         startAction = {
                             Icon(
-                                imageVector = MiuixIcons.FolderFill,
+                                imageVector = MiuixIcons.Symbol.FolderFill.toImageVector(),
                                 contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                             )
@@ -141,7 +138,7 @@ fun FolderLibraryScreen(
                             query = "",
                             emptyMessageRes = R.string.folder_empty,
                             noSearchResultsRes = R.string.folder_no_search_results,
-                            icon = GlassIcons.FolderFill,
+                            icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
                         )
                     }
                 }
@@ -271,14 +268,8 @@ internal fun FolderListItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val layoutDirection = LocalLayoutDirection.current
-        Image(
-            imageVector = MiuixIcons.Basic.ArrowRight,
-            contentDescription = null,
-            modifier = Modifier.size(width = 10.dp, height = 16.dp).graphicsLayer {
-                scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-            },
-            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+        PreferenceArrow(
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
         )
     }
 }

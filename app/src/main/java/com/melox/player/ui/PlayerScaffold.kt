@@ -1,8 +1,11 @@
 package com.melox.player.ui
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import androidx.compose.runtime.getValue
-import com.melox.player.ui.icon.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
@@ -190,10 +193,10 @@ internal fun PlayerScaffold(
         settingsLabel,
     ) {
         listOf(
-            NavigationItem(label = homeLabel, icon = GlassIcons.HomeFill),
-            NavigationItem(label = songsLabel, icon = GlassIcons.NavigationMusic),
-            NavigationItem(label = libraryLabel, icon = GlassIcons.NavigationAlbum),
-            NavigationItem(label = settingsLabel, icon = GlassIcons.SettingsFill),
+            NavigationItem(label = homeLabel, icon = MiuixIcons.Symbol.HomeScreen.toImageVector()),
+            NavigationItem(label = songsLabel, icon = filledMusic1),
+            NavigationItem(label = libraryLabel, icon = MiuixIcons.Symbol.Album1.toImageVector()),
+            NavigationItem(label = settingsLabel, icon = MiuixIcons.Symbol.AppSettings.toImageVector()),
         )
     }
     val windowSize = adaptiveWindowSize()

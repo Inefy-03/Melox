@@ -57,7 +57,8 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -382,7 +383,7 @@ class NavigationBarInteractionTest {
                                         }
                                     if (selectOnRelease) {
                                         OfficialGlassNavigationBar(
-                                            items = List(3) { OfficialGlassNavigationItem(MiuixIcons.Home, "Tab $it") },
+                                            items = List(3) { OfficialGlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "Tab $it") },
                                             selectedIndex = fixture.selected.intValue,
                                             onSelect = {
                                                 fixture.selections += it
@@ -396,7 +397,7 @@ class NavigationBarInteractionTest {
                                         )
                                     } else {
                                         GlassNavigationBar(
-                                            items = List(3) { GlassNavigationItem(MiuixIcons.Home, "Tab $it") },
+                                            items = List(3) { GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "Tab $it") },
                                             selectedIndex = fixture.selected.intValue,
                                             onSelect = {
                                                 fixture.selections += it

@@ -37,11 +37,13 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -73,13 +75,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -115,6 +113,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.upstream.blur.Backdrop
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.SidebarExpand
+import top.yukonga.miuix.kmp.icon.symbol.TopNavigation
 import top.yukonga.miuix.kmp.upstream.material.EdgeStroke
 import top.yukonga.miuix.kmp.upstream.material.GlassDefaults
 import top.yukonga.miuix.kmp.upstream.material.GlassEdgeStrokes
@@ -125,85 +126,9 @@ import top.yukonga.miuix.kmp.upstream.material.GlassShadows
 import top.yukonga.miuix.kmp.upstream.material.GlassShape
 import top.yukonga.miuix.kmp.upstream.material.GlassStyle
 import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.ceil
-
-private val RailTopBarIcon: ImageVector = ImageVector.Builder(
-    name = "RailTopBar",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f,
-).apply {
-    path(
-        stroke = SolidColor(Color.White),
-        strokeLineWidth = 2f,
-        strokeLineCap = StrokeCap.Round,
-    ) {
-        moveTo(6f, 3f)
-        lineTo(18f, 3f)
-        curveTo(21f, 3f, 22f, 4f, 22f, 7f)
-        lineTo(22f, 17f)
-        curveTo(22f, 20f, 21f, 21f, 18f, 21f)
-        lineTo(6f, 21f)
-        curveTo(3f, 21f, 2f, 20f, 2f, 17f)
-        lineTo(2f, 7f)
-        curveTo(2f, 4f, 3f, 3f, 6f, 3f)
-        close()
-    }
-    path(
-        stroke = SolidColor(Color.White),
-        strokeLineWidth = 2.8f,
-        strokeLineCap = StrokeCap.Round,
-    ) {
-        moveTo(9f, 7f)
-        lineTo(15f, 7f)
-    }
-}.build()
-
-private val RailSideBarIcon: ImageVector = ImageVector.Builder(
-    name = "RailSideBar",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f,
-).apply {
-    path(
-        stroke = SolidColor(Color.White),
-        strokeLineWidth = 2f,
-        strokeLineCap = StrokeCap.Round,
-    ) {
-        moveTo(6f, 3f)
-        lineTo(18f, 3f)
-        curveTo(21f, 3f, 22f, 4f, 22f, 7f)
-        lineTo(22f, 17f)
-        curveTo(22f, 20f, 21f, 21f, 18f, 21f)
-        lineTo(6f, 21f)
-        curveTo(3f, 21f, 2f, 20f, 2f, 17f)
-        lineTo(2f, 7f)
-        curveTo(2f, 4f, 3f, 3f, 6f, 3f)
-        close()
-    }
-    path(fill = SolidColor(Color.White)) {
-        moveTo(4f, 6.6f)
-        curveTo(4f, 6.03995f, 4f, 5.75992f, 4.10899f, 5.54601f)
-        curveTo(4.20487f, 5.35785f, 4.35785f, 5.20487f, 4.54601f, 5.10899f)
-        curveTo(4.75992f, 5f, 5.03995f, 5f, 5.6f, 5f)
-        lineTo(8.4f, 5f)
-        curveTo(8.96005f, 5f, 9.24008f, 5f, 9.45399f, 5.10899f)
-        curveTo(9.64215f, 5.20487f, 9.79513f, 5.35785f, 9.89101f, 5.54601f)
-        curveTo(10f, 5.75992f, 10f, 6.03995f, 10f, 6.6f)
-        lineTo(10f, 17.4f)
-        curveTo(10f, 17.9601f, 10f, 18.2401f, 9.89101f, 18.454f)
-        curveTo(9.79513f, 18.6422f, 9.64215f, 18.7951f, 9.45399f, 18.891f)
-        curveTo(9.24008f, 19f, 8.96005f, 19f, 8.4f, 19f)
-        lineTo(5.6f, 19f)
-        curveTo(5.03995f, 19f, 4.75992f, 19f, 4.54601f, 18.891f)
-        curveTo(4.35785f, 18.7951f, 4.20487f, 18.6422f, 4.10899f, 18.454f)
-        curveTo(4f, 18.2401f, 4f, 17.9601f, 4f, 17.4f)
-        close()
-    }
-}.build()
 
 /** Default values for [GlassNavigationRail]. */
 object GlassNavigationRailDefaults {
@@ -318,6 +243,8 @@ fun rememberGlassNavigationRailState(initialExpanded: Boolean = true): GlassNavi
  *   drives [GlassNavigationRailState.expanded].
  * @param defaultWindowInsetsPadding Whether to keep the surface inside the system bars, the caption
  *   bar and the display cutout. Disable when the caller insets the rail itself.
+ * @param statusBarInsets Insets that reserve the top edge. The rail keeps this space even when the
+ *   status bar is hidden, so its controls stay aligned with the top app bar buttons.
  * @param collapsedTop Top of the collapsed capsule, relative to the safe area.
  * @param expandedWidth Panel width while expanded.
  * @param style The glass material style.
@@ -347,6 +274,7 @@ fun GlassNavigationRail(
     secondaryItems: List<GlassNavigationItem> = emptyList(),
     showToggle: Boolean = true,
     defaultWindowInsetsPadding: Boolean = true,
+    statusBarInsets: WindowInsets = WindowInsets.systemBars,
     collapsedTop: Dp = GlassNavigationRailDefaults.CollapsedTop,
     expandedWidth: Dp = GlassNavigationRailDefaults.ExpandedWidth,
     style: GlassStyle = GlassDefaults.Style,
@@ -404,8 +332,12 @@ fun GlassNavigationRail(
         val systemBars = WindowInsets.systemBars
         val captionBar = WindowInsets.captionBar
         val displayCutout = WindowInsets.displayCutout
-        val combinedInsets = remember(systemBars, captionBar, displayCutout) {
-            systemBars.union(captionBar).union(displayCutout)
+        val combinedInsets = remember(systemBars, statusBarInsets, captionBar, displayCutout) {
+            statusBarInsets
+                .only(WindowInsetsSides.Top)
+                .union(systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .union(captionBar)
+                .union(displayCutout)
         }
         Modifier.windowInsetsPadding(combinedInsets)
     } else {
@@ -899,18 +831,18 @@ private fun RailToggleGlyph(
 ) {
     Box(contentAlignment = Alignment.Center) {
         Icon(
-            imageVector = RailTopBarIcon,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.TopNavigation),
             contentDescription = contentDescription,
             modifier = Modifier
-                .size(RailIconSize)
+                .size(RailSideIconSize)
                 .graphicsLayer { alpha = topBarAlpha() * contentAlpha() },
             tint = tint,
         )
         Icon(
-            imageVector = RailSideBarIcon,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.SidebarExpand),
             contentDescription = null,
             modifier = Modifier
-                .size(RailIconSize)
+                .size(RailSideIconSize)
                 .graphicsLayer { alpha = sideBarAlpha() * contentAlpha() },
             tint = tint,
         )
@@ -1367,7 +1299,7 @@ private val RailExpandedCornerRadius = 20.dp
 
 /** The toggle's box: the bar's leading slot while collapsed, the header corner while expanded. */
 private val RailToggleBoxSize = GlassTopAppBarDefaults.ButtonSize
-private val RailLeadingActionWidth = RailToggleBoxSize + 4.dp
+private val RailLeadingActionWidth = RailToggleBoxSize
 private val RailCollapsedToggleBoxStart = GlassNavigationBarDefaults.ContentPaddingHorizontal - 2.dp
 private val RailExpandedToggleStart = 16.dp
 private val RailExpandedToggleTop = 12.dp

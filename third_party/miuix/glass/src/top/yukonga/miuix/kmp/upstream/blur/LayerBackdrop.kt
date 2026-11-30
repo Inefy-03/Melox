@@ -6,11 +6,13 @@ package top.yukonga.miuix.kmp.upstream.blur
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -22,6 +24,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Density
 import top.yukonga.miuix.kmp.upstream.blur.internal.InverseLayerScope
+import top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi
+import top.yukonga.miuix.kmp.material.internal.rememberGraphicsResourceGeneration
 
 private val DefaultOnDraw: ContentDrawScope.() -> Unit = { drawContent() }
 
@@ -32,17 +36,35 @@ private val DefaultOnDraw: ContentDrawScope.() -> Unit = { drawContent() }
  * modifiers. Keyed only on [graphicsLayer]; [onDraw] is read via [rememberUpdatedState] (a fresh
  * lambda each frame does not reset the layer coordinates), so it may close over state.
  *
- * @param graphicsLayer The graphics layer to record content into.
+ * @param graphicsLayer The graphics layer to record content into. The default layer is recreated
+ *   when the device requires a graphics resource reset after resuming, which also returns a new
+ *   [LayerBackdrop]; key objects derived from it on the returned backdrop.
+ * @param backgroundColor Optional opaque backdrop fill painted before content when using the
+ *   default [onDraw], keeping recording single-pass.
+ * @param onDrawUnderlay Optional underlay drawn behind the recorded content inside [graphicsLayer]
+ *   only (not to the screen). Content is still recorded once into a reusable layer and composited
+ *   both to screen and over the underlay. Ignored when a custom [onDraw] is supplied.
  * @param onDraw Custom draw logic for the layer content.
  */
 @Composable
+@OptIn(InternalGraphicsResourceApi::class)
 fun rememberLayerBackdrop(
-    graphicsLayer: GraphicsLayer = rememberGraphicsLayer(),
+    graphicsLayer: GraphicsLayer = key(rememberGraphicsResourceGeneration()) { rememberGraphicsLayer() },
+    backgroundColor: Color = Color.Unspecified,
+    onDrawUnderlay: (DrawScope.() -> Unit)? = null,
     onDraw: ContentDrawScope.() -> Unit = DefaultOnDraw,
 ): LayerBackdrop {
+    val currentBackgroundColor by rememberUpdatedState(backgroundColor)
+    val currentOnDrawUnderlay by rememberUpdatedState(onDrawUnderlay)
     val currentOnDraw by rememberUpdatedState(onDraw)
     return remember(graphicsLayer) {
-        LayerBackdrop(graphicsLayer) { currentOnDraw() }
+        LayerBackdrop(
+            graphicsLayer = graphicsLayer,
+            onDraw = { currentOnDraw() },
+            backgroundColor = { currentBackgroundColor },
+            onDrawUnderlay = { currentOnDrawUnderlay },
+            isDefaultOnDraw = { currentOnDraw === DefaultOnDraw },
+        )
     }
 }
 
@@ -55,6 +77,9 @@ fun rememberLayerBackdrop(
 class LayerBackdrop internal constructor(
     val graphicsLayer: GraphicsLayer,
     internal val onDraw: ContentDrawScope.() -> Unit,
+    internal val backgroundColor: () -> Color = { Color.Unspecified },
+    internal val onDrawUnderlay: () -> (DrawScope.() -> Unit)? = { null },
+    internal val isDefaultOnDraw: () -> Boolean = { false },
 ) : Backdrop {
 
     override val isCoordinatesDependent: Boolean = true

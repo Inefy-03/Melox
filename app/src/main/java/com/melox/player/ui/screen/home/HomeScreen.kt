@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.home
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.R
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
@@ -41,6 +44,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
+import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -99,8 +103,6 @@ import com.melox.player.ui.component.rememberHorizontalEdgeScroll
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import com.melox.player.ui.icon.*
-import com.melox.player.ui.icon.ChevronForwardDemibold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -344,7 +346,7 @@ private fun HomeEmptyPlaylistCard(
         cornerRadius = 20.dp,
     ) {
         HomeEmptyCardContent(
-            imageVector = GlassIcons.RecentTasks,
+            imageVector = MiuixIcons.Symbol.Item.toImageVector(),
             title = stringResource(R.string.home_playlist_empty_title),
             description = stringResource(R.string.home_playlist_empty_description),
         )
@@ -394,7 +396,7 @@ private fun HomeEmptyRecommendationState(
             cornerRadius = 20.dp,
         ) {
             HomeEmptyCardContent(
-                imageVector = GlassIcons.Wallpaper,
+                imageVector = MiuixIcons.Symbol.Wallpaper.toImageVector(),
                 title = if (scanStatus is ScanStatus.Error) {
                     stringResource(R.string.music_scan_failed)
                 } else if (hasScannedMusic) {
@@ -647,10 +649,8 @@ internal fun HomeSectionTitle(
             fontWeight = FontWeight.Medium,
         )
         if (onClick != null) {
-            Icon(
-                imageVector = com.melox.player.ui.icon.GlassIcons.ChevronForwardDemibold,
+            PreferenceArrow(
                 contentDescription = stringResource(stringRes),
-                modifier = Modifier.size(16.dp),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
             )
         }

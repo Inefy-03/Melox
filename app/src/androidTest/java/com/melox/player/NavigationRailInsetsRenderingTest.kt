@@ -35,7 +35,8 @@ import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @RunWith(AndroidJUnit4::class)
@@ -128,7 +129,7 @@ class NavigationRailInsetsRenderingTest {
                                     NavigationRailItem(
                                         selected = index == 0,
                                         onClick = {},
-                                        icon = MiuixIcons.Home,
+                                        icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
                                         label = "Home $index",
                                         modifier = Modifier.onGloballyPositioned {
                                             if (index == 0) fixture.itemBounds.set(it.boundsInRoot())

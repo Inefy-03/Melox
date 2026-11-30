@@ -1,5 +1,8 @@
 package com.melox.player.ui
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,8 +33,6 @@ import androidx.compose.ui.unit.offset
 import com.melox.player.R
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.BottomSearchAction
-import com.melox.player.ui.component.GlassTopBarIcons
-import com.melox.player.ui.component.Search
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -125,7 +126,7 @@ internal fun GlassPortraitPlayerScaffold(
                                 shadow = GlassShadows.Float,
                             ) {
                                 Icon(
-                                    imageVector = GlassTopBarIcons.Search,
+                                    imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                                     contentDescription = bottomSearchAction?.label?.value.orEmpty().ifEmpty { stringResource(R.string.search_hint) },
                                     modifier = Modifier.size(28.dp),
                                     tint = MiuixTheme.colorScheme.onSurface,

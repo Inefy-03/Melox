@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +16,6 @@ import com.melox.player.R
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.CopyEditPoint
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -38,7 +35,7 @@ fun SelectionNavigationIconAnimatedContent(
         if (selectionActive) {
             IconButton(onClick = onCloseSelection) {
                 Icon(
-                    imageVector = MiuixIcons.Close,
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.close),
                 )
             }
@@ -83,7 +80,7 @@ fun TrackSelectionActions(
             enabled = enabled,
         ) {
             Icon(
-                imageVector = MiuixIcons.SelectAll,
+                imageVector = MiuixIcons.Symbol.SelectAll.toImageVector(),
                 contentDescription = stringResource(
                     if (allSelected) {
                         R.string.selection_deselect_all
@@ -112,7 +109,7 @@ fun TrackSelectionActions(
             )
             if (removeAction) {
                 Icon(
-                    imageVector = MiuixIcons.Delete,
+                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                     contentDescription = contentDescription,
                     modifier = Modifier.size(24.dp),
                     tint = if (enabled && actionEnabled) LocalContentColor.current
@@ -120,7 +117,7 @@ fun TrackSelectionActions(
                 )
             } else {
                 Icon(
-                    imageVector = GlassIcons.CopyEditPoint,
+                    imageVector = MiuixIcons.Symbol.CopyEditPoint.toImageVector(),
                     contentDescription = contentDescription,
                     modifier = Modifier.size(24.dp),
                     tint = if (enabled && actionEnabled) LocalContentColor.current

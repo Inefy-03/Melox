@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
 
@@ -9,7 +12,6 @@ import androidx.compose.runtime.derivedStateOf
 import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
 
-import com.melox.player.ui.icon.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -139,7 +141,7 @@ fun AlbumLibraryScreen(
                             query = query,
                             emptyMessageRes = R.string.album_empty,
                             noSearchResultsRes = R.string.album_no_search_results,
-                            icon = GlassIcons.Item,
+                            icon = MiuixIcons.Symbol.Album2.toImageVector(),
                         )
                     }
                 }

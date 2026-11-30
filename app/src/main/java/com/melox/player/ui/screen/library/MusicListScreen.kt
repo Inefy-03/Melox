@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.library
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.rememberGlassBlurBackdrop
 import top.yukonga.miuix.kmp.upstream.blur.layerBackdrop
@@ -59,7 +62,6 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -359,7 +361,7 @@ private fun EmptyMusicState(
             MusicLibraryPlaceholder.Error,
             MusicLibraryPlaceholder.Empty,
             -> MusicLibraryEmptyMessage(
-                icon = MiuixIcons.Music,
+                icon = filledMusic1,
                 text = when {
                     query.isNotBlank() -> stringResource(R.string.music_no_search_results)
                     scanStatus is ScanStatus.Error -> stringResource(R.string.music_scan_failed)

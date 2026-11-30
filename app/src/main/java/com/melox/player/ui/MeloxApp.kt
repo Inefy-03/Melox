@@ -1,5 +1,7 @@
 package com.melox.player.ui
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import android.Manifest
 import android.annotation.SuppressLint
@@ -232,10 +234,6 @@ import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Album
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.RecordingTape
-import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import kotlinx.coroutines.flow.collectLatest
@@ -1877,10 +1875,10 @@ fun MeloxApp(
                             selectedTab = playerPagerState.selectedPage,
                             onTabSelected = onNavigationTabSelected,
                             sidebarShortcutItems = listOf(
-                                NavigationItem(stringResource(R.string.home_playlists_title), MiuixIcons.RecordingTape),
-                                NavigationItem(albumsTitle, MiuixIcons.Album),
-                                NavigationItem(artistsTitle, MiuixIcons.Contacts),
-                                NavigationItem(foldersTitle, MiuixIcons.Folder),
+                                NavigationItem(stringResource(R.string.home_playlists_title), MiuixIcons.Symbol.Item.toImageVector()),
+                                NavigationItem(albumsTitle, MiuixIcons.Symbol.Album2.toImageVector()),
+                                NavigationItem(artistsTitle, MiuixIcons.Symbol.AccountsSync.toImageVector()),
+                                NavigationItem(foldersTitle, MiuixIcons.Symbol.FolderFill.toImageVector()),
                             ),
                             selectedSidebarShortcut = sidebarSelection,
                             selectedSidebarPrimaryTab = sidebarShortcutPrimaryPage(sidebarSelection?.let { sidebarRoutes[it] }),

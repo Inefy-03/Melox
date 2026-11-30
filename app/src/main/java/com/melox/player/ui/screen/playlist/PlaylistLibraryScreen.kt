@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.playlist
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.library.gridViewportWidth
 import com.melox.player.ui.component.library.playlistGridColumnCount
@@ -7,7 +9,6 @@ import com.melox.player.ui.component.library.PlaylistGridHorizontalPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
-import com.melox.player.ui.icon.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
 import com.melox.player.ui.component.navigationBackIcon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
@@ -128,7 +128,7 @@ fun PlaylistLibraryScreen(
                     actions = {
                         IconButton(onClick = { if (draggedPlaylistId == null) onCreatePlaylist() }) {
                             Icon(
-                                imageVector = MiuixIcons.Add,
+                                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                                 contentDescription = stringResource(R.string.playlist_create),
                             )
                         }
@@ -214,7 +214,7 @@ fun PlaylistLibraryScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 PlaylistEmptyMessage(
-                                    icon = GlassIcons.RecentTasks,
+                                    icon = MiuixIcons.Symbol.Item.toImageVector(),
                                     text = stringResource(R.string.playlist_empty),
                                 )
                             }

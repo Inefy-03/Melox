@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -18,7 +20,6 @@ import com.melox.player.data.library.FolderSortConfig
 import com.melox.player.data.library.FolderSortField
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sort
 
 @Composable
 fun AlbumSortButton(
@@ -57,7 +58,7 @@ fun AlbumSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Sort, stringResource(R.string.album_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.album_sort_action), Modifier.size(24.dp))
     }
 }
 
@@ -86,7 +87,7 @@ fun ArtistSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Sort, stringResource(R.string.artist_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.artist_sort_action), Modifier.size(24.dp))
     }
 }
 
@@ -114,6 +115,6 @@ fun FolderSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Sort, stringResource(R.string.folder_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.folder_sort_action), Modifier.size(24.dp))
     }
 }

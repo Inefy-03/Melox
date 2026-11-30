@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.playlist
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
@@ -100,8 +103,6 @@ import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Music
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import com.melox.player.ui.component.overScrollVertical
@@ -503,7 +504,7 @@ fun PlaylistDetailScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             PlaylistEmptyMessage(
-                                icon = MiuixIcons.Music,
+                                icon = filledMusic1,
                                 text = stringResource(R.string.playlist_detail_empty),
                             )
                         }
@@ -698,6 +699,6 @@ private fun RowScope.PlaylistActionsButton(
             DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
         )),
     ) {
-        Icon(MiuixIcons.More, stringResource(R.string.playlist_more_actions), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.More.toImageVector(), stringResource(R.string.playlist_more_actions), Modifier.size(24.dp))
     }
 }

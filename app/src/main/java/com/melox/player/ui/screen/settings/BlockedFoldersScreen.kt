@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.settings
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Image
@@ -37,8 +39,6 @@ import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.screen.library.MusicLibraryEmptyMessage
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.Remove
 import com.melox.player.ui.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.IconButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -46,7 +46,6 @@ import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
-import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
@@ -109,7 +108,7 @@ fun BlockedFoldersScreen(
                     item {
                         Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                             MusicLibraryEmptyMessage(
-                                icon = MiuixIcons.Folder,
+                                icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
                                 text = stringResource(R.string.scan_blocked_folder_empty),
                             )
                         }
@@ -184,7 +183,7 @@ private fun BlockedFolderRow(path: String, displayPath: String, onRemove: () -> 
         }
         IconButton(onClick = onRemove, glassEnabled = false) {
             Icon(
-                imageVector = GlassIcons.Remove,
+                imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
                 contentDescription = stringResource(R.string.scan_remove_blocked_folder_title),
             )
         }

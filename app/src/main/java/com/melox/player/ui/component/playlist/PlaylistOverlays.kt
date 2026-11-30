@@ -1,5 +1,8 @@
 package com.melox.player.ui.component.playlist
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
@@ -39,9 +42,6 @@ import top.yukonga.miuix.kmp.glass.GlassCard as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import com.melox.player.ui.icon.Add
-import com.melox.player.ui.icon.Close
-import com.melox.player.ui.icon.GlassIcons
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.BottomSheetHeaderButton
 import com.melox.player.ui.component.OverlayDialog
@@ -80,7 +80,7 @@ fun PlaylistPickerOverlay(
         startAction = {
             BottomSheetHeaderButton(onClick = onDismiss) {
                 Icon(
-                    imageVector = GlassIcons.Close,
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.close),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
@@ -94,7 +94,7 @@ fun PlaylistPickerOverlay(
                 },
             ) {
                 Icon(
-                    imageVector = GlassIcons.Add,
+                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                     contentDescription = stringResource(R.string.playlist_create),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )

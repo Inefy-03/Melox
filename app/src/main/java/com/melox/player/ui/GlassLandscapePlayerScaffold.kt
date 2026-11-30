@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -28,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.FixedPageBackgroundHost
-import com.melox.player.ui.component.glassSidebarIcon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,7 +119,7 @@ internal fun GlassLandscapePlayerScaffold(
         navigationItems.map { GlassNavigationItem(it.icon, it.label) }
     }
     val secondaryItems = remember(shortcutItems) {
-        shortcutItems.map { GlassNavigationItem(glassSidebarIcon(it.icon), it.label) }
+        shortcutItems.map { GlassNavigationItem(it.icon, it.label) }
     }
     val secondaryOffset = primaryItems.size
     val railSelection = selectedShortcut?.let { secondaryOffset + it } ?: selectedTab
@@ -172,6 +172,7 @@ internal fun GlassLandscapePlayerScaffold(
                     },
                     backdrop = glassBackdrop,
                     state = railState,
+                    statusBarInsets = WindowInsets.systemBarsIgnoringVisibility,
                     expandContentDescription = stringResource(R.string.navigation_expand),
                     collapseContentDescription = stringResource(R.string.navigation_collapse),
                 )

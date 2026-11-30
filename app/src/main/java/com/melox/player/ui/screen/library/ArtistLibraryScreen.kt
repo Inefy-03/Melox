@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
 
@@ -34,7 +36,6 @@ import com.melox.player.ui.component.library.ArtistListItem
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -94,7 +95,7 @@ fun ArtistLibraryScreen(
                             query = query,
                             emptyMessageRes = R.string.artist_empty,
                             noSearchResultsRes = R.string.artist_no_search_results,
-                            icon = MiuixIcons.Contacts,
+                            icon = MiuixIcons.Symbol.AccountsSync.toImageVector(),
                         )
                     }
                 }

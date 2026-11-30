@@ -45,12 +45,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.ui.component.Icon as AppIcon
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.layout.CascadingPopupDefaults
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Default values for [GlassPopup]. */
@@ -103,9 +105,6 @@ object GlassPopupDefaults {
 
     /** Selected item checkmark size. */
     val ItemTickSize: Dp = 24.dp
-
-    /** Submenu chevron size. */
-    val ItemArrowSize: Dp = 16.dp
 
     /** Horizontal inset of the pressed item background. */
     val ItemPressInset: Dp = 7.dp
@@ -417,7 +416,7 @@ fun GlassPopupItem(
             }
         }
         Icon(
-            imageVector = MiuixIcons.Basic.Check,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier
                 .padding(start = GlassPopupDefaults.ItemIconGap)
@@ -426,11 +425,11 @@ fun GlassPopupItem(
         )
         if (showArrow) {
             Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
                 contentDescription = null,
                 modifier = Modifier
-                    .padding(start = GlassPopupDefaults.ItemIconGap)
-                    .size(GlassPopupDefaults.ItemArrowSize)
+                    .padding(start = DropdownDefaults.CheckIconStartPadding)
+                    .size(width = DropdownDefaults.ChevronSize.width, height = DropdownDefaults.ChevronSize.height)
                     .graphicsLayer { rotationZ = arrowRotation() },
                 tint = summaryColor,
             )

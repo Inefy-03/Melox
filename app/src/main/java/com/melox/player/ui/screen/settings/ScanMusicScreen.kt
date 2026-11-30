@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.settings
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.Intent
@@ -57,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
-import top.yukonga.miuix.kmp.icon.extended.More
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
@@ -158,7 +159,7 @@ fun ScanMusicScreen(
                             enabled = !isScanning,
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.More,
+                                imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                 contentDescription = stringResource(R.string.scan_clear_library),
                                 modifier = Modifier.size(24.dp),
                                 tint = if (isScanning) MiuixTheme.colorScheme.disabledOnSurface

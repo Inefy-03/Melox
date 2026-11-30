@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -56,7 +58,6 @@ import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -300,7 +301,7 @@ private fun AlphabetIndicator(
         ) {
             when (item) {
                 AlphabetSideBarItem.ScrollTop -> Icon(
-                    imageVector = MiuixIcons.ChevronBackward,
+                    imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
                     contentDescription = null,
                     modifier = Modifier
                         .size(30.dp)
@@ -350,7 +351,7 @@ private fun AlphabetCell(
                 exit = fadeOut(),
             ) {
                 Icon(
-                    imageVector = MiuixIcons.ChevronBackward,
+                    imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
                     contentDescription = null,
                     modifier = Modifier
                         .size(12.dp.coerceAtMost(size))

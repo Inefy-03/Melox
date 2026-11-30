@@ -10,19 +10,23 @@ import tempfile
 from pathlib import Path
 
 
-UPSTREAM_COMMIT = "542463a0863b393a3d6052237daae6c3da217e70"
-UPSTREAM_ARCHIVE_SHA256 = "6d767710f7835de97560d29ea64a8da958496a22aa1b45a5908d6be4d835051f"
-UPSTREAM_VERSION = "0.9.5-beta04"
-SNAPSHOT_VERSION = "0.9.5-beta04.1-melox-542463a"
-SNAPSHOT_MODULES = ("miuix-ui", "miuix-glass", "miuix-material", "miuix-nav", "miuix-preference", "miuix-squircle")
+UPSTREAM_COMMIT = "a0d90ac887134dbebd6d0e17eed03a3d7c53de5a"
+UPSTREAM_ARCHIVE_SHA256 = "ed1e58d32d138919c09f40adcf4dbe47755ffce24d4a0152a4203e700df0b854"
+UPSTREAM_VERSION = "0.9.5-rc02"
+SNAPSHOT_VERSION = f"{UPSTREAM_VERSION}-melox-{UPSTREAM_COMMIT[:7]}"
+SNAPSHOT_MODULES = (
+    "miuix-blur", "miuix-core", "miuix-glass", "miuix-icons-symbol", "miuix-material",
+    "miuix-nav", "miuix-preference", "miuix-squircle", "miuix-ui",
+)
 MAVEN_GROUP = Path("maven/top/yukonga/miuix/kmp")
 RAIL_SOURCE = "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationRail.kt"
-RAIL_SHA256 = "9c9b84f84548db581e418488a874cfbbfa8054afca5eae45dd083f23b1f99842"
+RAIL_SHA256 = "3faf9b1802bec237f70038321782b3ac4c559f01eb8b73872297272bc5c071cb"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path, help="Upstream Git clone or pinned GitHub .tar.gz archive")
+    parser.add_argument("--gradle", type=Path, help="Use an installed Gradle executable")
     parser.add_argument("--offline", action="store_true", help="Build from cached Gradle dependencies")
     args = parser.parse_args()
     directory = Path(__file__).resolve().parent
@@ -46,7 +50,9 @@ def main():
             subprocess.run(["tar", "-x", "-C", str(work)], input=archive, check=True)
         assert hashlib.sha256((work / RAIL_SOURCE).read_bytes()).hexdigest() == RAIL_SHA256
         subprocess.run(
-            ["git", "apply", "--include=miuix-ui/*", str(directory / "navigation-rail-insets.patch")],
+            ["git", "apply", str(directory / "navigation-rail-insets.patch"),
+             str(directory / "legacy-icon-receivers.patch"),
+             str(directory / "progressive-blur-rollback.patch")],
             cwd=work, check=True,
         )
         settings = work / "settings.gradle.kts"
@@ -64,9 +70,11 @@ def main():
             if sdk:
                 (work / "local.properties").write_text(sdk + "\n")
         subprocess.run(
-            [str(work / "gradlew"), "-p", str(work),
+            [str(args.gradle.resolve() if args.gradle else work / "gradlew"), "-p", str(work),
              *(f":{module}:assembleAndroidMain" for module in SNAPSHOT_MODULES),
-             "-Prelease", "-Pkotlin.compiler.execution.strategy=in-process",
+             *(f":{module}:generatePomFileForAndroidPublication" for module in SNAPSHOT_MODULES),
+             f"-Prc={SNAPSHOT_VERSION.removeprefix('0.9.5-rc')}",
+             "-Pkotlin.compiler.execution.strategy=in-process",
              "--no-configuration-cache", "--no-watch-fs", "--max-workers=4",
              *(["--offline"] if args.offline else [])],
             cwd=project, check=True,
@@ -84,14 +92,8 @@ def install_artifact(work, directory, module):
     output.mkdir(parents=True, exist_ok=True)
     name = f"{artifact_id}-{SNAPSHOT_VERSION}"
     target = output / f"{name}.aar"
-    pom = (directory / f"upstream-{artifact_id.removeprefix('miuix-')}-{UPSTREAM_VERSION}.pom").read_text()
+    pom = (work / module / "build/publications/android/pom-default.xml").read_text()
     pom = re.sub(r"<!--.*?-->", "", pom, flags=re.DOTALL)
-    for artifact in SNAPSHOT_MODULES:
-        pom = re.sub(
-            rf"(<artifactId>{artifact}-android</artifactId>\s*<version>){re.escape(UPSTREAM_VERSION)}",
-            rf"\g<1>{SNAPSHOT_VERSION}",
-            pom,
-        )
     pom = "\n".join(line.rstrip() for line in pom.splitlines()) + "\n"
     with tempfile.TemporaryDirectory(dir=output) as temporary:
         staged = Path(temporary)

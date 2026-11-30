@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.settings
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.animation.core.Easing
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -80,8 +83,6 @@ import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.glass.GlassTopAppBarDefaults
-import com.melox.player.ui.icon.ChevronForwardDemibold
-import com.melox.player.ui.icon.GlassIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -94,7 +95,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -237,7 +237,7 @@ internal fun ListeningStatisticsScreen(
                             })),
                             collapseOnSelection = true,
                         ) {
-                            Icon(MiuixIcons.Tune, stringResource(R.string.listening_statistics_tune), Modifier.size(24.dp))
+                            Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.listening_statistics_tune), Modifier.size(24.dp))
                         }
                     },
                     bottomContent = {
@@ -578,9 +578,9 @@ private fun ListeningPeriodButton(label: String, enabled: Boolean, onClick: () -
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = GlassIcons.ChevronForwardDemibold,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
                 contentDescription = label,
-                modifier = Modifier.size(13.dp).scale(scaleX = if (forward) 1f else -1f, scaleY = 1f),
+                modifier = Modifier.scale(scaleX = if (forward) 1f else -1f, scaleY = 1f),
                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
             )
         }

@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.util.fastCoerceAtLeast
+import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import top.yukonga.miuix.kmp.upstream.blur.BackdropEffectScopeImpl
@@ -83,8 +85,8 @@ internal fun createBlurEffect(
 
     // `size / downScale` is the recording's texel space, which is the space the shader samples in;
     // the clamp sits just inside it.
-    val texW = (size.width / downScale).coerceAtLeast(1f)
-    val texH = (size.height / downScale).coerceAtLeast(1f)
+    val texW = (size.width / downScale).fastCoerceAtLeast(1f)
+    val texH = (size.height / downScale).fastCoerceAtLeast(1f)
 
     val rawScratch = scope.blurRawWeights
     val paramOffsets = scope.blurParamOffsets
@@ -127,7 +129,7 @@ internal fun createBlurEffect(
         ).apply {
             setFloatUniform("in_blurOffset", hOffsets!!)
             setFloatUniform("in_blurWeight", hWeights!!)
-            setFloatUniform("in_centerWeight", (1f - 2f * hPairWeightSum).coerceAtLeast(0f))
+            setFloatUniform("in_centerWeight", (1f - 2f * hPairWeightSum).fastCoerceAtLeast(0f))
             setFloatUniform("in_maxCoord", texW - 0.5f, texH - 0.5f)
         }
         effect = runtimeShaderEffect(hShader, "child")
@@ -157,7 +159,7 @@ internal fun createBlurEffect(
         ).apply {
             setFloatUniform("in_blurOffset", shaderOffsets)
             setFloatUniform("in_blurWeight", shaderWeights)
-            setFloatUniform("in_centerWeight", (1f - 2f * pairWeightSum).coerceAtLeast(0f))
+            setFloatUniform("in_centerWeight", (1f - 2f * pairWeightSum).fastCoerceAtLeast(0f))
             setFloatUniform("in_maxCoord", texW - 0.5f, texH - 0.5f)
         }
         effect = effect?.chain(runtimeShaderEffect(vShader, "child"))
@@ -645,7 +647,7 @@ internal fun computeProgressiveEdgePadding(
 private val IMPLIED_BOX_VARIANCE = floatArrayOf(0f, 3.0265f, 7.5625f, 9.0f, 202.696f)
 
 /** Level for a blur of variance [sigmaSquared]: `σ / [MIN_LEVEL_SIGMA]`, clamped to 1..16. */
-private fun levelScaleFor(sigmaSquared: Float): Float = (sqrt(sigmaSquared.coerceAtLeast(0f)) / MIN_LEVEL_SIGMA).coerceIn(1f, 16f)
+private fun levelScaleFor(sigmaSquared: Float): Float = (sqrt(sigmaSquared.fastCoerceAtLeast(0f)) / MIN_LEVEL_SIGMA).fastCoerceIn(1f, 16f)
 
 /**
  * Recording level for [sigmaSquared], snapped to the 1/4-octave grid. The first step (1.19×) stays:
@@ -655,20 +657,20 @@ internal fun quantizedLevelScale(sigmaSquared: Float): Float = LEVEL_SCALES[leve
 
 /** Implied box-prefilter variance (source px²) at level [scale]. */
 internal fun impliedBoxVarianceForScale(scale: Float): Float {
-    val pos = (ln(scale.coerceIn(1f, 16f)) / LN2).coerceIn(0f, 4f)
-    val index = pos.toInt().coerceAtMost(3)
+    val pos = (ln(scale.fastCoerceIn(1f, 16f)) / LN2).fastCoerceIn(0f, 4f)
+    val index = pos.toInt().fastCoerceAtMost(3)
     val t = pos - index
     return IMPLIED_BOX_VARIANCE[index] + (IMPLIED_BOX_VARIANCE[index + 1] - IMPLIED_BOX_VARIANCE[index]) * t
 }
 
 /** Box-compensated Gaussian variance (in level px²) for [sigmaSquared] at level [scale]. */
-internal fun adjustedVarianceForScale(sigmaSquared: Float, scale: Float): Float = ((sigmaSquared - impliedBoxVarianceForScale(scale)) / (scale * scale)).coerceAtLeast(0.1f)
+internal fun adjustedVarianceForScale(sigmaSquared: Float, scale: Float): Float = ((sigmaSquared - impliedBoxVarianceForScale(scale)) / (scale * scale)).fastCoerceAtLeast(0.1f)
 
 /** [adjustedVarianceForScale] at a ladder level. */
 internal fun adjustedVarianceForExp(sigmaSquared: Float, exp: Int): Float {
-    val clampedExp = exp.coerceIn(0, 4)
+    val clampedExp = exp.fastCoerceIn(0, 4)
     val scale = (1 shl clampedExp).toFloat()
-    return ((sigmaSquared - IMPLIED_BOX_VARIANCE[clampedExp]) / (scale * scale)).coerceAtLeast(0.1f)
+    return ((sigmaSquared - IMPLIED_BOX_VARIANCE[clampedExp]) / (scale * scale)).fastCoerceAtLeast(0.1f)
 }
 
 /**

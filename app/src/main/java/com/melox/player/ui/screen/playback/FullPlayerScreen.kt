@@ -1,5 +1,7 @@
 package com.melox.player.ui.screen.playback
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
@@ -134,8 +136,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.NotesFill
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -784,7 +784,7 @@ internal fun FullPlayerScreen(
                                 },
                                 lyricsToggleContent = { showLyrics, enabled, onToggle ->
                                     PlayerIconButton(
-                                        icon = if (showLyrics) MiuixIcons.NotesFill else MiuixIcons.Notes,
+                                        icon = if (showLyrics) MiuixIcons.Symbol.NotesFill.toImageVector() else MiuixIcons.Symbol.Notes.toImageVector(),
                                         description = stringResource(
                                             if (showLyrics) R.string.player_show_controls
                                             else R.string.player_show_lyrics,

@@ -202,7 +202,7 @@ dependencies {
     implementation(libs.material.color.utilities)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.glass)
-    implementation(libs.miuix.icons)
+    implementation(libs.miuix.symbols)
     implementation(libs.miuix.material)
     implementation(libs.miuix.nav)
     implementation(libs.miuix.preference)

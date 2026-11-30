@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.settings
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
@@ -44,9 +47,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
-import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.Reset
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -123,7 +123,7 @@ internal fun HiddenSongsScreen(
                                     enabled = trackUris.isNotEmpty(),
                                 ) {
                                     Icon(
-                                        MiuixIcons.SelectAll,
+                                        MiuixIcons.Symbol.SelectAll.toImageVector(),
                                         stringResource(
                                             if (allSelected) R.string.selection_deselect_all
                                             else R.string.selection_select_all,
@@ -144,7 +144,7 @@ internal fun HiddenSongsScreen(
                                     enabled = selectedUris.isNotEmpty(),
                                 ) {
                                     Icon(
-                                        MiuixIcons.Reset,
+                                        MiuixIcons.Symbol.Reset.toImageVector(),
                                         stringResource(R.string.music_restore_song),
                                         tint = if (selectedUris.isNotEmpty()) LocalContentColor.current
                                         else MiuixTheme.colorScheme.disabledOnSurface,
@@ -157,7 +157,7 @@ internal fun HiddenSongsScreen(
                                     enabled = tracks.isNotEmpty(),
                                 ) {
                                     Icon(
-                                        MiuixIcons.Reset,
+                                        MiuixIcons.Symbol.Reset.toImageVector(),
                                         stringResource(R.string.hidden_songs_restore_all),
                                         tint = if (tracks.isNotEmpty()) LocalContentColor.current
                                         else MiuixTheme.colorScheme.disabledOnSurface,
@@ -188,7 +188,7 @@ internal fun HiddenSongsScreen(
                     item {
                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                             MusicLibraryEmptyMessage(
-                                MiuixIcons.Music,
+                                filledMusic1,
                                 stringResource(R.string.hidden_songs_empty),
                             )
                         }

@@ -1,5 +1,8 @@
 package com.melox.player.ui.screen.settings
 
+import com.melox.player.ui.component.filledMusic1
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
@@ -83,8 +86,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
-import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -209,7 +210,7 @@ private fun StatisticsTuneButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Tune, stringResource(R.string.music_statistics_tune_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_statistics_tune_action), Modifier.size(24.dp))
     }
 }
 
@@ -299,7 +300,7 @@ private fun StatisticsPage(
                         contentAlignment = Alignment.Center,
                     ) {
                         MusicLibraryEmptyMessage(
-                            icon = MiuixIcons.Music,
+                            icon = filledMusic1,
                             text = stringResource(R.string.music_empty_after_scan),
                         )
                     }

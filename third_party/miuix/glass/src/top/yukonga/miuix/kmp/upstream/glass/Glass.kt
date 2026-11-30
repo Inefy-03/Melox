@@ -4,27 +4,48 @@
 package top.yukonga.miuix.kmp.upstream.glass
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.fastCoerceAtLeast
+import androidx.compose.ui.util.fastCoerceIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.upstream.blur.Backdrop
 import top.yukonga.miuix.kmp.upstream.blur.BackdropEffectScope
 import top.yukonga.miuix.kmp.upstream.blur.BackdropPipeline
 import top.yukonga.miuix.kmp.upstream.blur.BlurDefaults
 import top.yukonga.miuix.kmp.upstream.blur.blur
+import top.yukonga.miuix.kmp.upstream.blur.blurWithFullBackdrop
 import top.yukonga.miuix.kmp.upstream.blur.drawBackdrop
 import top.yukonga.miuix.kmp.upstream.blur.effect
+import top.yukonga.miuix.kmp.upstream.blur.effectShaderCache
 import top.yukonga.miuix.kmp.upstream.blur.noiseDither
 import top.yukonga.miuix.kmp.upstream.glass.internal.GLASS_COLOR_BLEND_SHADER_KEY
 import top.yukonga.miuix.kmp.upstream.glass.internal.buildColorBlendEffect
@@ -40,14 +61,25 @@ import top.yukonga.miuix.kmp.upstream.material.GlassShadows
 import top.yukonga.miuix.kmp.upstream.material.GlassShape
 import top.yukonga.miuix.kmp.upstream.material.GlassStyle
 import top.yukonga.miuix.kmp.upstream.material.GlassStyles
+import top.yukonga.miuix.kmp.upstream.material.RuntimeShader
+import top.yukonga.miuix.kmp.upstream.material.RuntimeShaderCache
 import top.yukonga.miuix.kmp.upstream.material.ShaderBrushCache
+import top.yukonga.miuix.kmp.upstream.material.createGlassShadowShader
 import top.yukonga.miuix.kmp.upstream.material.drawEdgeStroke
 import top.yukonga.miuix.kmp.upstream.material.drawGlassEdge
 import top.yukonga.miuix.kmp.upstream.material.drawGlassMask
 import top.yukonga.miuix.kmp.upstream.material.drawGlassRim
-import top.yukonga.miuix.kmp.upstream.material.drawGlassShadow
+import top.yukonga.miuix.kmp.upstream.material.drawGlassShadowForSize
+import top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi
+import top.yukonga.miuix.kmp.material.internal.awaitGraphicsResourceRefresh
+import top.yukonga.miuix.kmp.material.internal.graphicsResourceGeneration
+import top.yukonga.miuix.kmp.material.internal.graphicsResourceLifecycle
+import top.yukonga.miuix.kmp.material.internal.observeGraphicsResourceResets
+import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderBrushImmutable
 import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.ceil
+import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerCompositingStrategy
 
 /**
  * Applies a glass surface over [backdrop].
@@ -203,17 +235,34 @@ private class GlassPipeline(
 
     private var cachedUnderlayBlendEffect: RenderEffect? = null
     private var cachedMaterialBlendEffect: RenderEffect? = null
+    private var cachedBlendEffectGeneration = 0L
+    private var cachedBlendShaderCache: RuntimeShaderCache? = null
     private val edgeBrushCache = ShaderBrushCache()
     private val rimBrushCache = ShaderBrushCache()
     private val maskBrushCache = ShaderBrushCache()
 
     override val shape: Shape get() = glassShape
 
+    @OptIn(InternalGraphicsResourceApi::class)
     override fun configureEffects(scope: BackdropEffectScope) {
+        val generation = graphicsResourceGeneration
+        val shaderCache = scope.effectShaderCache
+        if (cachedBlendEffectGeneration != generation || cachedBlendShaderCache !== shaderCache) {
+            cachedUnderlayBlendEffect = null
+            cachedMaterialBlendEffect = null
+            cachedBlendEffectGeneration = generation
+            cachedBlendShaderCache = shaderCache
+        }
         with(scope) {
             noiseDither(noiseCoefficient)
-            val radius = material?.blurRadius?.value ?: (style.blur.small / GlassDefaults.SourceDensity)
-            blur(radius.coerceIn(0f, BlurDefaults.MaxBlurRadius) * density)
+            val radiusDp = material?.blurRadius?.value ?: (style.blur.small / GlassDefaults.SourceDensity)
+            val radius = radiusDp.fastCoerceIn(0f, BlurDefaults.MaxBlurRadius) * density
+            if (shading) {
+                // Refraction and wide tint taps must see the entire backdrop.
+                blurWithFullBackdrop(radius)
+            } else {
+                blur(radius)
+            }
             if (underlayMaterial != null) {
                 val underlay = cachedUnderlayBlendEffect ?: buildColorBlendEffect(
                     underlayMaterial,
@@ -232,9 +281,14 @@ private class GlassPipeline(
             if (shading) glassEffect(style, glassShape, alpha, tint)
         }
     }
+
+    override fun requiresOffscreenCompositing(size: Size, density: Density): Boolean = glassShape.requiresContinuousMask(size, density)
+
     override fun drawFront(scope: DrawScope) {
         with(scope) {
-            // Stroke and rim share one silhouette pass; the mask trims it afterwards.
+            // Stroke and rim share one silhouette pass; the mask only runs when continuous
+            // corners diverge from the hardware-clipped rounded rectangle.
+            val needsMask = glassShape.requiresContinuousMask(size, this)
             val current = strokeProvider?.invoke() ?: stroke
             val fuse = current != null && shading &&
                 current.width.value > 0f &&
@@ -248,10 +302,10 @@ private class GlassPipeline(
                     alpha = alpha,
                     brushCache = edgeBrushCache,
                 )
-                drawGlassMask(glassShape, brushCache = maskBrushCache)
+                if (needsMask) drawGlassMask(glassShape, brushCache = maskBrushCache)
             } else {
                 if (current != null) drawEdgeStroke(glassShape, current, alpha, brushCache = edgeBrushCache)
-                drawGlassMask(glassShape, brushCache = maskBrushCache)
+                if (needsMask) drawGlassMask(glassShape, brushCache = maskBrushCache)
                 if (shading) {
                     drawGlassRim(glassShape, style, if (tint.isSpecified) tint else style.inner.tint, alpha, brushCache = rimBrushCache)
                 }
@@ -361,18 +415,109 @@ private class GlassShadowElement(
     }
 }
 
+private class CachedGlassShadowDrawer {
+    private var layer: GraphicsLayer? = null
+    private var ownedShader: RuntimeShader? = null
+    private var cachedSize = Size.Unspecified
+    private var cachedDensity = Float.NaN
+    private var cachedLayoutDirection: LayoutDirection? = null
+    private var cachedShape: GlassShape? = null
+    private var cachedShadow: GlassShadow? = null
+    private var topLeftX = 0f
+    private var topLeftY = 0f
+    private var recordTranslateX = 0f
+    private var recordTranslateY = 0f
+
+    // GraphicsLayer retains this lambda and may re-invoke it to recreate a discarded DisplayList
+    // (e.g. after alpha == 0 or memory trim), so it must read durable cached fields, not transient ones.
+    private val recordBlock: DrawScope.() -> Unit = {
+        val shape = cachedShape
+        val shadow = cachedShadow
+        val size = cachedSize
+        if (shape != null && shadow != null && size != Size.Unspecified && isRuntimeShaderSupported()) {
+            val shader = if (isRuntimeShaderBrushImmutable()) {
+                null
+            } else {
+                ownedShader ?: createGlassShadowShader().also { ownedShader = it }
+            }
+            translate(recordTranslateX, recordTranslateY) {
+                drawGlassShadowForSize(
+                    componentSize = size,
+                    shape = shape,
+                    shadow = shadow,
+                    alpha = 1f,
+                    shader = shader,
+                )
+            }
+        }
+    }
+
+    fun draw(
+        node: DelegatableNode,
+        scope: DrawScope,
+        shape: GlassShape,
+        shadow: GlassShadow,
+        alpha: Float,
+    ) {
+        val clampedAlpha = alpha.fastCoerceIn(0f, 1f)
+        val size = scope.size
+        if (clampedAlpha <= 0f || size.width <= 0f || size.height <= 0f) return
+        if (!isRuntimeShaderSupported()) return
+
+        val needsRecord = layer == null ||
+            cachedSize != size ||
+            cachedDensity != scope.density ||
+            cachedLayoutDirection != scope.layoutDirection ||
+            cachedShape != shape ||
+            cachedShadow != shadow
+
+        val target = layer ?: node.requireGraphicsContext().createGraphicsLayer().apply {
+            compositingStrategy = LayerCompositingStrategy.Offscreen
+        }.also { layer = it }
+        if (needsRecord) {
+            val sourceScale = scope.density / GlassDefaults.SourceDensity
+            val reach = (shadow.radius * sourceScale).fastCoerceAtLeast(1f)
+            val offsetX = shadow.offsetX * sourceScale
+            val offsetY = shadow.offsetY * sourceScale
+            topLeftX = -reach + offsetX
+            topLeftY = -reach + offsetY
+            recordTranslateX = reach - offsetX
+            recordTranslateY = reach - offsetY
+            val layerSize = IntSize(
+                ceil(size.width + reach * 2f).toInt().fastCoerceAtLeast(1),
+                ceil(size.height + reach * 2f).toInt().fastCoerceAtLeast(1),
+            )
+            cachedSize = size
+            cachedDensity = scope.density
+            cachedLayoutDirection = scope.layoutDirection
+            cachedShape = shape
+            cachedShadow = shadow
+            target.record(scope, scope.layoutDirection, layerSize, recordBlock)
+        }
+        target.alpha = clampedAlpha
+        scope.translate(topLeftX, topLeftY) {
+            drawLayer(target)
+        }
+    }
+
+    fun release(node: DelegatableNode) {
+        layer?.let { node.requireGraphicsContext().releaseGraphicsLayer(it) }
+        layer = null
+        ownedShader = null
+        cachedSize = Size.Unspecified
+        cachedDensity = Float.NaN
+        cachedLayoutDirection = null
+        cachedShape = null
+        cachedShadow = null
+    }
+}
+
 private class GlassShadowNode(
     var shape: GlassShape,
     var shadow: GlassShadow,
     var alpha: Float,
-) : Modifier.Node(),
-    DrawModifierNode {
-    private val brushCache = ShaderBrushCache()
-
-    override fun ContentDrawScope.draw() {
-        drawGlassShadow(shape, shadow, alpha, brushCache = brushCache)
-        drawContent()
-    }
+) : BaseGlassShadowNode() {
+    override fun DrawScope.drawShadow() = shadowDrawer.draw(this@GlassShadowNode, this, shape, shadow, alpha)
 }
 
 private class DeferredGlassShadowElement(
@@ -412,12 +557,52 @@ private class DeferredGlassShadowNode(
     var shape: GlassShape,
     var shadow: GlassShadow,
     var alpha: () -> Float,
-) : Modifier.Node(),
-    DrawModifierNode {
-    private val brushCache = ShaderBrushCache()
+) : BaseGlassShadowNode() {
+    override fun DrawScope.drawShadow() = shadowDrawer.draw(this@DeferredGlassShadowNode, this, shape, shadow, alpha())
+}
+
+@OptIn(InternalGraphicsResourceApi::class)
+private abstract class BaseGlassShadowNode :
+    Modifier.Node(),
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
+    protected val shadowDrawer = CachedGlassShadowDrawer()
+    private var drawVersion by mutableIntStateOf(0)
+    private var stopObservingResets: (() -> Unit)? = null
+    private var resumeJob: Job? = null
+
+    override fun onAttach() {
+        val lifecycle = graphicsResourceLifecycle() ?: return
+        stopObservingResets = observeGraphicsResourceResets(lifecycle) { generation ->
+            resumeJob?.cancel()
+            invalidateShadow()
+            resumeJob = coroutineScope.launch {
+                if (awaitGraphicsResourceRefresh(lifecycle, generation) != null) invalidateShadow()
+            }
+        }
+    }
+
+    override fun onDetach() {
+        resumeJob?.cancel()
+        resumeJob = null
+        stopObservingResets?.invoke()
+        stopObservingResets = null
+        shadowDrawer.release(this)
+    }
+
+    private fun invalidateShadow() {
+        shadowDrawer.release(this)
+        Snapshot.withoutReadObservation { drawVersion++ }
+        invalidateDraw()
+    }
+
+    protected abstract fun DrawScope.drawShadow()
 
     override fun ContentDrawScope.draw() {
-        drawGlassShadow(shape, shadow, alpha(), brushCache = brushCache)
+        // An enclosing GraphicsLayer also needs to re-record its shadow commands.
+        @Suppress("UNUSED_EXPRESSION")
+        drawVersion
+        drawShadow()
         drawContent()
     }
 }
@@ -429,10 +614,10 @@ internal fun Modifier.fallbackGlassShadow(
     alpha: () -> Float,
 ): Modifier = dropShadow(shape) {
     val sourceScale = density / GlassDefaults.SourceDensity
-    radius = (shadow.radius * sourceScale).coerceAtLeast(1f)
+    radius = (shadow.radius * sourceScale).fastCoerceAtLeast(1f)
     offset = Offset(shadow.offsetX * sourceScale, shadow.offsetY * sourceScale)
     color = shadow.color
-    this.alpha = alpha().coerceIn(0f, 1f)
+    this.alpha = alpha().fastCoerceIn(0f, 1f)
 }
 
 /** Tints the glass material with a container surface when appropriate. */

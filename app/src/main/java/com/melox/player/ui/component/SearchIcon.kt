@@ -3,13 +3,14 @@
 
 package com.melox.player.ui.component
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.Search
-import com.melox.player.ui.icon.Close
 
 internal val glassSearchIcon: ImageVector
-    get() = GlassIcons.Search
+    get() = MiuixIcons.Symbol.Search.toImageVector()
 
 internal val glassCloseIcon: ImageVector
-    get() = GlassIcons.Close
+    get() = MiuixIcons.Symbol.Close1.toImageVector()

@@ -1,0 +1,15 @@
+diff --git a/miuix-core/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/MiuixIcons.kt b/miuix-core/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/MiuixIcons.kt
+--- a/miuix-core/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/MiuixIcons.kt
++++ b/miuix-core/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/MiuixIcons.kt
+@@ -8,4 +8,11 @@ object MiuixIcons {
+      * Variable symbol icon family backed by built-in continuous-weight outlines.
+      */
+     object Symbol
++
++    // Keep the receiver types used by the 0.9.5-rc02 vector icon artifact.
++    object Light
++    object Normal
++    object Regular
++    object Medium
++    object Demibold
+ }

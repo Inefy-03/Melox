@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.ClipData
@@ -54,10 +56,8 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
-import com.melox.player.ui.icon.*
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Reset
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.BottomSheetHeaderButton
 import com.melox.player.ui.component.OverlayDialog
@@ -256,7 +256,7 @@ fun TrackActionsOverlay(
                         .padding(top = 6.dp),
                 ) {
                     TrackAction(
-                        icon = GlassIcons.Add,
+                        icon = MiuixIcons.Symbol.Add.toImageVector(),
                         text = stringResource(R.string.music_play_next),
                         enabled = selectedTrack.contentUri !in mutations?.hiddenContentUris.orEmpty(),
                         onClick = {
@@ -265,7 +265,7 @@ fun TrackActionsOverlay(
                         },
                     )
                     TrackAction(
-                        icon = GlassIcons.AddCircle,
+                        icon = MiuixIcons.Symbol.AddCircle.toImageVector(),
                         text = stringResource(R.string.music_add_to_queue),
                         enabled = selectedTrack.contentUri !in mutations?.hiddenContentUris.orEmpty(),
                         onClick = {
@@ -274,7 +274,7 @@ fun TrackActionsOverlay(
                         },
                     )
                     TrackAction(
-                        icon = GlassIcons.CopyEditPoint,
+                        icon = MiuixIcons.Symbol.CopyEditPoint.toImageVector(),
                         text = stringResource(R.string.playlist_add_to),
                         onClick = {
                             onAddToPlaylist(selectedTrack)
@@ -284,7 +284,7 @@ fun TrackActionsOverlay(
                     onGoToAlbum?.let { goToAlbum ->
                         selectedTrack.album?.let { albumName ->
                             TrackAction(
-                                icon = GlassIcons.Item,
+                                icon = MiuixIcons.Symbol.Album2.toImageVector(),
                                 text = stringResource(
                                     R.string.music_album_label,
                                     albumName,
@@ -306,7 +306,7 @@ fun TrackActionsOverlay(
                             selectedArtistGroups.isNotEmpty()
                         }?.let { artistName ->
                             TrackAction(
-                                icon = GlassIcons.Contacts,
+                                icon = MiuixIcons.Symbol.AccountsSync.toImageVector(),
                                 text = stringResource(
                                     R.string.music_artist_label,
                                     artistName,
@@ -351,7 +351,7 @@ fun TrackActionsOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             startAction = {
                                 Icon(
-                                    imageVector = GlassIcons.Edit,
+                                    imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                                     contentDescription = null,
                                     modifier = Modifier.size(TrackActionIconSize),
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -378,7 +378,7 @@ fun TrackActionsOverlay(
                     TrackAction(
                         icon = {
                             Icon(
-                                imageVector = GlassIcons.Share,
+                                imageVector = MiuixIcons.Symbol.Share.toImageVector(),
                                 contentDescription = null,
                                 modifier = Modifier.size(TrackActionIconSize),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -394,7 +394,7 @@ fun TrackActionsOverlay(
                         },
                     )
                     TrackAction(
-                        icon = GlassIcons.Info,
+                        icon = MiuixIcons.Symbol.Info.toImageVector(),
                         text = stringResource(R.string.music_song_info),
                         onClick = {
                             songInfoTrack = selectedTrack
@@ -403,9 +403,9 @@ fun TrackActionsOverlay(
                     )
                     TrackAction(
                         icon = if (selectedTrack.contentUri in mutations?.hiddenContentUris.orEmpty()) {
-                            MiuixIcons.Reset
+                            MiuixIcons.Symbol.Reset.toImageVector()
                         } else {
-                            GlassIcons.Hide
+                            MiuixIcons.Symbol.Hide.toImageVector()
                         },
                         text = stringResource(
                             if (selectedTrack.contentUri in mutations?.hiddenContentUris.orEmpty()) {
@@ -426,7 +426,7 @@ fun TrackActionsOverlay(
                         },
                     )
                     TrackAction(
-                        icon = GlassIcons.Delete,
+                        icon = MiuixIcons.Symbol.Delete.toImageVector(),
                         text = stringResource(R.string.music_delete_song),
                         enabled = mutations != null,
                         onClick = {
@@ -695,7 +695,7 @@ private fun TrackAction(
 private fun BottomSheetCloseButton(onClick: () -> Unit) {
     BottomSheetHeaderButton(onClick = onClick) {
         MiuixIcon(
-            imageVector = GlassIcons.Close,
+            imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
             contentDescription = stringResource(R.string.close),
             tint = MiuixTheme.colorScheme.onSurface,
         )

@@ -3,10 +3,12 @@
 
 package com.melox.player.ui.component
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.ChevronBackward
 
 @Composable
-internal fun navigationBackIcon(): ImageVector = GlassIcons.ChevronBackward
+internal fun navigationBackIcon(): ImageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector()

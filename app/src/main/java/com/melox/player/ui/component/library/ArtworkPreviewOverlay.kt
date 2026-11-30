@@ -1,5 +1,8 @@
 package com.melox.player.ui.component.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
@@ -92,9 +95,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melox.player.R
 import com.melox.player.ui.component.LocalTopBarBlurSettings
-import com.melox.player.ui.icon.GlassIcons
-import com.melox.player.ui.icon.Download
-import com.melox.player.ui.icon.Share
 import com.melox.player.ui.glass.GlassTopAppBar
 import com.melox.player.ui.glass.GlassTopAppBarDefaults
 import com.melox.player.ui.glass.GlassIconButton
@@ -554,7 +554,7 @@ internal fun ArtworkPreviewOverlay(
                                     saveToGallery()
                                 }
                             }) {
-                                Icon(GlassIcons.Download, stringResource(R.string.artwork_download),
+                                Icon(MiuixIcons.Symbol.Download.toImageVector(), stringResource(R.string.artwork_download),
                                     modifier = Modifier.size(28.dp), tint = previewContentColor)
                             }
                             GlassIconButton(enabled = toolbarInteractive && asset != null && !busy, onClick = {
@@ -575,7 +575,7 @@ internal fun ArtworkPreviewOverlay(
                                     }
                                 }
                             }) {
-                                Icon(GlassIcons.Share, stringResource(R.string.artwork_share),
+                                Icon(MiuixIcons.Symbol.Share.toImageVector(), stringResource(R.string.artwork_share),
                                     modifier = Modifier.size(28.dp), tint = previewContentColor)
                             }
                         }

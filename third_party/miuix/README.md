@@ -1,49 +1,31 @@
 # Miuix Android Integration
 
-Melox uses [Miuix main at `542463a`](https://github.com/compose-miuix-ui/miuix/commit/542463a0863b393a3d6052237daae6c3da217e70),
-twelve commits after [`0.9.5-beta04`](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-beta04).
-Glass, UI, Material, Nav, Preference, and Squircle resolve from the local
-repository as `0.9.5-beta04.1-melox-542463a`. UI carries the NavigationRail
-top inset overload. Blur, Core, and Icons resolve from Maven Central at Beta 04.
-The only upstream Blur change was whitespace. The relocated Blur sources are
-synchronized with the snapshot.
+Melox uses [Miuix `0.9.5-rc02`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc02)
+and builds Blur, Core, Glass, Symbol Icons,
+Material, Nav, Preference, Squircle, and UI from
+[upstream main at `a0d90ac`](https://github.com/compose-miuix-ui/miuix/commit/a0d90ac887134dbebd6d0e17eed03a3d7c53de5a).
+The Android snapshot resolves from the local Maven repository as
+`0.9.5-rc02-melox-a0d90ac`. UI carries the NavigationRail top inset overload.
+Built-in control glyphs use the upstream Symbol module.
 
-The snapshot includes the menu anchor's closing rebound, dialog and sheet
-predictive-back reset, bottom-sheet overscroll and progressive header APIs,
-dynamic color contrast updates, and a 32 dp top-bar band overhang. The compact
-Melox bar bridges to the upstream internal GlassHeaderContext at this revision.
-
-The app's OverlayBottomSheet forwards the stock progressive header's measured
-`PaddingValues` to each body. Scrollable columns apply them inside
-`verticalScroll`, and the queue uses them as lazy content padding. Enabled
-header actions use the stock GlassIconButton and inherit the sheet's scroll
-material. The queue keeps its position label in the header's bottom slot.
-Melox also follows the Demo's 12 dp vertical card spacing from `6bf1a4b0`.
+The Glass source integrations reuse the upstream graphics resource lifecycle
+and preserve Melox's search callbacks, rail shortcut selection, and stable
+top insets. The flat top-bar fade extends 10 dp. The progressive top-bar
+ramp, scrim, sheet header, and blur shaders follow the previous `542463a`
+pin. The stock progressive top-bar band extends 32 dp and uses an 80 dp blur
+radius. Sheet bodies receive the stock progressive header's measured padding.
 
 - License [Apache-2.0](LICENSE)
-- Source patch [navigation-rail-insets.patch](navigation-rail-insets.patch)
+- Source patches [NavigationRail insets](navigation-rail-insets.patch), [legacy icon receivers](legacy-icon-receivers.patch), and [progressive blur](progressive-blur-rollback.patch)
 - Vendored Glass source hashes [portrait-glass-sources.json](portrait-glass-sources.json)
-
-## Changes after `a09d4f32`
-
-- [`48bd11c`](https://github.com/compose-miuix-ui/miuix/commit/48bd11c789d6f8ca1265f0e2e25f38d2e1259795) ranks library search results by exact, prefix, word-start, and substring matches. Editing the query returns the results to the top. Alphabet jumps follow the example's rule: collapse away from the start and restore the large title when the list cannot scroll backward.
-- [`d2e5228`](https://github.com/compose-miuix-ui/miuix/commit/d2e52284cf3e52825d8421dd901277ace6ced473) supplies the Glass top-bar measurement fix directly in the Android AAR.
-- [`c217b44`](https://github.com/compose-miuix-ui/miuix/commit/c217b445a29de91645c89173f416cb78b6baff30) adds the progressive scrim to Glass top bars and sheets. The compact/detail top-bar adapter uses the same scrim stops and tint.
-- [`9c25692`](https://github.com/compose-miuix-ui/miuix/commit/9c256923501e1a311eb8049c99dd08c0c5183727) removes the Glass bottom-bar container's extra 20 dp top inset. Melox's page lists already use scroll-end haptics with Miuix overscroll and Compose overscroll disabled.
-- [`542463a`](https://github.com/compose-miuix-ui/miuix/commit/542463a0863b393a3d6052237daae6c3da217e70) supplies updated Android baseline profiles for the six snapshot libraries. Its generator and example startup rules target the upstream example application.
 
 ## NavigationRail top inset
 
-Beta 04 uses `WindowInsets.statusBars.only(WindowInsetsSides.Top)` for the
-scrolling content column. It has no public top inset override. Melox's overload
-takes `statusBarInsets` and passes `WindowInsets.statusBarsIgnoringVisibility`.
-That keeps the same top space while the status bar is hidden. The outer rail
-background, start insets and divider still use the stock layout.
-
-The content column uses the stock bottom inset after `verticalScroll`, so its
-navigation-bar padding scrolls with the content. The earlier
-`contentBottomInsets` viewport extension is removed. To switch UI to Maven Central, migrate the call site to an upstream equivalent
-top inset API and remove the `miuix-ui-android` repository exception in `settings.gradle.kts`.
+The stateful upstream rail uses `WindowInsets.statusBars.only(WindowInsetsSides.Top)`
+in the scrolling column. Melox supplies `WindowInsets.statusBarsIgnoringVisibility`
+through the patched `statusBarInsets` overload, keeping the content's top space
+stable when the status bar is hidden. The rail background, divider, and
+start and bottom insets follow the upstream layout.
 
 ## Upstream Source Audit (2026-11-18)
 
@@ -63,17 +45,16 @@ Melox. Use an upstream clone containing the pinned commit:
 python3 third_party/miuix/rebuild.py /path/to/miuix
 ```
 
-The script also accepts the [pinned GitHub source archive](https://codeload.github.com/compose-miuix-ui/miuix/legacy.tar.gz/542463a0863b393a3d6052237daae6c3da217e70)
-and verifies its SHA-256. It applies the rail patch and builds the six Android
-AARs. The corresponding official Beta 04 POMs supply dependency metadata, with
-locally rebuilt coordinates updated to the snapshot version.
-The build reads only `sdk.dir` from Melox's local configuration when present.
-It omits demo and baseline-profile generation projects. Use `--offline`
-when the required Gradle dependencies are already cached.
+The script also accepts the [pinned GitHub source archive](https://codeload.github.com/compose-miuix-ui/miuix/legacy.tar.gz/a0d90ac887134dbebd6d0e17eed03a3d7c53de5a)
+and verifies its SHA-256. Gradle builds the nine Android AARs and generates
+the matching Maven POMs from the pinned source. The build reads only `sdk.dir`
+from Melox's local configuration when present. It omits demos and baseline
+profile generation. Use `--gradle /path/to/gradle` to select an installed Gradle
+executable and `--offline` when dependencies are already cached.
 
 ## Compatibility
 
-Miuix Beta 04 requires Android compile SDK 37.2 and Compose 1.13.0-rc01.
+The pinned Miuix source requires Android compile SDK 37.2 and Compose 1.13.0-rc01.
 Melox targets API 37 with minimum API 28. The AndroidX Compose UI AAR carries
 the [detached-owner fix](../compose-ui/README.md) on the matching version.
 `verify_binary_compat.py BASELINE_AAR CANDIDATE_AAR DEPENDENCY_AAR...`
@@ -103,7 +84,7 @@ host pane. App menu anchors mark only the icon as transform content.
 The historical blur artifact `miuix-blur-android:0.9.4.1-melox` was built from
 the original v0.9.4 blur sources. `progressive-blur-downsample.patch` caps both progressive
 sampling branches at exponent 3 (1/8 resolution) without reducing blur radii or
-changing ordinary blur. Current Blur resolves from Maven Central.
+changing ordinary blur. Current Blur is built from the pinned source.
 GlassTransformPopup reports dismissal only after all transition channels settle;
 menu hosts start the morph after PopupLayout's asynchronous mount. GlassIconButton
 adds an enabled argument so the independent navigation search preserves disabled
@@ -133,23 +114,16 @@ action, variable-width destinations and shared indicator adapters are retained.
 
 ## Official Portrait Glass Navigation
 
-OS4 portrait navigation uses the official GlassNavigationBar, layout, indicator,
-press/motion helpers, GlassIconButton, and their material/blur dependency chain
-from commit `ac0af4671bc9e4489d0960685a46a5b1ffd557da` (2026-11-16).
-The 50 selected sources are audited against main at
-`189ef10a624d47fc82d68c718f2f53a92cbda11d`, checked on 2026-11-17.
-Source and transformed SHA-256 hashes are recorded in
+OS4 portrait navigation uses the selected Glass components and their
+material and blur dependencies from the current main pin. Source and
+transformed SHA-256 hashes are recorded in
 [portrait-glass-sources.json](portrait-glass-sources.json).
 
-These files live under `top.yukonga.miuix.kmp.upstream` to keep portrait dependencies
-separate from the existing landscape, toolbar, popup and mini-player backports.
-Complete sources use package relocation and bind common expect functions to their
-Android actual implementations. Three file-scoped lint annotations preserve the
-upstream API-33 effect boundary inside Melox's API-28 module and the default static
-shader-cache lifetime. The existing runtime support checks remain unchanged. Supporting top-bar
-button defaults/context and popup anchor/surface data are extracted from official
-files; those selections are recorded in the manifest. Navigation, rendering and
-material algorithms are unchanged.
+Selected sources use package relocation for the app's Glass adapters and bind
+common expect functions to the Android implementations. Graphics resource
+resets use the Material AAR's shared lifecycle. The top-bar button defaults
+and popup anchor/surface types remain focused extracts of the upstream files.
+API level guards preserve the API 28 fallback.
 
 Os4PortraitPlayerScaffold follows the example's GlassPage integration: native
 visibility animation, 54 dp height, 25 dp destination icons, 12 dp action spacing,

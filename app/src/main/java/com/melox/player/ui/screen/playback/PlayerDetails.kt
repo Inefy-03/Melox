@@ -1,8 +1,10 @@
 package com.melox.player.ui.screen.playback
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.melox.player.ui.icon.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -63,7 +65,6 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 import com.melox.player.ui.component.Icon
-import com.melox.player.ui.icon.*
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.IconButtonDefaults
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -203,7 +204,7 @@ internal fun PlayerDetails(
                     enabled = !immersiveMode,
                 ) {
                     Icon(
-                        imageVector = GlassIcons.TimeLapse,
+                        imageVector = MiuixIcons.Symbol.TimeLapse.toImageVector(),
                         contentDescription = stringResource(R.string.playback_sleep_timer),
                         modifier = Modifier.size(28.dp),
                         tint = secondaryControlColor,
@@ -214,14 +215,14 @@ internal fun PlayerDetails(
                     enabled = !immersiveMode,
                 ) {
                     Icon(
-                        imageVector = GlassIcons.Audio,
+                        imageVector = MiuixIcons.Symbol.Audio.toImageVector(),
                         contentDescription = stringResource(R.string.playback_audio_settings),
                         modifier = Modifier.size(28.dp),
                         tint = secondaryControlColor,
                     )
                 }
                 PlayerIconButton(
-                    icon = GlassIcons.Playlist,
+                    icon = MiuixIcons.Symbol.Playlist.toImageVector(),
                     description = stringResource(R.string.open_queue),
                     size = 28.dp,
                     tint = secondaryControlColor,
@@ -229,7 +230,7 @@ internal fun PlayerDetails(
                     onClick = onOpenQueue,
                 )
                 PlayerIconButton(
-                    icon = GlassIcons.More,
+                    icon = MiuixIcons.Symbol.More.toImageVector(),
                     description = stringResource(R.string.track_actions),
                     size = 28.dp,
                     tint = secondaryControlColor,
@@ -549,7 +550,7 @@ internal fun PlayerLyricActionsRow(
             enabled = enabled,
         ) {
             Icon(
-                imageVector = GlassIcons.EditSubtitle,
+                imageVector = MiuixIcons.Symbol.EditSubtitle.toImageVector(),
                 contentDescription = stringResource(R.string.player_settings_open),
                 modifier = Modifier.size(28.dp),
                 tint = secondaryControlColor,
@@ -567,7 +568,7 @@ internal fun PlayerLyricActionsRow(
             },
         ) {
             Icon(
-                imageVector = GlassIcons.Translate,
+                imageVector = MiuixIcons.Symbol.Translate.toImageVector(),
                 contentDescription = stringResource(R.string.lyrics_translation),
                 modifier = Modifier.size(28.dp),
                 tint = if (showLyricsTranslation) secondaryControlColor

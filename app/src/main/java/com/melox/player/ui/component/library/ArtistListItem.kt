@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -31,10 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import androidx.compose.ui.platform.LocalLayoutDirection
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -51,7 +47,6 @@ internal fun ArtistListItem(
     ),
     showNavigationIcon: Boolean = true,
 ) {
-    val layoutDirection = LocalLayoutDirection.current
     BasicComponent(
         modifier = modifier.fillMaxWidth(),
         startAction = {
@@ -62,13 +57,8 @@ internal fun ArtistListItem(
         },
         endActions = if (showNavigationIcon) {
             {
-                Image(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(width = 10.dp, height = 16.dp).graphicsLayer {
-                        scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                    },
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+                PreferenceArrow(
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
             }
         } else {

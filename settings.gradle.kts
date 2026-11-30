@@ -34,8 +34,8 @@ dependencyResolutionManagement {
             filter {
                 includeVersionByRegex(
                     "top\\.yukonga\\.miuix\\.kmp",
-                    "miuix-(ui|glass|material|nav|preference|squircle)-android",
-                    "0\\.9\\.5-beta04\\.1-melox-[a-f0-9]+",
+                    "miuix-(blur|core|glass|icons-symbol|material|nav|preference|squircle|ui)-android",
+                    "0\\.9\\.5-rc02-melox-[a-f0-9]+",
                 )
             }
         }

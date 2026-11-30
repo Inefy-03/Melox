@@ -17,7 +17,7 @@ class BottomBarGeometryTest {
         for (scale in listOf(1f, 2f, 3f)) {
             val density = androidx.compose.ui.unit.Density(scale)
             val topInset = (24 * scale).toInt()
-            // Upstream: (status bar + collapsed 52 dp bar + bottom slot + 20 dp) * 1.2.
+            // The compact layout reserves the stable status bar and measured bottom slot.
             for (bottom in listOf(0, 48, 104)) {
                 val expected = kotlin.math.round((24 + 52 + bottom + 20) * scale * 1.2f).toInt()
                 assertEquals(expected, com.melox.player.ui.glass.GlassTopAppBarDefaults

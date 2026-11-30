@@ -1,8 +1,9 @@
 package com.melox.player.ui.screen.library
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.adaptiveWindowSize
-import com.melox.player.ui.icon.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import com.melox.player.ui.component.library.gridViewportWidth
+import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,10 +40,7 @@ import com.melox.player.ui.screen.home.HomeEmptyCardContent
 import com.melox.player.ui.screen.home.HomeSectionTitle
 import com.melox.player.ui.screen.home.HomeSectionSpacing
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,7 +48,6 @@ import com.melox.player.ui.screen.home.HomeEmptyActionRow
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -70,7 +68,6 @@ internal fun LibraryOverviewScreen(
 ) {
     val window = adaptiveWindowSize()
     val landscape = window.width > window.height
-    val direction = LocalLayoutDirection.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val viewportWidth = maxWidth
         val columns = albumGridColumns(gridStyle, maxWidth, contentPadding)
@@ -139,7 +136,7 @@ internal fun LibraryOverviewScreen(
 @Composable
 private fun LibraryPreviewEmptyCard(section: Int, modifier: Modifier = Modifier) {
     val title = listOf(R.string.album_empty, R.string.artist_empty, R.string.folder_empty)[section]
-    val icon = listOf(GlassIcons.Item, GlassIcons.Contacts, GlassIcons.FolderFill)[section]
+    val icon = listOf(MiuixIcons.Symbol.Album2.toImageVector(), MiuixIcons.Symbol.AccountsSync.toImageVector(), MiuixIcons.Symbol.FolderFill.toImageVector())[section]
     PageCard(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = LibraryPreviewBottomPadding), cornerRadius = 20.dp) {
         HomeEmptyCardContent(icon, stringResource(title), stringResource(R.string.library_preview_empty_description))
         HomeEmptyActionRow(
@@ -208,7 +205,6 @@ private fun LibraryPreviewRow(
     modifier: Modifier = Modifier,
     artwork: @Composable () -> Unit,
 ) {
-    val direction = LocalLayoutDirection.current
     BasicComponent(
         modifier = modifier,
         startAction = {
@@ -218,13 +214,9 @@ private fun LibraryPreviewRow(
             Row(Modifier.padding(end = 8.dp).align(Alignment.CenterVertically).weight(1f, fill = false)) {
                 Text(songCount.toString(), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
-            Image(
-                imageVector = MiuixIcons.Basic.ArrowRight,
-                contentDescription = null,
-                modifier = Modifier.size(10.dp, 16.dp).graphicsLayer {
-                    scaleX = if (direction == LayoutDirection.Rtl) -1f else 1f
-                }.align(Alignment.CenterVertically),
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+            PreferenceArrow(
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                modifier = Modifier.align(Alignment.CenterVertically),
             )
         },
         onClick = onClick,

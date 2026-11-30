@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.playlist
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -13,7 +15,6 @@ import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sort
 
 @Composable
 fun PlaylistSortButton(
@@ -43,6 +44,6 @@ fun PlaylistSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Sort, stringResource(R.string.playlist_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.playlist_sort_action), Modifier.size(24.dp))
     }
 }

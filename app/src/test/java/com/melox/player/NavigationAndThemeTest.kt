@@ -4,6 +4,8 @@ import android.Manifest
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.PathNode
+import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
@@ -15,15 +17,12 @@ import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
-import com.melox.player.ui.component.glassIcon
-import com.melox.player.ui.component.glassSidebarIcon
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
+import com.melox.player.ui.component.filledMusic1
 import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
-import com.melox.player.ui.component.topBarGlassIcon
 import com.melox.player.ui.floatingBottomBarAvailableWidth
 import com.melox.player.ui.floatingBottomBarBottomPadding
 import com.melox.player.ui.floatingMiniPlayerBottomPaddingWhenNavigationIsHidden
-import com.melox.player.ui.icon.*
 import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.navigation.navigationTransitionCornerRadius
 import com.melox.player.ui.navigation.ordinaryBackHandlerEnabled
@@ -44,10 +43,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
+import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class NavigationAndThemeTest {
+    @Test
+    fun filledMusicIconPreservesTheSymbolOuterContourAndFillsBothNotes() {
+        val original = MiuixIcons.Symbol.Music1.toImageVector().root[0] as VectorPath
+        val filled = filledMusic1.root[0] as VectorPath
+        assertEquals(3, original.pathData.count { it == PathNode.Close })
+        assertEquals(1, filled.pathData.count { it == PathNode.Close })
+        assertEquals(original.pathData.takeWhile { it != PathNode.Close } + PathNode.Close, filled.pathData)
+    }
+
     @Test
     fun topBarTitleVisibilityTracksCollapseLimitChanges() {
         val state = top.yukonga.miuix.kmp.basic.TopAppBarState(-1000f, -100f, 0f)
@@ -79,46 +88,6 @@ class NavigationAndThemeTest {
         assertTrue(compactPreference.copy(selectedBottomBarStyle = BottomBarStyle.NORMAL).effectiveSmallPlayerBar)
         assertTrue(AppSettings(selectedBottomBarStyle = BottomBarStyle.LIQUID_GLASS, smallPlayerBar = true).effectiveSmallPlayerBar)
 
-    }
-
-    @Test
-    fun glassIconMappingReplacesEveryOriginalSymbolUsedByTheApp() {
-        val originalIcons = listOf(
-            MiuixIcons.Add, MiuixIcons.AddCircle, MiuixIcons.Album, MiuixIcons.Back,
-            MiuixIcons.ChevronBackward, MiuixIcons.Close, MiuixIcons.Contacts,
-            MiuixIcons.ContactsCircle, MiuixIcons.Create, MiuixIcons.Delete,
-            MiuixIcons.Download, MiuixIcons.Edit, MiuixIcons.Folder, MiuixIcons.FolderFill,
-            MiuixIcons.Hide, MiuixIcons.Home, MiuixIcons.Info, MiuixIcons.More,
-            MiuixIcons.Music, MiuixIcons.Notes, MiuixIcons.NotesFill, MiuixIcons.Playlist,
-            MiuixIcons.RecordingTape, MiuixIcons.Reset, MiuixIcons.Search,
-            MiuixIcons.SelectAll, MiuixIcons.Settings, MiuixIcons.Share,
-            MiuixIcons.Sort, MiuixIcons.Translate, MiuixIcons.Tune,
-        )
-        originalIcons.forEach { original ->
-            val glass = glassIcon(original)
-            assertTrue(original.name, ".Glass." in glass.name)
-            assertEquals(glass.name, glass, glassIcon(glass))
-        }
-        assertEquals("HomeFill.Glass.Regular", glassIcon(MiuixIcons.Home).name)
-        assertEquals("AiScan.Glass.Regular", glassIcon(MiuixIcons.Album).name)
-        assertEquals("Tune.Glass.Regular", glassIcon(MiuixIcons.Sort).name)
-        assertEquals("Tune.Glass.Regular", topBarGlassIcon(MiuixIcons.Sort).name)
-        assertEquals("Tune.Glass.Regular", topBarGlassIcon(MiuixIcons.Tune).name)
-        assertEquals(28.dp, topBarGlassIcon(MiuixIcons.Sort).defaultWidth)
-        assertEquals("SettingsOutline.Glass.Regular", topBarGlassIcon(MiuixIcons.Settings).name)
-        assertEquals(28.dp, topBarGlassIcon(MiuixIcons.Settings).defaultWidth)
-        assertEquals("RecentTasks.Glass.Regular", glassSidebarIcon(MiuixIcons.RecordingTape).name)
-        assertEquals("Item.Glass.Regular", glassSidebarIcon(MiuixIcons.Album).name)
-        assertEquals("Contacts.Glass.Regular", glassSidebarIcon(MiuixIcons.Contacts).name)
-        assertEquals("FolderFill.Glass.Regular", glassSidebarIcon(MiuixIcons.Folder).name)
-        listOf(
-            GlassIcons.HomeFill, GlassIcons.NavigationMusic, GlassIcons.NavigationAlbum, GlassIcons.SettingsFill,
-            glassSidebarIcon(MiuixIcons.RecordingTape), glassSidebarIcon(MiuixIcons.Album),
-            glassSidebarIcon(MiuixIcons.Contacts), glassSidebarIcon(MiuixIcons.Folder),
-        ).forEach { icon ->
-            assertEquals(icon.name, 28.dp, icon.defaultWidth)
-            assertEquals(icon.name, 28.dp, icon.defaultHeight)
-        }
     }
 
     @Test

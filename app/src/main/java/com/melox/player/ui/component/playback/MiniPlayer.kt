@@ -1,5 +1,7 @@
 package com.melox.player.ui.component.playback
 
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
@@ -86,7 +88,6 @@ import top.yukonga.miuix.kmp.basic.IconButtonDefaults
 import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Playlist
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -471,7 +472,7 @@ internal fun MiniPlayer(
                         minHeight = controlSize,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Playlist,
+                            imageVector = MiuixIcons.Symbol.Playlist.toImageVector(),
                             contentDescription = stringResource(R.string.open_queue),
                             modifier = Modifier.size(controlIconSize),
                         )

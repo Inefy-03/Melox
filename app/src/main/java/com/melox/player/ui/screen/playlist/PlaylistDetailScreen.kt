@@ -68,6 +68,7 @@ import com.melox.player.model.MusicTrack
 import com.melox.player.model.ResolvedPlaylistTrack
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
+import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.LocalGlassSearchQuery
@@ -321,7 +322,7 @@ fun PlaylistDetailScreen(
             selectionMode = false
         }
     }
-    BackHandler(enabled = selectionMode) {
+    BackHandler(enabled = selectionMode && !searchVisible) {
         if (!isDragging) {
             selectedEntryIds = emptySet()
             selectionMode = false
@@ -380,6 +381,14 @@ fun PlaylistDetailScreen(
                         )
                     },
                     actions = {
+                        val toggleSearch = {
+                            searchVisible = !searchVisible
+                            searchFocused = searchVisible
+                        }
+                        val searchInBottomBar = publishLibraryBottomSearchAction(
+                            visible = searchVisible,
+                            onClick = toggleSearch,
+                        )
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
@@ -405,14 +414,9 @@ fun PlaylistDetailScreen(
                                 )
                             },
                             defaultActions = {
-                                LibrarySearchButton(
-                                    visible = searchVisible,
-                                    scrollBehavior = scrollBehavior,
-                                    onClick = {
-                                        searchVisible = !searchVisible
-                                        searchFocused = searchVisible
-                                    },
-                                )
+                                if (!searchInBottomBar) {
+                                    LibrarySearchButton(visible = searchVisible, onClick = toggleSearch)
+                                }
                                 PlaylistSortButton(
                                     config = sortConfig,
                                     onConfigChange = onSortConfigChange,

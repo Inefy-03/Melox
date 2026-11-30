@@ -12,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +48,7 @@ import com.melox.player.model.MusicTrack
 import com.melox.player.model.ScanStatus
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
+import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.library.rememberSearchTopBarScrollBehavior
@@ -66,7 +66,6 @@ import top.yukonga.miuix.kmp.basic.BreadcrumbBar
 import top.yukonga.miuix.kmp.basic.BreadcrumbBarDefaults
 import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import com.melox.player.ui.component.IconButton
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.LocalGlassSearchQuery
 import com.melox.player.ui.component.library.LocalSongListFileNameVisible
@@ -161,7 +160,7 @@ fun FolderDetailScreen(
     }
     var pendingBlockFolder by remember(folder.key) { mutableStateOf<FolderGroup?>(null) }
     val displayedKeys = sortedTracks.map(MusicTrack::contentUri)
-    BackHandler(enabled = selectionMode) {
+    BackHandler(enabled = selectionMode && !searchVisible) {
         selectedTrackUris = emptySet()
         selectionMode = false
     }
@@ -221,6 +220,14 @@ fun FolderDetailScreen(
                         )
                     },
                     actions = {
+                        val toggleSearch = {
+                            searchVisible = !searchVisible
+                            searchFocused = searchVisible
+                        }
+                        val searchInBottomBar = canSearch && publishLibraryBottomSearchAction(
+                            visible = searchVisible,
+                            onClick = toggleSearch,
+                        )
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
@@ -250,18 +257,12 @@ fun FolderDetailScreen(
                                 )
                             },
                             defaultActions = {
-                                FolderDetailActions(
-                                    scrollBehavior = scrollBehavior,
-                                    showSongSort = showSongActions,
-                                    showSearch = canSearch,
-                                    searchVisible = searchVisible,
-                                    sortConfig = sortConfig,
-                                    onSearchVisibleChange = { visible ->
-                                        searchVisible = visible
-                                        searchFocused = visible
-                                    },
-                                    onSortConfigChange = onSortConfigChange,
-                                )
+                                if (canSearch && !searchInBottomBar) {
+                                    LibrarySearchButton(visible = searchVisible, onClick = toggleSearch)
+                                }
+                                if (showSongActions) {
+                                    MusicSortButton(config = sortConfig, onConfigChange = onSortConfigChange)
+                                }
                             },
                         )
                     },
@@ -411,29 +412,4 @@ fun FolderDetailScreen(
         onDismiss = { pendingBlockFolder = null },
         onBlockFolder = onBlockFolder,
     )
-}
-
-@Composable
-private fun RowScope.FolderDetailActions(
-    scrollBehavior: ScrollBehavior,
-    showSongSort: Boolean,
-    showSearch: Boolean,
-    searchVisible: Boolean,
-    sortConfig: MusicSortConfig,
-    onSearchVisibleChange: (Boolean) -> Unit,
-    onSortConfigChange: (MusicSortConfig) -> Unit,
-) {
-    if (showSearch) {
-        LibrarySearchButton(
-            visible = searchVisible,
-            scrollBehavior = scrollBehavior,
-            onClick = { onSearchVisibleChange(!searchVisible) },
-        )
-    }
-    if (showSongSort) {
-        MusicSortButton(
-            config = sortConfig,
-            onConfigChange = onSortConfigChange,
-        )
-    }
 }

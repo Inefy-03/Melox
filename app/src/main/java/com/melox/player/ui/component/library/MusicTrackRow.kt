@@ -103,7 +103,7 @@ fun MusicTrackRow(
     contentPadding: PaddingValues = PaddingValues(
         start = 16.dp,
         top = 8.dp,
-        end = if (!selectionMode && onMoreClick != null) 14.dp else TopAppBarDefaults.ActionIconPadding,
+        end = if (onMoreClick != null) 14.dp else TopAppBarDefaults.ActionIconPadding,
         bottom = 8.dp,
     ),
 ) {

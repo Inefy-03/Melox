@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -22,22 +21,31 @@ import com.melox.player.ui.component.publishBottomSearchAction
 import com.melox.player.ui.component.registerGlassSearchSession
 import com.melox.player.ui.navigation.LocalOrdinaryBackDispatcherOwner
 import com.melox.player.ui.navigation.LocalWindowBackDispatcherOwner
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+
+@Composable
+internal fun publishLibraryBottomSearchAction(
+    visible: Boolean,
+    contentDescription: String = stringResource(R.string.music_search_hint),
+    bottomActionActive: Boolean = true,
+    onClick: () -> Unit,
+): Boolean = publishBottomSearchAction(
+    active = bottomActionActive,
+    expanded = visible || LocalGlassSearchPage.current?.transitionActive == true,
+    searchOpen = visible,
+    label = contentDescription,
+    enabled = true,
+    onClick = onClick,
+)
 
 @Composable
 internal fun LibrarySearchButton(
     visible: Boolean,
-    scrollBehavior: ScrollBehavior,
     contentDescription: String = stringResource(R.string.music_search_hint),
     onClick: () -> Unit,
-    bottomActionActive: Boolean = true,
 ) {
-    val currentOnClick by rememberUpdatedState(onClick)
-    val effectiveOnSearchClick: () -> Unit = { currentOnClick() }
-    if (publishBottomSearchAction(bottomActionActive, visible || LocalGlassSearchPage.current?.transitionActive == true, visible, contentDescription, true, effectiveOnSearchClick)) return
     IconButton(
-        onClick = effectiveOnSearchClick,
+        onClick = onClick,
         enabled = true,
         holdDownState = visible,
     ) {

@@ -1,7 +1,11 @@
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+
 package com.melox.player.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -10,7 +14,11 @@ import androidx.compose.foundation.LocalIndication
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import top.yukonga.miuix.kmp.glass.GlassButtonSurface
+import top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton as MiuixGlassIconButton
 
@@ -43,11 +51,13 @@ internal fun IconButton(
         onClick()
     }
     // Custom/no indication and display-only wrappers retain their original interaction owner.
-    if (glassEnabled && !holdDownState && LocalIndication.current is MiuixIndication &&
-        (enabled || !topBarButtonHaptics)
-    ) {
-        if (topBarButtonHaptics && enabled) {
-            MiuixGlassIconButton(onClick = onClickWithHaptic, modifier = modifier, content = content)
+    if (glassEnabled && !holdDownState && LocalIndication.current is MiuixIndication) {
+        if (topBarButtonHaptics) {
+            if (enabled) {
+                MiuixGlassIconButton(onClick = onClickWithHaptic, modifier = modifier, content = content)
+            } else {
+                DisabledGlassTopBarButton(modifier, content)
+            }
             return
         }
         com.melox.player.ui.glass.GlassIconButton(
@@ -61,9 +71,6 @@ internal fun IconButton(
         )
         return
     }
-    val topBarButtonSize = if (topBarButtonHaptics && glassEnabled && !enabled) {
-        top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults.ButtonSize
-    } else null
     MiuixIconButton(
         onClick = onClickWithHaptic,
         modifier = modifier,
@@ -71,8 +78,48 @@ internal fun IconButton(
         holdDownState = holdDownState,
         backgroundColor = backgroundColor,
         cornerRadius = cornerRadius,
-        minHeight = topBarButtonSize ?: minHeight,
-        minWidth = topBarButtonSize ?: minWidth,
+        minHeight = minHeight,
+        minWidth = minWidth,
+        content = content,
+    )
+}
+
+@Composable
+private fun DisabledGlassTopBarButton(modifier: Modifier, content: @Composable () -> Unit) {
+    val header = LocalGlassHeaderContext.current
+    if (header == null) {
+        com.melox.player.ui.glass.GlassIconButton(
+            onClick = {},
+            modifier = modifier,
+            enabled = false,
+            content = content,
+        )
+        return
+    }
+    val backdropConsumer = header.onButtonBackdropConsumerChange
+    DisposableEffect(backdropConsumer) {
+        backdropConsumer?.invoke(1)
+        onDispose { backdropConsumer?.invoke(-1) }
+    }
+    val shadowAlpha = remember(header.alpha, header.materialProgress) {
+        { header.alpha * header.materialProgress.value }
+    }
+    GlassButtonSurface(
+        backdrop = header.buttonBackdrop,
+        floating = header.floating,
+        surfaceAlpha = header.alpha,
+        shadowAlpha = shadowAlpha,
+        style = header.style,
+        material = header.material,
+        underlayMaterial = header.buttonUnderlayMaterial,
+        fill = header.fill,
+        shape = header.shape,
+        size = header.size,
+        stroke = header.stroke,
+        shadow = header.shadow,
+        modifier = modifier.semantics { disabled() },
+        sharedProgress = header.materialProgress,
+        sharedKeepMaterial = header.keepMaterial,
         content = content,
     )
 }

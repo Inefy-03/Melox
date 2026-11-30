@@ -135,6 +135,7 @@ import com.melox.player.ui.component.TopBarBlurSettings
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
+import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.LocalAlphabetIndexBottomPadding
 import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.MusicSortButton
@@ -623,7 +624,7 @@ fun MeloxApp(
         derivedStateOf(structuralEqualityPolicy()) { glassMenus.values.any { it.ownsBack() } }
     }
     BackHandler(
-        enabled = !menuOwnsBack && songsSelectionMode &&
+        enabled = !menuOwnsBack && songsSelectionMode && !songSearchVisible &&
             pagerState.currentPage == SONGS_TAB_INDEX &&
             currentRoute == AppRoute.ROOT,
     ) {
@@ -979,25 +980,22 @@ fun MeloxApp(
                     actions = {
                         if (!overview) {
                             if (canSearch) {
-                                LibrarySearchButton(
-                                    bottomActionActive = true,
+                                val searchLabel = when (section) {
+                                    LIBRARY_ARTISTS_TAB_INDEX -> stringResource(R.string.artist_search_hint)
+                                    else -> stringResource(R.string.album_search_hint)
+                                }
+                                val toggleSearch = {
+                                    librarySearchVisible = !librarySearchVisible
+                                    librarySearchFocused = librarySearchVisible
+                                }
+                                val searchInBottomBar = publishLibraryBottomSearchAction(
                                     visible = librarySearchVisible,
-                                    scrollBehavior = pageLibraryScrollBehavior,
-                                    contentDescription = when (section) {
-                                        LIBRARY_ARTISTS_TAB_INDEX ->
-                                            stringResource(R.string.artist_search_hint)
-                                        else -> stringResource(R.string.album_search_hint)
-                                    },
-                                    onClick = {
-                                        if (librarySearchVisible) {
-                                            librarySearchVisible = false
-                                            librarySearchFocused = false
-                                        } else {
-                                            librarySearchVisible = true
-                                            librarySearchFocused = true
-                                        }
-                                    },
+                                    contentDescription = searchLabel,
+                                    onClick = toggleSearch,
                                 )
+                                if (!searchInBottomBar) {
+                                    LibrarySearchButton(librarySearchVisible, searchLabel, toggleSearch)
+                                }
                             }
                             when (section) {
                                 LIBRARY_ARTISTS_TAB_INDEX -> ArtistSortButton(
@@ -1376,6 +1374,15 @@ fun MeloxApp(
                             )
                         },
                         actions = {
+                            val toggleSearch = {
+                                songSearchVisible = !songSearchVisible
+                                songSearchFocused = songSearchVisible
+                            }
+                            val searchInBottomBar = publishLibraryBottomSearchAction(
+                                visible = songSearchVisible,
+                                bottomActionActive = navigationPresentationPage == SONGS_TAB_INDEX,
+                                onClick = toggleSearch,
+                            )
                             SelectionActionsAnimatedContent(
                                 selectionMode = songsSelectionMode,
                                 selectionActions = {
@@ -1408,27 +1415,16 @@ fun MeloxApp(
                                     )
                                 },
                                 defaultActions = {
-                                    LibrarySearchButton(
-                                    bottomActionActive = navigationPresentationPage == SONGS_TAB_INDEX,
-                                    visible = songSearchVisible,
-                                    scrollBehavior = songsScrollBehavior,
-                                    onClick = {
-                                        if (songSearchVisible) {
-                                            songSearchVisible = false
-                                            songSearchFocused = false
-                                        } else {
-                                            songSearchVisible = true
-                                            songSearchFocused = true
-                                        }
-                                    },
-                                )
+                                    if (!searchInBottomBar) {
+                                        LibrarySearchButton(visible = songSearchVisible, onClick = toggleSearch)
+                                    }
                                     MusicSortButton(
-                                    config = musicSortConfig,
-                                    onConfigChange = { config ->
-                                        musicSortFieldOrdinal = config.field.ordinal
-                                        musicSortDescending = config.descending
-                                        viewModel.setMusicSortConfig(config)
-                                    },
+                                        config = musicSortConfig,
+                                        onConfigChange = { config ->
+                                            musicSortFieldOrdinal = config.field.ordinal
+                                            musicSortDescending = config.descending
+                                            viewModel.setMusicSortConfig(config)
+                                        },
                                     )
                                 },
                             )

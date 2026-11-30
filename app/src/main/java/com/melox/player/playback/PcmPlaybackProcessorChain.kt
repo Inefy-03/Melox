@@ -12,9 +12,12 @@ import kotlin.math.roundToInt
 
 /** Uses Media3's float-capable Sonic without its integer-only silence-skipping processor. */
 @UnstableApi
-internal class PcmPlaybackProcessorChain(gain: (() -> Float)? = null) : AudioProcessorChain {
+internal class PcmPlaybackProcessorChain(
+    equalizerGains: (() -> List<Float>)? = null,
+    gain: (() -> Float)? = null,
+) : AudioProcessorChain {
     private val sonic = SonicAudioProcessor()
-    private val processors = listOfNotNull(gain?.let(::ReplayGainAudioProcessor), sonic)
+    private val processors = listOfNotNull(gain?.let(::ReplayGainAudioProcessor), equalizerGains?.let(::EqualizerAudioProcessor), sonic)
         .toTypedArray<AudioProcessor>()
 
     override fun getAudioProcessors(): Array<AudioProcessor> = processors

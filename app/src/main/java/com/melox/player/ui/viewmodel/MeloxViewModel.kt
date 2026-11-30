@@ -1103,6 +1103,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setPlaybackPauseFade(enabled) }
     }
 
+    fun setEqualizerGain(band: Int, gain: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerGain(band, gain) }
+    }
+
+    fun resetEqualizer() {
+        viewModelScope.launch { settingsRepository.resetEqualizer() }
+    }
+
     fun setReplayGainEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setReplayGainEnabled(enabled) }
     }

@@ -1,5 +1,6 @@
 package com.melox.player.data.repository
 
+import kotlin.math.roundToInt
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.core.DataStore
@@ -144,6 +145,7 @@ class SettingsRepository(context: Context) {
                 transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
                     ?.let { enumValueOrDefault(it, TransientAudioFocusBehavior.DUCK) }
                     ?: TransientAudioFocusBehavior.DUCK,
+                equalizerGains = List(10) { band -> preferences[Keys.EqualizerBands[band]]?.let { (it * 2).roundToInt().coerceIn(-12, 12) / 2f } ?: 0f },
                 replayGainEnabled = preferences[Keys.ReplayGainEnabled] ?: DEFAULT_REPLAY_GAIN_ENABLED,
                 autoPlayOnStart = preferences[Keys.AutoPlayOnStart] ?: false,
                 terminateOnTaskRemoved = preferences[Keys.TerminateOnTaskRemoved] ?: false,
@@ -411,6 +413,14 @@ class SettingsRepository(context: Context) {
 
     suspend fun setTransientAudioFocusBehavior(behavior: TransientAudioFocusBehavior) {
         dataStore.edit { it[Keys.TransientAudioFocusBehavior] = behavior.name }
+    }
+
+    suspend fun setEqualizerGain(band: Int, gain: Float) {
+        dataStore.edit { it[Keys.EqualizerBands[band]] = (gain * 2).roundToInt().coerceIn(-12, 12) / 2f }
+    }
+
+    suspend fun resetEqualizer() {
+        dataStore.edit { preferences -> Keys.EqualizerBands.forEach { preferences.remove(it) } }
     }
 
     suspend fun setReplayGainEnabled(enabled: Boolean) {
@@ -715,6 +725,7 @@ class SettingsRepository(context: Context) {
         val PlaybackPauseFade = booleanPreferencesKey("playback_pause_fade")
         val AudioFocusEnabled = booleanPreferencesKey("audio_focus_enabled")
         val TransientAudioFocusBehavior = stringPreferencesKey("transient_audio_focus_behavior")
+        val EqualizerBands = List(10) { androidx.datastore.preferences.core.floatPreferencesKey("equalizer_band_$it") }
         val ReplayGainEnabled = booleanPreferencesKey("replay_gain_enabled")
         val AutoPlayOnStart = booleanPreferencesKey("auto_play_on_start")
         val TerminateOnTaskRemoved = booleanPreferencesKey("terminate_on_task_removed")

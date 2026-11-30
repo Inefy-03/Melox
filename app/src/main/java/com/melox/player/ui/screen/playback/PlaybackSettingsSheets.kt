@@ -357,6 +357,7 @@ internal fun AudioSettingsSheet(
     show: Boolean,
     playbackSpeed: Float,
     audioSessionId: Int,
+    onOpenEqualizer: () -> Unit,
     playbackPauseFade: Boolean,
     onDismiss: () -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
@@ -392,7 +393,7 @@ internal fun AudioSettingsSheet(
             Card(
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                AudioEffectPreferences(audioSessionId = audioSessionId)
+                AudioEffectPreferences(audioSessionId = audioSessionId, onOpenEqualizer = onOpenEqualizer)
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -432,6 +433,7 @@ internal fun PlaybackSpeedSelector(
 internal fun AudioPlaybackPreferences(
     playbackSpeed: Float,
     audioSessionId: Int,
+    onOpenEqualizer: () -> Unit,
     highPrecisionOutput: Boolean,
     onPlaybackSpeedChange: (Float) -> Unit,
     onHighPrecisionOutputChange: (Boolean) -> Unit,
@@ -442,7 +444,7 @@ internal fun AudioPlaybackPreferences(
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
         )
-        AudioEffectPreferences(audioSessionId = audioSessionId)
+        AudioEffectPreferences(audioSessionId = audioSessionId, onOpenEqualizer = onOpenEqualizer)
         SwitchPreference(
             title = stringResource(R.string.playback_high_precision_output),
             checked = highPrecisionOutput,

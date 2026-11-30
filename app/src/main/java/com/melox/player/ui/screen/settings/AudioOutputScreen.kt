@@ -51,6 +51,7 @@ internal fun AudioOutputScreen(
     onBack: () -> Unit,
     playbackSpeed: Float,
     audioSessionId: Int,
+    onOpenEqualizer: () -> Unit,
     highPrecisionOutput: Boolean,
     playbackPauseFade: Boolean,
     onAudioFocusEnabledChange: (Boolean) -> Unit,
@@ -166,6 +167,7 @@ internal fun AudioOutputScreen(
                         AudioPlaybackPreferences(
                             playbackSpeed = playbackSpeed,
                             audioSessionId = audioSessionId,
+                            onOpenEqualizer = onOpenEqualizer,
                             highPrecisionOutput = highPrecisionOutput,
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
                             onHighPrecisionOutputChange = onHighPrecisionOutputChange,

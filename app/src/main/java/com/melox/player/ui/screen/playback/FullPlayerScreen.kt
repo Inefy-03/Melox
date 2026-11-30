@@ -179,6 +179,7 @@ internal fun FullPlayerScreen(
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onDismiss: () -> Unit,
+    onOpenEqualizer: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onPrevious: () -> Boolean,
     onNext: () -> Boolean,
@@ -1230,6 +1231,10 @@ internal fun FullPlayerScreen(
                     show = showAudioSettings,
                     playbackSpeed = playback.playbackSpeed,
                     audioSessionId = playback.audioSessionId,
+                    onOpenEqualizer = {
+                        showAudioSettings = false
+                        onOpenEqualizer()
+                    },
                     playbackPauseFade = playbackPauseFade,
                     onPlaybackPauseFadeChange = onPlaybackPauseFadeChange,
                     onDismiss = { showAudioSettings = false },

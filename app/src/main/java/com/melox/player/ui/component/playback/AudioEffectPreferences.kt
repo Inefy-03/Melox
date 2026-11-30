@@ -18,11 +18,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 internal fun AudioEffectPreferences(
     audioSessionId: Int,
+    onOpenEqualizer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -44,6 +49,17 @@ internal fun AudioEffectPreferences(
         miSoundIntent.resolveActivityInfo(context.packageManager, 0)?.let { it.enabled && it.exported } == true
     }
     Column(modifier) {
+        ArrowPreference(
+            title = stringResource(R.string.playback_melox_equalizer),
+            startAction = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.SoundWave.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                )
+            },
+            onClick = onOpenEqualizer,
+        )
         ArrowPreference(
             title = stringResource(R.string.playback_system_equalizer),
             startAction = {

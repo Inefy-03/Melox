@@ -218,6 +218,7 @@ data class AppSettings(
     val playbackPauseFade: Boolean = true,
     val audioFocusEnabled: Boolean = true,
     val transientAudioFocusBehavior: TransientAudioFocusBehavior = TransientAudioFocusBehavior.DUCK,
+    val equalizerGains: List<Float> = List(10) { 0f },
     val replayGainEnabled: Boolean = DEFAULT_REPLAY_GAIN_ENABLED,
     val autoPlayOnStart: Boolean = false,
     val terminateOnTaskRemoved: Boolean = false,

@@ -206,6 +206,7 @@ import com.melox.player.ui.screen.settings.MusicStatisticsScreen
 import com.melox.player.ui.screen.settings.AboutScreen
 import com.melox.player.ui.screen.settings.PlaybackBehaviorScreen
 import com.melox.player.ui.screen.settings.AudioOutputScreen
+import com.melox.player.ui.screen.playback.EqualizerScreen
 import com.melox.player.ui.screen.settings.SponsorScreen
 import com.melox.player.ui.screen.settings.ThemeSettingsScreen
 import com.melox.player.ui.screen.settings.MainBackgroundScreen
@@ -475,6 +476,8 @@ fun MeloxApp(
     val frameRecordingGeneration = playerTransition.currentFrameRecordingGeneration
     var miniPlayerChrome by remember { mutableStateOf<MiniPlayerChrome?>(null) }
     var currentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
+    var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
+    var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
     }
@@ -1547,7 +1550,7 @@ fun MeloxApp(
             AppRoute.PLAYLIST_DETAIL -> selectedPlaylistId
             else -> null
         }
-        val desiredNavBackStack = remember(
+        val baseNavBackStack = remember(
             currentRoute,
             currentRouteContentKey,
             albumParentRoute,
@@ -1679,6 +1682,9 @@ fun MeloxApp(
                 )
             }
         }
+        val desiredNavBackStack = if (showEqualizer) {
+            baseNavBackStack + AppNavDestination(AppRoute.EQUALIZER, depth = baseNavBackStack.size)
+        } else baseNavBackStack
         val navBackStack = rememberNavBackStack<AppNavDestination>(
             *desiredNavBackStack.toTypedArray(),
         )
@@ -1687,6 +1693,15 @@ fun MeloxApp(
             synchronizeAppNavBackStack(navBackStack, desiredNavBackStack)
         }
         fun popRoute() {
+            if (showEqualizer) {
+                showEqualizer = false
+                if (navBackStack.lastOrNull()?.let { (it as? AppNavDestination)?.route } == AppRoute.EQUALIZER) {
+                    navBackStack.removeAt(navBackStack.lastIndex)
+                }
+                if (returnToPlayerFromEqualizer) openCurrentPlayer()
+                returnToPlayerFromEqualizer = false
+                return
+            }
             val previousRoute = currentRoute
             if (currentRoute == AppRoute.INTERNAL_STORAGE) {
                 val trail = internalStorageDirectoryTrail(internalStoragePath)
@@ -1734,6 +1749,7 @@ fun MeloxApp(
         val navigateBack = {
             Snapshot.withMutableSnapshot {
                 when {
+                    showEqualizer -> popRoute()
                     detailSelectionActive -> detailSelectionExitRequest += 1
                     showQueue -> showQueue = false
                     else -> popRoute()
@@ -1753,7 +1769,11 @@ fun MeloxApp(
             if (shouldHaptic) hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
             val wideSidebar = landscape && requestedBottomBarStyle == BottomBarStyle.GLASS
             Snapshot.withMutableSnapshot {
-                if (wideSidebar && currentRoute != AppRoute.ROOT) sidebarEntryRoute = AppRoute.ROOT
+                if (wideSidebar && (showEqualizer || currentRoute != AppRoute.ROOT)) {
+                    sidebarEntryRoute = AppRoute.ROOT
+                }
+                showEqualizer = false
+                returnToPlayerFromEqualizer = false
                 if (navBackStack.size > 1) navBackStack.subList(1, navBackStack.size).clear()
                 currentRoute = AppRoute.ROOT
             }
@@ -1837,7 +1857,7 @@ fun MeloxApp(
                     }
                     val searchDestinationKey = searchDestination to navigationPresentationPage.takeIf { currentRoute == AppRoute.ROOT }
                     var preparedSearchDestination by remember { mutableStateOf<Pair<String?, Int?>?>(null) }
-                    val destinationHasSearch = useBottomSearch && when (currentRoute) {
+                    val destinationHasSearch = !showEqualizer && useBottomSearch && when (currentRoute) {
                         AppRoute.ROOT -> navigationPresentationPage == SONGS_TAB_INDEX
                         AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.PLAYLIST_DETAIL -> true
                         AppRoute.FOLDER_DETAIL -> uiState.folders.any {
@@ -1851,7 +1871,7 @@ fun MeloxApp(
                     if (currentSearchAction != null || !destinationHasSearch) {
                         SideEffect { preparedSearchDestination = searchDestinationKey }
                     }
-                    val pageNavigationHideMotion = if (currentRoute == AppRoute.ROOT) null
+                    val pageNavigationHideMotion = if (!showEqualizer && currentRoute == AppRoute.ROOT) null
                         else secondaryPageEnterMotion(settings.navigationTransitionStyle)
                     val sidebarSelection = selectedSidebarShortcut(desiredNavBackStack, sidebarRoutes)
                     val pageScaffoldContent: @Composable () -> Unit = {
@@ -1880,14 +1900,18 @@ fun MeloxApp(
                             selectedSidebarPrimaryTab = sidebarShortcutPrimaryPage(sidebarSelection?.let { sidebarRoutes[it] }),
                             onSidebarShortcutSelected = { index ->
                                 val target = sidebarRoutes[index]
-                                if (currentRoute != target) {
-                                    sidebarEntryRoute = target
+                                Snapshot.withMutableSnapshot {
+                                    if (showEqualizer || currentRoute != target) {
+                                        sidebarEntryRoute = target
+                                    }
+                                    showEqualizer = false
+                                    returnToPlayerFromEqualizer = false
                                     currentRoute = target
                                 }
                             },
                             navigationHideMotion = pageNavigationHideMotion,
                             showNavigation = shouldShowNavigation(
-                                currentRouteIsRoot = currentRoute == AppRoute.ROOT,
+                                currentRouteIsRoot = !showEqualizer && currentRoute == AppRoute.ROOT,
                                 landscape = landscape,
                                 requestedBottomBarStyle = requestedBottomBarStyle,
                                 renderedBottomBarStyle = resolveBottomBarStyle(
@@ -2017,7 +2041,7 @@ fun MeloxApp(
                                     backEnabled = !playerTransition.isMounted,
                                     menuOwnsBack = { menuOwnsBack },
                                     withinPageBackEnabled = currentSearchAction?.searchOpen?.value == true ||
-                                        (currentRoute == AppRoute.INTERNAL_STORAGE &&
+                                        (!showEqualizer && currentRoute == AppRoute.INTERNAL_STORAGE &&
                                         internalStoragePath != INTERNAL_STORAGE_ROOT && !showQueue),
                                     transitionStyle = settings.navigationTransitionStyle,
                                     isDark = isDark,
@@ -2035,7 +2059,7 @@ fun MeloxApp(
                                         ) ImmediateNavigationTransition else null,
                                         swipeDismiss = when {
                                             menuOwnsBack -> NavSwipeDirection.None
-                                            currentRoute == AppRoute.INTERNAL_STORAGE &&
+                                            !showEqualizer && currentRoute == AppRoute.INTERNAL_STORAGE &&
                                                 internalStoragePath != INTERNAL_STORAGE_ROOT -> NavSwipeDirection.None
                                             else -> null
                                         },
@@ -2309,6 +2333,14 @@ fun MeloxApp(
                                                             onBack = navigateBack,
                                                         )
 
+                                                    AppRoute.EQUALIZER -> EqualizerScreen(
+                                                        gains = settings.equalizerGains,
+                                                        onGainChange = viewModel::setEqualizerGain,
+                                                        onReset = viewModel::resetEqualizer,
+                                                        onBack = navigateBack,
+                                                        bottomContentPadding = routeBottomPadding,
+                                                    )
+
                                                     AppRoute.AUDIO_OUTPUT -> {
                                                         val playback by viewModel.playbackState.collectAsStateWithLifecycle()
                                                         val highPrecision by viewModel.highPrecisionOutput.collectAsStateWithLifecycle()
@@ -2321,6 +2353,10 @@ fun MeloxApp(
                                                             onBack = navigateBack,
                                                             playbackSpeed = playback.playbackSpeed,
                                                             audioSessionId = playback.audioSessionId,
+                                                            onOpenEqualizer = {
+                                                                returnToPlayerFromEqualizer = false
+                                                                showEqualizer = true
+                                                            },
                                                             highPrecisionOutput = highPrecision,
                                                             playbackPauseFade = pauseFade,
                                                             onAudioFocusEnabledChange = viewModel::setAudioFocusEnabled,
@@ -2797,6 +2833,11 @@ fun MeloxApp(
                             showSaltAudioEditor = settings.showSaltAudioEditor,
                             showSaltAudioAnalyzer = settings.showSaltAudioAnalyzer,
                             onDismiss = closePlayer,
+                            onOpenEqualizer = {
+                                returnToPlayerFromEqualizer = true
+                                closePlayer()
+                                showEqualizer = true
+                            },
                             onOpenQueue = { showQueue = true },
                             onAddToPlaylist = { track ->
                                 openPlaylistPicker(listOf(track))

@@ -406,6 +406,11 @@
     <string name="playback_timer_extension_interrupted">在延长定时期间手动暂停、切歌导致关闭定时</string>
     <string name="playback_pause_fade">播放暂停时淡入淡出</string>
     <string name="playback_high_precision_output">高精度输出</string>
+    <string name="playback_melox_equalizer">Melox均衡器</string>
+    <string name="playback_equalizer_adjustment">均衡器调节</string>
+    <string name="playback_equalizer_reset">重置</string>
+    <string name="playback_equalizer_gain">%1$s dB</string>
+    <string name="playback_equalizer_frequency">%1$d Hz</string>
     <string name="playback_system_equalizer">系统均衡器</string>
     <string name="playback_misound">MiSound</string>
     <string name="playback_audio_effect_unavailable">无法打开该音效设置</string>

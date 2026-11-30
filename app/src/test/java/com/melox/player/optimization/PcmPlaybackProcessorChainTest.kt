@@ -6,12 +6,14 @@ import androidx.media3.common.audio.AudioProcessor
 import com.melox.player.data.library.parseAudioTagProperties
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.melox.player.playback.PcmPlaybackProcessorChain
+import com.melox.player.playback.equalizerFrequencies
 import com.melox.player.playback.replayGainMultiplier
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -119,6 +121,53 @@ class PcmPlaybackProcessorChainTest {
         input.putShort(-27_000).flip()
         processor.queueInput(input)
         assertEquals(-27_000, processor.output.short.toInt())
+    }
+
+    @Test
+    fun equalizerAppliesLiveGainAtTheSelectedFrequencyForBothPcmFormats() {
+        for (encoding in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {
+            var gains = List(10) { 0f }
+            val processor = PcmPlaybackProcessorChain(equalizerGains = { gains }).audioProcessors.first()
+            for (band in equalizerFrequencies.indices) {
+                val frequency = equalizerFrequencies[band]
+                val rate = 48_000
+                val frames = 8_000
+                val floatingPoint = encoding == C.ENCODING_PCM_FLOAT
+                processor.configure(AudioProcessor.AudioFormat(rate, 2, encoding))
+                processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+                fun outputRms(): Double {
+                    val input = ByteBuffer.allocateDirect(frames * if (floatingPoint) 8 else 4)
+                        .order(ByteOrder.nativeOrder())
+                    repeat(frames) { frame ->
+                        val sample = 0.125 * sin(2 * PI * frequency * frame / rate)
+                        if (floatingPoint) input.putFloat(sample.toFloat()).putFloat(0f)
+                        else input.putShort((sample * 32768).toInt().toShort()).putShort(0)
+                    }
+                    input.flip()
+                    processor.queueInput(input)
+                    val output = processor.output.order(ByteOrder.nativeOrder())
+                    var sum = 0.0
+                    repeat(frames) { frame ->
+                        val sample = if (floatingPoint) output.float.toDouble() else output.short / 32768.0
+                        val silent = if (floatingPoint) output.float.toDouble() else output.short.toDouble()
+                        assertEquals(0.0, silent, 0.0)
+                        if (frame >= frames / 2) sum += sample * sample
+                    }
+                    return sqrt(sum / (frames / 2))
+                }
+
+                val flat = outputRms()
+                gains = List(10) { if (it == band) 6f else 0f }
+                assertEquals(1.0, outputRms() / flat, 0.005)
+                gains = List(10) { if (it == band) -6f else 0f }
+                assertEquals(0.501, outputRms() / flat, 0.005)
+                gains = List(10) { if (it == band) -0.5f else 0f }
+                assertEquals(0.944, outputRms() / flat, 0.005)
+                gains = List(10) { 0f }
+                assertEquals(flat, outputRms(), 0.00001)
+            }
+        }
     }
 
     private fun process(

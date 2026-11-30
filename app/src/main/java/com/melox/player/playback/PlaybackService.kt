@@ -108,6 +108,7 @@ class PlaybackService : MediaSessionService() {
     }
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private lateinit var miniSnapshotStore: MiniPlaybackSnapshotStore
+    @Volatile private var equalizerGains = List(10) { 0f }
     private lateinit var settingsRepository: SettingsRepository
     private var snapshotDebounceJob: Job? = null
     private var snapshotRestorePending = false
@@ -460,6 +461,11 @@ class PlaybackService : MediaSessionService() {
         settingsRepository = SettingsRepository(this)
         val startupSettings = runBlocking(Dispatchers.IO) { settingsRepository.loadSettings() }
         replayGain.enabled = startupSettings.replayGainEnabled
+        equalizerGains = startupSettings.equalizerGains
+        serviceScope.launch {
+            settingsRepository.settings.map { it.equalizerGains }.distinctUntilChanged()
+                .collect { equalizerGains = it }
+        }
         notificationThemeMode = startupSettings.themeMode
         updateNotificationArtworkTheme(resources.configuration)
         highPrecisionOutput = startupSettings.highPrecisionOutput
@@ -628,7 +634,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun createPlayer(highPrecision: Boolean): ExoPlayer {
         val generation = ++outputGeneration
-        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { replayGain.multiplier }) { active ->
+        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { replayGain.multiplier }, { equalizerGains }) { active ->
             serviceScope.launch {
                 if (generation == outputGeneration) setFloatOutputActive(active)
             }

@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -62,6 +63,7 @@ fun SponsorScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },

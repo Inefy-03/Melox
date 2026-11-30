@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -128,7 +129,7 @@ internal fun HiddenSongsScreen(
                                             if (allSelected) R.string.selection_deselect_all
                                             else R.string.selection_select_all,
                                         ),
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.topBarIconSize(),
                                         tint = when {
                                             trackUris.isEmpty() -> MiuixTheme.colorScheme.disabledOnSurface
                                             allSelected -> MiuixTheme.colorScheme.primary

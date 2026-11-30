@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -172,7 +172,7 @@ internal fun GlassLandscapePlayerScaffold(
                     },
                     backdrop = glassBackdrop,
                     state = railState,
-                    statusBarInsets = WindowInsets.systemBarsIgnoringVisibility,
+                    statusBarInsets = WindowInsets.statusBarsIgnoringVisibility,
                     expandContentDescription = stringResource(R.string.navigation_expand),
                     collapseContentDescription = stringResource(R.string.navigation_collapse),
                 )

@@ -51,6 +51,7 @@ internal fun SmallTopAppBar(
         } else modifier,
         subtitle = subtitle,
         compact = true,
+        expandable = false,
         expandedContent = expandedContent,
         showTitleWhileExpanded = showTitleWhileExpanded,
         contentModifier = Modifier

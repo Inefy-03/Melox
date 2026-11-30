@@ -335,9 +335,9 @@ fun GlassNavigationRail(
         val combinedInsets = remember(systemBars, statusBarInsets, captionBar, displayCutout) {
             statusBarInsets
                 .only(WindowInsetsSides.Top)
-                .union(systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .union(captionBar)
-                .union(displayCutout)
+                .union(systemBars)
+                .union(captionBar.only(WindowInsetsSides.Horizontal))
+                .union(displayCutout.only(WindowInsetsSides.Horizontal))
         }
         Modifier.windowInsetsPadding(combinedInsets)
     } else {

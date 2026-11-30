@@ -14,6 +14,7 @@ import com.melox.player.R
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.ui.component.Icon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 
 @Composable
@@ -44,6 +45,6 @@ fun MusicSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_sort_action), Modifier.topBarIconSize())
     }
 }

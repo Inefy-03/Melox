@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -37,6 +38,7 @@ fun SelectionNavigationIconAnimatedContent(
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.close),
+                    modifier = Modifier.topBarIconSize(),
                 )
             }
         } else {
@@ -88,7 +90,7 @@ fun TrackSelectionActions(
                         R.string.selection_select_all
                     },
                 ),
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.topBarIconSize(),
                 tint = when {
                     !enabled -> MiuixTheme.colorScheme.disabledOnSurface
                     allSelected -> MiuixTheme.colorScheme.primary
@@ -111,7 +113,7 @@ fun TrackSelectionActions(
                 Icon(
                     imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                     contentDescription = contentDescription,
-                    modifier = Modifier.size(24.dp),
+                modifier = Modifier.topBarIconSize(),
                     tint = if (enabled && actionEnabled) LocalContentColor.current
                     else MiuixTheme.colorScheme.disabledOnSurface,
                 )
@@ -119,7 +121,7 @@ fun TrackSelectionActions(
                 Icon(
                     imageVector = MiuixIcons.Symbol.CopyEditPoint.toImageVector(),
                     contentDescription = contentDescription,
-                    modifier = Modifier.size(24.dp),
+                modifier = Modifier.topBarIconSize(),
                     tint = if (enabled && actionEnabled) LocalContentColor.current
                     else MiuixTheme.colorScheme.disabledOnSurface,
                 )

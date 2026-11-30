@@ -85,6 +85,7 @@ import com.melox.player.ui.glass.LocalGlassTopAppBarContext
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -200,6 +201,7 @@ fun AlbumDetailScreen(
                                     Icon(
                                         imageVector = navigationBackIcon(),
                                         contentDescription = stringResource(R.string.back),
+                                        modifier = Modifier.topBarIconSize(),
                                     )
                                 }
                             },
@@ -504,6 +506,7 @@ fun ArtistDetailScreen(
                                     Icon(
                                         imageVector = navigationBackIcon(),
                                         contentDescription = stringResource(R.string.back),
+                                        modifier = Modifier.topBarIconSize(),
                                     )
                                 }
                             },

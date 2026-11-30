@@ -46,6 +46,7 @@ import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
@@ -80,6 +81,7 @@ fun BlockedFoldersScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },

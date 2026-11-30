@@ -552,7 +552,7 @@ fun GlassTopAppBar(
                 onButtonBackdropConsumerChange = consumerChangeCallback,
             ),
         ) {
-            if (compact) {
+            if (compact && expandedContent != null) {
                 GlassCompactTopAppBar(
                     title = title, modifier = contentModifier,
                     titleColor = MiuixTheme.colorScheme.onSurface,
@@ -571,7 +571,7 @@ fun GlassTopAppBar(
                 modifier = contentModifier,
                 titleAlpha = titleAlpha,
                 largeTitle = largeTitle,
-                expandable = expandable,
+                expandable = expandable && !compact,
                 titleBlurRadius = titleBlurRadius,
                 subtitle = subtitle,
                 color = Color.Transparent,

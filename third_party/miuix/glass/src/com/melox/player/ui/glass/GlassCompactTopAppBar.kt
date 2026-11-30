@@ -170,7 +170,7 @@ internal fun GlassCompactTopAppBar(
         val bottom = children[4].measure(loose)
         val expanded = children.getOrNull(5)?.measure(loose)
         val expandedHeight = expanded?.height ?: 0
-        val center = TopAppBarDefaults.SmallTopAppBarCenterHeight.roundToPx() / 2 + 3.dp.roundToPx()
+        val center = TopAppBarDefaults.SmallTopAppBarCenterHeight.roundToPx() / 2
         val contentTop = maxOf((TopAppBarDefaults.CollapsedHeight + 6.dp).roundToPx(),
             if (subtitle.isEmpty()) 0 else center + heading.height / 2 + summary.height + TopAppBarDefaults.SubtitleBottomPadding.roundToPx())
         val groupWidth = maxOf(heading.width, summary.width)

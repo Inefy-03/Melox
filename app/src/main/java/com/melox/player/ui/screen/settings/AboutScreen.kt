@@ -65,6 +65,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
@@ -116,6 +117,7 @@ fun AboutScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },

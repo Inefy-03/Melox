@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
@@ -143,6 +144,7 @@ fun ScanMusicScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },
@@ -161,7 +163,7 @@ fun ScanMusicScreen(
                             Icon(
                                 imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                 contentDescription = stringResource(R.string.scan_clear_library),
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.topBarIconSize(),
                                 tint = if (isScanning) MiuixTheme.colorScheme.disabledOnSurface
                                 else LocalContentColor.current,
                             )

@@ -72,6 +72,7 @@ import com.melox.player.ui.component.LocalGlassSearchQuery
 import com.melox.player.ui.component.library.LocalSongListFileNameVisible
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 
 @Composable
 fun FolderDetailScreen(
@@ -206,6 +207,7 @@ fun FolderDetailScreen(
                                         Icon(
                                             imageVector = navigationBackIcon(),
                                             contentDescription = stringResource(R.string.back),
+                                            modifier = Modifier.topBarIconSize(),
                                         )
                                     }
                                     if (showSongActions) {

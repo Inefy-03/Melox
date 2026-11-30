@@ -334,7 +334,7 @@
       "source": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt",
       "target": "glass/GlassTopAppBar.kt",
       "source_sha256": "09dd2c195d5a5da1338574b58918ffc49e69d4277bf6aa3600a9c492a22c6c74",
-      "sha256": "04265e1cba1bdc7bab67786da32cd35387bc1bf0eac074f7fd7e0a8f5eeea1a0",
+      "sha256": "c8be9529969232e8ec0b0588ff4b0d7d73cd0528712f6e8ad0269a3d6e7f5152",
       "selection": "GlassTopAppBarDefaults button and search defaults"
     },
     {
@@ -362,7 +362,7 @@
       "source": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRail.kt",
       "target": "glass/GlassNavigationRail.kt",
       "source_sha256": "e341047282049c3ebc1d75fac409fc64aa06fb0c61fc287e7248a45dbe317bec",
-      "sha256": "3a42231720bde486f06e2e50d9bcf7dae56dedbc1f17d5f694c794a0c4a78b46",
+      "sha256": "6ccb17a93b8d48d249e73d90a77e1f1185a61440fe6a698f5af74fbb7db28db0",
       "selection": "Full source with a statusBarInsets parameter so the collapsed rail keeps its top space when the status bar is hidden"
     },
     {

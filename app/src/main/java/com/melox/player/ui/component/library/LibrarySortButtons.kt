@@ -19,6 +19,7 @@ import com.melox.player.data.library.ArtistSortField
 import com.melox.player.data.library.FolderSortConfig
 import com.melox.player.data.library.FolderSortField
 import com.melox.player.ui.component.Icon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 
 @Composable
@@ -58,7 +59,7 @@ fun AlbumSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.album_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.album_sort_action), Modifier.topBarIconSize())
     }
 }
 
@@ -87,7 +88,7 @@ fun ArtistSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.artist_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.artist_sort_action), Modifier.topBarIconSize())
     }
 }
 
@@ -115,6 +116,6 @@ fun FolderSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.folder_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.folder_sort_action), Modifier.topBarIconSize())
     }
 }

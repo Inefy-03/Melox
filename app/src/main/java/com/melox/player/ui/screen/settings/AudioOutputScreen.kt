@@ -37,6 +37,7 @@ import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -85,6 +86,7 @@ internal fun AudioOutputScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },

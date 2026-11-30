@@ -103,6 +103,7 @@ import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import com.melox.player.ui.component.overScrollVertical
@@ -361,6 +362,7 @@ fun PlaylistDetailScreen(
                                         Icon(
                                             imageVector = navigationBackIcon(),
                                             contentDescription = stringResource(R.string.back),
+                                            modifier = Modifier.topBarIconSize(),
                                         )
                                     }
                                     if (canShuffle) {
@@ -699,6 +701,6 @@ private fun RowScope.PlaylistActionsButton(
             DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
         )),
     ) {
-        Icon(MiuixIcons.Symbol.More.toImageVector(), stringResource(R.string.playlist_more_actions), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.More.toImageVector(), stringResource(R.string.playlist_more_actions), Modifier.topBarIconSize())
     }
 }

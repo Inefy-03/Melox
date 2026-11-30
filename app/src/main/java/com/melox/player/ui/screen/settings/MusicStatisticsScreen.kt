@@ -86,6 +86,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -145,6 +146,7 @@ fun MusicStatisticsScreen(
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),
+                                modifier = Modifier.topBarIconSize(),
                             )
                         }
                     },
@@ -210,7 +212,7 @@ private fun StatisticsTuneButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_statistics_tune_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_statistics_tune_action), Modifier.topBarIconSize())
     }
 }
 

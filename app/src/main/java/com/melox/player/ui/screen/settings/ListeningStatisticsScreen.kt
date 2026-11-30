@@ -80,6 +80,7 @@ import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.library.MusicTrackRow
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.navigationBackIcon
+import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.glass.GlassTopAppBarDefaults
@@ -237,7 +238,7 @@ internal fun ListeningStatisticsScreen(
                             })),
                             collapseOnSelection = true,
                         ) {
-                            Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.listening_statistics_tune), Modifier.size(24.dp))
+                            Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.listening_statistics_tune), Modifier.topBarIconSize())
                         }
                     },
                     bottomContent = {

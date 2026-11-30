@@ -1,9 +1,16 @@
 package com.melox.player.ui.screen.settings
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -19,23 +26,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melox.player.BuildConfig
+import com.melox.player.MeloxApplication
 import com.melox.player.R
 import com.melox.player.data.update.AppRelease
 import com.melox.player.data.update.AppUpdates
 import com.melox.player.data.update.InstallResult
-import com.melox.player.data.update.InvalidUpdateApk
-import com.melox.player.data.update.UpdateAssetUnavailable
 import com.melox.player.data.update.installUpdate
 import com.melox.player.data.update.isNewerThan
 import com.melox.player.ui.component.OverlayDialog
-import com.melox.player.ui.component.OverlayDialogActions
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.time.LocalDate
@@ -47,7 +54,10 @@ internal fun AboutUpdates(
     content: @Composable (available: Boolean, checking: Boolean, onCheck: () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
-    val updates = remember(context.applicationContext) { AppUpdates(context.applicationContext) }
+    val updates = remember(context.applicationContext) {
+        (context.applicationContext as MeloxApplication).appUpdates
+    }
+    val downloadState by updates.downloadState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val navigationSettled by rememberUpdatedState(isNavigationSettled)
     var available by remember(updates, isCurrentPage) {
@@ -56,12 +66,15 @@ internal fun AboutUpdates(
     var checking by remember(updates, isCurrentPage) { mutableStateOf(false) }
     var dialogOpen by remember { mutableStateOf(false) }
     var dialogRelease by remember { mutableStateOf<AppRelease?>(null) }
-    var downloaded by remember { mutableStateOf<Pair<String, File>?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<Float?>(null) }
+    var installing by remember { mutableStateOf(false) }
 
     fun toast(message: Int) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun toast(message: Int, error: Exception) {
+        val detail = error.message ?: error.javaClass.simpleName
+        Toast.makeText(context, context.getString(message, detail), Toast.LENGTH_LONG).show()
     }
 
     suspend fun check(manual: Boolean, date: LocalDate = LocalDate.now()) {
@@ -101,65 +114,71 @@ internal fun AboutUpdates(
     }
 
     dialogRelease?.let { release ->
-        val ready = downloaded?.takeIf { it.first == release.tag && it.second.isFile }?.second
+        val download = downloadState?.takeIf { it.tag == release.tag }
+        val ready = download?.file?.takeIf(File::isFile)
+        val downloading = downloadState?.downloading == true
         OverlayDialog(
             show = dialogOpen,
             title = stringResource(R.string.about_update_title, release.tag),
-            onDismissRequest = { if (!busy) dialogOpen = false },
+            onDismissRequest = { dialogOpen = false },
             onDismissFinished = { if (!dialogOpen) dialogRelease = null },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (release.notes.isNotBlank()) {
-                    Text(
-                        text = release.notes,
+                AnimatedVisibility(
+                    visible = !downloading,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    ReleaseNotes(
+                        notes = release.notes,
                         modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
-                        style = MiuixTheme.textStyles.body2,
+                    )
+                }
+                AnimatedVisibility(
+                    visible = downloading,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    LinearProgressIndicator(
+                        progress = download?.progress,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     )
                 }
                 val label = when {
-                    busy && ready != null -> stringResource(R.string.about_update_installing)
-                    busy -> progress?.let { "${(it * 100).toInt()}%" }
+                    installing -> stringResource(R.string.about_update_installing)
+                    downloading -> downloadState?.progress?.let { "${(it * 100).toInt()}%" }
                         ?: stringResource(R.string.about_update_downloading)
                     ready != null -> stringResource(R.string.about_update_install)
                     else -> stringResource(R.string.about_update_download)
                 }
-                OverlayDialogActions(
-                    dismissText = stringResource(R.string.about_update_later),
-                    confirmText = label,
-                    onDismiss = { dialogOpen = false },
-                    onConfirm = {
-                        busy = true
-                        progress = null
-                        scope.launch {
-                            try {
-                                if (ready == null) {
-                                    val file = updates.download(release) { fraction ->
-                                        withContext(Dispatchers.Main.immediate) { progress = fraction }
-                                    }
-                                    downloaded?.second?.delete()
-                                    downloaded = release.tag to file
-                                } else {
+                GlassDialogButton(
+                    onClick = {
+                        if (ready == null) {
+                            updates.startDownload(release)
+                        } else {
+                            installing = true
+                            scope.launch {
+                                try {
                                     when (installUpdate(context, ready)) {
                                         InstallResult.PermissionRequired -> toast(R.string.about_update_install_permission)
                                         InstallResult.Installed, InstallResult.InstallerOpened -> dialogOpen = false
                                     }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    toast(R.string.about_update_install_failed, error)
+                                } finally {
+                                    installing = false
                                 }
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: UpdateAssetUnavailable) {
-                                toast(R.string.about_update_apk_pending)
-                            } catch (_: InvalidUpdateApk) {
-                                toast(R.string.about_update_invalid_apk)
-                            } catch (_: Exception) {
-                                toast(if (ready == null) R.string.about_update_download_failed else R.string.about_update_install_failed)
-                            } finally {
-                                busy = false
                             }
                         }
                     },
-                    dismissEnabled = !busy,
-                    confirmEnabled = !busy,
-                )
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !downloading && !installing,
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(label, style = MiuixTheme.textStyles.button)
+                }
             }
         }
     }

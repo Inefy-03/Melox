@@ -35,6 +35,7 @@ internal suspend fun installUpdate(context: Context, apk: File): InstallResult {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
     context.startActivity(Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     })
     return InstallResult.InstallerOpened

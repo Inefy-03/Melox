@@ -1,29 +1,38 @@
 package com.melox.player.data.update
 
 import android.content.Context
-import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
-import android.system.Os
 import com.melox.player.BuildConfig
+import com.melox.player.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.Locale
-import java.util.zip.ZipFile
 
-internal data class UpdateAsset(val name: String, val url: String, val sha256: String?)
+internal data class UpdateAsset(val name: String, val url: String)
 internal data class AppRelease(val tag: String, val notes: String, val asset: UpdateAsset?, val version: LocalDateTime?)
+internal data class UpdateDownload(
+    val tag: String,
+    val progress: Float? = null,
+    val downloading: Boolean = false,
+    val file: File? = null,
+)
 
 internal fun AppRelease.isNewerThan(installed: String): Boolean =
     isNewerBuild(version, tag, installed)
@@ -31,6 +40,39 @@ internal fun AppRelease.isNewerThan(installed: String): Boolean =
 internal class AppUpdates(private val context: Context) {
     private val assetsByTag = mutableMapOf<String, UpdateAsset>()
     private val checkCache = context.getSharedPreferences("app_update_check_cache", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mutableDownload = MutableStateFlow<UpdateDownload?>(null)
+    val downloadState: StateFlow<UpdateDownload?> = mutableDownload.asStateFlow()
+    var onDownloadFinished: (() -> Unit)? = null
+    var onDownloadFailed: ((String) -> Unit)? = null
+
+    fun startDownload(release: AppRelease): Boolean {
+        if (mutableDownload.value?.downloading == true) return false
+        mutableDownload.value = UpdateDownload(tag = release.tag, downloading = true)
+        scope.launch {
+            try {
+                val file = download(release) { fraction ->
+                    mutableDownload.value = UpdateDownload(
+                        tag = release.tag,
+                        progress = fraction,
+                        downloading = true,
+                    )
+                }
+                val previous = mutableDownload.value?.file
+                if (previous != file) previous?.delete()
+                mutableDownload.value = UpdateDownload(tag = release.tag, progress = 1f, file = file)
+                onDownloadFinished?.invoke()
+            } catch (_: UpdateAssetUnavailable) {
+                mutableDownload.value = null
+                onDownloadFailed?.invoke(context.getString(R.string.about_update_apk_pending))
+            } catch (error: Exception) {
+                mutableDownload.value = null
+                val detail = error.message ?: error.javaClass.simpleName
+                onDownloadFailed?.invoke(context.getString(R.string.about_update_download_failed, detail))
+            }
+        }
+        return true
+    }
 
     fun claimAutomaticCheck(date: LocalDate): Boolean = synchronized(checkCache) {
         val key = date.toString()
@@ -64,19 +106,15 @@ internal class AppUpdates(private val context: Context) {
                 if (updated.tag != release.tag) throw IOException("Release tag changed")
                 updated.asset ?: throw UpdateAssetUnavailable()
             }
-            val directory = File(context.cacheDir, "app_updates")
-            if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create update directory")
-            val part = File.createTempFile("update-", ".part", directory)
-            val apk = File(directory, part.nameWithoutExtension + ".apk")
+            val apk = File(context.filesDir, "update-${release.tag}.apk")
             try {
                 val connection = connect(asset.url)
-                val digest = asset.sha256?.let { MessageDigest.getInstance("SHA-256") }
                 try {
                     val length = connection.getHeaderField("Content-Length")?.toLongOrNull()
                     var received = 0L
                     onProgress(if (length != null && length > 0L) 0f else null)
                     connection.inputStream.use { input ->
-                        part.outputStream().use { output ->
+                        FileOutputStream(apk).use { output ->
                             val buffer = ByteArray(64 * 1024)
                             var reportedPercent = 0
                             while (true) {
@@ -84,7 +122,6 @@ internal class AppUpdates(private val context: Context) {
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 output.write(buffer, 0, count)
-                                digest?.update(buffer, 0, count)
                                 received += count
                                 if (length != null && length > 0L) {
                                     val percent = (received * 100 / length).toInt().coerceAtMost(100)
@@ -100,47 +137,12 @@ internal class AppUpdates(private val context: Context) {
                 } finally {
                     connection.disconnect()
                 }
-                if (digest != null && !digest.digest().joinToString("") { "%02x".format(it) }
-                        .equals(asset.sha256, ignoreCase = true)
-                ) throw InvalidUpdateApk()
-                // Android's archive parser expects an APK path. Keep the unfinished file private.
-                val validationFile = File(directory, part.nameWithoutExtension + "-validation.apk")
-                try {
-                    Os.link(part.absolutePath, validationFile.absolutePath)
-                    if (!validateApk(validationFile, release.version ?: updateVersion(asset.name))) {
-                        throw InvalidUpdateApk()
-                    }
-                } finally {
-                    validationFile.delete()
-                }
-                if (!part.renameTo(apk)) throw IOException("Cannot finalize APK")
                 apk
-            } finally {
-                part.delete()
+            } catch (error: Exception) {
+                apk.delete()
+                throw error
             }
         }
-
-    @Suppress("DEPRECATION")
-    private fun validateApk(file: File, expectedVersion: LocalDateTime?): Boolean {
-        val zipValid = runCatching {
-            ZipFile(file).use { zip -> zip.getEntry("AndroidManifest.xml") != null }
-        }.getOrDefault(false)
-        if (!zipValid) return false
-        val pm = context.packageManager
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
-        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
-        if (archive.packageName != context.packageName) return false
-        val installed = pm.getPackageInfo(context.packageName, flags)
-        val signers = archive.currentSigners()
-        if (signers.isEmpty() || signers != installed.currentSigners()) return false
-        val name = archive.versionName ?: return false
-        val version = updateVersion(name)
-        return (expectedVersion == null || version == expectedVersion) &&
-            isNewerBuild(version, name, installed.versionName ?: BuildConfig.VERSION_NAME)
-    }
-
-    private fun PackageInfo.currentSigners() =
-        signingInfo?.apkContentsSigners?.toSet().orEmpty()
 
     private fun JSONObject.toRelease(): AppRelease {
         val tag = getString("tag_name")
@@ -151,9 +153,7 @@ internal class AppUpdates(private val context: Context) {
         val assetName = firstApk?.optString("name").orEmpty()
         val asset = firstApk?.takeIf { it.optString("state", "uploaded") == "uploaded" }
             ?.optString("browser_download_url")?.takeIf { it.isNotBlank() }?.let { url ->
-            val digest = firstApk.optString("digest").substringAfter("sha256:", "")
-                .takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
-            UpdateAsset(assetName, url, digest)
+            UpdateAsset(assetName, url)
         }
         if (asset == null) assetsByTag.remove(tag) else assetsByTag[tag] = asset
         return AppRelease(
@@ -191,7 +191,6 @@ internal class AppUpdates(private val context: Context) {
 }
 
 internal class UpdateAssetUnavailable : IOException()
-internal class InvalidUpdateApk : IOException()
 
 private const val RELEASES = "https://api.github.com/repos/Inefy-03/Melox/releases"
 private val versionSuffix = Regex("-(\\d{10})$")

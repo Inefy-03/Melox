@@ -111,9 +111,16 @@ class PlaybackService : MediaSessionService() {
             requestPlayback = { play -> activePlayer?.let { requestPlaybackIntent(it, play) } },
         )
     }
-    private val replayGain by lazy {
+    private val deckReplayGains = mutableMapOf<Player, PlaybackReplayGain>()
+    private val deckFloatOutputs = mutableMapOf<Player, Boolean>()
+    private var replayGainEnabled = false
+    private val startupReplayGain by lazy { createReplayGain() }
+    private val replayGain get() = activePlayer?.let { deckReplayGains[it] } ?: startupReplayGain
+
+    private fun createReplayGain(): PlaybackReplayGain {
         val reader = AudioPropertiesReader(contentResolver)
-        PlaybackReplayGain(serviceScope) { uri -> reader.readTags(uri)?.replayGainDb }
+        return PlaybackReplayGain(serviceScope) { uri -> reader.readTags(uri)?.replayGainDb }
+            .apply { enabled = replayGainEnabled }
     }
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private lateinit var miniSnapshotStore: MiniPlaybackSnapshotStore
@@ -187,7 +194,7 @@ class PlaybackService : MediaSessionService() {
     private var highPrecisionOutput = false
     private var floatOutputActive = false
     private var audioEffectSessionId = C.AUDIO_SESSION_ID_UNSET
-    private var outputGeneration = 0
+    private lateinit var trackTransitions: TrackTransitionController
     private var pauseFadeEnabled = false
     private var deferredPlaybackSpeed: Float? = null
     private var deferredHighPrecisionOutput: Boolean? = null
@@ -412,7 +419,10 @@ class PlaybackService : MediaSessionService() {
                 val speed = args.getFloat(EXTRA_PLAYBACK_SPEED, 1f)
                 if (speed in PLAYBACK_SPEED_VALUES) {
                     if (snapshotRestorePending) deferredPlaybackSpeed = speed
-                    else activePlayer?.setPlaybackSpeed(speed)
+                    else {
+                        trackTransitions.reset()
+                        activePlayer?.setPlaybackSpeed(speed)
+                    }
                     Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 } else {
                     Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
@@ -464,7 +474,7 @@ class PlaybackService : MediaSessionService() {
         miniSnapshotStore = MiniPlaybackSnapshotStore(this)
         settingsRepository = SettingsRepository(this)
         val startupSettings = runBlocking(Dispatchers.IO) { settingsRepository.loadSettings() }
-        replayGain.enabled = startupSettings.replayGainEnabled
+        replayGainEnabled = startupSettings.replayGainEnabled
         equalizerGains = startupSettings.equalizerGains
         serviceScope.launch {
             settingsRepository.settings.map { it.equalizerGains }.distinctUntilChanged()
@@ -487,6 +497,22 @@ class PlaybackService : MediaSessionService() {
         PlaybackModeMemory.set(startupSnapshot?.playbackMode ?: PlaybackMode.ORDER)
         val player = createPlayer(highPrecisionOutput)
         activePlayer = player
+        trackTransitions = TrackTransitionController(
+            context = this,
+            scope = serviceScope,
+            activePlayer = { activePlayer },
+            canTransition = { !isClosing && !snapshotRestorePending && !sleepTimer.state.extending },
+            pausePending = { playbackVolumeFade?.hasPendingPause == true },
+            createStandby = { item ->
+                createPlayer(highPrecisionOutput).also { standby ->
+                    deckReplayGains.getValue(standby).select(item.toPlaybackQueueItem())
+                }
+            },
+            releasePlayer = ::releaseDeck,
+            promote = ::promoteTransitionDeck,
+            setOutgoingGain = { playbackVolumeFade?.setTransitionGain(it) },
+            playbackVolume = { playbackVolumeFade?.playbackVolume ?: 1f },
+        )
         desktopLyrics.updatePlayer(player)
         serviceScope.launch {
             settingsRepository.settings.collect(desktopLyrics::updateSettings)
@@ -538,6 +564,11 @@ class PlaybackService : MediaSessionService() {
             .setCallback(mediaSessionCallback)
             .setMediaButtonPreferences(mediaButtonPreferences(player.currentPlaybackMode()))
             .build()
+        trackTransitions.configure(startupSettings.trackTransition)
+        serviceScope.launch {
+            settingsRepository.settings.map { it.trackTransition }.distinctUntilChanged()
+                .collect(trackTransitions::configure)
+        }
         serviceScope.launch {
             settingsRepository.settings
                 .map { it.showNotificationPlaybackModeButton to it.showNotificationCloseButton }
@@ -564,7 +595,8 @@ class PlaybackService : MediaSessionService() {
                 .map { it.replayGainEnabled }
                 .distinctUntilChanged()
                 .collect { enabled ->
-                    replayGain.enabled = enabled
+                    replayGainEnabled = enabled
+                    deckReplayGains.values.forEach { it.enabled = enabled }
                     activePlayer?.let(::prefetchReplayGain)
                 }
         }
@@ -597,6 +629,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        trackTransitions.release()
         desktopLyrics.release()
         flushListening()
         updateAudioEffectSession(C.AUDIO_SESSION_ID_UNSET)
@@ -607,7 +640,7 @@ class PlaybackService : MediaSessionService() {
             if (player.shouldPersistCurrentSnapshot()) {
                 persistSnapshotBlocking(player)
             }
-            player.release()
+            activePlayer?.let(::releaseDeck)
             release()
         }
         activePlayer = null
@@ -642,15 +675,19 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun createPlayer(highPrecision: Boolean): ExoPlayer {
-        val generation = ++outputGeneration
-        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { replayGain.multiplier }, { equalizerGains }) { active ->
+        val gain = createReplayGain()
+        lateinit var deck: ExoPlayer
+        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { gain.multiplier }, { equalizerGains }) { active ->
             serviceScope.launch {
-                if (generation == outputGeneration) setFloatOutputActive(active)
+                if (::trackTransitions.isInitialized && deck in deckReplayGains) {
+                    deckFloatOutputs[deck] = active
+                    if (deck === activePlayer) setFloatOutputActive(active)
+                }
             }
         }
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-        return ExoPlayer.Builder(this, renderersFactory)
+        deck = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this, PlaybackExtractorsFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -662,13 +699,23 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
+                deckReplayGains[this] = gain
                 setWakeMode(C.WAKE_MODE_LOCAL)
                 addListener(playerListener)
                 val owner = this
                 addListener(object : Player.Listener {
+                    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                        if (owner === activePlayer && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                            trackTransitions.reset()
+                        }
+                    }
+
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                         if (owner === activePlayer) {
-                            if (!playWhenReady) sleepTimer.onPlayerEvents(owner)
+                            if (!playWhenReady) {
+                                trackTransitions.reset()
+                                sleepTimer.onPlayerEvents(owner)
+                            }
                             playbackVolumeFade?.onPlayWhenReadyChanged(playWhenReady, reason)
                             playbackAudioFocus.onPlaybackIntentChanged(playWhenReady)
                         }
@@ -691,6 +738,10 @@ class PlaybackService : MediaSessionService() {
                         newPosition: Player.PositionInfo,
                         reason: Int,
                     ) {
+                        if (owner === activePlayer && reason in listOf(
+                                Player.DISCONTINUITY_REASON_SEEK, Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT,
+                            )
+                        ) trackTransitions.reset()
                         if (owner === activePlayer && reason == Player.DISCONTINUITY_REASON_SEEK &&
                             oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
                             newPosition.positionMs == 0L
@@ -700,6 +751,36 @@ class PlaybackService : MediaSessionService() {
                     }
                 })
             }
+        return deck
+    }
+
+    private fun releaseDeck(deck: ExoPlayer) {
+        deck.removeListener(playerListener)
+        deckReplayGains.remove(deck)?.select(null)
+        deckFloatOutputs.remove(deck)
+        deck.release()
+    }
+
+    private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer) {
+        val session = checkNotNull(mediaSession)
+        val newPlay = outgoing.currentMediaItemIndex != incoming.currentMediaItemIndex
+        updateListening(outgoing, playing = false)
+        activePlayer = incoming
+        session.setPlayer(incoming)
+        outgoing.pause()
+        playbackVolumeFade?.release()
+        releaseDeck(outgoing)
+        playbackVolumeFade = PlaybackVolumeFade(incoming, serviceScope).apply {
+            setEnabled(pauseFadeEnabled)
+            setFocusVolumeMultiplier(playbackAudioFocus.volumeMultiplier)
+        }
+        setFloatOutputActive(deckFloatOutputs[incoming] == true)
+        updateAudioEffectSession(incoming.audioSessionId)
+        desktopLyrics.updatePlayer(incoming)
+        updateListening(incoming, newPlay = newPlay)
+        prefetchReplayGain(incoming)
+        scheduleArtworkUpdate(incoming)
+        scheduleSnapshotWrite(incoming, immediate = true)
     }
 
     private fun prefetchReplayGain(player: Player) {
@@ -712,6 +793,7 @@ class PlaybackService : MediaSessionService() {
         val oldPlayer = activePlayer ?: return
         if (enabled == highPrecisionOutput) return
         val session = mediaSession ?: return
+        trackTransitions.reset()
         val nextPlayer = createPlayer(enabled)
         val items = (0 until oldPlayer.mediaItemCount).map(oldPlayer::getMediaItemAt)
         val currentIndex = oldPlayer.currentMediaItemIndex
@@ -741,8 +823,9 @@ class PlaybackService : MediaSessionService() {
             setEnabled(pauseFadeEnabled)
             setFocusVolumeMultiplier(playbackAudioFocus.volumeMultiplier)
         }
-        oldPlayer.removeListener(playerListener)
-        oldPlayer.release()
+        releaseDeck(oldPlayer)
+        replayGain.select(nextPlayer.currentMediaItem?.toPlaybackQueueItem())
+        prefetchReplayGain(nextPlayer)
         artworkLoadJob?.cancel()
         artworkLoadJob = null
         requestedArtwork = null

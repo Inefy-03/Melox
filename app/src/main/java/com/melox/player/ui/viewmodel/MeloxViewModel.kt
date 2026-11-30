@@ -1111,6 +1111,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setPlaybackPauseFade(enabled) }
     }
 
+    fun setTrackTransitionMode(mode: com.melox.player.model.TrackTransitionMode) {
+        viewModelScope.launch { settingsRepository.setTrackTransitionMode(mode) }
+    }
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setCrossfadeSeconds(seconds) }
+    }
+
     fun setEqualizerGain(band: Int, gain: Float) {
         viewModelScope.launch { settingsRepository.setEqualizerGain(band, gain) }
     }

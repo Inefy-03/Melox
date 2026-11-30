@@ -183,6 +183,13 @@ fun normalizeCustomBackgroundCardBlurPercent(percent: Int): Int = percent.coerce
 fun normalizeCustomBackgroundCardOpacityPercent(percent: Int): Int =
     percent.coerceIn(MIN_CUSTOM_BACKGROUND_CARD_OPACITY_PERCENT, MAX_CUSTOM_BACKGROUND_CARD_OPACITY_PERCENT)
 
+enum class TrackTransitionMode { DEFAULT, CROSSFADE, SMART }
+
+data class TrackTransitionSettings(
+    val mode: TrackTransitionMode = TrackTransitionMode.DEFAULT,
+    val crossfadeSeconds: Int = 4,
+)
+
 enum class TransientAudioFocusBehavior {
     KEEP_VOLUME,
     DUCK,
@@ -216,6 +223,7 @@ data class AppSettings(
     val sleepTimerSeconds: Int = 600,
     val autoExtendSleepTimer: Boolean = false,
     val playbackPauseFade: Boolean = true,
+    val trackTransition: TrackTransitionSettings = TrackTransitionSettings(),
     val audioFocusEnabled: Boolean = true,
     val transientAudioFocusBehavior: TransientAudioFocusBehavior = TransientAudioFocusBehavior.DUCK,
     val equalizerGains: List<Float> = List(10) { 0f },

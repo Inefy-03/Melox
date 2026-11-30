@@ -362,6 +362,7 @@ internal fun AudioSettingsSheet(
     onDismiss: () -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
     onPlaybackPauseFadeChange: (Boolean) -> Unit,
+    trackTransitionPreferences: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -403,6 +404,7 @@ internal fun AudioSettingsSheet(
                     checked = playbackPauseFade,
                     onCheckedChange = onPlaybackPauseFadeChange,
                 )
+                trackTransitionPreferences()
             }
         }
     }

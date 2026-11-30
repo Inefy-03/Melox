@@ -420,6 +420,14 @@
     <string name="playback_timer_extension_title">Extended sleep timer</string>
     <string name="playback_timer_extension_interrupted">Manually pausing or skipping a song during the extension cancels the sleep timer.</string>
     <string name="playback_pause_fade">Fade in and out on play/pause</string>
+    <string name="audio_transition_title">Audio transitions</string>
+    <string name="track_transition_mode">Track transition style</string>
+    <string name="track_transition_default">Default</string>
+    <string name="track_transition_crossfade">Crossfade</string>
+    <string name="track_transition_smart">Smart transition</string>
+    <string name="track_transition_duration">Crossfade duration</string>
+    <string name="track_transition_experimental">Experimental feature</string>
+    <string name="track_transition_seconds">%1$d s</string>
     <string name="playback_high_precision_output">High-precision output</string>
     <string name="playback_melox_equalizer">Melox Equalizer</string>
     <string name="playback_equalizer_adjustment">Equalizer adjustment</string>

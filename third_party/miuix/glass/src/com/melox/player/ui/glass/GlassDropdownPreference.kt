@@ -83,6 +83,7 @@ fun GlassDropdownPreference(
     visuals: GlassPopupVisuals = GlassPopupDefaults.visuals(),
     onExpandedChange: ((Boolean) -> Unit)? = null,
     itemIcons: List<ImageVector?> = emptyList(),
+    itemSummaries: List<String?> = emptyList(),
 ) {
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
@@ -175,6 +176,7 @@ fun GlassDropdownPreference(
                     GlassPopupItem(
                         text = item,
                         icon = itemIcons.getOrNull(index),
+                        summary = itemSummaries.getOrNull(index),
                         enabled = itemEnabled.getOrElse(index) { true },
                         selected = selectedIndex == index,
                         onClick = {

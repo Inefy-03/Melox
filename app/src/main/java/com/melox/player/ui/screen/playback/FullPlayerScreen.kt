@@ -193,6 +193,7 @@ internal fun FullPlayerScreen(
     onAutoExtendSleepTimerChange: (Boolean) -> Unit,
     playbackPauseFade: Boolean,
     onPlaybackPauseFadeChange: (Boolean) -> Unit,
+    trackTransitionPreferences: @Composable () -> Unit,
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
     onAcknowledgeSleepTimerInterruption: () -> Unit,
@@ -1237,6 +1238,7 @@ internal fun FullPlayerScreen(
                     },
                     playbackPauseFade = playbackPauseFade,
                     onPlaybackPauseFadeChange = onPlaybackPauseFadeChange,
+                    trackTransitionPreferences = trackTransitionPreferences,
                     onDismiss = { showAudioSettings = false },
                     onPlaybackSpeedChange = onPlaybackSpeedChange,
                 )

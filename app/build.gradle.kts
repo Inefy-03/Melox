@@ -71,6 +71,14 @@ if (releaseTaskRequested && !releaseSigningConfigured) {
 }
 
 android {
+    ndkVersion = "29.0.14206865"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     sourceSets.getByName("main").kotlin.directories.add("../third_party/miuix/glass/src")
 
     namespace = "com.melox.player"

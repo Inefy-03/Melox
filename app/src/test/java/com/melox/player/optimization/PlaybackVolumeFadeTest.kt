@@ -50,6 +50,25 @@ class PlaybackVolumeFadeTest {
     }
 
     @Test
+    fun trackTransitionGainComposesWithFocusAndPauseFades() = withFade {
+        fade.setFocusVolumeMultiplier(0.5f)
+        fade.setTransitionGain(0.8f)
+        assertEquals(0.4f, volume, 0.001f)
+
+        fade.requestPlaybackIntent(false)
+        awaitFrame()
+        advance(125L)
+        awaitFrame()
+        assertEquals(0.2f, volume, 0.001f)
+        assertEquals(0.25f, fade.playbackVolume, 0.001f)
+
+        advance(125L)
+        fade.setTransitionGain(1f)
+        assertFalse(ready)
+        assertEquals(0.5f, volume, 0.001f)
+    }
+
+    @Test
     fun userAndRemoteControlPausesRetainTheirFade() {
         for (reason in listOf(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
             Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)) withFade {

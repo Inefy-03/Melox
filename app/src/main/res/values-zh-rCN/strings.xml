@@ -405,6 +405,14 @@
     <string name="playback_timer_extension_title">延长定时关闭</string>
     <string name="playback_timer_extension_interrupted">在延长定时期间手动暂停、切歌导致关闭定时</string>
     <string name="playback_pause_fade">播放暂停时淡入淡出</string>
+    <string name="audio_transition_title">音频衔接</string>
+    <string name="track_transition_mode">歌曲衔接方式</string>
+    <string name="track_transition_default">默认</string>
+    <string name="track_transition_crossfade">交叉淡化</string>
+    <string name="track_transition_smart">智能过渡</string>
+    <string name="track_transition_duration">交叉淡化时长</string>
+    <string name="track_transition_experimental">实验性功能</string>
+    <string name="track_transition_seconds">%1$d 秒</string>
     <string name="playback_high_precision_output">高精度输出</string>
     <string name="playback_melox_equalizer">Melox均衡器</string>
     <string name="playback_equalizer_adjustment">均衡器调节</string>

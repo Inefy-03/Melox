@@ -15,15 +15,26 @@ internal class PlaybackVolumeFade(
     private val awaitFrame: suspend () -> Unit = { delay(16L) },
 ) {
     private var focusVolumeMultiplier = 1f
+    private var transitionGain = 1f
+    val playbackVolume: Float get() = fadeVolume * focusVolumeMultiplier
     private var fadeVolume = 1f
         set(value) {
             field = value
-            player.volume = value * focusVolumeMultiplier
+            applyVolume()
         }
+
+    fun setTransitionGain(gain: Float) {
+        transitionGain = gain
+        applyVolume()
+    }
+
+    private fun applyVolume() {
+        player.volume = playbackVolume * transitionGain
+    }
 
     fun setFocusVolumeMultiplier(multiplier: Float) {
         focusVolumeMultiplier = multiplier
-        player.volume = fadeVolume * multiplier
+        applyVolume()
     }
 
     fun pauseImmediately() {

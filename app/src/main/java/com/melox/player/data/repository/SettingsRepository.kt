@@ -26,6 +26,8 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.AppSettings
+import com.melox.player.model.TrackTransitionMode
+import com.melox.player.model.TrackTransitionSettings
 import com.melox.player.model.TransientAudioFocusBehavior
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
@@ -141,6 +143,11 @@ class SettingsRepository(context: Context) {
                     ?.coerceIn(0, 86_399) ?: 600,
                 autoExtendSleepTimer = preferences[Keys.AutoExtendSleepTimer] ?: false,
                 playbackPauseFade = preferences[Keys.PlaybackPauseFade] ?: true,
+                trackTransition = TrackTransitionSettings(
+                    mode = preferences[Keys.TrackTransitionMode]
+                        ?.let { enumValueOrDefault(it, TrackTransitionMode.DEFAULT) } ?: TrackTransitionMode.DEFAULT,
+                    crossfadeSeconds = (preferences[Keys.CrossfadeSeconds] ?: 4).coerceIn(3, 10),
+                ),
                 audioFocusEnabled = preferences[Keys.AudioFocusEnabled] ?: true,
                 transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
                     ?.let { enumValueOrDefault(it, TransientAudioFocusBehavior.DUCK) }
@@ -406,6 +413,14 @@ class SettingsRepository(context: Context) {
 
     suspend fun setPlaybackPauseFade(enabled: Boolean) {
         dataStore.edit { it[Keys.PlaybackPauseFade] = enabled }
+    }
+
+    suspend fun setTrackTransitionMode(mode: TrackTransitionMode) {
+        dataStore.edit { it[Keys.TrackTransitionMode] = mode.name }
+    }
+
+    suspend fun setCrossfadeSeconds(seconds: Int) {
+        dataStore.edit { it[Keys.CrossfadeSeconds] = seconds.coerceIn(3, 10) }
     }
 
     suspend fun setAutoPlayOnStart(enabled: Boolean) {
@@ -748,6 +763,8 @@ class SettingsRepository(context: Context) {
         val SleepTimerSeconds = intPreferencesKey("sleep_timer_seconds")
         val AutoExtendSleepTimer = booleanPreferencesKey("auto_extend_sleep_timer")
         val PlaybackPauseFade = booleanPreferencesKey("playback_pause_fade")
+        val TrackTransitionMode = stringPreferencesKey("track_transition_mode")
+        val CrossfadeSeconds = intPreferencesKey("crossfade_seconds")
         val AudioFocusEnabled = booleanPreferencesKey("audio_focus_enabled")
         val TransientAudioFocusBehavior = stringPreferencesKey("transient_audio_focus_behavior")
         val EqualizerBands = List(10) { androidx.datastore.preferences.core.floatPreferencesKey("equalizer_band_$it") }

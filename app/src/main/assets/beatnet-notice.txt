@@ -1,0 +1,10 @@
+BeatNet
+
+The BeatNet model is by Mojtaba Heydari (https://github.com/mjhydri/BeatNet).
+The model weights are distributed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+The generic model weights were converted by MeiloX to a packed float binary for native inference.
+Melox uses that conversion unchanged.
+
+Native inference and the Android analysis pipeline are adapted from
+MeiloX (https://github.com/NEORUAA/MeiloX) under GPL-3.0. The adaptation changes the JNI
+namespace and uses Android's local URI decoder in place of MeiloX's streaming cache.

@@ -156,6 +156,14 @@ internal fun FullPlayerHost(
         onAutoExtendSleepTimerChange = viewModel::setAutoExtendSleepTimer,
         playbackPauseFade = playbackPauseFade,
         onPlaybackPauseFadeChange = viewModel::setPlaybackPauseFade,
+        trackTransitionPreferences = {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            TrackTransitionPreferences(
+                uiState.settings.trackTransition,
+                viewModel::setTrackTransitionMode,
+                viewModel::setCrossfadeSeconds,
+            )
+        },
         onStartSleepTimer = viewModel::startSleepTimer,
         onCancelSleepTimer = viewModel::cancelSleepTimer,
         onAcknowledgeSleepTimerInterruption = viewModel::acknowledgeSleepTimerInterruption,

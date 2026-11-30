@@ -2369,6 +2369,13 @@ fun MeloxApp(
                                                             onPlaybackSpeedChange = viewModel::setPlaybackSpeed,
                                                             onHighPrecisionOutputChange = viewModel::setHighPrecisionOutput,
                                                             onPlaybackPauseFadeChange = viewModel::setPlaybackPauseFade,
+                                                            trackTransitionPreferences = {
+                                                                com.melox.player.ui.screen.playback.TrackTransitionPreferences(
+                                                                    settings.trackTransition,
+                                                                    viewModel::setTrackTransitionMode,
+                                                                    viewModel::setCrossfadeSeconds,
+                                                                )
+                                                            },
                                                         )
                                                     }
 

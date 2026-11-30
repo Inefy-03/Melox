@@ -60,6 +60,7 @@ internal fun AudioOutputScreen(
     onPlaybackSpeedChange: (Float) -> Unit,
     onHighPrecisionOutputChange: (Boolean) -> Unit,
     onPlaybackPauseFadeChange: (Boolean) -> Unit,
+    trackTransitionPreferences: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var audioFocus by remember(settings.audioFocusEnabled) { mutableStateOf(settings.audioFocusEnabled) }
@@ -147,11 +148,22 @@ internal fun AudioOutputScreen(
                             checked = settings.replayGainEnabled,
                             onCheckedChange = onReplayGainEnabledChange,
                         )
+                    }
+                }
+                item(key = "audio_transition_title") {
+                    SmallTitle(
+                        text = stringResource(R.string.audio_transition_title),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+                item(key = "audio_transition") {
+                    PageCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         SwitchPreference(
                             title = stringResource(R.string.playback_pause_fade),
                             checked = playbackPauseFade,
                             onCheckedChange = onPlaybackPauseFadeChange,
                         )
+                        trackTransitionPreferences()
                     }
                 }
                 item(key = "audio_settings_title") {

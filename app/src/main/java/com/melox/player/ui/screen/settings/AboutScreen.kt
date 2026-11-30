@@ -77,8 +77,6 @@ fun AboutScreen(
     customBackgroundSelected: Boolean,
     onBack: () -> Unit,
     onOpenSponsor: () -> Unit,
-    isCurrentPage: Boolean = true,
-    isNavigationSettled: () -> Boolean = { true },
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -130,20 +128,15 @@ fun AboutScreen(
                 .fillMaxSize()
                 .then(topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
         ) {
-            AboutUpdates(isCurrentPage, isNavigationSettled) { available, checking, onCheck ->
-                AboutContent(
-                    padding = padding,
-                    listState = listState,
-                    scrollBehavior = scrollBehavior,
-                    scrollProgress = { scrollProgress },
-                    bottomContentPadding = bottomContentPadding,
-                    customBackgroundSelected = customBackgroundSelected,
-                    onOpenSponsor = onOpenSponsor,
-                    updateAvailable = available,
-                    checkingUpdate = checking,
-                    onCheckUpdate = onCheck,
-                )
-            }
+            AboutContent(
+                padding = padding,
+                listState = listState,
+                scrollBehavior = scrollBehavior,
+                scrollProgress = { scrollProgress },
+                bottomContentPadding = bottomContentPadding,
+                customBackgroundSelected = customBackgroundSelected,
+                onOpenSponsor = onOpenSponsor,
+            )
         }
     }
 }
@@ -157,9 +150,6 @@ private fun AboutContent(
     bottomContentPadding: Dp,
     customBackgroundSelected: Boolean,
     onOpenSponsor: () -> Unit,
-    updateAvailable: Boolean,
-    checkingUpdate: Boolean,
-    onCheckUpdate: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
@@ -290,22 +280,6 @@ private fun AboutContent(
                                 onClick = {
                                     uriHandler.openUri(TELEGRAM_URL)
                                 },
-                            )
-                        }
-                        Card(modifier = cardModifier, colors = cardColors) {
-                            ArrowPreference(
-                                title = stringResource(R.string.about_check_update),
-                                enabled = !checkingUpdate,
-                                endActions = {
-                                    if (updateAvailable) {
-                                        Text(
-                                            text = stringResource(R.string.about_update_available),
-                                            fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                        )
-                                    }
-                                },
-                                onClick = onCheckUpdate,
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.about_sponsor_title),

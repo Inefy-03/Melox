@@ -13,7 +13,6 @@ lifecycle = "2.10.0"
 materialKolor = "6.1.0"
 media3 = "1.11.0"
 media3Exoplayer = "1.11.0.1-melox"
-markdown = "0.7.3"
 miuix = "0.9.5-rc02"
 miuixSnapshot = "0.9.5-rc02-melox-a0d90ac"
 reorderable = "3.1.0"
@@ -21,8 +20,6 @@ taglib = "1.0.6"
 tinypinyin = "2.0.3"
 
 [libraries]
-shizuku-api = { module = "dev.rikka.shizuku:api", version = "13.1.5" }
-shizuku-provider = { module = "dev.rikka.shizuku:provider", version = "13.1.5" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "dataStore" }
@@ -34,7 +31,6 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3Exoplayer" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
-markdown = { module = "org.jetbrains:markdown", version.ref = "markdown" }
 material-color-utilities = { module = "com.materialkolor:material-color-utilities-android", version.ref = "materialKolor" }
 miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuixSnapshot" }
 miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuixSnapshot" }

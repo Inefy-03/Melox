@@ -696,6 +696,7 @@ private fun BottomSheetCloseButton(onClick: () -> Unit) {
     BottomSheetHeaderButton(onClick = onClick) {
         MiuixIcon(
             imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+            modifier = Modifier.size(28.dp),
             contentDescription = stringResource(R.string.close),
             tint = MiuixTheme.colorScheme.onSurface,
         )

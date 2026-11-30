@@ -81,6 +81,7 @@ fun PlaylistPickerOverlay(
             BottomSheetHeaderButton(onClick = onDismiss) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                    modifier = Modifier.size(28.dp),
                     contentDescription = stringResource(R.string.close),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
@@ -95,6 +96,7 @@ fun PlaylistPickerOverlay(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Add.toImageVector(),
+                    modifier = Modifier.size(28.dp),
                     contentDescription = stringResource(R.string.playlist_create),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )

@@ -5,6 +5,9 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +63,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.basic.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -325,6 +329,7 @@ fun QueueSheet(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                    modifier = Modifier.size(28.dp),
                     contentDescription = stringResource(R.string.close),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
@@ -352,7 +357,7 @@ fun QueueSheet(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_locate_current_track),
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(28.dp),
                         contentDescription = stringResource(R.string.locate_current_track),
                         tint = if (currentTrackAvailable) LocalContentColor.current
                         else MiuixTheme.colorScheme.disabledOnSurface,
@@ -364,6 +369,7 @@ fun QueueSheet(
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                        modifier = Modifier.size(28.dp),
                         contentDescription = stringResource(R.string.clear_queue),
                         tint = if (queueNotEmpty) LocalContentColor.current
                         else MiuixTheme.colorScheme.disabledOnSurface,
@@ -510,33 +516,38 @@ fun QueueSheet(
                                 }
                             },
                             endActions = {
-                                if (
-                                    queueShowsPlayNextAction(
-                                        itemIndex = index,
-                                        currentIndex = displayedCurrentIndex,
-                                        itemCount = draftQueue.size,
-                                    )
+                                val showPlayNextAction = queueShowsPlayNextAction(
+                                    itemIndex = index,
+                                    currentIndex = displayedCurrentIndex,
+                                    itemCount = draftQueue.size,
+                                )
+                                AnimatedVisibility(
+                                    visible = showPlayNextAction,
+                                    enter = fadeIn(animationSpec = GlassMotion.navShowHide()),
+                                    exit = fadeOut(animationSpec = GlassMotion.navShowHide()),
                                 ) {
-                                    IconButton(
-                                        onClick = { moveAfterCurrent(index, slotKey) },
-                                        minWidth = GlassBottomSheetDefaults.ButtonSize,
-                                        glassEnabled = false,
-                                        enabled = playNextExitKey == null,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                if (index < displayedCurrentIndex) {
-                                                    R.drawable.ic_queue_play_next_end
-                                                } else {
-                                                    R.drawable.ic_queue_play_next_start
-                                                },
-                                            ),
-                                            contentDescription =
-                                                stringResource(R.string.move_after_current),
-                                            modifier = Modifier.size(24.dp),
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { moveAfterCurrent(index, slotKey) },
+                                            minWidth = GlassBottomSheetDefaults.ButtonSize,
+                                            glassEnabled = false,
+                                            enabled = showPlayNextAction && playNextExitKey == null,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(
+                                                    if (index < displayedCurrentIndex) {
+                                                        R.drawable.ic_queue_play_next_end
+                                                    } else {
+                                                        R.drawable.ic_queue_play_next_start
+                                                    },
+                                                ),
+                                                contentDescription =
+                                                    stringResource(R.string.move_after_current),
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
                                     }
-                                    Spacer(Modifier.width(8.dp))
                                 }
                                 IconButton(
                                     onClick = { onRemove(index) },

@@ -5,15 +5,14 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
 import com.melox.player.ui.component.Icon
+import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 
 @Composable
@@ -44,6 +43,6 @@ fun PlaylistSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.playlist_sort_action), Modifier.size(24.dp))
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.playlist_sort_action), Modifier.topBarIconSize())
     }
 }

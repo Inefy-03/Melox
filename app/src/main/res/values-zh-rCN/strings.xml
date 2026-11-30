@@ -456,6 +456,13 @@
     <string name="lyrics_mini_player">播放栏歌词</string>
     <string name="lyrics_priority_section">歌词优先级</string>
     <string name="lyrics_display_section">歌词显示</string>
+    <string name="lyrics_desktop">桌面歌词</string>
+    <string name="lyrics_desktop_edit">编辑桌面歌词</string>
+    <string name="lyrics_desktop_lock">锁定桌面歌词</string>
+    <string name="lyrics_desktop_text_color">文字颜色</string>
+    <string name="lyrics_desktop_text_size">文字大小</string>
+    <string name="lyrics_desktop_text_size_value">%1$d sp</string>
+    <string name="lyrics_desktop_permission_unavailable">无法打开悬浮窗权限设置</string>
     <string name="lyrics_artwork_page">封面页歌词</string>
     <string name="lyrics_artwork_page_summary">仅竖屏显示</string>
     <string name="song_menu_management">歌曲菜单管理</string>

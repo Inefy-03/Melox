@@ -39,6 +39,44 @@ data class LyricsRequest(
 /** Reads timestamped lyrics from local audio metadata and sidecars. */
 class LyricsRepository(context: Context) {
     private val contentResolver = context.applicationContext.contentResolver
+    private val musicRepository by lazy { MusicRepository(context.applicationContext) }
+
+    @Suppress("DEPRECATION")
+    internal suspend fun loadForPlayback(request: LyricsRequest): LyricsDocument? {
+        val uri = Uri.parse(request.contentUri)
+        val location = if (uri.scheme == "file") {
+            uri.path?.let(::File)?.let { it.name to it.parent }
+        } else if (uri.authority == MediaStore.AUTHORITY) {
+            val folderColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MediaStore.MediaColumns.RELATIVE_PATH
+            } else {
+                MediaStore.MediaColumns.DATA
+            }
+            try {
+                contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, folderColumn), null, null, null)
+                    ?.use { cursor ->
+                        if (!cursor.moveToFirst()) return@use null
+                        val path = cursor.getString(1)
+                        val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) path
+                        else path?.let { File(it).parent }
+                        cursor.getString(0) to folder
+                    }
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        } else null
+        val libraryTrack = if (location?.second == null && request.mediaId.toLongOrNull() != null) {
+            musicRepository.loadCachedMusic()?.firstOrNull { it.contentUri == request.contentUri }
+        } else null
+        return load(
+            request.copy(
+                fileName = location?.first ?: libraryTrack?.fileName,
+                folderPath = location?.second ?: libraryTrack?.folderPath,
+            ),
+        )
+    }
 
     suspend fun load(request: LyricsRequest): LyricsDocument? {
         var readFailure: Exception? = null

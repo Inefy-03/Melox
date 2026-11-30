@@ -528,6 +528,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowArtworkLyrics(enabled) }
     }
 
+    fun setShowDesktopLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowDesktopLyrics(enabled) }
+    }
+
+    fun setDesktopLyricsLocked(locked: Boolean) {
+        viewModelScope.launch { settingsRepository.setDesktopLyricsLocked(locked) }
+    }
+
     fun setShowLyricsTranslation(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setShowLyricsTranslation(enabled)

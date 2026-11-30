@@ -471,6 +471,13 @@
     <string name="lyrics_mini_player">Mini player lyrics</string>
     <string name="lyrics_priority_section">Lyrics priority</string>
     <string name="lyrics_display_section">Lyrics display</string>
+    <string name="lyrics_desktop">Desktop lyrics</string>
+    <string name="lyrics_desktop_edit">Edit desktop lyrics</string>
+    <string name="lyrics_desktop_lock">Lock desktop lyrics</string>
+    <string name="lyrics_desktop_text_color">Text color</string>
+    <string name="lyrics_desktop_text_size">Text size</string>
+    <string name="lyrics_desktop_text_size_value">%1$d sp</string>
+    <string name="lyrics_desktop_permission_unavailable">Unable to open overlay permission settings</string>
     <string name="lyrics_artwork_page">Artwork page lyrics</string>
     <string name="lyrics_artwork_page_summary">Only shown in portrait</string>
     <string name="song_menu_management">Song menu management</string>

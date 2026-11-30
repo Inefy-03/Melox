@@ -10,6 +10,8 @@ import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.LyricsUiState
+import com.melox.player.ui.component.playback.DesktopLyricsEditorPlacement
+import com.melox.player.ui.component.playback.placeDesktopLyricsEditor
 import com.melox.player.ui.screen.playback.LYRICS_MANUAL_FOLLOW_RESUME_DELAY_MS
 import com.melox.player.ui.screen.playback.LYRIC_CENTERING_BASE_STIFFNESS
 import com.melox.player.ui.screen.playback.LYRIC_CENTERING_MAX_STIFFNESS
@@ -58,6 +60,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsUiLogicTest {
+    @Test
+    fun desktopLyricsEditorAvoidsExpandedPaletteAndRestoresTheRestingAnchor() {
+        assertEquals(
+            DesktopLyricsEditorPlacement(422, 72),
+            placeDesktopLyricsEditor(
+                restingTop = 240,
+                lyricsHeight = 48,
+                availableHeight = 500,
+                panelHeight = 342,
+                compactPanelHeight = 160,
+                gap = 8,
+                above = true,
+            ),
+        )
+        assertEquals(
+            DesktopLyricsEditorPlacement(102, 158),
+            placeDesktopLyricsEditor(
+                restingTop = 150,
+                lyricsHeight = 48,
+                availableHeight = 500,
+                panelHeight = 342,
+                compactPanelHeight = 160,
+                gap = 8,
+                above = false,
+            ),
+        )
+        assertEquals(
+            DesktopLyricsEditorPlacement(240, 72),
+            placeDesktopLyricsEditor(
+                restingTop = 240,
+                lyricsHeight = 48,
+                availableHeight = 500,
+                panelHeight = 160,
+                compactPanelHeight = 160,
+                gap = 8,
+                above = true,
+            ),
+        )
+    }
+
     @Test
     fun visibleLyricsControlsUseMatchingTopAndBottomEdgeFades() {
         assertEquals(100f to 100f, lyricEdgeFadeHeights(showBottomFade = true))

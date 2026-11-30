@@ -1,5 +1,12 @@
 package com.melox.player.ui.screen.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
@@ -19,12 +26,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -63,6 +73,8 @@ internal fun LyricsSettingsScreen(
     onOpenLyricsInterface: () -> Unit,
     onShowMiniPlayerLyricsChange: (Boolean) -> Unit,
     onShowArtworkLyricsChange: (Boolean) -> Unit,
+    onShowDesktopLyricsChange: (Boolean) -> Unit,
+    onDesktopLyricsLockedChange: (Boolean) -> Unit,
     onShowMusicTagEditorChange: (Boolean) -> Unit,
     onShowLyricoEditorChange: (Boolean) -> Unit,
     onShowLunaBeatEditorChange: (Boolean) -> Unit,
@@ -80,6 +92,16 @@ internal fun LyricsSettingsScreen(
     }
     var showArtworkLyrics by remember(settings.showArtworkLyrics) {
         mutableStateOf(settings.showArtworkLyrics)
+    }
+    val context = LocalContext.current
+    var canDrawOverlays by remember(context) { mutableStateOf(Settings.canDrawOverlays(context)) }
+    LifecycleResumeEffect(context) {
+        canDrawOverlays = Settings.canDrawOverlays(context)
+        onPauseOrDispose {}
+    }
+    val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        canDrawOverlays = Settings.canDrawOverlays(context)
+        if (canDrawOverlays) onShowDesktopLyricsChange(true)
     }
     var showMusicTagEditor by remember(settings.showMusicTagEditor) {
         mutableStateOf(settings.showMusicTagEditor)
@@ -187,6 +209,31 @@ internal fun LyricsSettingsScreen(
                         onShowArtworkLyricsChange(it)
                     },
                 )
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_desktop),
+                    checked = settings.showDesktopLyrics && canDrawOverlays,
+                    onCheckedChange = { enabled ->
+                        if (!enabled || Settings.canDrawOverlays(context)) {
+                            canDrawOverlays = Settings.canDrawOverlays(context)
+                            onShowDesktopLyricsChange(enabled)
+                        } else {
+                            try {
+                                overlayPermission.launch(
+                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()),
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.lyrics_desktop_permission_unavailable, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                )
+                AnimatedVisibility(settings.showDesktopLyrics && canDrawOverlays) {
+                    SwitchPreference(
+                        title = stringResource(R.string.lyrics_desktop_lock),
+                        checked = settings.desktopLyricsLocked,
+                        onCheckedChange = onDesktopLyricsLockedChange,
+                    )
+                }
             }
         }
         item(key = "lyrics_editor_menu_title") {

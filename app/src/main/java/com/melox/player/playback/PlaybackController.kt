@@ -792,7 +792,7 @@ internal fun sourceOrderForPlayNext(
     }
 }
 
-private fun Player.adjacentMediaItemIndex(offset: Int): Int? {
+internal fun Player.adjacentMediaItemIndex(offset: Int): Int? {
     if (mediaItemCount <= 0) return null
     val currentIndex = currentMediaItemIndex
         .takeIf { isValidQueueIndex(it, mediaItemCount) }

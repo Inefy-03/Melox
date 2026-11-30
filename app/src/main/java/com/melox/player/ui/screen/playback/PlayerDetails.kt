@@ -288,22 +288,26 @@ private fun PlayerRadialControlBackdrop(backdrop: Backdrop, modifier: Modifier =
     )
 }
 @Composable
-private fun AnimatedPlayPauseButton(
+internal fun AnimatedPlayPauseButton(
     playWhenReady: Boolean,
     tint: Color,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onLongClickLabel: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    touchSize: Dp = PLAYER_PLAY_PAUSE_TOUCH_SIZE,
+    iconSize: Dp = PLAYER_PLAY_PAUSE_ICON_SIZE,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
-    val press = rememberPlayerControlPressFeedback()
+    val press = rememberPlayerControlPressFeedback(enabled)
     PlayerControlIconButton(
         onClick = onClick,
         onLongClick = onLongClick,
         onLongClickLabel = onLongClickLabel,
         modifier = modifier.then(press.modifier),
-        minWidth = PLAYER_PLAY_PAUSE_TOUCH_SIZE,
-        minHeight = PLAYER_PLAY_PAUSE_TOUCH_SIZE,
+        enabled = enabled,
+        minWidth = touchSize,
+        minHeight = touchSize,
     ) {
         AnimatedContent(
             modifier = Modifier.graphicsLayer {
@@ -319,7 +323,7 @@ private fun AnimatedPlayPauseButton(
                     if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play,
                 ),
                 contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
-                modifier = Modifier.size(PLAYER_PLAY_PAUSE_ICON_SIZE),
+                modifier = Modifier.size(iconSize),
                 tint = tint,
             )
         }

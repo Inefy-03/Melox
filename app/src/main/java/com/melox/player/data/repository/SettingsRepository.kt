@@ -175,6 +175,11 @@ class SettingsRepository(context: Context) {
                     ?: LyricsTranslationLanguage.AUTO,
                 showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
                 showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
+                showDesktopLyrics = preferences[Keys.ShowDesktopLyrics] ?: false,
+                desktopLyricsLocked = preferences[Keys.DesktopLyricsLocked] ?: false,
+                desktopLyricsTextArgb = preferences[Keys.DesktopLyricsTextArgb] ?: -1,
+                desktopLyricsTextSizeSp = (preferences[Keys.DesktopLyricsTextSizeSp] ?: 18).coerceIn(12, 24),
+                desktopLyricsTopOffsetDp = preferences[Keys.DesktopLyricsTopOffsetDp],
                 showMusicTagEditor = preferences[Keys.ShowMusicTagEditor] ?: true,
                 showLyricoEditor = preferences[Keys.ShowLyricoEditor] ?: true,
                 showLunaBeatEditor = preferences[Keys.ShowLunaBeatEditor] ?: true,
@@ -493,6 +498,26 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.ShowArtworkLyrics] = enabled }
     }
 
+    suspend fun setShowDesktopLyrics(enabled: Boolean) {
+        dataStore.edit { it[Keys.ShowDesktopLyrics] = enabled }
+    }
+
+    suspend fun setDesktopLyricsLocked(locked: Boolean) {
+        dataStore.edit { it[Keys.DesktopLyricsLocked] = locked }
+    }
+
+    suspend fun setDesktopLyricsTextColor(argb: Int) {
+        dataStore.edit { it[Keys.DesktopLyricsTextArgb] = argb }
+    }
+
+    suspend fun setDesktopLyricsTextSize(sizeSp: Int) {
+        dataStore.edit { it[Keys.DesktopLyricsTextSizeSp] = sizeSp.coerceIn(12, 24) }
+    }
+
+    suspend fun setDesktopLyricsTopOffset(topDp: Int) {
+        dataStore.edit { it[Keys.DesktopLyricsTopOffsetDp] = topDp.coerceAtLeast(0) }
+    }
+
     suspend fun setShowLyricsTranslation(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.ShowLyricsTranslation] = enabled
@@ -747,6 +772,11 @@ class SettingsRepository(context: Context) {
         val LyricsTranslationLanguage = stringPreferencesKey("lyrics_translation_language")
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
+        val ShowDesktopLyrics = booleanPreferencesKey("show_desktop_lyrics")
+        val DesktopLyricsLocked = booleanPreferencesKey("desktop_lyrics_locked")
+        val DesktopLyricsTextArgb = intPreferencesKey("desktop_lyrics_text_argb")
+        val DesktopLyricsTextSizeSp = intPreferencesKey("desktop_lyrics_text_size_sp")
+        val DesktopLyricsTopOffsetDp = intPreferencesKey("desktop_lyrics_top_offset_dp")
         val ShowMusicTagEditor = booleanPreferencesKey("show_music_tag_editor")
         val ShowLyricoEditor = booleanPreferencesKey("show_lyrico_editor")
         val ShowLunaBeatEditor = booleanPreferencesKey("show_luna_beat_editor")

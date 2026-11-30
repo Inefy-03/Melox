@@ -102,6 +102,15 @@ class PlaybackService : MediaSessionService() {
     private var listeningTransition = false
     private var listeningCheckpoint: Job? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val desktopLyrics by lazy {
+        DesktopLyrics(
+            this,
+            serviceScope,
+            settingsRepository,
+            playbackRequested = { activePlayer?.playWhenReady == true && playbackVolumeFade?.hasPendingPause != true },
+            requestPlayback = { play -> activePlayer?.let { requestPlaybackIntent(it, play) } },
+        )
+    }
     private val replayGain by lazy {
         val reader = AudioPropertiesReader(contentResolver)
         PlaybackReplayGain(serviceScope) { uri -> reader.readTags(uri)?.replayGainDb }
@@ -193,6 +202,7 @@ class PlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (player !== activePlayer) return
+            desktopLyrics.updatePlayer(player)
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
                 events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
                 events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
@@ -394,13 +404,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             ACTION_SET_PLAYBACK_INTENT -> {
-                val play = args.getBoolean(EXTRA_PLAYBACK_INTENT)
-                if (play && (!session.player.playWhenReady || playbackVolumeFade?.hasPendingPause == true)) {
-                    replayGain.select(session.player.currentMediaItem?.toPlaybackQueueItem(), restart = true)
-                } else if (!play) {
-                    playbackAudioFocus.onUserPause()
-                }
-                playbackVolumeFade?.requestPlaybackIntent(play)
+                requestPlaybackIntent(session.player, args.getBoolean(EXTRA_PLAYBACK_INTENT))
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
 
@@ -483,6 +487,10 @@ class PlaybackService : MediaSessionService() {
         PlaybackModeMemory.set(startupSnapshot?.playbackMode ?: PlaybackMode.ORDER)
         val player = createPlayer(highPrecisionOutput)
         activePlayer = player
+        desktopLyrics.updatePlayer(player)
+        serviceScope.launch {
+            settingsRepository.settings.collect(desktopLyrics::updateSettings)
+        }
         player.setPlaybackSpeed(startupSettings.playbackSpeed)
         playbackVolumeFade = PlaybackVolumeFade(player, serviceScope).apply {
             setEnabled(pauseFadeEnabled)
@@ -589,6 +597,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        desktopLyrics.release()
         flushListening()
         updateAudioEffectSession(C.AUDIO_SESSION_ID_UNSET)
         playbackAudioFocus.release()
@@ -723,6 +732,7 @@ class PlaybackService : MediaSessionService() {
         listeningTransition = false
         session.setPlayer(nextPlayer)
         activePlayer = nextPlayer
+        desktopLyrics.updatePlayer(nextPlayer)
         highPrecisionOutput = enabled
         setFloatOutputActive(false)
         oldPlayer.pause()
@@ -920,6 +930,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        desktopLyrics.onConfigurationChanged()
         updateNotificationArtworkTheme(newConfig)
     }
 
@@ -1094,6 +1105,15 @@ class PlaybackService : MediaSessionService() {
         isClosing = true
         flushListening()
         Process.killProcess(Process.myPid())
+    }
+
+    private fun requestPlaybackIntent(player: Player, play: Boolean) {
+        if (play && (!player.playWhenReady || playbackVolumeFade?.hasPendingPause == true)) {
+            replayGain.select(player.currentMediaItem?.toPlaybackQueueItem(), restart = true)
+        } else if (!play) {
+            playbackAudioFocus.onUserPause()
+        }
+        playbackVolumeFade?.requestPlaybackIntent(play)
     }
 
     private fun closeAfterExtendedTimer(expectedIndex: Int) {

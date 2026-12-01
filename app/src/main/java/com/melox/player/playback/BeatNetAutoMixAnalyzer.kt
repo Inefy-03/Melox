@@ -125,10 +125,6 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
         fun makePlan(
             pair: BeatNetPairAnalysis,
             outgoingDurationMs: Long,
-            transitionBars: Int,
-            tailCutBars: Int,
-            tempoMatching: Boolean,
-            maximumTempoAdjustmentPercent: Float,
         ): SmartAutoMixPlan? {
             val confidence = min(pair.outgoing.confidence, pair.incoming.confidence)
             if (confidence < 0.08 || pair.outgoing.beatsMs.isEmpty() || pair.incoming.beatsMs.isEmpty()) return null
@@ -137,14 +133,29 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
             val alignedIncomingBpm = listOf(incomingBpm / 2, incomingBpm, incomingBpm * 2)
                 .minBy { abs(it - outgoingBpm) }
             val requestedRate = outgoingBpm / alignedIncomingBpm
-            val mayMatch = tempoMatching && abs(requestedRate - 1) * 100 <= maximumTempoAdjustmentPercent
-            val incomingRate = if (mayMatch) requestedRate.coerceIn(0.92, 1.08).toFloat() else 1f
-            val outgoingRate = if (mayMatch) (alignedIncomingBpm / outgoingBpm).coerceIn(0.92, 1.08).toFloat() else 1f
+            val reverseRate = 1 / requestedRate
+            val tempoDifference = max(abs(requestedRate - 1), abs(reverseRate - 1))
+            val beatJitter = max(beatIntervalJitter(pair.outgoing), beatIntervalJitter(pair.incoming))
+            val stable = confidence >= 0.20 && beatJitter <= 0.10
+            val mayMatch = stable && tempoDifference <= if (confidence >= 0.35 && beatJitter <= 0.06) 0.05 else 0.025
+            val incomingRate = if (mayMatch) requestedRate.toFloat() else 1f
+            val outgoingRate = if (mayMatch) reverseRate.toFloat() else 1f
             val outgoingBeatMs = 60_000.0 / outgoingBpm
             val incomingBeatMs = 60_000.0 / alignedIncomingBpm
-            val requestedDuration = (transitionBars.coerceAtLeast(1) * 4 * (outgoingBeatMs + incomingBeatMs) / 2)
+            val barMs = 4 * (outgoingBeatMs + incomingBeatMs) / 2
+            val tailMs = 16 * outgoingBeatMs
+            val availableMs = min(outgoingDurationMs, WINDOW_DURATION_MS) - tailMs
+            if (availableMs < 3_000) return null
+            val transitionBars = when {
+                !stable || (!mayMatch && tempoDifference > 0.015) -> 4
+                confidence >= 0.35 && beatJitter <= 0.06 && tempoDifference <= 0.015 &&
+                    16 * barMs <= availableMs -> 16
+                8 * barMs <= availableMs -> 8
+                else -> 4
+            }
+            val requestedDuration = min(transitionBars * barMs, availableMs)
                 .roundToInt().toLong().coerceIn(3_000L, 32_000L)
-            val desiredEnd = (outgoingDurationMs - tailCutBars.coerceAtLeast(0) * 4 * outgoingBeatMs)
+            val desiredEnd = (outgoingDurationMs - tailMs)
                 .roundToInt().toLong().coerceAtLeast(requestedDuration)
             val targetStart = (desiredEnd - requestedDuration).coerceAtLeast(0L)
             val outgoingCandidates = if (pair.outgoing.downbeatsMs.isNotEmpty()) {
@@ -164,6 +175,15 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
                 incomingStartRate = incomingRate,
                 confidence = confidence,
             )
+        }
+
+        private fun beatIntervalJitter(track: BeatNetTrackAnalysis): Double {
+            if (track.beatsMs.size < 4) return Double.POSITIVE_INFINITY
+            val nominalInterval = 60_000.0 / track.bpm
+            val deviation = (1 until track.beatsMs.size).sumOf { index ->
+                abs((track.beatsMs[index] - track.beatsMs[index - 1]) / nominalInterval - 1)
+            }
+            return deviation / (track.beatsMs.size - 1)
         }
     }
 }

@@ -30,9 +30,10 @@ internal class TrackTransitionController(
     private val pausePending: () -> Boolean,
     private val createStandby: (MediaItem) -> ExoPlayer,
     private val releasePlayer: (ExoPlayer) -> Unit,
-    private val promote: (ExoPlayer, ExoPlayer) -> Unit,
-    private val setOutgoingGain: (Float) -> Unit,
+    private val promote: (ExoPlayer, ExoPlayer, Float) -> Unit,
+    private val setActiveGain: (Float) -> Unit,
     private val playbackVolume: () -> Float,
+    private val publishSmartTransition: (Long) -> Unit,
 ) {
     private data class Target(
         val outgoingIndex: Int,
@@ -50,6 +51,8 @@ internal class TrackTransitionController(
         val outgoingEndRate: Float,
         val incomingStartRate: Float,
         var outgoingSpeed: Float = baseSpeed,
+        var incomingSpeed: Float = baseSpeed * incomingStartRate,
+        var promoted: Boolean = false,
         var progress: Float = 0f,
     )
 
@@ -62,11 +65,28 @@ internal class TrackTransitionController(
     private var analysisAttempted = false
     private var plan: SmartAutoMixPlan? = null
     private var monitor: Job? = null
+    private var smartTransitionSequence = 0L
 
     fun configure(settings: TrackTransitionSettings) {
         if (this.settings == settings) return
         reset()
         this.settings = settings
+        restartMonitor()
+    }
+
+    fun onPlaybackIntentChanged(playWhenReady: Boolean) {
+        val current = overlap
+        if (playWhenReady) {
+            if (current != null) restartMonitor()
+        } else if (current != null) {
+            val secondary = if (current.promoted) current.outgoing else standby
+            secondary?.pause()
+        } else {
+            reset()
+        }
+    }
+
+    private fun restartMonitor() {
         monitor?.cancel()
         monitor = if (settings.mode == TrackTransitionMode.DEFAULT) null else scope.launch {
             while (isActive) {
@@ -74,8 +94,9 @@ internal class TrackTransitionController(
                 val player = activePlayer()
                 val remaining = player?.let { it.duration - it.currentPosition }
                 delay(when {
+                    player?.playWhenReady != true -> 1_000L
                     overlap != null -> 20L
-                    player?.isPlaying != true || remaining == null || remaining > 60_000L -> 1_000L
+                    !player.isPlaying || remaining == null || remaining > 60_000L -> 1_000L
                     remaining > 35_000L -> 250L
                     else -> 40L
                 })
@@ -86,14 +107,21 @@ internal class TrackTransitionController(
     fun reset() {
         val current = overlap
         overlap = null
-        standby?.let(releasePlayer)
+        val incoming = standby
         standby = null
         if (current != null) {
-            if (current.outgoing.playbackParameters.speed == current.outgoingSpeed) {
+            if (current.promoted && incoming != null) {
+                releasePlayer(current.outgoing)
+                if (incoming.playbackParameters.speed == current.incomingSpeed) {
+                    incoming.setPlaybackSpeed(current.baseSpeed)
+                }
+            } else if (current.outgoing.playbackParameters.speed == current.outgoingSpeed) {
                 current.outgoing.setPlaybackSpeed(current.baseSpeed)
             }
-            setOutgoingGain(1f)
+            setActiveGain(1f)
+            publishSmartTransition(0L)
         }
+        if (current?.promoted != true) incoming?.let(releasePlayer)
         target = null
         analysis?.cancel()
         analysis = null
@@ -111,12 +139,24 @@ internal class TrackTransitionController(
         val player = activePlayer() ?: return
         val activeOverlap = overlap
         val preparedTarget = target
-        if (activeOverlap != null && preparedTarget != null && player === activeOverlap.outgoing &&
-            canTransition() && player.playWhenReady && !pausePending() &&
-            player.currentMediaItemIndex == preparedTarget.incomingIndex &&
-            player.currentMediaItem == preparedTarget.incoming
-        ) {
-            finish(activeOverlap, checkNotNull(standby))
+        if (activeOverlap != null && preparedTarget != null) {
+            val incoming = checkNotNull(standby)
+            if (!canTransition() || player.playbackState == Player.STATE_IDLE || player.playerError != null ||
+                player.repeatMode == Player.REPEAT_MODE_ONE ||
+                incoming.currentMediaItemIndex != preparedTarget.incomingIndex
+            ) {
+                reset()
+            } else if (!player.playWhenReady) {
+                return
+            } else if (activeOverlap.outgoing.currentMediaItemIndex != preparedTarget.outgoingIndex) {
+                if (!activeOverlap.promoted && !pausePending() &&
+                    player.currentMediaItemIndex == preparedTarget.incomingIndex &&
+                    isReady(incoming) && incoming.currentPosition > activeOverlap.incomingStart
+                ) handoff(activeOverlap, incoming, 1f)
+                reset()
+            } else {
+                advance(activeOverlap, incoming)
+            }
             return
         }
         val duration = player.duration
@@ -134,10 +174,6 @@ internal class TrackTransitionController(
         if (target != next) {
             reset()
             target = next
-        }
-        if (overlap != null) {
-            advance(player, checkNotNull(standby))
-            return
         }
         if (!player.isPlaying || pausePending()) return
         val remaining = duration - player.currentPosition
@@ -179,6 +215,9 @@ internal class TrackTransitionController(
             speed, plan?.outgoingEndRate ?: 1f, incomingRate,
         )
         incoming.play()
+        if (settings.mode == TrackTransitionMode.SMART && plan != null) {
+            publishSmartTransition(++smartTransitionSequence)
+        }
     }
 
     private fun startAnalysis(next: Target, duration: Long) {
@@ -188,7 +227,7 @@ internal class TrackTransitionController(
         analysis = scope.launch {
             try {
                 val pair = analyzer.analyzePair(next.outgoing.mediaId, outgoingUri, duration, next.incoming.mediaId, incomingUri)
-                plan = BeatNetAutoMixAnalyzer.makePlan(pair, duration, 8, 4, true, 5f)
+                plan = BeatNetAutoMixAnalyzer.makePlan(pair, duration)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -201,15 +240,20 @@ internal class TrackTransitionController(
         }
     }
 
-    private fun advance(outgoing: ExoPlayer, incoming: ExoPlayer) {
-        val current = checkNotNull(overlap)
+    private fun advance(current: Overlap, incoming: ExoPlayer) {
+        val outgoing = current.outgoing
         if (incoming.playerError != null || incoming.playbackState == Player.STATE_ENDED ||
-            outgoing.playbackParameters.speed != current.outgoingSpeed
+            outgoing.playbackParameters.speed != current.outgoingSpeed ||
+            incoming.playbackParameters.speed != current.incomingSpeed
         ) {
             reset()
             return
         }
-        incoming.playWhenReady = outgoing.isPlaying
+        if (current.promoted) {
+            outgoing.playWhenReady = incoming.isPlaying && !outgoing.isAtTrackEnd()
+        } else {
+            incoming.playWhenReady = outgoing.isPlaying
+        }
         val outgoingProgress = transitionProgress(
             outgoing.currentPosition - current.outgoingStart,
             current.duration, current.baseSpeed, 1f, current.outgoingEndRate,
@@ -220,32 +264,43 @@ internal class TrackTransitionController(
         )
         val progress = maxOf(current.progress, minOf(outgoingProgress, incomingProgress))
         current.progress = progress
-        if (!pausePending() && (progress >= 1f || outgoing.duration - outgoing.currentPosition <= 50L)) {
-            finish(current, incoming)
-            return
-        }
         val smoothed = smoothstep(progress)
         val angle = smoothed * PI / 2
-        setOutgoingGain(cos(angle).toFloat())
-        incoming.volume = playbackVolume() * sin(angle).toFloat()
-        current.outgoingSpeed = current.baseSpeed * (1f + (current.outgoingEndRate - 1f) * smoothed)
-        outgoing.setPlaybackSpeed(current.outgoingSpeed)
-        incoming.setPlaybackSpeed(current.baseSpeed * (current.incomingStartRate + (1f - current.incomingStartRate) * smoothed))
-    }
-
-    private fun finish(current: Overlap, incoming: ExoPlayer) {
-        if (!isReady(incoming) || incoming.currentMediaItemIndex != target?.incomingIndex ||
-            incoming.currentPosition <= current.incomingStart
+        val outgoingGain = cos(angle).toFloat()
+        val incomingGain = sin(angle).toFloat()
+        val reachedEnd = progress >= 1f || outgoing.isAtTrackEnd() || outgoing.playerError != null ||
+            outgoing.duration - outgoing.currentPosition <= 50L
+        if (!current.promoted && !pausePending() &&
+            (progress >= 0.5f || reachedEnd) && isReady(incoming) &&
+            incoming.currentPosition > current.incomingStart
         ) {
+            handoff(current, incoming, incomingGain)
+        }
+        if (reachedEnd) {
             reset()
             return
         }
-        standby = null
-        overlap = null
-        reset()
-        incoming.setPlaybackSpeed(current.baseSpeed)
-        promote(current.outgoing, incoming)
+        if (current.promoted) {
+            outgoing.volume = playbackVolume() * outgoingGain
+            setActiveGain(incomingGain)
+        } else {
+            setActiveGain(outgoingGain)
+            incoming.volume = playbackVolume() * incomingGain
+        }
+        current.outgoingSpeed = current.baseSpeed * (1f + (current.outgoingEndRate - 1f) * smoothed)
+        current.incomingSpeed = current.baseSpeed * (current.incomingStartRate + (1f - current.incomingStartRate) * smoothed)
+        outgoing.setPlaybackSpeed(current.outgoingSpeed)
+        incoming.setPlaybackSpeed(current.incomingSpeed)
     }
+
+    private fun handoff(current: Overlap, incoming: ExoPlayer, incomingGain: Float) {
+        current.promoted = true
+        current.outgoing.setPauseAtEndOfMediaItems(true)
+        promote(current.outgoing, incoming, incomingGain)
+    }
+
+    private fun ExoPlayer.isAtTrackEnd() = playbackState == Player.STATE_ENDED ||
+        (!playWhenReady && duration > 0 && duration - currentPosition <= 50L)
 
     private fun isReady(player: ExoPlayer) =
         player.playbackState == Player.STATE_READY && player.playerError == null

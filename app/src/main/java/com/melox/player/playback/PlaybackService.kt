@@ -85,6 +85,7 @@ internal const val EXTRA_TIMER_SECONDS = "timer_seconds"
 internal const val EXTRA_TIMER_EXTENSION = "timer_extension"
 internal const val EXTRA_TIMER_INTERRUPTED = "timer_interrupted"
 internal const val EXTRA_PAUSE_FADE = "pause_fade"
+internal const val EXTRA_SMART_TRANSITION = "smart_transition"
 internal const val EXTRA_PLAYBACK_INTENT = "playback_intent"
 internal const val EXTRA_PLAYBACK_SPEED = "playback_speed"
 internal const val EXTRA_HIGH_PRECISION_OUTPUT = "high_precision_output"
@@ -195,6 +196,7 @@ class PlaybackService : MediaSessionService() {
     private var floatOutputActive = false
     private var audioEffectSessionId = C.AUDIO_SESSION_ID_UNSET
     private lateinit var trackTransitions: TrackTransitionController
+    private var smartTransitionId = 0L
     private var pauseFadeEnabled = false
     private var deferredPlaybackSpeed: Float? = null
     private var deferredHighPrecisionOutput: Boolean? = null
@@ -510,8 +512,14 @@ class PlaybackService : MediaSessionService() {
             },
             releasePlayer = ::releaseDeck,
             promote = ::promoteTransitionDeck,
-            setOutgoingGain = { playbackVolumeFade?.setTransitionGain(it) },
+            setActiveGain = { playbackVolumeFade?.setTransitionGain(it) },
             playbackVolume = { playbackVolumeFade?.playbackVolume ?: 1f },
+            publishSmartTransition = { id ->
+                if (smartTransitionId != id) {
+                    smartTransitionId = id
+                    updateSessionExtras()
+                }
+            },
         )
         desktopLyrics.updatePlayer(player)
         serviceScope.launch {
@@ -712,12 +720,12 @@ class PlaybackService : MediaSessionService() {
 
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                         if (owner === activePlayer) {
-                            if (!playWhenReady) {
-                                trackTransitions.reset()
-                                sleepTimer.onPlayerEvents(owner)
-                            }
+                            if (!playWhenReady) sleepTimer.onPlayerEvents(owner)
                             playbackVolumeFade?.onPlayWhenReadyChanged(playWhenReady, reason)
                             playbackAudioFocus.onPlaybackIntentChanged(playWhenReady)
+                            if (owner === activePlayer) {
+                                trackTransitions.onPlaybackIntentChanged(owner.playWhenReady)
+                            }
                         }
                     }
 
@@ -761,19 +769,22 @@ class PlaybackService : MediaSessionService() {
         deck.release()
     }
 
-    private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer) {
+    private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer, incomingGain: Float) {
         val session = checkNotNull(mediaSession)
         val newPlay = outgoing.currentMediaItemIndex != incoming.currentMediaItemIndex
         updateListening(outgoing, playing = false)
+        playbackVolumeFade?.release(preserveVolume = true)
+        playbackVolumeFade = PlaybackVolumeFade(
+            incoming,
+            serviceScope,
+            initialFocusVolumeMultiplier = playbackAudioFocus.volumeMultiplier,
+            initialTransitionGain = incomingGain,
+        ).apply {
+            setEnabled(pauseFadeEnabled)
+            setTransitionGain(incomingGain)
+        }
         activePlayer = incoming
         session.setPlayer(incoming)
-        outgoing.pause()
-        playbackVolumeFade?.release()
-        releaseDeck(outgoing)
-        playbackVolumeFade = PlaybackVolumeFade(incoming, serviceScope).apply {
-            setEnabled(pauseFadeEnabled)
-            setFocusVolumeMultiplier(playbackAudioFocus.volumeMultiplier)
-        }
         setFloatOutputActive(deckFloatOutputs[incoming] == true)
         updateAudioEffectSession(incoming.audioSessionId)
         desktopLyrics.updatePlayer(incoming)
@@ -861,6 +872,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun sessionExtras(): Bundle = Bundle().apply {
+        putLong(EXTRA_SMART_TRANSITION, smartTransitionId)
         putBoolean(EXTRA_FLOAT_OUTPUT_ACTIVE, floatOutputActive)
         putLong(EXTRA_AUDIO_FOCUS_PAUSE_REVISION, audioFocusPauseRevision)
         putBoolean(EXTRA_SNAPSHOT_RESTORE_PENDING, snapshotRestorePending)

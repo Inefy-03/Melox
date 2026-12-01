@@ -4,6 +4,9 @@ import androidx.compose.runtime.MonotonicFrameClock
 import com.melox.player.playback.remainingExtensionSeconds
 import com.melox.player.playback.nextItemIndexAfterExtendedTimer
 import com.melox.player.playback.sleepTimerTick
+import com.melox.player.playback.BeatNetAutoMixAnalyzer
+import com.melox.player.playback.BeatNetPairAnalysis
+import com.melox.player.playback.BeatNetTrackAnalysis
 import com.melox.player.model.AppSettings
 import com.melox.player.model.normalizePlaybackSpeed
 import com.melox.player.ui.screen.playback.formatTimerDuration
@@ -18,6 +21,39 @@ import kotlinx.coroutines.yield
 import kotlin.math.roundToInt
 
 class PlaybackOptionsTest {
+    @Test
+    fun smartTransitionShortensAndAvoidsSpeedMatchingWithWeakBeatEvidence() {
+        val outgoing = transitionAnalysis(120.0, 0.6, 148_000L)
+        val incoming = transitionAnalysis(116.0, 0.6, 0L)
+        val stable = requireNotNull(BeatNetAutoMixAnalyzer.makePlan(BeatNetPairAnalysis(outgoing, incoming), 180_000L))
+        val weaker = requireNotNull(BeatNetAutoMixAnalyzer.makePlan(
+            BeatNetPairAnalysis(outgoing, incoming.copy(confidence = 0.16)),
+            180_000L,
+        ))
+        assertTrue(stable.durationMs > weaker.durationMs)
+        assertTrue(stable.incomingStartRate > 1f)
+        assertEquals(1f, weaker.incomingStartRate, 0f)
+        assertEquals(1f, weaker.outgoingEndRate, 0f)
+        assertNull(BeatNetAutoMixAnalyzer.makePlan(
+            BeatNetPairAnalysis(outgoing, incoming.copy(confidence = 0.05)),
+            180_000L,
+        ))
+    }
+
+    @Test
+    fun smartTransitionKeepsBothPlaybackRatesWithinFivePercent() {
+        val outgoing = transitionAnalysis(120.0, 0.6, 148_000L)
+        val incoming = transitionAnalysis(126.1, 0.6, 0L)
+        val plan = requireNotNull(BeatNetAutoMixAnalyzer.makePlan(BeatNetPairAnalysis(outgoing, incoming), 180_000L))
+        assertEquals(1f, plan.outgoingEndRate, 0f)
+        assertEquals(1f, plan.incomingStartRate, 0f)
+    }
+
+    private fun transitionAnalysis(bpm: Double, confidence: Double, startMs: Long): BeatNetTrackAnalysis {
+        val beats = LongArray(60) { index -> startMs + (index * 60_000 / bpm).roundToInt() }
+        return BeatNetTrackAnalysis(bpm, confidence, beats, beats.filterIndexed { index, _ -> index % 4 == 0 }.toLongArray())
+    }
+
     @Test
     fun savedPlaybackOptionsUseRequestedDefaultsAndValidSpeeds() {
         val settings = AppSettings()

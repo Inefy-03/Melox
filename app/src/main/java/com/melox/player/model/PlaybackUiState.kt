@@ -82,6 +82,7 @@ data class PlaybackUiState(
     val playbackIteration: Long = 0L,
     val positionDiscontinuityRevision: Long = 0L,
     val trackChangeDirection: Int = 1,
+    val smartTransitionId: Long = 0L,
 ) {
     val currentItem: PlaybackQueueItem?
         get() = queue.getOrNull(currentIndex)

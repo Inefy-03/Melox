@@ -576,6 +576,7 @@ class PlaybackController(context: Context) {
             playbackIteration = playbackIteration,
             positionDiscontinuityRevision = positionDiscontinuityRevision,
             trackChangeDirection = trackDirection.direction,
+            smartTransitionId = controller?.sessionExtras?.getLong(EXTRA_SMART_TRANSITION) ?: 0L,
             positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
             playbackSpeed = pendingPlaybackSpeed ?: player.playbackParameters.speed,
             floatOutputActive = floatOutputActive,

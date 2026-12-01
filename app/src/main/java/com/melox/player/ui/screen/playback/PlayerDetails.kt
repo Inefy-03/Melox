@@ -1,5 +1,6 @@
 package com.melox.player.ui.screen.playback
 
+import android.os.Build
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -7,7 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,8 +43,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -119,12 +127,16 @@ internal fun PlayerDetails(
                 modifier = Modifier
                     .width(contentWidth)
                     .zIndex(1f)
-                    .playerChromeVisibility(!immersiveMode),
+                    .playerChromeVisibility(
+                        visible = !immersiveMode,
+                        drawingOutsets = PlayerProgressGlowOutsets,
+                    ),
             ) {
                 PlayerProgress(
                     positionMs = playback.positionMs,
                     durationMs = playback.durationMs,
                     playbackIteration = playback.playbackIteration,
+                    smartTransitionId = playback.smartTransitionId,
                     enabled = hasTrack,
                     interactive = !immersiveMode,
                     indicatorColor = progressIndicatorColor,
@@ -361,11 +373,24 @@ private fun PlaybackModeButton(
     }
 }
 
+private val PlayerProgressPressedHeight = 12.dp
+private val PlayerProgressGlowOutsets = LayerOutsets(left = 52.dp, top = 44.dp, right = 52.dp, bottom = 44.dp)
+private val PlayerProgressHeightSpring = spring<Dp>(dampingRatio = 0.85f, stiffness = 550f)
+private val PlayerProgressGlowDurationMillis = (
+    TargetBasedAnimation(
+        animationSpec = PlayerProgressHeightSpring,
+        typeConverter = Dp.VectorConverter,
+        initialValue = PLAYER_PROGRESS_IDLE_HEIGHT,
+        targetValue = PlayerProgressPressedHeight,
+    ).durationNanos / 1_000_000.0
+).roundToLong().toInt()
+
 @Composable
 private fun PlayerProgress(
     positionMs: Long,
     durationMs: Long,
     playbackIteration: Long,
+    smartTransitionId: Long,
     enabled: Boolean,
     interactive: Boolean,
     indicatorColor: Color,
@@ -378,20 +403,35 @@ private fun PlayerProgress(
     val interactionEnabled = enabled && interactive && durationMs > 0L
     var seekPositionMs by remember { mutableLongStateOf(0L) }
     var isSeeking by remember { mutableStateOf(false) }
+    var hiddenGlowId by remember { mutableLongStateOf(0L) }
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnPreviewPositionChange by rememberUpdatedState(onPreviewPositionChange)
+    val currentSmartTransitionId by rememberUpdatedState(smartTransitionId)
     val currentPositionMs by rememberUpdatedState(positionMs)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val showGlow = enabled && interactive && !isSeeking && smartTransitionId != 0L &&
+        smartTransitionId != hiddenGlowId
+    val glowAlpha = animateFloatAsState(
+        targetValue = if (showGlow) 1f else 0f,
+        animationSpec = tween(PlayerProgressGlowDurationMillis, easing = LinearOutSlowInEasing),
+        label = "smartTransitionProgressGlow",
+    )
+    val glow = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val context = LocalContext.current
+        val painter = remember(context) { lazy { runCatching { PlayerProgressGlow(context) }.getOrNull() } }
+        if (showGlow || glowAlpha.value > 0f) painter.value else null
+    } else null
     val displayedPosition = if (isSeeking) {
         seekPositionMs
     } else {
         positionMs.coerceIn(0L, safeDuration)
     }
     val progress = (displayedPosition / safeDuration.toFloat()).coerceIn(0f, 1f)
+    val currentProgress by rememberUpdatedState(progress)
     val unavailableTime = stringResource(R.string.player_time_unavailable)
     val indicatorHeight = animateDpAsState(
-        targetValue = if (isSeeking) 12.dp else PLAYER_PROGRESS_IDLE_HEIGHT,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 550f),
+        targetValue = if (isSeeking) PlayerProgressPressedHeight else PLAYER_PROGRESS_IDLE_HEIGHT,
+        animationSpec = PlayerProgressHeightSpring,
         label = "playerProgressPressedHeight",
     )
     val indicatorWidthExpansion = animateDpAsState(
@@ -412,6 +452,7 @@ private fun PlayerProgress(
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
                     if (interactionEnabled) {
                         setProgress { targetProgress ->
+                            hiddenGlowId = currentSmartTransitionId
                             seekPositionMs = (targetProgress.coerceIn(0f, 1f).toDouble() * safeDuration).roundToLong()
                             currentOnSeek(seekPositionMs)
                             true
@@ -455,6 +496,7 @@ private fun PlayerProgress(
                                     } else null
                                     change.consume()
                                     if (target != null) {
+                                        hiddenGlowId = currentSmartTransitionId
                                         committedDrag = isDragging
                                         currentOnSeek(target)
                                     }
@@ -486,14 +528,31 @@ private fun PlayerProgress(
                     },
                     disabledForegroundColor =
                         indicatorColor.copy(alpha = indicatorColor.alpha * 0.5f),
-                    backgroundColor =
-                        indicatorColor.copy(alpha = 0.3f),
+                    backgroundColor = indicatorColor.copy(alpha = 0.3f),
                 ),
                 height = indicatorHeight.value,
                 modifier = Modifier
                     .width(maxWidth + indicatorWidthExpansion.value)
                     .then(if (rtl) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
             )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && glow != null) {
+                Box(
+                    Modifier.width(maxWidth + indicatorWidthExpansion.value)
+                        .height(PLAYER_PROGRESS_TOUCH_HEIGHT)
+                        .drawWithCache {
+                            onDrawBehind {
+                                glow.draw(
+                                    scope = this,
+                                    progress = currentProgress,
+                                    trackHeight = indicatorHeight.value.roundToPx().toFloat(),
+                                    alpha = glowAlpha.value,
+                                    tint = indicatorColor,
+                                    rtl = rtl,
+                                )
+                            }
+                        },
+                )
+            }
         }
         Row(
             modifier = Modifier

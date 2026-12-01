@@ -13,9 +13,11 @@ internal class PlaybackVolumeFade(
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
     private val awaitFrame: suspend () -> Unit = { delay(16L) },
+    initialFocusVolumeMultiplier: Float = 1f,
+    initialTransitionGain: Float = 1f,
 ) {
-    private var focusVolumeMultiplier = 1f
-    private var transitionGain = 1f
+    private var focusVolumeMultiplier = initialFocusVolumeMultiplier
+    private var transitionGain = initialTransitionGain
     val playbackVolume: Float get() = fadeVolume * focusVolumeMultiplier
     private var fadeVolume = 1f
         set(value) {
@@ -154,9 +156,9 @@ internal class PlaybackVolumeFade(
         }
     }
 
-    fun release() {
+    fun release(preserveVolume: Boolean = false) {
         volumeJob?.cancel()
-        fadeVolume = 1f
+        if (!preserveVolume) fadeVolume = 1f
     }
 }
 

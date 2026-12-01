@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
@@ -30,9 +31,15 @@ internal fun playerChromeAlpha(visible: Boolean): State<Float> =
     )
 
 @Composable
-internal fun Modifier.playerChromeVisibility(visible: Boolean): Modifier {
+internal fun Modifier.playerChromeVisibility(
+    visible: Boolean,
+    drawingOutsets: LayerOutsets = LayerOutsets.Zero,
+): Modifier {
     // Callers disable input immediately, including while the chrome fades out.
     val contentAlpha by playerChromeAlpha(visible)
-    return graphicsLayer { alpha = contentAlpha }
+    return graphicsLayer {
+        alpha = contentAlpha
+        outsets = drawingOutsets
+    }
         .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
 }

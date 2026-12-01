@@ -12,7 +12,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.melox.player.R
@@ -60,6 +61,7 @@ import com.melox.player.ui.component.playback.playerControlIconTransition
 import com.melox.player.ui.component.playback.PlayerTrackSkipButton
 import com.melox.player.ui.component.playback.rememberPlayerControlPressFeedback
 import com.melox.player.ui.component.playback.PlayerControlIconButton
+import kotlin.math.abs
 import kotlin.math.roundToLong
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
@@ -122,6 +124,7 @@ internal fun PlayerDetails(
                 PlayerProgress(
                     positionMs = playback.positionMs,
                     durationMs = playback.durationMs,
+                    playbackIteration = playback.playbackIteration,
                     enabled = hasTrack,
                     interactive = !immersiveMode,
                     indicatorColor = progressIndicatorColor,
@@ -362,6 +365,7 @@ private fun PlaybackModeButton(
 private fun PlayerProgress(
     positionMs: Long,
     durationMs: Long,
+    playbackIteration: Long,
     enabled: Boolean,
     interactive: Boolean,
     indicatorColor: Color,
@@ -372,14 +376,16 @@ private fun PlayerProgress(
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L)
     val interactionEnabled = enabled && interactive && durationMs > 0L
-    var seekPositionMs by remember { mutableFloatStateOf(0f) }
+    var seekPositionMs by remember { mutableLongStateOf(0L) }
     var isSeeking by remember { mutableStateOf(false) }
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnPreviewPositionChange by rememberUpdatedState(onPreviewPositionChange)
+    val currentPositionMs by rememberUpdatedState(positionMs)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val displayedPosition = if (isSeeking) {
         seekPositionMs
     } else {
-        positionMs.coerceIn(0L, safeDuration).toFloat()
+        positionMs.coerceIn(0L, safeDuration)
     }
     val progress = (displayedPosition / safeDuration.toFloat()).coerceIn(0f, 1f)
     val unavailableTime = stringResource(R.string.player_time_unavailable)
@@ -406,52 +412,62 @@ private fun PlayerProgress(
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
                     if (interactionEnabled) {
                         setProgress { targetProgress ->
-                            seekPositionMs =
-                                targetProgress.coerceIn(0f, 1f) * safeDuration.toFloat()
-                            currentOnSeek(seekPositionMs.roundToLong())
+                            seekPositionMs = (targetProgress.coerceIn(0f, 1f).toDouble() * safeDuration).roundToLong()
+                            currentOnSeek(seekPositionMs)
                             true
                         }
                     }
                 }
-                .pointerInput(interactionEnabled, safeDuration) {
+                .pointerInput(interactionEnabled, safeDuration, rtl, playbackIteration) {
                     if (!interactionEnabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        fun updatePosition(horizontalPosition: Float): Long {
-                            val fraction = if (size.width == 0) {
-                                0f
-                            } else {
-                                (horizontalPosition / size.width).coerceIn(0f, 1f)
-                            }
-                            seekPositionMs = fraction * safeDuration.toFloat()
-                            return seekPositionMs.roundToLong()
-                        }
-                        updatePosition(down.position.x)
+                        val anchorPositionMs = currentPositionMs.coerceIn(0L, safeDuration)
+                        seekPositionMs = anchorPositionMs
                         isSeeking = true
                         down.consume()
-                        var completed = false
                         var isDragging = false
+                        var committedDrag = false
                         try {
-                            completed = drag(down.id) { change ->
-                                val targetPositionMs = updatePosition(change.position.x)
-                                if (
-                                    !isDragging &&
-                                        progressGestureIsDrag(
-                                            horizontalDistancePx =
-                                                change.position.x - down.position.x,
-                                            touchSlopPx = viewConfiguration.touchSlop,
-                                        )
-                                ) {
-                                    isDragging = true
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.isConsumed || event.changes.any { it.id != down.id && it.pressed }) break
+                                val horizontalDistance = change.position.x - down.position.x
+                                if (!isDragging) {
+                                    val verticalDistance = abs(change.position.y - down.position.y)
+                                    if (verticalDistance > abs(horizontalDistance) &&
+                                        verticalDistance >= viewConfiguration.touchSlop
+                                    ) break
+                                    isDragging = progressGestureIsDrag(horizontalDistance, viewConfiguration.touchSlop)
                                 }
-                                if (isDragging) {
-                                    currentOnPreviewPositionChange(targetPositionMs)
+                                val dragTarget = if (isDragging) {
+                                    playerProgressSeekPosition(
+                                        anchorPositionMs, horizontalDistance, size.width, safeDuration, rtl,
+                                    )
+                                } else null
+                                if (!change.pressed) {
+                                    val elapsed = change.uptimeMillis - down.uptimeMillis
+                                    val target = dragTarget ?: if (elapsed < viewConfiguration.longPressTimeoutMillis) {
+                                        playerProgressSeekPosition(
+                                            if (rtl) safeDuration else 0L, down.position.x, size.width, safeDuration, rtl,
+                                        )
+                                    } else null
+                                    change.consume()
+                                    if (target != null) {
+                                        committedDrag = isDragging
+                                        currentOnSeek(target)
+                                    }
+                                    break
+                                }
+                                if (dragTarget != null) {
+                                    seekPositionMs = dragTarget
+                                    currentOnPreviewPositionChange(dragTarget)
                                 }
                                 change.consume()
                             }
-                            if (completed) currentOnSeek(seekPositionMs.roundToLong())
                         } finally {
-                            if (!completed || !isDragging) {
+                            if (!committedDrag) {
                                 currentOnPreviewPositionChange(null)
                             }
                             isSeeking = false
@@ -475,7 +491,8 @@ private fun PlayerProgress(
                 ),
                 height = indicatorHeight.value,
                 modifier = Modifier
-                    .width(maxWidth + indicatorWidthExpansion.value),
+                    .width(maxWidth + indicatorWidthExpansion.value)
+                    .then(if (rtl) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
             )
         }
         Row(
@@ -486,7 +503,7 @@ private fun PlayerProgress(
         ) {
             Text(
                 text = if (enabled) {
-                    val displayedSecond = displayedPosition.roundToLong() / 1_000L
+                    val displayedSecond = displayedPosition / 1_000L
                     remember(displayedSecond) { formatPlayerProgressTime(displayedSecond * 1_000L) }
                 } else unavailableTime,
                 style = MiuixTheme.textStyles.footnote1,
@@ -499,6 +516,19 @@ private fun PlayerProgress(
             )
         }
     }
+}
+
+internal fun playerProgressSeekPosition(
+    anchorPositionMs: Long,
+    horizontalDistancePx: Float,
+    widthPx: Int,
+    durationMs: Long,
+    rtl: Boolean,
+): Long {
+    if (widthPx <= 0) return anchorPositionMs
+    val fraction = horizontalDistancePx.toDouble() / widthPx
+    val offset = fraction * durationMs * if (rtl) -1 else 1
+    return (anchorPositionMs + offset).roundToLong().coerceIn(0L, durationMs)
 }
 
 internal fun formatPlayerProgressTime(durationMs: Long): String {

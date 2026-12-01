@@ -45,6 +45,7 @@ import com.melox.player.ui.screen.playback.lyricTranslationAlpha
 import com.melox.player.ui.screen.playback.lyricVerticalDragExceedsTouchSlop
 import com.melox.player.ui.screen.playback.lyricWordProgressActiveAlpha
 import com.melox.player.ui.screen.playback.progressGestureIsDrag
+import com.melox.player.ui.screen.playback.playerProgressSeekPosition
 import com.melox.player.ui.screen.playback.shouldUseWordAnimation
 import com.melox.player.ui.screen.playback.stabilizedLyricPlaybackPositionMs
 import com.melox.player.ui.screen.playback.wordMotion
@@ -595,6 +596,18 @@ class LyricsUiLogicTest {
         assertFalse(progressGestureIsDrag(horizontalDistancePx = 7f, touchSlopPx = 8f))
         assertTrue(progressGestureIsDrag(horizontalDistancePx = 8f, touchSlopPx = 8f))
         assertTrue(progressGestureIsDrag(horizontalDistancePx = -12f, touchSlopPx = 8f))
+    }
+
+    @Test
+    fun progressDragMovesFromPlaybackAnchorAndClampsAtBothEnds() {
+        val durationMs = 120_000L
+        val trackWidthPx = 240
+        val playbackPositionMs = 60_000L
+        assertEquals(60_000L, playerProgressSeekPosition(playbackPositionMs, 0f, trackWidthPx, durationMs, rtl = false))
+        assertEquals(72_000L, playerProgressSeekPosition(playbackPositionMs, 24f, trackWidthPx, durationMs, rtl = false))
+        assertEquals(48_000L, playerProgressSeekPosition(playbackPositionMs, 24f, trackWidthPx, durationMs, rtl = true))
+        assertEquals(0L, playerProgressSeekPosition(playbackPositionMs, -240f, trackWidthPx, durationMs, rtl = false))
+        assertEquals(durationMs, playerProgressSeekPosition(playbackPositionMs, 240f, trackWidthPx, durationMs, rtl = false))
     }
 
     @Test

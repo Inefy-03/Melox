@@ -37,13 +37,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.BuildConfig
 import com.melox.player.R
+import com.melox.player.ui.component.AppNameTitle
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.effect.AboutEffectBackground
 import com.melox.player.ui.component.rememberBlurBackdrop
@@ -340,8 +340,7 @@ private fun AboutHeader(
             )
         }
 
-        Text(
-            text = stringResource(R.string.app_name),
+        AppNameTitle(
             modifier = Modifier
                 .padding(top = 12.dp, bottom = 5.dp)
                 .graphicsLayer {
@@ -356,8 +355,6 @@ private fun AboutHeader(
                     blurRadius = 150f,
                     logoBlend = logoBlend,
                 ),
-            fontWeight = FontWeight.Bold,
-            fontSize = 35.sp,
         )
 
         Text(

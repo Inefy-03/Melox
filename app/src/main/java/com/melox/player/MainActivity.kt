@@ -1,21 +1,61 @@
 package com.melox.player
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toIntSize
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.MeloxApp
+import com.melox.player.ui.WelcomeScreen
+import com.melox.player.ui.theme.MeloxTheme
+import com.melox.player.ui.theme.isInDarkTheme
 import com.melox.player.ui.viewmodel.MeloxViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Hosts the single Compose hierarchy for the player. */
 class MainActivity : AppCompatActivity() {
@@ -25,11 +65,51 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val appViewModel = viewModel
+        val welcomePreferences = getSharedPreferences("welcome", MODE_PRIVATE)
         setContent {
+            var showWelcome by remember { mutableStateOf(!welcomePreferences.getBoolean("completed", false)) }
+            val startupFrame = if (showWelcome) rememberGraphicsLayer() else null
+            val settingsReadiness = remember(appViewModel) {
+                appViewModel.uiState.map { it.settingsLoaded }.distinctUntilChanged()
+            }
+            val settingsReady by settingsReadiness.collectAsStateWithLifecycle(appViewModel.uiState.value.settingsLoaded)
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val size = IntSize(constraints.maxWidth, constraints.maxHeight)
                 CompositionLocalProvider(LocalAdaptiveWindowSize provides size) {
-                    MeloxApp(viewModel = appViewModel)
+                    // Capture the configured starting tab in its final activity-root coordinates.
+                    var frameRecorded by remember(startupFrame, size) { mutableStateOf(false) }
+                    var preparedFrame by remember(startupFrame, size) { mutableStateOf<Result<ImageBitmap>?>(null) }
+                    if (startupFrame != null) {
+                        LaunchedEffect(startupFrame, size) {
+                            snapshotFlow { frameRecorded }.first { it }
+                            preparedFrame = runCatching { startupFrame.toImageBitmap() }
+                        }
+                    }
+                    val homeModifier = if (startupFrame != null) {
+                        Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                            .drawWithContent {
+                                if (settingsReady && preparedFrame == null) {
+                                    startupFrame.record { this@drawWithContent.drawContent() }
+                                    if (this.size.toIntSize() == size &&
+                                        size.width > 0 && size.height > 0
+                                    ) {
+                                        frameRecorded = true
+                                    }
+                                }
+                            }
+                    } else {
+                        Modifier
+                    }
+                    Box(Modifier.fillMaxSize().then(homeModifier)) {
+                        // PagerState takes its initial tab from the first settings value it sees.
+                        if (settingsReady) MeloxApp(viewModel = appViewModel)
+                    }
+                    if (startupFrame != null) {
+                        WelcomeNavigation(appViewModel, startupFrame, preparedFrame) {
+                            welcomePreferences.edit().putBoolean("completed", true).apply()
+                            showWelcome = false
+                        }
+                    }
                 }
             }
         }
@@ -72,4 +152,88 @@ private fun Intent.externalAudioUri(): Uri? = when (action) {
     ) ?: clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
 
     else -> null
+}
+
+
+@Serializable
+private sealed interface LaunchRoute : NavKey {
+    @Serializable
+    data object Welcome : LaunchRoute
+
+    @Serializable
+    data object Home : LaunchRoute
+}
+
+@Composable
+private fun WelcomeNavigation(
+    viewModel: MeloxViewModel,
+    startupFrame: GraphicsLayer,
+    preparedFrame: Result<ImageBitmap>?,
+    onComplete: () -> Unit,
+) {
+    val backStack = rememberNavBackStack<LaunchRoute>(LaunchRoute.Welcome)
+    val launchBackOwner = remember {
+        object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher().also { it.isEnabled = false }
+        }
+    }
+    DisposableEffect(launchBackOwner) {
+        onDispose { launchBackOwner.navigationEventDispatcher.dispose() }
+    }
+    val settingsFlow = remember(viewModel) { viewModel.uiState.map { it.settings }.distinctUntilChanged() }
+    val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.settings)
+
+    MeloxTheme(settings = settings) {
+        // The temporary host owns only the forward expansion, not the app back stack.
+        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides launchBackOwner) {
+            NavDisplay(
+                backStack = backStack,
+                modifier = Modifier.fillMaxSize(),
+                onBack = {},
+                effects = NavDisplayEffects(
+                    cornerClipRadius = rememberNavSystemCornerRadius(),
+                    backdropColor = MiuixTheme.colorScheme.surface,
+                ),
+            ) {
+                entry<LaunchRoute.Welcome> {
+                    val leaving = backStack.lastOrNull() != LaunchRoute.Welcome
+                    WelcomeScreen(
+                        dark = isInDarkTheme(settings.themeMode),
+                        homeRoute = LaunchRoute.Home,
+                        leaving = leaving,
+                        canEnter = preparedFrame != null,
+                        onEnter = {
+                            if (backStack.lastOrNull() == LaunchRoute.Welcome) {
+                                if (ValueAnimator.areAnimatorsEnabled()) {
+                                    backStack.add(LaunchRoute.Home)
+                                } else {
+                                    onComplete()
+                                }
+                            }
+                        },
+                    )
+                }
+                entry<LaunchRoute.Home>(
+                    transition = NavTransitions.Expansion,
+                    swipeDismiss = NavSwipeDirection.None,
+                ) {
+                    val transition = LocalNavTransitionScope.current
+                    LaunchedEffect(transition) {
+                        snapshotFlow { !transition.isRunning && transition.relativeDepth == 0f }.first { it }
+                        onComplete()
+                    }
+                    Spacer(
+                        Modifier.fillMaxSize().drawBehind {
+                            val image = preparedFrame?.getOrNull()
+                            if (image != null) {
+                                drawImage(image, dstSize = size.toIntSize())
+                            } else if (startupFrame.size.width > 0 && startupFrame.size.height > 0) {
+                                drawLayer(startupFrame)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
 }

@@ -519,4 +519,5 @@
     <string name="settings_bottom_bar_glass">Glass</string>
     <string name="settings_glass_styles_unsupported">iOS-like底栏需要 Android 13 及以上</string>
     <string name="library_preview_empty_description">扫描音乐后将在此显示</string>
+    <string name="welcome_continue">继续</string>
 </resources>

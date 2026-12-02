@@ -150,14 +150,23 @@ internal fun compactLyricCenterPosition(
     return rowCenters[lower] + (rowCenters[upper] - rowCenters[lower]) * (center - lower - firstRow)
 }
 
-/** Keep the completed primary line through instrumental gaps, without showing future lyrics. */
-internal fun compactLyricIndexAtPosition(lines: List<LyricLine>, positionMs: Long): Int {
+/** Match the filtered compact rows to the document's cached presentation boundaries. */
+internal fun compactPrimaryLineStarts(document: LyricsDocument?, advance: Boolean): LongArray =
+    document?.lines?.mapIndexedNotNull { index, line ->
+        if (line.isBackground || line.displayText.isBlank()) null
+        else document.displayStartTimeMs(index, advance)
+    }?.toLongArray() ?: LongArray(0)
+
+/** Keep the previous line through gaps, unless the optional display boundary has been reached. */
+internal fun compactLyricIndexAtPosition(
+    lines: List<LyricLine>, positionMs: Long, displayStarts: LongArray? = null,
+): Int {
     var low = 0
     var high = lines.lastIndex
     var index = -1
     while (low <= high) {
         val middle = (low + high).ushr(1)
-        if (lines[middle].startTimeMs <= positionMs) {
+        if ((displayStarts?.get(middle) ?: lines[middle].startTimeMs) <= positionMs) {
             index = middle
             low = middle + 1
         } else {
@@ -217,7 +226,10 @@ internal class CompactLyricScroll {
     }
 }
 
-internal class MiniLyricFrameDemand(private val lines: List<LyricLine>) {
+internal class MiniLyricFrameDemand(
+    private val lines: List<LyricLine>,
+    private val displayStarts: LongArray? = null,
+) {
     private val rows = mutableStateMapOf<Any, Long>()
 
     fun update(row: Any, deadline: Long) {
@@ -233,8 +245,10 @@ internal class MiniLyricFrameDemand(private val lines: List<LyricLine>) {
         if (redraw == 0L) return 0L
         val positionMs = playbackPosition()
         if (redraw <= positionMs) return 0L
-        val lineIndex = compactLyricIndexAtPosition(lines, positionMs)
-        return minOf(redraw, lines.getOrNull(lineIndex + 1)?.startTimeMs ?: Long.MAX_VALUE)
+        val lineIndex = compactLyricIndexAtPosition(lines, positionMs, displayStarts)
+        val nextStart = displayStarts?.getOrNull(lineIndex + 1)
+            ?: lines.getOrNull(lineIndex + 1)?.startTimeMs
+        return minOf(redraw, nextStart ?: Long.MAX_VALUE)
     }
 }
 
@@ -327,6 +341,7 @@ internal fun MiniPlayerLyrics(
     color: Color,
     active: Boolean,
     animationMode: LyricAnimationMode,
+    lyricAdvanceEnabled: Boolean = false,
     modifier: Modifier = Modifier,
     textStartPadding: Dp = 0.dp,
 ) {
@@ -338,21 +353,24 @@ internal fun MiniPlayerLyrics(
     val lineHeight = with(density) { artistLayout.size.height.toDp() }
     val textBaseline = with(density) { artistLayout.firstBaseline.toDp() }
     val lines = remember(document) { compactPrimaryLines(document) }
-    val frameDemand = remember(lines) { MiniLyricFrameDemand(lines) }
+    val displayStarts = remember(document, lyricAdvanceEnabled) {
+        compactPrimaryLineStarts(document, lyricAdvanceEnabled)
+    }
+    val frameDemand = remember(lines, displayStarts) { MiniLyricFrameDemand(lines, displayStarts) }
     val timedPlayback = if (lines.isNotEmpty()) playback.collectMiniLyricPlayback() else null
     val time = if (document != null && timedPlayback != null) {
         rememberCompactLyricTime(document, timedPlayback.value, active, frameDemand)
     } else null
-    val index by remember(lines, time) {
+    val index by remember(lines, time, displayStarts) {
         derivedStateOf(structuralEqualityPolicy()) {
-            if (time == null) -1 else compactLyricIndexAtPosition(lines, time())
+            if (time == null) -1 else compactLyricIndexAtPosition(lines, time(), displayStarts)
         }
     }
     val hasTimedWords = remember(lines) { lines.any { it.words.isNotEmpty() } }
     CompactLyricCacheScope(phoneticStyle = null) {
         if (active && timedPlayback?.value?.isPlaying == true) {
-            val nextStart = lines.getOrNull(index + 1)?.startTimeMs
-            val nextLine = nextStart?.let { lines[compactLyricIndexAtPosition(lines, it)] }
+            val nextStart = displayStarts.getOrNull(index + 1)
+            val nextLine = nextStart?.let { lines[compactLyricIndexAtPosition(lines, it, displayStarts)] }
             PrepareNextCompactLyric(nextLine, style, color)
         }
         AnimatedContent(
@@ -402,6 +420,7 @@ internal fun PortraitArtworkWithLyrics(
     showRomanization: Boolean,
     centerLyrics: Boolean,
     animationMode: LyricAnimationMode,
+    lyricAdvanceEnabled: Boolean = false,
     lyricFontWeight: Int,
     contentWidth: Dp,
     preferredArtworkSize: Dp,
@@ -464,6 +483,9 @@ internal fun PortraitArtworkWithLyrics(
         ) { frame, _, target ->
             val document = (frame as? LyricsUiState.Available)?.document
             val lines = remember(document) { compactPrimaryLines(document) }
+            val displayStarts = remember(document, lyricAdvanceEnabled) {
+                compactPrimaryLineStarts(document, lyricAdvanceEnabled)
+            }
             val currentDocument = target && frame == presentationLyrics
             val frameColor = rememberLyricFrameColor(color, immersiveLyricColor, currentDocument)
             val renderActive = active && currentDocument
@@ -495,6 +517,7 @@ internal fun PortraitArtworkWithLyrics(
                     centered = centerLyrics,
                     animationMode = animationMode,
                     color = frameColor,
+                    displayStarts = displayStarts,
                     translationLanguage = translationLanguage,
                     activeLyricAlpha = activeLyricAlpha,
                     verticalFadeHeight = if (geometry.hasSpaceForAuxiliaryLyrics) 12.dp else 6.dp,
@@ -520,12 +543,13 @@ private fun CompactLyricsViewport(
     animationMode: LyricAnimationMode,
     color: Color,
     verticalFadeHeight: Dp,
+    displayStarts: LongArray,
     modifier: Modifier = Modifier,
     activeLyricAlpha: Float = 1f,
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
 ) {
-    val index by remember(lines, time) {
-        derivedStateOf(structuralEqualityPolicy()) { compactLyricIndexAtPosition(lines, time()) }
+    val index by remember(lines, time, displayStarts) {
+        derivedStateOf(structuralEqualityPolicy()) { compactLyricIndexAtPosition(lines, time(), displayStarts) }
     }
     val focus = index.coerceAtLeast(0)
     val center = remember(lines) { Animatable(focus.toFloat()) }

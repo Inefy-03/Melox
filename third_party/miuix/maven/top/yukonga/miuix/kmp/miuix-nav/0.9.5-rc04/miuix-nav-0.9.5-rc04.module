@@ -1,0 +1,1585 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-nav",
+    "version": "0.9.5-rc04",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "iosArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iosarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "iosArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iosarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "iosArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iosarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iossimulatorarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iossimulatorarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-iossimulatorarm64",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "jsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "jsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "jsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "jsResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresourcesjs",
+        "org.gradle.usage": "kotlin-multiplatformresourcesjs",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-macosarm64",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-macosarm64",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-macosarm64",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-wasm-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-wasm-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-wasm-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresourcesjs",
+        "org.gradle.usage": "kotlin-multiplatformresourcesjs",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav",
+          "version": "0.9.5-rc04"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-nav-wasm-js",
+          "version": "0.9.5-rc04"
+        }
+      ]
+    },
+    {
+      "name": "metadataApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc04"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-viewmodel-compose",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-collections-immutable",
+          "version": {
+            "requires": "0.5.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-nav.kar.xz",
+          "url": "miuix-nav-0.9.5-rc04.kar.xz",
+          "size": 2855216,
+          "sha512": "886fe447f289b10fc609068c938054fdd53d42b3fd2a36b23cf5a286562ea643de3d45e7cd2c3acd62c8f46a8c7663501340cff0b84c46ce8c45effe100bff02",
+          "sha256": "bc26c3a79e89f1079f09f82da5800ef34ca41a759b8fecafcb8576248455fbe2",
+          "sha1": "fd49f62caa755dcf7232125f211351934ff16b51",
+          "md5": "ebb2a8402e511ad268e2787465cf2da2"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "miuix-nav-kotlin-0.9.5-rc04-sources.jar",
+          "url": "miuix-nav-0.9.5-rc04-sources.jar",
+          "size": 109131,
+          "sha512": "fe4aafefa0f4bb35cc51340a48bb39eeda871d6728239f12583ce288053cd11cf1825d0db08ac9ecdb1ebc29f0e0dd3de1f9bae53b010364b73351b2297f430a",
+          "sha256": "fd67f7fa76de6ad52970739d1edc1a4b5bd44a9843a035a1f34eb7302798c322",
+          "sha1": "5bd0f5f7a7fe081c4f4b95e8ebb240cf8c2bd316",
+          "md5": "e5cb24fd850287defeee4a9062d6c3ab"
+        }
+      ]
+    },
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-android/0.9.5-rc04/miuix-nav-android-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-android",
+        "version": "0.9.5-rc04"
+      }
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-android/0.9.5-rc04/miuix-nav-android-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-android",
+        "version": "0.9.5-rc04"
+      }
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-android/0.9.5-rc04/miuix-nav-android-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-android",
+        "version": "0.9.5-rc04"
+      }
+    },
+    {
+      "name": "desktopApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-desktop/0.9.5-rc04/miuix-nav-desktop-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-desktop",
+        "version": "0.9.5-rc04"
+      }
+    },
+    {
+      "name": "desktopRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-desktop/0.9.5-rc04/miuix-nav-desktop-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-desktop",
+        "version": "0.9.5-rc04"
+      }
+    },
+    {
+      "name": "desktopSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-nav-desktop/0.9.5-rc04/miuix-nav-desktop-0.9.5-rc04.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-nav-desktop",
+        "version": "0.9.5-rc04"
+      }
+    }
+  ]
+}

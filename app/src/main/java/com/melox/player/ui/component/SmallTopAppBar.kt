@@ -8,7 +8,7 @@ import com.melox.player.ui.LocalSecondaryTopBar
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import top.yukonga.miuix.kmp.upstream.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged

@@ -14,8 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,12 +28,9 @@ import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.PageScaffold
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -73,15 +68,12 @@ internal fun AudioOutputScreen(
         stringResource(R.string.settings_audio_focus_duck),
         stringResource(R.string.settings_audio_focus_pause),
     )
-    var captureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { captureCoordinates })
     PageScaffold(
         modifier = modifier,
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.settings_audio_output_title),
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -97,11 +89,7 @@ internal fun AudioOutputScreen(
         },
     ) { padding ->
         Box(
-            modifier = Modifier.fillMaxSize().then(
-                backdrop?.let {
-                    Modifier.onGloballyPositioned { captureCoordinates = it }.layerBackdrop(it)
-                } ?: Modifier,
-            ),
+            modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize()

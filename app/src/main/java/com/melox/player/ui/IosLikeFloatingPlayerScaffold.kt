@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.width
 import com.melox.player.ui.component.BottomSearchAction
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import top.yukonga.miuix.kmp.upstream.glass.rememberGlassSearchBarAlpha
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import androidx.compose.runtime.remember
 import com.melox.player.ui.glass.popupShadowOutsets
 import com.melox.player.ui.glass.GlassShadows
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.ui.component.liquid.LiquidGlassNavigationBar
 import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
 import com.melox.player.ui.component.liquid.rememberFloatingBarHighlight
+import com.melox.player.ui.component.LocalCustomPageBackground
 import com.melox.player.ui.component.liquid.rememberIosLikeNavigationBarWidth
 import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.model.BottomBarStyle
@@ -121,13 +122,10 @@ internal fun IosLikeFloatingPlayerScaffold(
     val floatingHighlight = rememberFloatingBarHighlight(
         active = effectsSupported && liquidGlassEnabled,
     )
-    val backdrop = if (effectsActive) {
-        rememberLayerBackdrop {
-            drawRect(surfaceColor)
-            drawContent()
-        }
+    val backdrop = if (!effectsActive) null else if (LocalCustomPageBackground.current == null && surfaceColor.alpha == 1f) {
+        rememberLayerBackdrop(backgroundColor = surfaceColor)
     } else {
-        null
+        rememberLayerBackdrop(onDrawUnderlay = { drawRect(surfaceColor) })
     }
 
     Scaffold(

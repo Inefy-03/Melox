@@ -26,19 +26,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.upstream.glass.internal.LocalGlassHeaderContext
-import top.yukonga.miuix.kmp.upstream.material.EdgeStroke
-import top.yukonga.miuix.kmp.upstream.material.GlassDefaults
-import top.yukonga.miuix.kmp.upstream.material.GlassMaterial
-import top.yukonga.miuix.kmp.upstream.material.GlassShadow
-import top.yukonga.miuix.kmp.upstream.material.GlassShadows
-import top.yukonga.miuix.kmp.upstream.material.GlassShape
-import top.yukonga.miuix.kmp.upstream.material.GlassStyle
-import top.yukonga.miuix.kmp.upstream.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.upstream.material.drawGlassMask
-import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.upstream.material.withUnderlayBlur
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.drawEdgeStroke
+import top.yukonga.miuix.kmp.material.drawGlassMask
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.withUnderlayBlur
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 
 /**

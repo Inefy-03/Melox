@@ -7,7 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.unit.Density
-import top.yukonga.miuix.kmp.upstream.material.*
+import top.yukonga.miuix.kmp.material.*
 
 @Immutable
 data class GlassPopupVisuals(

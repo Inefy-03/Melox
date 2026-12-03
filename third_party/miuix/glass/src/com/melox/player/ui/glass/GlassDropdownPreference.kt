@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.melox.player.ui.component.TrackRootOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -87,6 +88,7 @@ fun GlassDropdownPreference(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
+    TrackRootOverlayBackdrop(mounted.value)
     val anchor = rememberGlassPopupAnchor()
     val actualEnabled = enabled && items.isNotEmpty()
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)

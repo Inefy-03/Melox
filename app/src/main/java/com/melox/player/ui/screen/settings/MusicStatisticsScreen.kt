@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,8 +72,6 @@ import com.melox.player.model.AudioQuality
 import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.screen.library.MusicLibraryEmptyMessage
 import java.util.Locale
 import com.melox.player.ui.component.Icon
@@ -83,7 +80,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
@@ -131,15 +127,12 @@ fun MusicStatisticsScreen(
     var group by remember { mutableStateOf(StatisticsGroup.QUALITY) }
     var metric by remember { mutableStateOf(StatisticsMetric.COUNT) }
     val scrollBehavior = MiuixScrollBehavior()
-    var topBarBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarBackdropCaptureCoordinates })
 
     PageScaffold(
             topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.music_statistics_page_title),
-                    color = topBarBackdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -164,8 +157,7 @@ fun MusicStatisticsScreen(
         ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             StatisticsPage(
                 statistics = statistics,

@@ -2,7 +2,14 @@ package com.melox.player.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -14,13 +21,12 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.upstream.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import com.melox.player.ui.glass.internal.currentTextureBlur as textureBlur
-import com.melox.player.ui.glass.internal.asCurrentBackdrop
-import com.melox.player.ui.glass.internal.asCurrentBlurColors
-import top.yukonga.miuix.kmp.upstream.blur.textureBlurEffect
+import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.blur.textureBlurEffect
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.model.DEFAULT_CUSTOM_BACKGROUND_CARD_BLUR_PERCENT
 import com.melox.player.model.normalizeCustomBackgroundCardBlurPercent
@@ -35,6 +41,44 @@ internal val LocalTopBarBlurSettings = compositionLocalOf<TopBarBlurSettings> {
 }
 
 internal val LocalBottomSheetBlurBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+internal val LocalRootOverlayBackdropConsumers = compositionLocalOf<MutableMap<Any, Unit>?> { null }
+
+@Composable
+internal fun Modifier.captureRootOverlayBackdrop(backdrop: LayerBackdrop?, menuActive: () -> Boolean): Modifier {
+    if (backdrop == null) return this
+    val consumers = LocalRootOverlayBackdropConsumers.current
+    return if (consumers?.isNotEmpty() == true || menuActive()) {
+        layerBackdrop(backdrop)
+    } else this
+}
+
+@Composable
+internal fun TrackRootOverlayBackdrop(active: Boolean) {
+    val consumers = LocalRootOverlayBackdropConsumers.current ?: return
+    if (active) {
+        val key = remember { Any() }
+        DisposableEffect(consumers, key) {
+            consumers[key] = Unit
+            onDispose { consumers.remove(key) }
+        }
+    }
+}
+
+@Composable
+internal fun rememberRootOverlayDismissFinished(show: Boolean, onDismissFinished: (() -> Unit)?): () -> Unit {
+    var retained by remember { mutableStateOf(false) }
+    val latestShow by rememberUpdatedState(show)
+    val latestCallback by rememberUpdatedState(onDismissFinished)
+    if (show && !retained) SideEffect { retained = true }
+    TrackRootOverlayBackdrop(show || retained)
+    return remember {
+        {
+            if (!latestShow) retained = false
+            latestCallback?.invoke()
+        }
+    }
+}
+
 internal val LocalPageSurfaceBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 internal val LocalPageCardBlurRadius = compositionLocalOf { NormalBarBlurRadius }
 internal val LocalPageCardSurfaceAlpha = compositionLocalOf { NormalBarSurfaceAlpha }
@@ -65,30 +109,6 @@ internal fun pageSurfaceBlurEnabled(
 ): Boolean = hasBackground && blurEnabled && runtimeSupported
 
 @Composable
-internal fun rememberGlassBlurBackdrop(
-    captureCoordinates: () -> LayoutCoordinates?,
-): top.yukonga.miuix.kmp.upstream.blur.LayerBackdrop? {
-    if (!LocalTopBarBlurSettings.current.blurEnabled ||
-        !top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported()
-    ) return null
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    val fixedBackground = LocalFixedPageBackground.current
-    return top.yukonga.miuix.kmp.upstream.blur.rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        if (fixedBackground != null) {
-            fixedBackground.refreshSignal()
-            with(fixedBackground.backdrop) {
-                drawBackdrop(
-                    density = this@rememberLayerBackdrop,
-                    coordinates = captureCoordinates()?.takeIf { it.isAttached },
-                )
-            }
-        }
-        drawContent()
-    }
-}
-
-@Composable
 internal fun rememberBlurBackdrop(
     includeCustomBackground: Boolean = true,
     captureCoordinates: () -> LayoutCoordinates? = { null },
@@ -97,7 +117,8 @@ internal fun rememberBlurBackdrop(
     if (!currentSettings.blurEnabled || !isRuntimeShaderSupported()) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
     val fixedBackground = LocalFixedPageBackground.current.takeIf { includeCustomBackground }
-    return rememberLayerBackdrop {
+    // Keep the underlay exclusive to the sample and record the foreground only once.
+    return rememberLayerBackdrop(onDrawUnderlay = {
         drawRect(surfaceColor)
         if (fixedBackground != null) {
             fixedBackground.refreshSignal()
@@ -108,8 +129,7 @@ internal fun rememberBlurBackdrop(
                 )
             }
         }
-        drawContent()
-    }
+    })
 }
 
 @Composable
@@ -123,9 +143,9 @@ internal fun Modifier.pageTextureBlur(
     val colors = barBlurColors(surfaceAlpha = surfaceAlpha)
     if (refreshSignal == null) return textureBlur(backdrop, shape, blurRadius, colors = colors)
     return drawBackdrop(
-        backdrop = backdrop.asCurrentBackdrop(),
+        backdrop = backdrop,
         shape = { shape },
-        effects = { textureBlurEffect(blurRadiusX = blurRadius, colors = colors.asCurrentBlurColors()) },
+        effects = { textureBlurEffect(blurRadiusX = blurRadius, colors = colors) },
         onDrawBehind = { refreshSignal() },
     )
 }
@@ -168,7 +188,7 @@ internal val LocalGlassTopBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
 internal fun TopBarBackdrop(
-    backdrop: LayerBackdrop?,
+    backdrop: LayerBackdrop? = null,
     content: @Composable () -> Unit,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(

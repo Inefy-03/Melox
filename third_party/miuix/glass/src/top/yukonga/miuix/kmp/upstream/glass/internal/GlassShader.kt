@@ -3,7 +3,7 @@
 
 package top.yukonga.miuix.kmp.upstream.glass.internal
 
-import top.yukonga.miuix.kmp.upstream.material.agsl.MaterialAgsl
+import top.yukonga.miuix.kmp.material.agsl.MaterialAgsl
 
 /** Cache key of the compiled refraction shader. */
 internal const val GLASS_SHADER_KEY = "MiuixGlass"

@@ -21,8 +21,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
@@ -42,6 +45,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -54,6 +58,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -73,6 +78,7 @@ import com.melox.player.ui.component.BottomSearchAction
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.FixedPageBackgroundHost
 import com.melox.player.ui.component.GaussianBlurredBar
+import com.melox.player.ui.component.LocalCustomPageBackground
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.pageTextureBlur
 import com.melox.player.ui.component.playback.miniPlayerArtworkSize
@@ -85,7 +91,9 @@ import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
+import top.yukonga.miuix.kmp.basic.NavigationRailState
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
+import top.yukonga.miuix.kmp.basic.VerticalDivider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -103,7 +111,7 @@ internal data class MiniPlayerChrome(
     val floatingHighlight: State<EdgeStroke>? = null,
     val smallPlayerBar: Boolean = false,
     val useIosLikeLayout: Boolean = false,
-    val glassBackdrop: top.yukonga.miuix.kmp.upstream.blur.LayerBackdrop? = null,
+    val glassBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop? = null,
 ) {
     val usesSmallPlayerBar: Boolean
         get() = smallPlayerBar && style.supportsSmallPlayerBar && !useIosLikeLayout
@@ -218,12 +226,23 @@ internal fun PlayerScaffold(
             NavigationRailValue.Collapsed
         },
     )
-    val routeBackdropRefresh = remember { Animatable(1f) }
-    val currentBackdropPagingSignal by rememberUpdatedState(backdropPagingSignal)
-    LaunchedEffect(backdropRefreshKey) {
-        routeBackdropRefresh.snapTo(0f)
-        routeBackdropRefresh.animateTo(1f, tween(650))
+    val normalBarBackdrop = if (effectiveStyle == BottomBarStyle.NORMAL) {
+        key(useNavigationRail) { rememberBlurBackdrop() }
+    } else null
+    val refreshesBackdrop = when (effectiveStyle) {
+        BottomBarStyle.NORMAL -> normalBarBackdrop != null || LocalCustomPageBackground.current != null
+        BottomBarStyle.GLASS -> landscape && LocalCustomPageBackground.current != null
+        else -> false
     }
+    val backdropRefreshSignal: (() -> Float)? = if (refreshesBackdrop) {
+        val routeBackdropRefresh = remember { Animatable(1f) }
+        val currentPagingSignal by rememberUpdatedState(backdropPagingSignal)
+        LaunchedEffect(backdropRefreshKey) {
+            routeBackdropRefresh.snapTo(0f)
+            routeBackdropRefresh.animateTo(1f, tween(650))
+        }
+        remember { { routeBackdropRefresh.value + currentPagingSignal() } }
+    } else null
     LaunchedEffect(expandNavigationRail) {
         if (!expandNavigationRail) {
             navigationRailState.collapse()
@@ -244,16 +263,12 @@ internal fun PlayerScaffold(
             onNavigationRailExpandedChange(navigationRailState.isExpanded)
         }
     }
-    val backdropRefreshSignal = {
-        routeBackdropRefresh.value + currentBackdropPagingSignal()
-    }
-
     if (landscape && effectiveStyle == BottomBarStyle.GLASS) {
         GlassLandscapePlayerScaffold(
             navigationItems = navigationItems, selectedTab = selectedSidebarPrimaryTab ?: selectedTab, onTabSelected = onTabSelected,
             showNavigation = showNavigation || showNavigationRailOnSecondary,
             blurEnabled = blurEnabled, isDark = isDark,
-            miniPlayer = miniPlayer, refreshSignal = backdropRefreshSignal,
+            miniPlayer = miniPlayer, refreshSignal = backdropRefreshSignal ?: { 0f },
             shortcutItems = sidebarShortcutItems, selectedShortcut = selectedSidebarShortcut,
             onShortcutSelected = onSidebarShortcutSelected,
             content = { padding -> stableContent(padding, false) },
@@ -291,7 +306,7 @@ internal fun PlayerScaffold(
     }
 
     if (useNavigationRail && landscape) {
-        val pageBackdrop = rememberBlurBackdrop()
+        val pageBackdrop = normalBarBackdrop
         val railWidth = remember { mutableIntStateOf(0) }
         val railInsets = remember(density) {
             landscapeRailInsets { with(density) { railWidth.intValue.toDp() } }
@@ -311,7 +326,7 @@ internal fun PlayerScaffold(
         } else {
             0.dp
         }
-        FixedPageBackgroundHost(Modifier.fillMaxSize(), refreshSignal = backdropRefreshSignal) {
+        FixedPageBackgroundHost(Modifier.fillMaxSize(), refreshSignal = backdropRefreshSignal ?: { 0f }) {
             val navigationRailModifier = pageBackdrop?.let {
                 Modifier.pageTextureBlur(it)
             } ?: Modifier
@@ -320,15 +335,7 @@ internal fun PlayerScaffold(
             } else {
                 MiuixTheme.colorScheme.surface
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithContent {
-                        @Suppress("UNUSED_VARIABLE")
-                        val refreshFrame = backdropRefreshSignal()
-                        drawContent()
-                    },
-            ) {
+            Box(modifier = Modifier.fillMaxSize().refreshBackdropOnDraw(backdropRefreshSignal)) {
                 Box(
                     Modifier.zIndex(1f).onSizeChanged { railWidth.intValue = it.width },
                 ) {
@@ -339,13 +346,10 @@ internal fun PlayerScaffold(
                         exit = fadeOut(tween(NAVIGATION_FADE_OUT_DURATION_MILLIS)) +
                             shrinkHorizontally(tween(NAVIGATION_EXIT_DURATION_MILLIS)),
                     ) {
-                        NavigationRail(
+                        StableStatusBarNavigationRail(
                             state = navigationRailState,
-                            statusBarInsets = WindowInsets.statusBarsIgnoringVisibility,
                             modifier = navigationRailModifier,
                             color = navigationRailColor,
-                            expandContentDescription = stringResource(R.string.navigation_expand),
-                            collapseContentDescription = stringResource(R.string.navigation_collapse),
                         ) {
                             navigationItems.forEachIndexed { index, item ->
                                 NavigationRailItem(
@@ -426,7 +430,7 @@ internal fun PlayerScaffold(
 
     if (useNavigationRail) {
         val navigationRailVisible = showNavigation || showNavigationRailOnSecondary
-        FixedPageBackgroundHost(Modifier.fillMaxSize(), refreshSignal = backdropRefreshSignal) {
+        FixedPageBackgroundHost(Modifier.fillMaxSize(), refreshSignal = backdropRefreshSignal ?: { 0f }) {
             val navigationRailBackdrop = rememberPageSurfaceBackdrop()
             val navigationRailModifier = navigationRailBackdrop?.let {
                 Modifier.pageTextureBlur(it)
@@ -525,7 +529,7 @@ internal fun PlayerScaffold(
             selectedTab = selectedTab,
             onTabSelected = onTabSelected,
             navigationItems = navigationItems,
-            blurEnabled = blurEnabled,
+            bottomBarBackdrop = normalBarBackdrop,
             isDark = isDark,
             showNavigation = showNavigation,
             navigationHideMotion = navigationHideMotion,
@@ -534,6 +538,33 @@ internal fun PlayerScaffold(
             backdropRefreshSignal = backdropRefreshSignal,
             content = { padding -> stableContent(padding, false) },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StableStatusBarNavigationRail(
+    state: NavigationRailState,
+    modifier: Modifier = Modifier,
+    color: Color = MiuixTheme.colorScheme.surface,
+    statusBarInsets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility,
+    scrollState: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Row(modifier.fillMaxHeight().background(color)) {
+        NavigationRail(
+            state = state,
+            modifier = Modifier
+                .windowInsetsPadding(statusBarInsets.only(WindowInsetsSides.Top))
+                .consumeWindowInsets(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+            color = Color.Transparent,
+            showDivider = false,
+            scrollState = scrollState,
+            expandContentDescription = stringResource(R.string.navigation_expand),
+            collapseContentDescription = stringResource(R.string.navigation_collapse),
+            content = content,
+        )
+        VerticalDivider()
     }
 }
 
@@ -635,16 +666,15 @@ private fun BasePlayerScaffold(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     navigationItems: List<NavigationItem>,
-    blurEnabled: Boolean,
+    bottomBarBackdrop: LayerBackdrop?,
     isDark: Boolean,
     showNavigation: Boolean,
     navigationHideMotion: NavSettleSpec.Tween?,
     playerNavigationOffset: () -> Float,
     miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
-    backdropRefreshSignal: () -> Float,
+    backdropRefreshSignal: (() -> Float)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val bottomBarBackdrop = rememberBlurBackdrop()
     val normalBarColor = bottomBarBackdrop.miuixBarColor()
     val density = LocalDensity.current
     val windowSize = adaptiveWindowSize()
@@ -728,11 +758,7 @@ private fun BasePlayerScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawWithContent {
-                    @Suppress("UNUSED_VARIABLE")
-                    val refreshFrame = backdropRefreshSignal()
-                    drawContent()
-                }
+                .refreshBackdropOnDraw(backdropRefreshSignal)
                 .then(
                     bottomBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
                 ),
@@ -741,6 +767,12 @@ private fun BasePlayerScaffold(
         }
     }
 }
+
+private fun Modifier.refreshBackdropOnDraw(signal: (() -> Float)?): Modifier =
+    if (signal == null) this else drawWithContent {
+        signal()
+        drawContent()
+    }
 
 internal fun <T> navigationBarAnimationSpec(
     showNavigation: Boolean,

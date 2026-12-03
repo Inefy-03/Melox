@@ -1,5 +1,12 @@
 # Miuix Glass source integration
 
+## RC04 runtime integration (2026-12-03)
+
+Melox compiles its retained Glass adapters against the published Miuix RC04
+Blur and Material libraries. The old relocated Blur and Material sources are
+historical inputs. The app uses the stock portrait Glass navigation bar and
+keeps the search and landscape rail adapters for app-owned state and positioning.
+
 ## Main source synchronization (2026-11-29)
 
 The current Android snapshot and the relocated source manifest are pinned to

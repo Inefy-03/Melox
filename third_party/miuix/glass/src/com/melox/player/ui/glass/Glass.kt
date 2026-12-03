@@ -13,13 +13,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.upstream.blur.BackdropPipeline
-import top.yukonga.miuix.kmp.upstream.blur.BackdropEffectScope
-import top.yukonga.miuix.kmp.upstream.blur.BlurDefaults
-import top.yukonga.miuix.kmp.upstream.blur.blur
-import top.yukonga.miuix.kmp.upstream.blur.drawBackdrop
-import top.yukonga.miuix.kmp.upstream.blur.noiseDither
-import com.melox.player.ui.glass.internal.asCurrentBackdrop
+import top.yukonga.miuix.kmp.blur.BackdropPipeline
+import top.yukonga.miuix.kmp.blur.BackdropEffectScope
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.noiseDither
 import com.melox.player.ui.glass.internal.GLASS_COLOR_BLEND_SHADER_KEY
 import com.melox.player.ui.glass.internal.colorBlendEffect
 import com.melox.player.ui.glass.internal.drawGlassMask
@@ -114,7 +113,7 @@ private fun Modifier.glassImpl(
     enabled: Boolean,
     shading: Boolean,
 ): Modifier = this.drawBackdrop(
-    backdrop = backdrop.asCurrentBackdrop(),
+    backdrop = backdrop,
     pipeline = GlassPipeline(shape, style, alpha, tint, material, underlayMaterial, noiseCoefficient, stroke, shading),
     contentBlendMode = contentBlendMode,
     enabled = enabled,

@@ -18,8 +18,6 @@ import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -41,8 +39,6 @@ import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.adaptiveWindowSize
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.Icon
@@ -51,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.OverlayDropdownPreference
@@ -155,14 +150,11 @@ fun ThemeSettingsScreen(
         CoverShape.ROUNDED_RECT to stringResource(R.string.settings_cover_shape_rounded),
         CoverShape.CIRCLE to stringResource(R.string.settings_cover_shape_circle),
     )
-    var topBarBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarBackdropCaptureCoordinates })
     PageScaffold(
             topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.settings_theme_settings_title),
-                    color = topBarBackdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -179,10 +171,7 @@ fun ThemeSettingsScreen(
         ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier,
-                ),
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier

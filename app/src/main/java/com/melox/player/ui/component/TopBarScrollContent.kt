@@ -21,11 +21,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid as FoundationLazyV
 internal class TopBarScrollContent {
     var bounds by mutableStateOf(Rect.Zero)
     val lists = mutableStateMapOf<Any, ScrollContentPosition>()
-    private val visibleList: ScrollContentPosition?
-        get() = lists.values.maxByOrNull {
+    private val visibleList by derivedStateOf(referentialEqualityPolicy()) {
+        lists.values.maxByOrNull {
             val overlap = it.bounds.intersect(bounds)
             overlap.width.coerceAtLeast(0f) * overlap.height.coerceAtLeast(0f)
         }
+    }
 
     val distance: Float? get() = visibleList?.distance?.value?.invoke()
     val canScrollBackward: Boolean? get() = visibleList?.canScrollBackward?.value?.invoke()

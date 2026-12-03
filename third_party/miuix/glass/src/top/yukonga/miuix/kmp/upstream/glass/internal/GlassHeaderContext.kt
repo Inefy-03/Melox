@@ -8,12 +8,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
-import top.yukonga.miuix.kmp.upstream.material.EdgeStroke
-import top.yukonga.miuix.kmp.upstream.material.GlassMaterial
-import top.yukonga.miuix.kmp.upstream.material.GlassShadow
-import top.yukonga.miuix.kmp.upstream.material.GlassShape
-import top.yukonga.miuix.kmp.upstream.material.GlassStyle
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassStyle
 
 @Stable
 internal data class GlassHeaderContext(

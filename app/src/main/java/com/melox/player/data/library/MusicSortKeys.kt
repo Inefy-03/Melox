@@ -8,6 +8,15 @@ internal data class MusicSortKeys(
     val value: String,
 )
 
+internal fun musicSectionKey(text: String?): String {
+    val first = text?.firstOrNull { !it.isWhitespace() } ?: return "#"
+    return when {
+        first.isDigit() -> "0"
+        first in 'a'..'z' || first in 'A'..'Z' -> first.uppercaseChar().toString()
+        else -> createMusicSortKeys(text).section
+    }
+}
+
 internal fun createMusicSortKeys(text: String?): MusicSortKeys {
     val raw = text?.trim().orEmpty()
     if (raw.isEmpty()) return MusicSortKeys(section = "#", value = "2_")

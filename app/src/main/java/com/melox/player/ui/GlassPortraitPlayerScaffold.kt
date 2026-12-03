@@ -33,17 +33,18 @@ import androidx.compose.ui.unit.offset
 import com.melox.player.R
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.BottomSearchAction
+import com.melox.player.ui.component.LocalCustomPageBackground
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.upstream.blur.layerBackdrop
-import top.yukonga.miuix.kmp.upstream.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.upstream.glass.GlassIconButton
-import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.upstream.material.GlassShadows
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.material.GlassShadows
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,11 +63,12 @@ internal fun GlassPortraitPlayerScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
     val blurActive = blurEnabled && effectsSupported
+    val backdrop = if (!blurActive) null else if (LocalCustomPageBackground.current == null && surfaceColor.alpha == 1f) {
+        rememberLayerBackdrop(backgroundColor = surfaceColor)
+    } else {
+        rememberLayerBackdrop(onDrawUnderlay = { drawRect(surfaceColor) })
+    }
     val items = remember(navigationItems) {
         navigationItems.map { GlassNavigationItem(icon = it.icon, label = it.label) }
     }
@@ -101,14 +103,14 @@ internal fun GlassPortraitPlayerScaffold(
                         blurActive = blurActive,
                         liquidGlassActive = false,
                         isDark = isDark,
-                        glassBackdrop = backdrop.takeIf { blurActive },
+                        glassBackdrop = backdrop,
                     ),
                 )
                 GlassNavigationBar(
                     items = items,
                     selectedIndex = selectedTab,
                     onSelect = onTabSelected,
-                    backdrop = backdrop.takeIf { blurActive },
+                    backdrop = backdrop,
                     visible = showNavigation,
                     defaultWindowInsetsPadding = false,
                     modifier = Modifier.graphicsLayer { translationY = playerNavigationOffset() },
@@ -121,7 +123,7 @@ internal fun GlassPortraitPlayerScaffold(
                                         if (action.enabled.value) action.onClick.value()
                                     }
                                 },
-                                backdrop = backdrop.takeIf { blurActive },
+                                backdrop = backdrop,
                                 size = GlassNavigationBarDefaults.Height,
                                 shadow = GlassShadows.Float,
                             ) {
@@ -140,7 +142,7 @@ internal fun GlassPortraitPlayerScaffold(
     ) { innerPadding ->
         Box(
             Modifier.fillMaxSize()
-                .layerBackdrop(backdrop),
+                .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
         ) {
             content(innerPadding)
         }

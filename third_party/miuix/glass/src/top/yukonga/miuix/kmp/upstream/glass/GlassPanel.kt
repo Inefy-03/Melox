@@ -6,16 +6,16 @@ package top.yukonga.miuix.kmp.upstream.glass
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
-import top.yukonga.miuix.kmp.upstream.material.EdgeStroke
-import top.yukonga.miuix.kmp.upstream.material.GlassDefaults
-import top.yukonga.miuix.kmp.upstream.material.GlassMaterial
-import top.yukonga.miuix.kmp.upstream.material.GlassShadow
-import top.yukonga.miuix.kmp.upstream.material.GlassShadows
-import top.yukonga.miuix.kmp.upstream.material.GlassShape
-import top.yukonga.miuix.kmp.upstream.material.GlassStyle
-import top.yukonga.miuix.kmp.upstream.material.edgeStroke
-import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.edgeStroke
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 /**
  * Applies a glass surface and shadow over [backdrop].
  *

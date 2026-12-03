@@ -8,11 +8,11 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>androidx.compose.ui</groupId>
   <artifactId>ui-android</artifactId>
-  <version>1.13.0-rc01</version>
+  <version>1.13.0</version>
   <packaging>aar</packaging>
   <name>Compose UI</name>
   <description>Compose UI primitives. This library contains the primitives that form the Compose UI Toolkit, such as drawing, measurement and layout.</description>
-  <url>https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0-rc01</url>
+  <url>https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.0</url>
   <inceptionYear>2019</inceptionYear>
   <organization>
     <name>The Android Open Source Project</name>
@@ -38,97 +38,97 @@
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-geometry</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-graphics</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-graphics-lint</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-lint</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test-accessibility</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test-junit4-accessibility</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test-junit4</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test-manifest</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-test-manifest-lint</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-text</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-text-google-fonts</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-text-lint</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-tooling</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-tooling-data</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-tooling-preview</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-unit</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-util</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.ui</groupId>
         <artifactId>ui-viewbinding</artifactId>
-        <version>1.13.0-rc01</version>
+        <version>1.13.0</version>
       </dependency>
       <dependency>
         <groupId>androidx.compose.foundation</groupId>
@@ -147,7 +147,7 @@
     <dependency>
       <groupId>androidx.compose.runtime</groupId>
       <artifactId>runtime-android</artifactId>
-      <version>1.13.0-rc01</version>
+      <version>1.13.0</version>
       <scope>runtime</scope>
       <type>aar</type>
     </dependency>
@@ -160,28 +160,28 @@
     <dependency>
       <groupId>androidx.compose.ui</groupId>
       <artifactId>ui-graphics-android</artifactId>
-      <version>[1.13.0-rc01]</version>
+      <version>[1.13.0]</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
     <dependency>
       <groupId>androidx.compose.ui</groupId>
       <artifactId>ui-text-android</artifactId>
-      <version>[1.13.0-rc01]</version>
+      <version>[1.13.0]</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
     <dependency>
       <groupId>androidx.compose.ui</groupId>
       <artifactId>ui-unit-android</artifactId>
-      <version>[1.13.0-rc01]</version>
+      <version>[1.13.0]</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
     <dependency>
       <groupId>androidx.compose.ui</groupId>
       <artifactId>ui-util-android</artifactId>
-      <version>[1.13.0-rc01]</version>
+      <version>[1.13.0]</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
@@ -229,7 +229,7 @@
     <dependency>
       <groupId>androidx.compose.runtime</groupId>
       <artifactId>runtime-retain-android</artifactId>
-      <version>1.13.0-rc01</version>
+      <version>1.13.0</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
@@ -317,14 +317,14 @@
     <dependency>
       <groupId>androidx.compose.runtime</groupId>
       <artifactId>runtime-saveable-android</artifactId>
-      <version>1.13.0-rc01</version>
+      <version>1.13.0</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>
     <dependency>
       <groupId>androidx.compose.ui</groupId>
       <artifactId>ui-geometry-android</artifactId>
-      <version>[1.13.0-rc01]</version>
+      <version>[1.13.0]</version>
       <scope>compile</scope>
       <type>aar</type>
     </dependency>

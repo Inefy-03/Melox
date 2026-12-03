@@ -19,9 +19,12 @@ class BottomBarGeometryTest {
             val topInset = (24 * scale).toInt()
             // The compact layout reserves the stable status bar and measured bottom slot.
             for (bottom in listOf(0, 48, 104)) {
-                val expected = kotlin.math.round((24 + 52 + bottom + 20) * scale * 1.2f).toInt()
+                val expected = ((24 + 52 + bottom + 10) * scale).toInt()
                 assertEquals(expected, com.melox.player.ui.glass.GlassTopAppBarDefaults
-                    .progressiveBandHeight((bottom * scale).toInt(), topInset, density))
+                    .progressiveBandHeight(0, (bottom * scale).toInt(), topInset, 10.dp, density))
+                val tallForeground = expected + (40 * scale).toInt()
+                assertEquals(tallForeground + (10 * scale).toInt(), com.melox.player.ui.glass.GlassTopAppBarDefaults
+                    .progressiveBandHeight(tallForeground, (bottom * scale).toInt(), topInset, 10.dp, density))
             }
         }
     }

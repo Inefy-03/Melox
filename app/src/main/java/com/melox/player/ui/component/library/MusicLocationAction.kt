@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.upstream.glass.GlassIconButton
-import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.blur.Backdrop
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +57,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun MusicLocationAction(
     visible: Boolean,
+    onContentComposed: (Boolean) -> Unit,
     currentIndex: Int,
     listState: LazyListState,
     scrollBehavior: ScrollBehavior,
@@ -106,6 +108,11 @@ internal fun MusicLocationAction(
                 }),
             label = "musicLocationVisibility",
         ) {
+            // Keep sampling the list until the last frame of an interrupted or completed exit.
+            DisposableEffect(onContentComposed) {
+                onContentComposed(true)
+                onDispose { onContentComposed(false) }
+            }
             GlassIconButton(
                 onClick = {
                     if (actionVisible && currentIndex >= 0) {

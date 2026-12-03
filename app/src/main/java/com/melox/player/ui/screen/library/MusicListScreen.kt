@@ -4,8 +4,8 @@ import com.melox.player.ui.component.filledMusic1
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
-import com.melox.player.ui.component.rememberGlassBlurBackdrop
-import top.yukonga.miuix.kmp.upstream.blur.layerBackdrop
+import com.melox.player.ui.component.rememberBlurBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 
@@ -112,7 +112,11 @@ fun MusicListScreen(
     val selectingTracks = selectionAllowed && selectionMode
     val density = LocalDensity.current
     val locateActionSize = ButtonDefaults.MinHeight
-    val trackIndex = displayedTracks.indexOfFirst { it.contentUri == currentTrackContentUri }
+    val trackIndex = if (showLocateAction && currentTrackContentUri != null) {
+        remember(displayedTracks, currentTrackContentUri) {
+            displayedTracks.indexOfFirst { it.contentUri == currentTrackContentUri }
+        }
+    } else -1
     val currentIndex = if (trackIndex < 0) -1 else trackIndex + leadingItemCount
     val listSectionIndexMap = remember(sectionIndexMap, leadingItemCount) {
         offsetSectionIndices(sectionIndexMap, leadingItemCount)
@@ -155,11 +159,11 @@ fun MusicListScreen(
     val sections = remember(sortConfig.descending) {
         if (sortConfig.descending) AlphabetSections.asReversed() else AlphabetSections
     }
-    val displayedTrackUris = remember(displayedTracks) {
-        displayedTracks.map(MusicTrack::contentUri).toSet()
-    }
-    LaunchedEffect(selectionAllowed, displayedTrackUris, selectedTrackUris) {
-        if (selectionAllowed && selectedTrackUris.isNotEmpty()) {
+    if (selectionAllowed && selectedTrackUris.isNotEmpty()) {
+        val displayedTrackUris = remember(displayedTracks) {
+            displayedTracks.mapTo(HashSet(), MusicTrack::contentUri)
+        }
+        LaunchedEffect(displayedTrackUris, selectedTrackUris) {
             val retainedSelection = selectedTrackUris intersect displayedTrackUris
             if (retainedSelection != selectedTrackUris) {
                 onSelectionChange?.invoke(retainedSelection)
@@ -168,8 +172,9 @@ fun MusicListScreen(
     }
 
     var locationCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val locationBackdrop = if (showLocateAction) {
-        rememberGlassBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
+    var locationContentComposed by remember { mutableStateOf(false) }
+    val locationBackdrop = if (showLocateAction && (locateActionVisible || locationContentComposed)) {
+        rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
     } else null
     val listContent: @Composable () -> Unit = {
         LazyColumn(
@@ -193,7 +198,7 @@ fun MusicListScreen(
         ) {
             leadingContent()
             if (displayedTracks.isEmpty() && leadingItemCount == 0 && !showingSearchResults) {
-                item(key = "empty_music") {
+                item(key = "empty_music", contentType = "empty") {
                     val emptyModifier = Modifier.fillParentMaxSize()
                     if (emptyContent != null) {
                         emptyContent(emptyModifier)
@@ -209,6 +214,7 @@ fun MusicListScreen(
                 itemsIndexed(
                     items = displayedTracks,
                     key = { _, track -> track.id },
+                    contentType = { _, _ -> "track" },
                 ) { index, track ->
                     MusicTrackRow(
                         track = track,
@@ -292,6 +298,7 @@ fun MusicListScreen(
         if (showLocateAction) {
             MusicLocationAction(
                 visible = locateActionVisible,
+                onContentComposed = { locationContentComposed = it },
                 currentIndex = currentIndex,
                 listState = listState,
                 scrollBehavior = scrollBehavior,

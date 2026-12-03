@@ -1,31 +1,27 @@
 # Miuix Android Integration
 
-Melox uses [Miuix `0.9.5-rc02`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc02)
-and builds Blur, Core, Glass, Symbol Icons,
-Material, Nav, Preference, Squircle, and UI from
-[upstream main at `a0d90ac`](https://github.com/compose-miuix-ui/miuix/commit/a0d90ac887134dbebd6d0e17eed03a3d7c53de5a).
-The Android snapshot resolves from the local Maven repository as
-`0.9.5-rc02-melox-a0d90ac`. UI carries the NavigationRail top inset overload.
-Built-in control glyphs use the upstream Symbol module.
+Melox resolves the official Android artifacts for [Miuix `0.9.5-rc04`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc04)
+from the bundled `maven/` repository. It mirrors the nine Android AARs and their
+Gradle and Maven metadata byte for byte from Maven Central. Compose is aligned
+to `1.13.0` and Kotlin to `2.5.0`.
+The AndroidX UI artifact keeps the [detached-owner fix](../compose-ui/README.md)
+on the matching `1.13.0` version.
 
-The Glass source integrations reuse the upstream graphics resource lifecycle
-and preserve Melox's search callbacks, rail shortcut selection, and stable
-top insets. The flat top-bar fade extends 10 dp. The progressive top-bar
-ramp, scrim, sheet header, and blur shaders follow the previous `542463a`
-pin. The stock progressive top-bar band extends 32 dp and uses an 80 dp blur
-radius. Sheet bodies receive the stock progressive header's measured padding.
+App-specific Glass adapters use the published Blur and Material APIs and the
+RC04 clipped-texture coordinates. The root scaffold records a backdrop when a
+Melox overlay requests it and retains it through the public dismissal lifecycle.
+Sheets with a supplied scroll offset explicitly enable `progressiveBlur`, like
+the RC04 scrollable sheet example. The other sheets use the stock header layout.
 
 - License [Apache-2.0](LICENSE)
-- Source patches [NavigationRail insets](navigation-rail-insets.patch), [legacy icon receivers](legacy-icon-receivers.patch), and [progressive blur](progressive-blur-rollback.patch)
-- Vendored Glass source hashes [portrait-glass-sources.json](portrait-glass-sources.json)
+- Historical RC02 source patches are retained for reference.
+- The [source manifest](portrait-glass-sources.json) records the RC02 baseline of the app-specific adapters.
 
 ## NavigationRail top inset
 
-The stateful upstream rail uses `WindowInsets.statusBars.only(WindowInsetsSides.Top)`
-in the scrolling column. Melox supplies `WindowInsets.statusBarsIgnoringVisibility`
-through the patched `statusBarInsets` overload, keeping the content's top space
-stable when the status bar is hidden. The rail background, divider, and
-start and bottom insets follow the upstream layout.
+The app applies `WindowInsets.statusBarsIgnoringVisibility` around the stock
+stateful `NavigationRail`. Its full-height parent draws the rail background and
+the official divider. The rail keeps its built-in start and bottom insets.
 
 ## Upstream Source Audit (2026-11-18)
 
@@ -36,10 +32,11 @@ minor version 0 to 2. All 50 selected upstream source hashes and all 50 transfor
 local hashes were verified against this commit. The manifest records this audit.
 
 
-## Rebuild
+## Historical RC02 snapshot rebuild
 
 Requirements: Python 3, Git, JDK 21 and the Android SDK/toolchain configured for
-Melox. Use an upstream clone containing the pinned commit:
+Melox. Run the script in a Melox revision configured for
+`0.9.5-rc02-melox-a0d90ac`, with an upstream clone containing `a0d90ac`:
 
 ```sh
 python3 third_party/miuix/rebuild.py /path/to/miuix
@@ -54,7 +51,7 @@ executable and `--offline` when dependencies are already cached.
 
 ## Compatibility
 
-The pinned Miuix source requires Android compile SDK 37.2 and Compose 1.13.0-rc01.
+Miuix RC04 requires Android compile SDK 37.2 and Compose 1.13.0.
 Melox targets API 37 with minimum API 28. The AndroidX Compose UI AAR carries
 the [detached-owner fix](../compose-ui/README.md) on the matching version.
 `verify_binary_compat.py BASELINE_AAR CANDIDATE_AAR DEPENDENCY_AAR...`

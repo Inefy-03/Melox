@@ -201,6 +201,7 @@ internal fun SleepTimerSheet(
         title = stringResource(R.string.playback_sleep_timer),
         enableWindowDim = true,
         onDismissRequest = onDismiss,
+        progressiveBlur = true,
         scrollOffset = { scrollState.value.toFloat() },
     ) { headerPadding ->
         Column(
@@ -373,6 +374,7 @@ internal fun AudioSettingsSheet(
         title = stringResource(R.string.playback_audio_settings),
         enableWindowDim = true,
         onDismissRequest = onDismiss,
+        progressiveBlur = true,
         scrollOffset = { scrollState.value.toFloat() },
     ) { headerPadding ->
         Column(

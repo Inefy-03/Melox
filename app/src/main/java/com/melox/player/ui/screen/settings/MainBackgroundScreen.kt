@@ -15,8 +15,6 @@ import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +37,6 @@ import com.melox.player.model.normalizeCustomBackgroundCardOpacityPercent
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageScaffold
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.screen.playback.TappableSliderPreference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -53,7 +49,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.melox.player.ui.component.navigationBackIcon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -101,14 +96,11 @@ internal fun MainBackgroundScreen(
             }
         }
     }
-    var topBarBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarBackdropCaptureCoordinates })
     PageScaffold(
         topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.settings_custom_background_title),
-                    color = topBarBackdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -120,8 +112,7 @@ internal fun MainBackgroundScreen(
         },
     ) { padding ->
         Box(
-            modifier = Modifier.fillMaxSize()
-                .then(topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+            modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize()

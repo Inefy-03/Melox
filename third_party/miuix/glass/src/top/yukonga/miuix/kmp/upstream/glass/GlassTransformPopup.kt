@@ -10,8 +10,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
-import top.yukonga.miuix.kmp.upstream.material.*
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.material.*
 
 @Stable
 class GlassPopupAnchor {

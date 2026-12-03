@@ -3,11 +3,6 @@ package com.melox.player
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import com.melox.player.ui.glass.internal.asCurrentBlurColors
 import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,25 +18,6 @@ import com.melox.player.ui.glass.transformPanelAlpha
 class GlassPopupTest {
     private val window = Rect(80f, 24f, 480f, 824f)
     private val panel = Size(200f, 300f)
-
-    @Test
-    fun currentBlurRetainsOrderedColorLayersAndAdjustments() {
-        val colors = BlurColors(
-            blendColors = listOf(
-                BlendColorEntry(Color.Red, BlurBlendMode.Multiply),
-                BlendColorEntry(Color.Blue.copy(alpha = 0.4f), BlurBlendMode.Overlay),
-            ),
-            brightness = 0.1f,
-            contrast = 1.2f,
-            saturation = 0.8f,
-        )
-        val converted = colors.asCurrentBlurColors()
-        assertEquals(colors.blendColors.map { it.color }, converted.blendColors.map { it.color })
-        assertEquals(colors.blendColors.map { it.mode.value }, converted.blendColors.map { it.mode.value })
-        assertEquals(colors.brightness, converted.brightness)
-        assertEquals(colors.contrast, converted.contrast)
-        assertEquals(colors.saturation, converted.saturation)
-    }
 
     @Test
     fun toolbarMenuUsesWindowCoordinatesAndKeepsTheAnchorInsideTheTopMargin() {

@@ -47,10 +47,9 @@ internal class ScrimBackdrop(
         }
         val color = scrimColor.value
         if (color.alpha > 0f) {
-            val officialScope = density as? BackdropEffectScope
-            val upstreamScope = density as? top.yukonga.miuix.kmp.upstream.blur.BackdropEffectScope
-            val consumerSize = officialScope?.size ?: upstreamScope?.size
-            val padding = officialScope?.padding ?: upstreamScope?.padding ?: 0f
+            val effects = density as? BackdropEffectScope
+            val consumerSize = effects?.size
+            val padding = effects?.padding ?: 0f
             val scaledPadding = padding / downscaleFactor
             val coverage = consumerSize?.let {
                 Size((it.width + padding * 2f) / downscaleFactor, (it.height + padding * 2f) / downscaleFactor)

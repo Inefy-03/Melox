@@ -97,12 +97,10 @@ fun AboutScreen(
             }
         }
     }
-    var topBarBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarBackdropCaptureCoordinates })
 
     PageScaffold(
         topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.settings_about_title),
                     expandable = false,
@@ -125,8 +123,7 @@ fun AboutScreen(
     ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             AboutContent(
                 padding = padding,

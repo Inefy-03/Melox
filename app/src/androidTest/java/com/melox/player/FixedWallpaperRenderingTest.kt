@@ -19,12 +19,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -54,9 +59,14 @@ import com.melox.player.ui.component.LocalPageCardBlurRadius
 import com.melox.player.ui.component.LocalPageCardSurfaceAlpha
 import com.melox.player.ui.component.LocalPageSurfaceBackdrop
 import com.melox.player.ui.component.LocalTopBarBlurSettings
+import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
+import com.melox.player.ui.component.LocalRootOverlayBackdropConsumers
+import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.TopBarBlurSettings
+import com.melox.player.ui.component.TrackRootOverlayBackdrop
+import com.melox.player.ui.component.captureRootOverlayBackdrop
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.playlist.PlaylistGridItem
@@ -64,12 +74,21 @@ import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.screen.settings.AboutScreen
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,6 +96,62 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FixedWallpaperRenderingTest {
+    @Test
+    fun rootBackdropRecordsOnlyWhileHostedOverlaysAreVisible() {
+        val dialog = mutableStateOf(false)
+        val popup = mutableStateOf(false)
+        val bodyDrawn = CountDownLatch(1)
+        val dialogDrawn = CountDownLatch(1)
+        val popupDrawn = CountDownLatch(1)
+        lateinit var backdrop: LayerBackdrop
+        var drewWithoutCapture = false
+        fun panel(latch: CountDownLatch) = Modifier.size(40.dp).drawBehind {
+            if (backdrop.backdropCoordinates == null) drewWithoutCapture = true
+            latch.countDown()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        MeloxTheme(AppSettings()) {
+                            backdrop = rememberLayerBackdrop()
+                            val consumers = remember { mutableStateMapOf<Any, Unit>() }
+                            CompositionLocalProvider(
+                                LocalRootOverlayBackdropConsumers provides consumers,
+                                LocalBottomSheetBlurBackdrop provides backdrop,
+                            ) {
+                                Scaffold {
+                                    Box(
+                                        Modifier.fillMaxSize()
+                                            .captureRootOverlayBackdrop(backdrop) { false }
+                                            .drawBehind { bodyDrawn.countDown() },
+                                    ) {
+                                        OverlayDialog(onDismissRequest = {}, show = dialog.value) {
+                                            Box(panel(dialogDrawn))
+                                        }
+                                        TrackRootOverlayBackdrop(popup.value)
+                                        if (popup.value) PopupLayout(visible = popup) { Box(panel(popupDrawn)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+            assertTrue("Root did not draw", bodyDrawn.await(5, TimeUnit.SECONDS))
+            scenario.onActivity { assertNull(backdrop.backdropCoordinates) }
+            for ((visible, firstDraw) in listOf(dialog to dialogDrawn, popup to popupDrawn)) {
+                scenario.onActivity { visible.value = true }
+                assertTrue("Hosted panel did not draw", firstDraw.await(5, TimeUnit.SECONDS))
+                scenario.onActivity { visible.value = false }
+                runBlocking(Dispatchers.Main) {
+                    withTimeout(5_000L) { snapshotFlow { backdrop.backdropCoordinates }.first { it == null } }
+                }
+                scenario.onActivity { assertFalse("Panel drew without its backdrop", drewWithoutCapture) }
+            }
+        }
+    }
+
     @Test
     fun pagesUseTheirOwnWallpaperCropAcrossResizesAndReloads() {
         val split = mutableStateOf(false)

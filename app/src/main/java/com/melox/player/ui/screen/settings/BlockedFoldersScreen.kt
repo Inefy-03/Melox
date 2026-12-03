@@ -17,8 +17,6 @@ import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -34,8 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.melox.player.R
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.screen.library.MusicLibraryEmptyMessage
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
@@ -47,7 +43,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.OverlayDialog
 import com.melox.player.ui.component.OverlayDialogActions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -63,18 +58,15 @@ fun BlockedFoldersScreen(
     onUnblock: (String) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     var pendingPath by remember { mutableStateOf<String?>(null) }
     val sortedPaths = remember(paths) {
         paths.sortedWith(compareBy(String::lowercase).thenBy { it })
     }
     PageScaffold(
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.scan_blocked_folder_title),
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -91,8 +83,7 @@ fun BlockedFoldersScreen(
     ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(backdrop?.let { Modifier.onGloballyPositioned { coordinates -> backdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier

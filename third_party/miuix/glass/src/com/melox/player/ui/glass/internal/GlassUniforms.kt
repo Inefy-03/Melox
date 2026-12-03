@@ -6,9 +6,12 @@ package com.melox.player.ui.glass.internal
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.LayoutDirection
-import top.yukonga.miuix.kmp.upstream.blur.BackdropEffectScope
-import top.yukonga.miuix.kmp.upstream.blur.runtimeShaderEffect
-import top.yukonga.miuix.kmp.upstream.material.RuntimeShader
+import top.yukonga.miuix.kmp.blur.BackdropEffectScope
+import top.yukonga.miuix.kmp.blur.backdropInputTextureSize
+import top.yukonga.miuix.kmp.blur.backdropTextureOrigin
+import top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi
+import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
+import top.yukonga.miuix.kmp.material.RuntimeShader
 import com.melox.player.ui.glass.GlassColorLayer
 import com.melox.player.ui.glass.GlassColorBlendMode
 import com.melox.player.ui.glass.GlassDefaults
@@ -27,6 +30,7 @@ import kotlin.math.min
  * @param alpha Material opacity multiplier.
  * @param tint Optional tint override; its alpha replaces the style's tint strength.
  */
+@OptIn(InternalGraphicsResourceApi::class)
 internal fun BackdropEffectScope.glassEffect(
     style: GlassStyle,
     shape: GlassShape,
@@ -38,10 +42,8 @@ internal fun BackdropEffectScope.glassEffect(
     if (width <= 0f || height <= 0f) return
 
     val scale = downscaleFactor
-    val paddedWidth = width + padding * 2f
-    val paddedHeight = height + padding * 2f
-    val textureWidth = (paddedWidth / downscaleFactor).coerceAtLeast(1f)
-    val textureHeight = (paddedHeight / downscaleFactor).coerceAtLeast(1f)
+    val textureOrigin = backdropTextureOrigin
+    val (textureWidth, textureHeight) = backdropInputTextureSize
 
     val halfMin = min(width, height) * 0.5f
     val isLtr = layoutDirection == LayoutDirection.Ltr
@@ -67,7 +69,7 @@ internal fun BackdropEffectScope.glassEffect(
 
     runtimeShaderEffect(GLASS_SHADER_KEY, GLASS_SHADER, "child") {
         setFloatUniform("in_size", width / scale, height / scale)
-        setFloatUniform("in_pad", padding / scale, padding / scale)
+        setFloatUniform("in_pad", textureOrigin.x, textureOrigin.y)
         setFloatUniform("in_maxCoord", textureWidth - 0.5f, textureHeight - 0.5f)
         setFloatUniform("in_radii", topLeft, topRight, bottomRight, bottomLeft)
         setFloatUniform("in_smoothing", shape.smoothing.coerceIn(0f, 1f))

@@ -13,14 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -49,10 +44,8 @@ import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.adjustPadding
-import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.overScrollVertical
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.topBarIconSize
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -62,7 +55,6 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.VerticalSlider
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -79,15 +71,12 @@ internal fun EqualizerScreen(
 ) {
     val currentOnReset by rememberUpdatedState(onReset)
     val scrollBehavior = MiuixScrollBehavior()
-    var captureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { captureCoordinates })
     PageScaffold(
         modifier = modifier,
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.playback_melox_equalizer),
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -104,9 +93,6 @@ internal fun EqualizerScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize()
-                .then(backdrop?.let {
-                    Modifier.onGloballyPositioned { captureCoordinates = it }.layerBackdrop(it)
-                } ?: Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(scrollBehavior = scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.SearchMatch
-import com.melox.player.data.library.createMusicSortKeys
+import com.melox.player.data.library.musicSectionKey
 import com.melox.player.data.library.rankSearchResults
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.playlist.PlaylistSortConfig
@@ -88,20 +88,17 @@ import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.TrackSelectionActions
 import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.library.toggleTrackSelection
-import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.playlist.PlaylistNameDialog
 import com.melox.player.ui.component.playlist.PlaylistSortButton
 import com.melox.player.ui.component.rememberBlurBackdrop
-import com.melox.player.ui.component.rememberGlassBlurBackdrop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.upstream.blur.layerBackdrop as glassLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as glassLayerBackdrop
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import com.melox.player.ui.component.PageScaffold
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
@@ -164,10 +161,6 @@ fun PlaylistDetailScreen(
     var searchVisible by rememberSaveable(playlist.id) { mutableStateOf(false) }
     var searchFocused by remember(playlist.id) { mutableStateOf(false) }
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
-    var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
-    var locationCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val locationBackdrop = rememberGlassBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     val resolvedTracks = remember(playlist, libraryTracks, readableContentUris) {
@@ -204,7 +197,7 @@ fun PlaylistDetailScreen(
         selectionMode && sortConfig.field == PlaylistSortField.CUSTOM && !searchVisible
     val currentOnMoveEntry by rememberUpdatedState(onMoveEntry)
     val currentCanonicalEntryIds by rememberUpdatedState(
-        playlist.entries.map { entry -> entry.id },
+        remember(playlist.entries) { playlist.entries.map { entry -> entry.id } },
     )
     val currentPersistedDisplayedTracks by rememberUpdatedState(persistedDisplayedTracks)
     val hapticFeedback = LocalHapticFeedback.current
@@ -229,9 +222,11 @@ fun PlaylistDetailScreen(
     } else {
         persistedDisplayedTracks
     }
-    val canShuffle = displayedTracks.any { it.available }
-    val currentIndex = displayedTracks.indexOfFirst { item ->
-        item.available && item.track.contentUri == currentTrackContentUri
+    val canShuffle = remember(displayedTracks) { displayedTracks.any { it.available } }
+    val currentIndex = remember(displayedTracks, currentTrackContentUri) {
+        if (currentTrackContentUri == null) -1 else displayedTracks.indexOfFirst { item ->
+            item.available && item.track.contentUri == currentTrackContentUri
+        }
     }
     val showAlphabetIndex = displayedTracks.isNotEmpty() &&
         (sortConfig.field == PlaylistSortField.TITLE ||
@@ -245,7 +240,7 @@ fun PlaylistDetailScreen(
             (playerContentBounds.bottom - it).coerceAtLeast(0f).toDp()
         } + 12.dp + ButtonDefaults.MinHeight
     } ?: 0.dp
-    val displayedEntryIds = displayedTracks.map { item -> item.entry.id }
+    val displayedEntryIds = remember(displayedTracks) { displayedTracks.map { item -> item.entry.id } }
     PreserveSortScrollPosition(sortConfig, "", displayedTracks.size, listState) {
         listState.requestScrollToItem(
             listState.firstVisibleItemIndex,
@@ -261,7 +256,7 @@ fun PlaylistDetailScreen(
                 displayedTracks.forEachIndexed { index, item ->
                     val section = when (sortConfig.field) {
                         PlaylistSortField.FILE_NAME -> {
-                            createMusicSortKeys(item.track.fileName).section
+                            musicSectionKey(item.track.fileName)
                         }
 
                         else -> item.track.titleSectionKey
@@ -308,6 +303,7 @@ fun PlaylistDetailScreen(
         }
     }
     LaunchedEffect(displayedEntryIds) {
+        if (selectedEntryIds.isEmpty()) return@LaunchedEffect
         val retainedSelection = selectedEntryIds intersect displayedEntryIds.toSet()
         if (retainedSelection != selectedEntryIds) {
             selectedEntryIds = retainedSelection
@@ -332,7 +328,7 @@ fun PlaylistDetailScreen(
     PageScaffold(
         hasAlphabetIndex = true,
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = if (selectionMode) {
                         if (selectedEntryIds.isEmpty()) {
@@ -346,7 +342,6 @@ fun PlaylistDetailScreen(
                     } else {
                         playlist.name
                     },
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         SelectionNavigationIconAnimatedContent(
@@ -452,18 +447,26 @@ fun PlaylistDetailScreen(
     ) { padding ->
         val searchQuery = LocalGlassSearchQuery.current
         val selectionAllowed = searchQuery == null
+        val locationVisible = selectionAllowed && locateActionVisible
+        var locationContentComposed by remember { mutableStateOf(false) }
+        var locationCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val locationBackdrop = if (locationVisible || locationContentComposed) {
+            rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
+        } else null
         val selectingTracks = selectionAllowed && selectionMode
-        val playbackTracks = if (searchQuery == null) displayedTracks else {
-            remember(displayedTracks, searchQuery, searchFields) {
-                val keyword = searchQuery.trim()
-                if (keyword.isEmpty()) emptyList() else displayedTracks.filter { item ->
-                    searchFields.match(item.track, keyword) != SearchMatch.NONE
+        val (resultTracks, playbackTracks) = remember(displayedTracks, searchQuery, searchFields) {
+            when {
+                searchQuery == null -> displayedTracks to displayedTracks
+                searchQuery.isBlank() -> emptyList<ResolvedPlaylistTrack>() to emptyList()
+                else -> {
+                    val playbackOrder = mutableListOf<ResolvedPlaylistTrack>()
+                    val ranked = displayedTracks.rankSearchResults(searchQuery) { item, keyword ->
+                        val rank = searchFields.match(item.track, keyword)
+                        if (rank != SearchMatch.NONE) playbackOrder.add(item)
+                        rank
+                    }
+                    ranked to playbackOrder
                 }
-            }
-        }
-        val resultTracks = if (searchQuery == null) displayedTracks else {
-            remember(playbackTracks, searchQuery, searchFields) {
-                playbackTracks.rankSearchResults(searchQuery) { item, keyword -> searchFields.match(item.track, keyword) }
             }
         }
         val contentListState = if (searchQuery == null) listState else {
@@ -483,13 +486,12 @@ fun PlaylistDetailScreen(
         }
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(backdrop?.takeIf { selectionAllowed }?.let { Modifier.onGloballyPositioned { coordinates -> backdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(locationBackdrop?.takeIf { selectionAllowed }?.let {
+                    .then(locationBackdrop?.let {
                         Modifier.onGloballyPositioned { coordinates -> locationCaptureCoordinates = coordinates }.glassLayerBackdrop(it)
                     } ?: Modifier)
                     .scrollEndHaptic()
@@ -607,7 +609,8 @@ fun PlaylistDetailScreen(
                 )
             }
             MusicLocationAction(
-                visible = selectionAllowed && locateActionVisible,
+                visible = locationVisible,
+                onContentComposed = { locationContentComposed = it },
                 currentIndex = currentIndex,
                 listState = contentListState,
                 scrollBehavior = scrollBehavior,

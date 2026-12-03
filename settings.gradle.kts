@@ -32,10 +32,9 @@ dependencyResolutionManagement {
         exclusiveContent {
             forRepository { maven { url = uri("third_party/miuix/maven") } }
             filter {
-                includeVersionByRegex(
+                includeModuleByRegex(
                     "top\\.yukonga\\.miuix\\.kmp",
-                    "miuix-(blur|core|glass|icons-symbol|material|nav|preference|squircle|ui)-android",
-                    "0\\.9\\.5-rc02-melox-[a-f0-9]+",
+                    "miuix-(blur|core|glass|icons-symbol|material|nav|preference|squircle|ui)(-android)?",
                 )
             }
         }

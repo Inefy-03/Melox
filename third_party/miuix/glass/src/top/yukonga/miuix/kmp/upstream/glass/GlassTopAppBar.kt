@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.upstream.material.*
+import top.yukonga.miuix.kmp.material.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object GlassTopAppBarDefaults {

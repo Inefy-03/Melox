@@ -5,9 +5,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.*
 import androidx.compose.foundation.layout.*
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
-import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import com.melox.player.ui.glass.GlassDropdownPreference
+import com.melox.player.ui.glass.GlassPopupDefaults
+import com.melox.player.ui.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.utils.*
 
 
@@ -27,13 +27,12 @@ internal fun OverlayDropdownPreference(
     maxHeight: Dp? = null,
     enabled: Boolean = true,
     showValue: Boolean = true,
-    renderInRootScaffold: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onSelectedIndexChange: ((Int) -> Unit)? = null,
 ) {
     GlassDropdownPreference(
         title = title, modifier = modifier, backdrop = LocalBottomSheetBlurBackdrop.current,
-        enabled = enabled, showValue = showValue, renderInRootScaffold = renderInRootScaffold,
+        enabled = enabled, showValue = showValue, renderInRootScaffold = true,
         titleColor = titleColor, summary = summary, summaryColor = summaryColor,
         startAction = startAction, bottomAction = bottomAction, insideMargin = insideMargin,
         onExpandedChange = onExpandedChange,
@@ -57,14 +56,13 @@ internal fun OverlayDropdownPreference(
     maxHeight: Dp? = null,
     enabled: Boolean = true,
     showValue: Boolean = true,
-    renderInRootScaffold: Boolean = true,
     collapseOnSelection: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     val availableItems = entry.items.filter { it.enabled || it.selected }
     GlassDropdownPreference(
         title = title, modifier = modifier, backdrop = LocalBottomSheetBlurBackdrop.current,
-        enabled = enabled && entry.enabled, showValue = showValue, renderInRootScaffold = renderInRootScaffold,
+        enabled = enabled && entry.enabled, showValue = showValue, renderInRootScaffold = true,
         titleColor = titleColor, summary = summary, summaryColor = summaryColor,
         startAction = startAction, bottomAction = bottomAction, insideMargin = insideMargin,
         onExpandedChange = onExpandedChange,

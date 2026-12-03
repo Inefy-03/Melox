@@ -118,6 +118,8 @@ import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
 import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
+import com.melox.player.ui.component.LocalRootOverlayBackdropConsumers
+import com.melox.player.ui.component.captureRootOverlayBackdrop
 import com.melox.player.ui.component.LocalTopBarBlurSettings
 import com.melox.player.ui.component.LocalCustomPageBackground
 import com.melox.player.ui.component.LocalCustomBackgroundDimAlpha
@@ -130,7 +132,7 @@ import com.melox.player.ui.component.FixedPageBackgroundHost
 import com.melox.player.ui.component.trackFixedWallpaperMotion
 import com.melox.player.ui.component.rememberCustomPageBackground
 import com.melox.player.ui.component.customPageBackground
-import com.melox.player.ui.component.customPageContainerColor
+import com.melox.player.ui.component.rootPageContainerColor
 import com.melox.player.ui.component.TopBarBlurSettings
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.library.LibrarySearchBar
@@ -230,7 +232,6 @@ import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import androidx.compose.runtime.snapshots.Snapshot
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
@@ -777,11 +778,6 @@ fun MeloxApp(
             )
         }
         val themeSettingsListState = rememberLazyListState()
-        val mainBackgroundListState = rememberLazyListState()
-        val lyricsSettingsListState = rememberLazyListState()
-        val lyricsInterfaceListState = rememberLazyListState()
-        val playbackBehaviorListState = rememberLazyListState()
-        val audioOutputListState = rememberLazyListState()
         var renderedBottomBarStyle by remember {
             mutableStateOf(settings.bottomBarStyle)
         }
@@ -815,11 +811,6 @@ fun MeloxApp(
         val libraryScrollBehavior = rememberSearchTopBarScrollBehavior(false)
         val settingsScrollBehavior = MiuixScrollBehavior()
         val themeSettingsScrollBehavior = MiuixScrollBehavior()
-        val mainBackgroundScrollBehavior = MiuixScrollBehavior()
-        val lyricsSettingsScrollBehavior = MiuixScrollBehavior()
-        val lyricsInterfaceScrollBehavior = MiuixScrollBehavior()
-        val playbackBehaviorScrollBehavior = MiuixScrollBehavior()
-        val audioOutputScrollBehavior = MiuixScrollBehavior()
         val openPlaylistPicker: (List<MusicTrack>) -> Unit = { tracks ->
             if (playlistState.loaded && tracks.isNotEmpty()) {
                 playlistPickerOnAdded = null
@@ -1839,16 +1830,18 @@ fun MeloxApp(
                 refreshSignal = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             ) {
             val bottomSheetBackdrop = rememberBlurBackdrop()
+            val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
             val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS && !landscape
             // Overlay content is composed by the root popup host.
             CompositionLocalProvider(
                 LocalGlassMenus provides glassMenus,
                 LocalBottomSheetBlurBackdrop provides bottomSheetBackdrop,
+                LocalRootOverlayBackdropConsumers provides overlayBackdropConsumers,
                 LocalBottomSearchActions provides bottomSearchActions.takeIf { useBottomSearch },
             ) {
                 Scaffold(
                     modifier = Modifier.customPageBackground(),
-                    containerColor = customPageContainerColor(),
+                    containerColor = rootPageContainerColor(),
                     popupHost = {
                         GlassMenuLayer(glassMenus)
                         MiuixPopupHost()
@@ -1857,7 +1850,7 @@ fun MeloxApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(bottomSheetBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack },
                 ) {
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {
@@ -2163,8 +2156,8 @@ fun MeloxApp(
                                                         MainBackgroundScreen(
                                                             settings = settings,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = mainBackgroundListState,
-                                                            scrollBehavior = mainBackgroundScrollBehavior,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onImageChange = viewModel::setCustomBackground,
                                                             onDeleteImage = viewModel::deleteCustomBackground,
@@ -2192,9 +2185,8 @@ fun MeloxApp(
                                                             settings = settings,
                                                             bottomContentPadding =
                                                                 routeBottomPadding,
-                                                            listState = lyricsSettingsListState,
-                                                            scrollBehavior =
-                                                                lyricsSettingsScrollBehavior,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onLyricsSourcePriorityChange =
                                                                 viewModel::setLyricsSourcePriority,
@@ -2230,9 +2222,8 @@ fun MeloxApp(
                                                             centerLyricsEnabled = !currentLyrics.isDuetForMedia(compactPlayback.currentItem?.mediaId),
                                                             bottomContentPadding =
                                                                 routeBottomPadding,
-                                                            listState = lyricsInterfaceListState,
-                                                            scrollBehavior =
-                                                                lyricsInterfaceScrollBehavior,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onLeftAlignPlayerTitleChange =
                                                                 viewModel::setLeftAlignPlayerTitle,
@@ -2360,8 +2351,8 @@ fun MeloxApp(
                                                         AudioOutputScreen(
                                                             settings = settings,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = audioOutputListState,
-                                                            scrollBehavior = audioOutputScrollBehavior,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             playbackSpeed = playback.playbackSpeed,
                                                             audioSessionId = playback.audioSessionId,
@@ -2390,8 +2381,8 @@ fun MeloxApp(
                                                     AppRoute.PLAYBACK_BEHAVIOR -> PlaybackBehaviorScreen(
                                                         settings = settings,
                                                         bottomContentPadding = routeBottomPadding,
-                                                        listState = playbackBehaviorListState,
-                                                        scrollBehavior = playbackBehaviorScrollBehavior,
+                                                        listState = rememberLazyListState(),
+                                                        scrollBehavior = MiuixScrollBehavior(),
                                                         onBack = navigateBack,
                                                         onAutoPlayOnStartChange = viewModel::setAutoPlayOnStart,
                                                         onTerminateOnTaskRemovedChange = viewModel::setTerminateOnTaskRemoved,

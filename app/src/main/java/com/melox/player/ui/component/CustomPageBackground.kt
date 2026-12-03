@@ -113,17 +113,20 @@ internal fun FixedPageBackgroundHost(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val dimAlpha = LocalCustomBackgroundDimAlpha.current
     val currentRefreshSignal by rememberUpdatedState(refreshSignal)
-    val backdrop = parentBackground?.backdrop ?: rememberLayerBackdrop()
-    val fixedBackground = remember(backdrop, parentBackground) {
-        FixedPageBackground(backdrop) {
-            currentRefreshSignal() + (parentBackground?.refreshSignal?.invoke() ?: 0f)
+    val fixedBackground = if (image != null) {
+        val backdrop = parentBackground?.backdrop ?: rememberLayerBackdrop()
+        remember(backdrop, parentBackground) {
+            FixedPageBackground(backdrop) {
+                currentRefreshSignal() + (parentBackground?.refreshSignal?.invoke() ?: 0f)
+            }
         }
-    }
+    } else null
     // Keep the pager mounted when an image is selected, removed or still decoding.
     Box(modifier) {
         if (parentBackground == null) {
             // Match GlassPage's Wallpaper: capture the image separately from page controls.
-            Box(Modifier.matchParentSize().layerBackdrop(backdrop).background(surfaceColor)) {
+            val capture = fixedBackground?.let { Modifier.layerBackdrop(it.backdrop) } ?: Modifier
+            Box(Modifier.matchParentSize().then(capture).background(surfaceColor)) {
                 if (image != null) {
                     Image(
                         bitmap = image,
@@ -141,7 +144,7 @@ internal fun FixedPageBackgroundHost(
             // Fill exposed pager edges even when an intervening navigation host is opaque.
             Box(Modifier.matchParentSize().fixedWallpaperRegion(parentBackground))
         }
-        CompositionLocalProvider(LocalFixedPageBackground provides fixedBackground.takeIf { image != null }) {
+        CompositionLocalProvider(LocalFixedPageBackground provides fixedBackground) {
             content()
         }
     }
@@ -205,8 +208,12 @@ internal fun Modifier.customPageBackground(): Modifier {
 }
 
 @Composable
-internal fun customPageContainerColor(): Color =
-    if (LocalCustomPageBackground.current == null) MiuixTheme.colorScheme.surface else Color.Transparent
+internal fun rootPageContainerColor(): Color {
+    val surface = MiuixTheme.colorScheme.surface
+    if (LocalCustomPageBackground.current != null) return Color.Transparent
+    // The enclosing FixedPageBackgroundHost already fills the entire viewport.
+    return if (surface.alpha == 1f) Color.Unspecified else surface
+}
 
 @Composable
 private fun PageWallpaper(
@@ -241,11 +248,9 @@ internal fun PageScaffold(
     val floatingRailInset = LocalFloatingNavigationRailInset.current
     val originalRailInsets = LocalOriginalNavigationRailInsets.current
     val landscapeNavigation = com.melox.player.ui.LocalLandscapeNavigation.current
-    val pageBackdrop = rememberLayerBackdrop()
-    val wallpaperBackdrop = rememberLayerBackdrop()
     val blurSettings = LocalTopBarBlurSettings.current
     val effectsActive = blurSettings.blurEnabled && isRuntimeShaderSupported()
-    val topBackdrop = pageBackdrop.takeIf { effectsActive }
+    val topBackdrop = if (effectsActive) rememberLayerBackdrop() else null
     val scrollContent = remember { TopBarScrollContent() }
     val searchPage = remember { GlassSearchPage() }
     val searchExpanded = searchPage.isExpanded
@@ -256,7 +261,7 @@ internal fun PageScaffold(
     val dimAlpha = LocalCustomBackgroundDimAlpha.current
     val surfaceColor = MiuixTheme.colorScheme.surface
     val fixedWallpaper = LocalFixedPageBackground.current.takeIf { LocalRootPageWallpaperFixed.current }
-    val surfaceBackdrop = wallpaperBackdrop.takeIf { image != null && effectsActive }
+    val surfaceBackdrop = if (image != null && effectsActive) rememberLayerBackdrop() else null
     val safeInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
     val statusBarSpace = WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top)
     val searchTopInsets = safeInsets.only(WindowInsetsSides.Top)
@@ -275,7 +280,8 @@ internal fun PageScaffold(
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { alpha = searchAlpha.value }
                     .then(if (searchExpanded || searchPage.transitionActive) Modifier.clearAndSetSemantics { } else Modifier),
-                containerColor = surfaceColor,
+                // PageWallpaper fills the body, including insets, before the top bar samples it.
+                containerColor = if (surfaceColor.alpha == 1f) Color.Unspecified else surfaceColor,
                 contentWindowInsets = safeInsets.union(statusBarSpace),
                 topBar = {
                     CompositionLocalProvider(
@@ -312,10 +318,10 @@ internal fun PageScaffold(
                         override fun calculateBottomPadding(): Dp = indexBottomPadding
                     }
                 }
-                Box(Modifier.fillMaxSize().layerBackdrop(pageBackdrop)) {
+                Box(Modifier.fillMaxSize().then(topBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)) {
                     // Root pages sample the stationary window image; secondary pages crop locally.
                     PageWallpaper(image, dimAlpha, fixedWallpaper,
-                        Modifier.matchParentSize().layerBackdrop(wallpaperBackdrop))
+                        Modifier.matchParentSize().then(surfaceBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier))
                     CompositionLocalProvider(LocalPageAlphabetIndexPadding provides indexPadding) {
                         content(pagePadding)
                     }

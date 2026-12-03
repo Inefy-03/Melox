@@ -641,10 +641,11 @@ fun LiquidGlassNavigationBar(
                                 },
                             )
                             .innerShadow(shape = pillShape) {
-                                InnerShadow(
-                                    radius = 8.dp * dampedDrag.pressProgress,
+                                val progress = dampedDrag.pressProgress
+                                if (progress == 0f) null else InnerShadow(
+                                    radius = 8.dp * progress,
                                     color = Color.Black.copy(alpha = 0.15f),
-                                    alpha = dampedDrag.pressProgress,
+                                    alpha = progress,
                                 )
                             }
                             .height(56.dp)

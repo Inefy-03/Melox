@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,8 +39,6 @@ import com.melox.player.model.ScanStatus
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.expandedTopBarBottomContentGap
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -56,7 +52,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
@@ -96,8 +91,6 @@ fun ScanMusicScreen(
     val context = LocalContext.current
     val isScanning = scanStatus is ScanStatus.Scanning
     val scrollBehavior = MiuixScrollBehavior()
-    var topBarBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarBackdropCaptureCoordinates })
     var songListPullToRefreshChecked by remember(settings.songListPullToRefresh) {
         mutableStateOf(settings.songListPullToRefresh)
     }
@@ -134,10 +127,9 @@ fun ScanMusicScreen(
 
     PageScaffold(
             topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.scan_music_page_title),
-                    color = topBarBackdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -202,8 +194,7 @@ fun ScanMusicScreen(
         ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(topBarBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> topBarBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier

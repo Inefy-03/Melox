@@ -12,11 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.glass.GlassShape
-import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.upstream.glass.glassPanel
-import top.yukonga.miuix.kmp.upstream.material.GlassDefaults
-import top.yukonga.miuix.kmp.upstream.material.GlassShape as UpstreamGlassShape
-import top.yukonga.miuix.kmp.upstream.blur.LayerBackdrop as GlassLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassShape as UpstreamGlassShape
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as GlassLayerBackdrop
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color

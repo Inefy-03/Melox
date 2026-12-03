@@ -24,6 +24,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,12 +61,10 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.TopAppBarLayout
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import com.melox.player.ui.glass.internal.currentProgressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassMotion as OfficialGlassMotion
 import top.yukonga.miuix.kmp.glass.internal.GlassHeaderContext as OfficialTopAppBarContext
@@ -80,9 +79,12 @@ import kotlin.math.roundToInt
 
 /** Default values for [GlassTopAppBar] and [GlassIconButton]. */
 object GlassTopAppBarDefaults {
-    /** Official progressive band height, independent of the expanded title height. */
-    fun progressiveBandHeight(bottomContentHeight: Int, topInset: Int, density: Density): Int = with(density) {
-        ((topInset + TopAppBarDefaults.CollapsedHeight.toPx() + bottomContentHeight + 20.dp.toPx()) * 1.2f).roundToInt()
+    /** Compact band height with the RC04 overhang and a stable top inset. */
+    fun progressiveBandHeight(
+        foregroundHeight: Int, bottomContentHeight: Int, topInset: Int, overhang: Dp, density: Density,
+    ): Int = with(density) {
+        val coveredHeight = maxOf(foregroundHeight.toFloat(), topInset + TopAppBarDefaults.CollapsedHeight.toPx() + bottomContentHeight)
+        (coveredHeight + overhang.toPx().coerceAtLeast(0f)).roundToInt()
     }
 
     /** Start/end inset of the glass controls, aligned with the page's cards and tabs. */
@@ -95,7 +97,7 @@ object GlassTopAppBarDefaults {
     val ButtonSize: Dp = 44.dp
 
     /** Maximum radius of the progressive background band. */
-    val ProgressiveBlurRadius: Dp = 80.dp
+    val ProgressiveBlurRadius: Dp = OfficialTopAppBarDefaults.ProgressiveBlurRadius
 
     /** Icon opacity while an action-bar button is held. */
     val PressedContentAlpha: Float = 0.6f
@@ -141,8 +143,6 @@ object GlassTopAppBarDefaults {
 
     /** How far the band reaches past the bottom of the bar. */
     val BandOverhang: Dp = OfficialTopAppBarDefaults.BandOverhang
-
-    internal const val ProgressiveBandCurve = 0.25f
 
     internal fun fadeBandBrush(brush: Brush, overhang: Dp, density: Density): Brush? =
         with(density) {
@@ -402,11 +402,10 @@ fun GlassTopAppBar(
         { delta -> buttonBackdropConsumers = (buttonBackdropConsumers + delta).coerceAtLeast(0) }
     }
     val progressiveBackdrop = if (progressiveBlur && rawBackdrop != null) {
-        rememberLayerBackdrop {
+        rememberLayerBackdrop(onDrawUnderlay = {
             val coordinates = backgroundCoordinates?.takeIf { it.isAttached }
             with(rawBackdrop) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
-            drawContent()
-        }
+        })
     } else {
         null
     }
@@ -426,19 +425,18 @@ fun GlassTopAppBar(
         progressiveBlur = progressiveBackdrop != null && rawBackdrop != null,
         measurements = measurements,
         gradientOverhang = if (bandBrush is TopAppBarBandBrush) bandOverhang else 0.dp,
-        hasExpandedContent = compact && expandedContent != null,
     ) {
         if (progressiveBackdrop != null && rawBackdrop != null) {
             val surfaceColor = MiuixTheme.colorScheme.surface
-            val blendColors = remember(surfaceColor) {
-                listOf(BlendColorEntry(surfaceColor.copy(alpha = 0.2f)))
+            val startFraction = measurements.progressiveStartFraction
+            val gradient = remember(startFraction) {
+                ProgressiveBlur.Top.copy(startFraction = startFraction, curve = 0.6f)
             }
-            val blurColors = BlurDefaults.blurColors(blendColors = blendColors)
             val scrimBrush = remember(surfaceColor) {
                 Brush.verticalGradient(
-                    0f to surfaceColor.copy(alpha = 0.50f),
-                    0.25f to surfaceColor.copy(alpha = 0.44f),
-                    0.5f to surfaceColor.copy(alpha = 0.32f),
+                    0f to surfaceColor.copy(alpha = 0.56f),
+                    0.25f to surfaceColor.copy(alpha = 0.48f),
+                    0.5f to surfaceColor.copy(alpha = 0.34f),
                     0.75f to surfaceColor.copy(alpha = 0.16f),
                     0.9f to surfaceColor.copy(alpha = 0.05f),
                     1f to Color.Transparent,
@@ -461,12 +459,11 @@ fun GlassTopAppBar(
                     .graphicsLayer {
                         this.alpha = bandProgress() * backgroundAlpha().coerceIn(0f, 1f)
                     }
-                    .currentProgressiveTextureBlur(
+                    .progressiveTextureBlur(
                         backdrop = rawBackdrop,
                         shape = RectangleShape,
-                        gradient = ProgressiveBlur.Top.copy(curve = GlassTopAppBarDefaults.ProgressiveBandCurve),
+                        gradient = gradient,
                         blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                        colors = blurColors,
                         enabled = bandActive,
                     )
                     .drawWithContent {
@@ -590,6 +587,7 @@ fun GlassTopAppBar(
 
 private class GlassTopAppBarMeasurements {
     var bottomContentHeight: Int = 0
+    var progressiveStartFraction by mutableFloatStateOf(0f)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -598,7 +596,6 @@ private fun GlassTopAppBarLayout(
     progressiveBlur: Boolean,
     measurements: GlassTopAppBarMeasurements,
     gradientOverhang: Dp,
-    hasExpandedContent: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -608,17 +605,20 @@ private fun GlassTopAppBarLayout(
         val foreground = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val width = constraints.constrainWidth(foreground.width)
         val height = constraints.constrainHeight(foreground.height)
-        val bandHeight = if (progressiveBlur && hasExpandedContent) {
-            ((height + 20.dp.toPx()) * 1.2f).roundToInt()
-        } else if (progressiveBlur) {
+        val bandHeight = if (progressiveBlur) {
             GlassTopAppBarDefaults.progressiveBandHeight(
+                foregroundHeight = height,
                 bottomContentHeight = measurements.bottomContentHeight,
                 topInset = topInsets.getTop(this),
+                overhang = gradientOverhang,
                 density = this,
             )
         } else {
             height + gradientOverhang.roundToPx().coerceAtLeast(0)
         }
+        measurements.progressiveStartFraction = if (progressiveBlur && bandHeight > 0) {
+            (measurements.bottomContentHeight.toFloat() / bandHeight).coerceIn(0f, 0.95f)
+        } else 0f
         val background = measurables[0].measure(Constraints.fixed(width, bandHeight))
         layout(width, height) {
             background.placeRelative(0, 0)

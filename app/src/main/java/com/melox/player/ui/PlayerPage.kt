@@ -5,24 +5,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.SmallTopAppBar
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.refreshFixedWallpaperSample
-import com.melox.player.ui.component.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 @Composable
 internal fun PlayerPage(
@@ -39,19 +30,14 @@ internal fun PlayerPage(
 ) {
     val landscapeNavigation = LocalLandscapeNavigation.current.takeIf { isRootPage }
     val replaceTitle = landscapeNavigation?.labels?.contains(title) == true
-    var topBarCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val topBarBackdrop = rememberBlurBackdrop(captureCoordinates = { topBarCaptureCoordinates })
-
     PageScaffold(
         hasAlphabetIndex = hasAlphabetIndex,
         topBar = {
-            TopBarBackdrop(backdrop = topBarBackdrop) {
-                val topBarColor = topBarBackdrop.miuixBarColor()
+            TopBarBackdrop {
                 if (!isRootPage) {
                     TopAppBar(
                         title = title,
                         scrollBehavior = scrollBehavior,
-                        color = topBarColor,
                         navigationIcon = navigationIcon,
                         actions = actions,
                         bottomContent = bottomContent,
@@ -61,7 +47,6 @@ internal fun PlayerPage(
                         title = title,
                         inlineTitleEnabled = !replaceTitle,
                         modifier = Modifier,
-                        color = topBarColor,
                         navigationIcon = navigationIcon,
                         actions = actions,
                         scrollBehavior = scrollBehavior,
@@ -71,7 +56,6 @@ internal fun PlayerPage(
                     TopAppBar(
                         title = title,
                         modifier = Modifier,
-                        color = topBarColor,
                         navigationIcon = navigationIcon,
                         actions = actions,
                         scrollBehavior = scrollBehavior,
@@ -86,12 +70,7 @@ internal fun PlayerPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (showingSearch) Modifier else Modifier
-                        .onGloballyPositioned { topBarCaptureCoordinates = it }
-                        .refreshFixedWallpaperSample()
-                        .then(topBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
-                ),
+                .then(if (showingSearch) Modifier else Modifier.refreshFixedWallpaperSample()),
         ) {
             content(
                 innerPadding.adjustPadding(

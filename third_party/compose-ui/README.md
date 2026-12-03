@@ -1,7 +1,7 @@
 # Detached-owner cleanup patch for Compose UI
 
-Melox uses `androidx.compose.ui:ui-android:1.13.0-rc01-melox`, a local build of
-AndroidX Compose UI `1.13.0-rc01` with the detached-owner cleanup fix.
+Melox uses `androidx.compose.ui:ui-android:1.13.0-melox`, a local build of
+AndroidX Compose UI `1.13.0` with the detached-owner cleanup fix.
 
 ## Reason and scope
 
@@ -26,9 +26,9 @@ handler, list-state replacement, or other framework changes are introduced.
 
 ## Provenance and license
 
-- [Official upstream AAR](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0-rc01/ui-android-1.13.0-rc01.aar)
-- [Official upstream POM](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0-rc01/ui-android-1.13.0-rc01.pom)
-- [Official upstream sources](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0-rc01/ui-android-1.13.0-rc01-sources.jar)
+- [Official upstream AAR](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0/ui-android-1.13.0.aar)
+- [Official upstream POM](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0/ui-android-1.13.0.pom)
+- [Official upstream sources](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0/ui-android-1.13.0-sources.jar)
 
 AndroidX is authored by the Android Open Source Project and licensed under
 Apache-2.0; see `LICENSE`. Original AAR/JAR entries, including metadata and
@@ -43,7 +43,7 @@ and POM, plus the two ASM JARs:
 
 ```sh
 python3 third_party/compose-ui/rebuild.py \
-  --aar /path/to/ui-android-1.13.0-rc01.aar \
+  --aar /path/to/ui-android-1.13.0.aar \
   --pom third_party/compose-ui/upstream-ui-android.pom \
   --asm /path/to/asm-9.9.jar \
   --asm-tree /path/to/asm-tree-9.9.jar \
@@ -58,7 +58,7 @@ versions remain intact; only the local artifact version and unavailable Gradle
 metadata marker change.
 
 The generated AAR SHA-256 is
-`158e5812af521d333e9736edce950fbc0693e1e63610c66ab8fb6ab9c1d933ec`.
+`a38b7549da648514db9b7fc695b7603427b6d9fe6241f83f5436c0581eaf5e79`.
 `verification.json` records the checks. The local Maven artifact is bundled
 as an input to ordinary app builds; ASM is not an app dependency.
 

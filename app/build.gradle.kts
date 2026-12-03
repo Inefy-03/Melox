@@ -79,7 +79,10 @@ android {
         }
     }
 
-    sourceSets.getByName("main").kotlin.directories.add("../third_party/miuix/glass/src")
+    sourceSets.getByName("main").kotlin.directories.addAll(listOf(
+        "../third_party/miuix/glass/src/com",
+        "../third_party/miuix/glass/src/top/yukonga/miuix/kmp/upstream/glass",
+    ))
 
     namespace = "com.melox.player"
     compileSdk {

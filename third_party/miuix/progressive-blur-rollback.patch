@@ -72,35 +72,6 @@ diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/DrawBac
                      bandOffset = IntOffset(left, top)
                      bandTexSize = IntSize(texW, texH)
                      effect = createProgressiveSharpOverlayEffect(
-@@ -722,21 +720,13 @@
-                 recordLayer(targetLayer, size = texSize, block = recordDirectBackdropBlock)
-             }
-             targetLayer.renderEffect = effect
--            // Keep the unbounded RuntimeShader effect confined to the band while preserving its
--            // tap-reach margin for Skia's zero-radius input bounds propagation.
--            val bandLeft = offset.x.toFloat()
--            val bandTop = offset.y.toFloat()
--            val bandRight = (offset.x + texSize.width * downScale).toFloat()
--            val bandBottom = (offset.y + texSize.height * downScale).toFloat()
--            clipRect(bandLeft, bandTop, bandRight, bandBottom) {
--                if (downScale == 1) {
--                    targetLayer.topLeft = offset
--                    drawLayer(targetLayer)
--                } else {
--                    targetLayer.topLeft = IntOffset.Zero
--                    translate(bandLeft, bandTop) {
--                        scale(dsFloat, dsFloat, Offset.Zero) { drawLayer(targetLayer) }
--                    }
-+            if (downScale == 1) {
-+                targetLayer.topLeft = offset
-+                drawLayer(targetLayer)
-+            } else {
-+                targetLayer.topLeft = IntOffset.Zero
-+                translate(offset.x.toFloat(), offset.y.toFloat()) {
-+                    scale(dsFloat, dsFloat, Offset.Zero) { drawLayer(targetLayer) }
-                 }
-             }
-         }
 diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
 --- a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
 +++ b/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/BlurEffect.kt
@@ -387,7 +358,37 @@ diff --git a/miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/interna
 diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
 --- a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
 +++ b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassBottomSheet.kt
-@@ -60,10 +60,9 @@
+@@ -11,6 +11,7 @@
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.Stable
+ import androidx.compose.runtime.computedStateOf
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -22,17 +23,20 @@
+ import androidx.compose.ui.draw.drawWithContent
+ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.GraphicsLayerScope
+ import androidx.compose.ui.graphics.RectangleShape
++import androidx.compose.ui.graphics.drawscope.DrawScope
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.layout.LayoutCoordinates
+ import androidx.compose.ui.layout.layout
+-import androidx.compose.ui.layout.onGloballyPositioned
+ import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.unit.Density
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.DpSize
+ import top.yukonga.miuix.kmp.blur.Backdrop
+ import top.yukonga.miuix.kmp.blur.BlendColorEntry
+ import top.yukonga.miuix.kmp.blur.BlurDefaults
++import top.yukonga.miuix.kmp.blur.LayerBackdrop
+ import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+ import top.yukonga.miuix.kmp.blur.layerBackdrop
+ import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+@@ -60,10 +64,9 @@
   * screen edge and fills upward overscroll. Apply navigation-bar padding inside scrollable content
   * when that spacing should scroll with the content.
   *
@@ -401,7 +402,7 @@ diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/Glass
   *
   * It opens, closes and settles with [SheetMotion.Glass], the HyperOS launcher's sheet motion.
   *
-@@ -76,7 +75,7 @@
+@@ -76,7 +79,7 @@
   * @param allowDismiss Whether outside taps, drags and back gestures may dismiss the sheet.
   * @param enableNestedScroll Whether child scrolling can transfer motion to the sheet.
   * @param renderInRootScaffold Whether the outermost Scaffold hosts the sheet.
@@ -410,7 +411,7 @@ diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/Glass
   * @param title Optional title; header shows if any of [title], [startAction], or [endAction] is non-null.
   * @param startAction Optional leading header action.
   * @param endAction Optional trailing header action.
-@@ -92,7 +91,7 @@
+@@ -92,7 +95,7 @@
   * @param dimColor Scrim color before the host applies animation progress.
   * @param onDismissFinished Called after the hide animation completes.
   * @param scrollOffset External scroll offset in pixels (e.g. active pager page); `null` tracks nested scroll.
@@ -419,7 +420,7 @@ diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/Glass
   */
  @Composable
  fun GlassBottomSheet(
-@@ -105,7 +104,7 @@
+@@ -105,7 +108,7 @@
      allowDismiss: Boolean = true,
      enableNestedScroll: Boolean = true,
      renderInRootScaffold: Boolean = true,
@@ -428,10 +429,12 @@ diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/Glass
      title: String? = null,
      startAction: @Composable (() -> Unit)? = null,
      endAction: @Composable (() -> Unit)? = null,
-@@ -157,14 +156,13 @@
+@@ -155,18 +158,13 @@
+
+     val blurActive = backdrop != null && isRuntimeShaderSupported()
      val sheetSurfaceBackdrop = if (blurActive) rememberLayerBackdrop() else null
-     var bodyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-     val sheetSceneBackdrop = if (blurActive && sheetSurfaceBackdrop != null) {
+-    var bodyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+-    val sheetSceneBackdrop = if (blurActive && sheetSurfaceBackdrop != null) {
 -        rememberLayerBackdrop(
 -            onDrawUnderlay = {
 -                val coords = bodyCoordinates?.takeIf { it.isAttached }
@@ -440,16 +443,64 @@ diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/Glass
 -                }
 -            },
 -        )
-+        rememberLayerBackdrop {
-+            val coords = bodyCoordinates?.takeIf { it.isAttached }
-+            with(sheetSurfaceBackdrop) {
-+                drawBackdrop(this@rememberLayerBackdrop, coords)
-+            }
-+            drawContent()
+-    } else {
+-        null
++    val sheetBodyBackdrop = if (blurActive) rememberLayerBackdrop() else null
++    val sheetSceneBackdrop = remember(sheetSurfaceBackdrop, sheetBodyBackdrop) {
++        if (sheetSurfaceBackdrop != null && sheetBodyBackdrop != null) {
++            SheetSceneBackdrop(sheetSurfaceBackdrop, sheetBodyBackdrop)
++        } else {
++            null
 +        }
-     } else {
-         null
      }
+     val density = LocalDensity.current
+     val rampDistancePx = with(density) { GlassBottomSheetDefaults.ProgressiveBlurRampDistance.toPx() }
+@@ -270,15 +268,9 @@
+             }
+         }
+     val bodyModifier: @Composable (scrollOffset: () -> Float) -> Modifier =
+-        remember(sheetSceneBackdrop) {
++        remember(sheetBodyBackdrop) {
+             { _ ->
+-                if (sheetSceneBackdrop != null) {
+-                    Modifier
+-                        .onGloballyPositioned { bodyCoordinates = it }
+-                        .layerBackdrop(sheetSceneBackdrop)
+-                } else {
+-                    Modifier
+-                }
++                if (sheetBodyBackdrop != null) Modifier.layerBackdrop(sheetBodyBackdrop) else Modifier
+             }
+         }
+     val headerBackground: @Composable (scrollOffset: () -> Float, headerHeightPx: () -> Int) -> Unit =
+@@ -371,3 +363,27 @@
+         content = content,
+     )
+ }
++
++/** Composite the two retained sources in the blur target, in the same order as the sheet. */
++@Stable
++private class SheetSceneBackdrop(
++    private val surface: LayerBackdrop,
++    private val body: LayerBackdrop,
++) : Backdrop {
++    override val isCoordinatesDependent: Boolean = true
++
++    // Keep the original body-sized blur padding bounds, including on short sheets.
++    override val backdropCoordinates: LayoutCoordinates?
++        get() = body.backdropCoordinates
++
++    override fun DrawScope.drawBackdrop(
++        density: Density,
++        coordinates: LayoutCoordinates?,
++        layerBlock: (GraphicsLayerScope.() -> Unit)?,
++        downscaleFactor: Float,
++    ) {
++        if (body.backdropCoordinates == null) return
++        with(surface) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
++        with(body) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
++    }
++}
 diff --git a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt
 --- a/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt
 +++ b/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTopAppBar.kt

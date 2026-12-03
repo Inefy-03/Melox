@@ -29,16 +29,17 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.FixedPageBackgroundHost
+import com.melox.player.ui.component.LocalCustomPageBackground
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.upstream.blur.layerBackdrop
-import top.yukonga.miuix.kmp.upstream.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.upstream.glass.rememberGlassNavigationRailState
-import top.yukonga.miuix.kmp.upstream.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 internal class LandscapeNavigation(
     val labels: List<String>,
@@ -111,10 +112,11 @@ internal fun GlassLandscapePlayerScaffold(
     }
     val blurActive = blurEnabled && isRuntimeShaderSupported()
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val glassBackdrop = if (blurActive) rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    } else null
+    val glassBackdrop = if (!blurActive) null else if (LocalCustomPageBackground.current == null && surfaceColor.alpha == 1f) {
+        rememberLayerBackdrop(backgroundColor = surfaceColor)
+    } else {
+        rememberLayerBackdrop(onDrawUnderlay = { drawRect(surfaceColor) })
+    }
     val primaryItems = remember(navigationItems) {
         navigationItems.map { GlassNavigationItem(it.icon, it.label) }
     }

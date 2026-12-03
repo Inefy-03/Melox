@@ -20,6 +20,7 @@ import androidx.core.view.drawToBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.melox.player.ui.StableStatusBarNavigationRail
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -149,7 +150,7 @@ class NavigationRailInsetsRenderingTest {
                                     content = content,
                                 )
                             } else {
-                                NavigationRail(
+                                StableStatusBarNavigationRail(
                                     state = state,
                                     statusBarInsets = fixture.topInsets.value ?: WindowInsets.statusBars,
                                     modifier = modifier,

@@ -79,16 +79,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.upstream.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.upstream.glass.glassPanel
-import top.yukonga.miuix.kmp.upstream.material.GlassDefaults
-import top.yukonga.miuix.kmp.upstream.material.GlassMaterial as UpstreamGlassMaterial
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassMaterial as UpstreamGlassMaterial
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarDefaults as UpstreamGlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.upstream.material.GlassShape
-import top.yukonga.miuix.kmp.upstream.material.GlassStyle
-import top.yukonga.miuix.kmp.upstream.material.GlassShadow
-import top.yukonga.miuix.kmp.upstream.material.GlassShadows
-import top.yukonga.miuix.kmp.upstream.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.Platform
 import top.yukonga.miuix.kmp.utils.platform

@@ -14,8 +14,6 @@ import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +36,10 @@ import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.toggleTrackSelection
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.screen.library.MusicLibraryEmptyMessage
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
@@ -73,8 +68,6 @@ internal fun HiddenSongsScreen(
     onGoToArtist: (ArtistGroup) -> Unit,
     onExternalEditReturned: (Long) -> Unit,
 ) {
-    var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val scrollBehavior = MiuixScrollBehavior()
     val trackUris = remember(tracks) { tracks.map(MusicTrack::contentUri).toSet() }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -94,7 +87,7 @@ internal fun HiddenSongsScreen(
     }
     PageScaffold(
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = if (selectionMode) {
                         if (selectedUris.isEmpty()) stringResource(R.string.selection_choose_songs)
@@ -102,7 +95,6 @@ internal fun HiddenSongsScreen(
                     } else {
                         stringResource(R.string.scan_hidden_songs_title)
                     },
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         SelectionNavigationIconAnimatedContent(
@@ -172,8 +164,7 @@ internal fun HiddenSongsScreen(
         },
     ) { padding ->
         Box(
-            modifier = Modifier.fillMaxSize()
-                .then(backdrop?.let { Modifier.onGloballyPositioned { coordinates -> backdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+            modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize()

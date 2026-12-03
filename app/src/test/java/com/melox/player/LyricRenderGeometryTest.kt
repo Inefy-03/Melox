@@ -4,6 +4,9 @@ import com.melox.player.ui.screen.playback.LyricTimingCursor
 import com.melox.player.ui.screen.playback.LyricParagraphClock
 import com.melox.player.ui.screen.playback.LyricTimedDistance
 import com.melox.player.ui.screen.playback.LyricRevealPiece
+import com.melox.player.ui.screen.playback.LyricRevealMask
+import com.melox.player.ui.screen.playback.LyricFadeBounds
+import com.melox.player.ui.screen.playback.PreparedLyricGlyphPulse
 import com.melox.player.ui.screen.playback.lyricRevealMaskStops
 import com.melox.player.ui.screen.playback.lyricRevealClipRects
 import com.melox.player.ui.screen.playback.lyricRevealPosition
@@ -18,14 +21,21 @@ import com.melox.player.ui.screen.playback.lyricFadeBounds
 import com.melox.player.ui.screen.playback.lyricGlyphRevealProgress
 import com.melox.player.ui.screen.playback.lyricRevealFloatOffset
 import com.melox.player.ui.screen.playback.lyricGlyphVisualBounds
+import com.melox.player.ui.screen.playback.lyricGlyphRenderWindow
+import com.melox.player.ui.screen.playback.lyricWrappedRowDistance
+import com.melox.player.ui.screen.playback.sampleLyricGlyphTime
+import com.melox.player.ui.screen.playback.characterProgress
+import com.melox.player.ui.screen.playback.wordMotion
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import com.melox.player.ui.screen.playback.lyricLayerOutsets
 import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.LyricsSource
+import com.melox.player.model.LyricWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,6 +158,46 @@ class LyricRenderGeometryTest {
     }
 
     @Test
+    fun glyphSamplingKeepsActiveTimingAndSettledPixelsAcrossSeeks() {
+        val words = listOf(LyricWord(1_000, 5_000, "hello", true), LyricWord(6_000, 9_000, "world", false))
+        val window = requireNotNull(lyricGlyphRenderWindow(words))
+        val spans = listOf(LyricTimedDistance(1_000, 5_000, 0f, 240f), LyricTimedDistance(6_000, 9_000, 240f, 540f))
+        val rawClock = LyricParagraphClock(spans)
+        val renderClock = LyricParagraphClock(spans)
+        assertEquals(window.first, window.sampleLyricGlyphTime(0))
+        assertEquals(window.last, window.sampleLyricGlyphTime(50_000))
+        for (time in listOf(0L, 1_001L, 3_000L, 5_500L, 8_999L, 50_000L, 7_200L, 1_100L, 0L)) {
+            val sampled = window.sampleLyricGlyphTime(time)
+            if (time in 1_000L..9_000L) assertEquals(time, sampled)
+            assertEquals(rawClock.distanceAt(time), renderClock.distanceAt(sampled), 0f)
+            for (word in words) for (index in word.text.indices) {
+                assertEquals(characterProgress(time, word.startTimeMs, word.endTimeMs, index, word.text.length),
+                    characterProgress(sampled, word.startTimeMs, word.endTimeMs, index, word.text.length), 0f)
+            }
+        }
+        assertEquals(Long.MAX_VALUE, window.sampleLyricGlyphTime(Long.MAX_VALUE))
+        assertNull(lyricGlyphRenderWindow(listOf(words[0].copy(endTimeMs = 1_000))))
+    }
+
+    @Test
+    fun wrappedRowsReuseSettledDistanceWithoutChangingTheirFadeOrAlpha() {
+        val rows = listOf(0f to 120f, 120f to 280f, 280f to 280f, 280f to 400f)
+        val forward = listOf(0f, 50f, 119f, 120f, 125f, 270f, 280f, 350f, 400f, 425f)
+        for ((start, end) in rows) {
+            fun inkState(distance: Float) = when {
+                distance <= start -> 0
+                distance >= end -> 2
+                else -> 1
+            }
+            for (distance in forward + forward.reversed()) {
+                val sampled = lyricWrappedRowDistance(distance, start, end)
+                assertEquals(inkState(distance), inkState(sampled))
+                assertEquals(lyricFadeBounds(start, end, distance, 32f), lyricFadeBounds(start, end, sampled, 32f))
+            }
+        }
+    }
+
+    @Test
     fun maskPreservesLogicalPlaybackAcrossRtlRunsAndInlineCaptionGaps() {
         val pieces = listOf(
             LyricRevealPiece(10f, 70f, 0f, 60f),
@@ -162,6 +212,55 @@ class LyricRenderGeometryTest {
         assertEquals(1f, stops.first { it.first == 170f }.second, 0f)
         assertTrue(stops.filter { it.first >= 190f }.all { it.second == 0.4f })
         assertTrue(stops.all { it.second in 0.4f..1f })
+    }
+
+    @Test
+    fun reusableMaskKeepsTheOriginalStopsAcrossCoincidentBidiEdges() {
+        val pieces = listOf(
+            LyricRevealPiece(40f, 0f, 0f, 40f),
+            LyricRevealPiece(40f, 75f, 40f, 75f),
+            LyricRevealPiece(110f, 75f, 75f, 110f),
+            LyricRevealPiece(130f, 160f, 110f, 140f),
+        )
+        val mask = LyricRevealMask(pieces)
+        for (fade in listOf(LyricFadeBounds(0f, 0f), LyricFadeBounds(40f, 40f),
+            LyricFadeBounds(5f, 122f), LyricFadeBounds(75f, 105f), LyricFadeBounds(25f, 55f))) {
+            val expected = pieces.sortedBy { minOf(it.startX, it.endX) }.flatMap { piece ->
+                listOf(piece.startDistance, fade.startX, fade.endX, piece.endDistance)
+                    .filter { it >= piece.startDistance && it <= piece.endDistance }.distinct().map { distance ->
+                        val fraction = (distance - piece.startDistance) / (piece.endDistance - piece.startDistance)
+                        val position = piece.startX + (piece.endX - piece.startX) * fraction
+                        val progress = if (fade.endX > fade.startX) {
+                            ((distance - fade.startX) / (fade.endX - fade.startX)).coerceIn(0f, 1f)
+                        } else if (distance <= fade.startX) 0f else 1f
+                        val opacity = when {
+                            progress <= 0f -> 1f
+                            progress >= 1f -> 0.3f
+                            else -> 1f + (0.3f - 1f) * progress
+                        }
+                        position to opacity
+                    }.sortedBy { it.first }
+            }
+            val count = mask.update(fade, 1f, 0.3f)
+            assertEquals(expected, List(count) { mask.coordinate(it) to mask.opacity(it) })
+        }
+    }
+
+    @Test
+    fun preparedGlyphPulsePreservesScaleAndGlowForLongAndShortWords() {
+        for (duration in listOf(0L, 400L, 1_900L, 4_800L)) {
+            val start = 1_000L
+            val end = start + duration
+            for (count in listOf(1, 4, 18)) for (index in 0 until count) {
+                val pulse = PreparedLyricGlyphPulse(start, end, index, count)
+                for (time in 980L..end + 20L step 11L) {
+                    val expected = wordMotion(characterProgress(time, start, end, index, count), duration)
+                    val value = pulse.valueAt(time)
+                    assertEquals(expected.scale.toRawBits(), pulse.scale(value).toRawBits())
+                    assertEquals(expected.glowAlpha.toRawBits(), pulse.glowAlpha(value).toRawBits())
+                }
+            }
+        }
     }
 
     @Test

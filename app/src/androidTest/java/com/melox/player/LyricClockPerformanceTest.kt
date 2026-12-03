@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -71,11 +72,13 @@ class LyricClockPerformanceTest {
                 activity.setContentView(ComposeView(activity).apply {
                     setContent {
                         MeloxTheme(AppSettings()) {
+                            val pagerState = rememberPagerState(initialPage = 1, pageCount = { 2 })
+                            LaunchedEffect(pagerState) { pagerState.scrollToPage(0) }
                             PlayerContentPager(
-                                pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 }),
-                                lyrics = LyricsUiState.Available(document), positionMs = position,
-                                positionUpdateElapsedRealtimeMs = anchor, playbackIteration = 0L,
-                                playbackSpeed = 1f, previewPositionMs = null, isPlaying = true,
+                                pagerState = pagerState,
+                                lyrics = LyricsUiState.Available(document), positionMs = { position },
+                                positionUpdateElapsedRealtimeMs = { anchor }, playbackIteration = 0L,
+                                playbackSpeed = 1f, previewPositionMs = { null }, isPlaying = true,
                                 lyricsActive = false, playerActive = clockActive, onSeek = {},
                                 positionDiscontinuityRevision = discontinuityRevision,
                                 contentWidth = 320.dp, controlColor = Color.White,

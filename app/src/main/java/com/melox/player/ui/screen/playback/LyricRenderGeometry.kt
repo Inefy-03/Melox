@@ -5,11 +5,44 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.melox.player.model.LyricWord
 import kotlin.math.cos
 
 /** Inactive rows use stable endpoints without changing state when they acquire focus. */
 internal fun lyricStableRenderPositionMs(live: Boolean, completed: Boolean, positionMs: Long): Long =
     if (live) positionMs else if (completed) Long.MAX_VALUE else Long.MIN_VALUE
+
+private const val LYRIC_EXACT_FLOAT_TIME_MS = 1L shl 24
+private const val LYRIC_RENDER_TIME_MARGIN_MS = 32L
+
+/** Bound only glyph rendering, where fill and motion have saturated at both ends. */
+internal fun lyricGlyphRenderWindow(words: List<LyricWord>): LongRange? {
+    if (words.isEmpty()) return null
+    val safeTime = LYRIC_EXACT_FLOAT_TIME_MS / 2 - LYRIC_RENDER_TIME_MARGIN_MS
+    var start = Long.MAX_VALUE
+    var end = Long.MIN_VALUE
+    for (word in words) {
+        if (word.startTimeMs !in -safeTime..safeTime || word.endTimeMs !in -safeTime..safeTime ||
+            word.endTimeMs <= word.startTimeMs
+        ) return null
+        start = minOf(start, word.startTimeMs)
+        end = maxOf(end, word.endTimeMs)
+    }
+    return lyricGlyphMotionWindow(start, end)
+}
+
+// Character motion computes fractional endpoints in Float; stay beyond rounding drift.
+internal fun lyricGlyphMotionWindow(start: Long, end: Long): LongRange =
+    (start.coerceAtLeast(Long.MIN_VALUE + LYRIC_RENDER_TIME_MARGIN_MS) - LYRIC_RENDER_TIME_MARGIN_MS)..
+        (end.coerceAtMost(Long.MAX_VALUE - LYRIC_RENDER_TIME_MARGIN_MS) + LYRIC_RENDER_TIME_MARGIN_MS)
+
+internal fun LongRange.sampleLyricGlyphTime(positionMs: Long): Long =
+    if (positionMs in -LYRIC_EXACT_FLOAT_TIME_MS..LYRIC_EXACT_FLOAT_TIME_MS) positionMs.coerceIn(this)
+    else positionMs
+
+/** Keep the same alpha and fade once the paragraph highlight leaves a wrapped row. */
+internal fun lyricWrappedRowDistance(distance: Float, start: Float, end: Float): Float =
+    if (end > start) distance.coerceIn(start, end) else distance
 
 internal fun lyricLayerOutsets(bounds: Rect, width: Float, height: Float, density: Density): LayerOutsets =
     with(density) {
@@ -67,10 +100,15 @@ internal data class LyricRevealPiece(
     val endDistance: Float,
 )
 
-/** Map logical timing distance to the shaped run, without assuming left-to-right text. */
+/** Pieces have positive advances in reading order, even when their screen positions run backwards. */
 internal fun lyricRevealPosition(pieces: List<LyricRevealPiece>, distance: Float): Float {
-    val piece = pieces.firstOrNull { distance < it.endDistance && it.endDistance > it.startDistance }
-        ?: return pieces.lastOrNull()?.endX ?: 0f
+    var low = 0
+    var high = pieces.size
+    while (low < high) {
+        val middle = (low + high).ushr(1)
+        if (distance < pieces[middle].endDistance) high = middle else low = middle + 1
+    }
+    val piece = pieces.getOrNull(low) ?: return pieces.lastOrNull()?.endX ?: 0f
     val progress = ((distance - piece.startDistance) / (piece.endDistance - piece.startDistance))
         .coerceIn(0f, 1f)
     return piece.startX + (piece.endX - piece.startX) * progress
@@ -82,17 +120,28 @@ internal fun lyricRevealClipRects(
     progress: Float,
     top: Float,
     bottom: Float,
-): List<Rect> {
-    if (pieces.isEmpty() || progress <= 0f) return emptyList()
+): List<Rect> = buildList {
+    forEachLyricRevealClipRect(pieces, progress, top, bottom) { add(it) }
+}
+
+internal inline fun forEachLyricRevealClipRect(
+    pieces: List<LyricRevealPiece>,
+    progress: Float,
+    top: Float,
+    bottom: Float,
+    drawClip: (Rect) -> Unit,
+) {
+    if (pieces.isEmpty() || progress <= 0f) return
     val start = pieces.first().startDistance
     val end = pieces.last().endDistance
     val distance = start + (end - start) * progress.coerceAtMost(1f)
-    return pieces.mapNotNull { piece ->
+    for (piece in pieces) {
+        if (distance <= piece.startDistance) break
         val length = piece.endDistance - piece.startDistance
-        if (length <= 0f || distance <= piece.startDistance) return@mapNotNull null
+        if (length <= 0f) continue
         val fraction = ((distance - piece.startDistance) / length).coerceAtMost(1f)
         val edge = piece.startX + (piece.endX - piece.startX) * fraction
-        Rect(minOf(piece.startX, edge), top, maxOf(piece.startX, edge), bottom)
+        drawClip(Rect(minOf(piece.startX, edge), top, maxOf(piece.startX, edge), bottom))
     }
 }
 
@@ -101,24 +150,66 @@ internal fun lyricRevealMaskStops(
     fade: LyricFadeBounds,
     activeAlpha: Float,
     inactiveAlpha: Float,
-): List<Pair<Float, Float>> = pieces.sortedBy { minOf(it.startX, it.endX) }.flatMap { piece ->
-    val length = piece.endDistance - piece.startDistance
-    if (length <= 0f || piece.startX == piece.endX) return@flatMap emptyList()
-    val distances = listOf(piece.startDistance, fade.startX, fade.endX, piece.endDistance)
-        .filter { it >= piece.startDistance && it <= piece.endDistance }.distinct()
-    distances.map { distance ->
-        val fraction = (distance - piece.startDistance) / length
-        val x = piece.startX + (piece.endX - piece.startX) * fraction
-        val progress = if (fade.endX > fade.startX) {
-            ((distance - fade.startX) / (fade.endX - fade.startX)).coerceIn(0f, 1f)
-        } else if (distance <= fade.startX) 0f else 1f
-        val alpha = when {
-            progress <= 0f -> activeAlpha
-            progress >= 1f -> inactiveAlpha
-            else -> activeAlpha + (inactiveAlpha - activeAlpha) * progress
+): List<Pair<Float, Float>> = LyricRevealMask(pieces).run {
+    val count = update(fade, activeAlpha, inactiveAlpha)
+    List(count) { coordinate(it) to opacity(it) }
+}
+
+internal class LyricRevealMask(pieces: List<LyricRevealPiece>) {
+    private val visualOrder = pieces.sortedBy { minOf(it.startX, it.endX) }
+    private val coordinates = FloatArray(pieces.size * 4)
+    private val opacities = FloatArray(coordinates.size)
+    private val distances = FloatArray(4)
+
+    fun coordinate(index: Int): Float = coordinates[index]
+    fun opacity(index: Int): Float = opacities[index]
+
+    /** The renderer consumes this scratch buffer immediately on the draw thread. */
+    fun update(fade: LyricFadeBounds, activeAlpha: Float, inactiveAlpha: Float): Int {
+        var count = 0
+        for (piece in visualOrder) {
+            val length = piece.endDistance - piece.startDistance
+            if (length <= 0f || piece.startX == piece.endX) continue
+            distances[0] = piece.startDistance
+            distances[1] = fade.startX
+            distances[2] = fade.endX
+            distances[3] = piece.endDistance
+            val firstStop = count
+            for (index in distances.indices) {
+                val distance = distances[index]
+                if (!(distance >= piece.startDistance && distance <= piece.endDistance)) continue
+                var duplicate = false
+                for (previous in 0 until index) {
+                    if (distances[previous].toBits() == distance.toBits()) {
+                        duplicate = true
+                        break
+                    }
+                }
+                if (duplicate) continue
+                val fraction = (distance - piece.startDistance) / length
+                val x = piece.startX + (piece.endX - piece.startX) * fraction
+                val progress = if (fade.endX > fade.startX) {
+                    ((distance - fade.startX) / (fade.endX - fade.startX)).coerceIn(0f, 1f)
+                } else if (distance <= fade.startX) 0f else 1f
+                val alpha = when {
+                    progress <= 0f -> activeAlpha
+                    progress >= 1f -> inactiveAlpha
+                    else -> activeAlpha + (inactiveAlpha - activeAlpha) * progress
+                }
+                // Preserve the old stable x order, including coincident stops at bidi edges.
+                var insertion = count
+                while (insertion > firstStop && coordinates[insertion - 1].compareTo(x) > 0) {
+                    coordinates[insertion] = coordinates[insertion - 1]
+                    opacities[insertion] = opacities[insertion - 1]
+                    insertion--
+                }
+                coordinates[insertion] = x
+                opacities[insertion] = alpha
+                count++
+            }
         }
-        x to alpha
-    }.sortedBy { it.first }
+        return count
+    }
 }
 
 internal fun Rect.lyricUnion(other: Rect): Rect = Rect(
@@ -165,14 +256,15 @@ internal fun lyricWordEffects(
     content: String,
     durationMs: Long,
     hasNativeWordTiming: Boolean = true,
+    graphemes: List<IntRange>? = null,
 ): LyricWordEffects {
-    if (!hasNativeWordTiming) return LyricWordEffects(false, false)
-    val visible = lyricGraphemeRanges(content).map { content.substring(it) }.filter { grapheme ->
+    if (!hasNativeWordTiming || durationMs < 1_000L) return LyricWordEffects(false, false)
+    val visible = (graphemes ?: lyricGraphemeRanges(content)).map { content.substring(it) }.filter { grapheme ->
         grapheme.codePoints().anyMatch { code ->
             !Character.isWhitespace(code) && Character.getType(code) !in punctuationTypes
         }
     }
-    if (visible.isEmpty() || durationMs < 1_000L) return LyricWordEffects(false, false)
+    if (visible.isEmpty()) return LyricWordEffects(false, false)
     val cjk = visible.all { grapheme ->
         grapheme.codePoints().allMatch { code ->
             code in 0x3400..0x4DBF || code in 0x4E00..0x9FFF ||

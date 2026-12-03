@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricWord
@@ -13,6 +14,7 @@ import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsUiState
+import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.LyricPlaybackClock
 import com.melox.player.ui.screen.playback.compactLyricsDocument
 import com.melox.player.ui.screen.playback.compactPrimaryLines
@@ -20,9 +22,12 @@ import com.melox.player.ui.screen.playback.compactLyricAuxiliaryText
 import com.melox.player.ui.screen.playback.compactLyricSingleLine
 import com.melox.player.ui.screen.playback.lyricPhonetics
 import com.melox.player.ui.screen.playback.compactLyricRowCenters
+import com.melox.player.ui.screen.playback.compactLyricCenterPosition
 import com.melox.player.ui.screen.playback.compactLyricIndexAtPosition
 import com.melox.player.ui.screen.playback.compactLyricScrollTarget
 import com.melox.player.ui.screen.playback.CompactLyricScroll
+import com.melox.player.ui.screen.playback.MiniLyricFrameDemand
+import com.melox.player.ui.screen.playback.forMiniLyricClock
 import com.melox.player.ui.screen.playback.compactArtworkLayout
 import com.melox.player.ui.screen.playback.PLAYER_ARTWORK_CONTAINER_EXPANSION
 import com.melox.player.ui.screen.playback.PLAYER_ARTWORK_PLAYING_PADDING
@@ -32,6 +37,9 @@ import com.melox.player.ui.screen.playback.stabilizedLyricPlaybackPositionMs
 import com.melox.player.ui.screen.playback.rememberRetainedLyricDocument
 import com.melox.player.ui.screen.playback.lyricPagePresentation
 import com.melox.player.ui.screen.playback.rememberLyricContentFrame
+import com.melox.player.ui.screen.playback.rememberLyricFrameColor
+import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
+import com.melox.player.ui.screen.playback.rememberImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playback.LyricContentFrame
 import com.melox.player.ui.screen.playback.rememberCompactArtworkLyricsPresence
 import com.melox.player.ui.screen.playback.fitPlayerArtworkSize
@@ -40,6 +48,57 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricPlaybackClockTest {
+    @Test
+    fun systemThemeChangesKeepTheImmersiveArtworkCache() = runBlocking {
+        val dark = mutableStateOf(false)
+        var rendered: ImmersiveArtworkBackdrops? = null
+        var fallbackDark = false
+        withArtworkComposition(content = {
+            val backdrops = rememberImmersiveArtworkBackdrops(dark.value)
+            val fallback = backdrops.fallback.dark
+            SideEffect {
+                rendered = backdrops
+                fallbackDark = fallback
+            }
+        }) {
+            frame(0)
+            val original = requireNotNull(rendered)
+            assertFalse(fallbackDark)
+            dark.value = true
+            frame(16)
+            assertSame(original, rendered)
+            assertTrue(fallbackDark)
+        }
+    }
+
+    @Test
+    fun immersiveLyricsKeepTheOutgoingColorAndUseTheIncomingColor() = runBlocking {
+        val artworkColor = mutableStateOf(Color.White)
+        val currentSong = mutableStateOf("outgoing")
+        var outgoingColor = Color.Unspecified
+        var incomingColor = Color.Unspecified
+        withArtworkComposition(content = {
+            val outgoing = rememberLyricFrameColor(Color.Gray, artworkColor.value, currentSong.value == "outgoing")
+            val incoming = if (currentSong.value == "incoming") {
+                rememberLyricFrameColor(Color.Gray, artworkColor.value, currentFrame = true)
+            } else Color.Unspecified
+            SideEffect {
+                outgoingColor = outgoing
+                incomingColor = incoming
+            }
+        }) {
+            frame(0)
+            currentSong.value = "loading"
+            artworkColor.value = Color.Black
+            frame(16)
+            assertEquals(Color.White, outgoingColor)
+            currentSong.value = "incoming"
+            frame(32)
+            assertEquals(Color.White, outgoingColor)
+            assertEquals(Color.Black, incomingColor)
+        }
+    }
+
     @Test
     fun lyricEmptyStateHasItsOwnFrameAndRetainsOutgoingContentAcrossLoads() = runBlocking {
         val available = LyricsUiState.Available(
@@ -303,20 +362,18 @@ class LyricPlaybackClockTest {
     fun compactVisibleWindowPreservesVariableHeightCentersDuringFractionalScrolls() {
         val heights = listOf(20f, 52f, 36f, 68f, 20f, 44f, 84f, 36f, 20f)
         val global = compactLyricRowCenters(heights, 6f)
-        fun centerAt(centers: FloatArray, position: Float, firstRow: Int): Float {
-            val lower = (position.toInt() - firstRow).coerceIn(centers.indices)
-            val upper = (lower + 1).coerceAtMost(centers.lastIndex)
-            return centers[lower] + (centers[upper] - centers[lower]) * (position - lower - firstRow)
-        }
         for (focus in heights.indices) {
             val visible = (focus - 2).coerceAtLeast(0)..(focus + 2).coerceAtMost(heights.lastIndex)
             val local = compactLyricRowCenters(heights.slice(visible), 6f)
             for (delta in listOf(-1.5f, -0.5f, 0f, 0.5f, 1.5f)) {
                 val position = (focus + delta).coerceIn(0f, heights.lastIndex.toFloat())
                 for (row in visible) {
-                    assertEquals(global[row] - centerAt(global, position, 0),
-                        local[row - visible.first] - centerAt(local, position, visible.first), 0.001f)
+                    assertEquals(global[row] - compactLyricCenterPosition(global, 0, focus, position, false),
+                        local[row - visible.first] - compactLyricCenterPosition(local, visible.first, focus,
+                            position, false), 0.001f)
                 }
+                assertEquals(local[focus - visible.first],
+                    compactLyricCenterPosition(local, visible.first, focus, position, true), 0f)
             }
         }
     }
@@ -347,14 +404,67 @@ class LyricPlaybackClockTest {
     }
 
     @Test
-    fun portraitLyricsUseSaltSpaceBudgetAndPlayingArtworkBounds() {
+    fun pausedMiniLyricsIgnorePollingTimestampsButKeepSeeksAndTheResumeAnchor() {
+        val paused = PlaybackUiState(positionMs = 230L, positionUpdateElapsedRealtimeMs = 10L)
+        val nextPoll = paused.copy(positionUpdateElapsedRealtimeMs = 1_510L)
+        assertEquals(paused.forMiniLyricClock(), nextPoll.forMiniLyricClock())
+        val seek = nextPoll.copy(positionMs = 40L, positionDiscontinuityRevision = 1L)
+        assertEquals(seek.copy(positionUpdateElapsedRealtimeMs = 0L), seek.forMiniLyricClock())
+        val resumed = seek.copy(isPlaying = true, positionUpdateElapsedRealtimeMs = 1_800L)
+        assertSame(resumed, resumed.forMiniLyricClock())
+    }
+
+    @Test
+    fun miniLyricsSleepUntilEitherTheNextLineOrAVisibleRowNeedsFrames() {
+        val lines = listOf(1_000L, 5_000L).map {
+            LyricLine("main", it, it + 1_000L, "Lyrics", emptyList(), null)
+        }
+        val demand = MiniLyricFrameDemand(lines)
+        val outgoing = Any()
+        val incoming = Any()
+
+        assertEquals(1_000L, demand.nextDeadline { 900L })
+        demand.update(outgoing, 1_100L)
+        assertEquals(1_100L, demand.nextDeadline { 1_000L })
+        assertEquals(0L, demand.nextDeadline { 1_100L })
+        demand.update(outgoing, 0L)
+        demand.update(incoming, 5_100L)
+        assertEquals(0L, demand.nextDeadline { error("An active row does not need a wake-up time") })
+        demand.remove(outgoing)
+        assertEquals(5_000L, demand.nextDeadline { 4_900L })
+        assertEquals(5_100L, demand.nextDeadline { 5_000L })
+        demand.update(incoming, Long.MAX_VALUE)
+        assertEquals(Long.MAX_VALUE, demand.nextDeadline { 6_000L })
+    }
+
+    @Test
+    fun miniLyricScrollSleepsAfterSubpixelSettling() {
+        for ((target, frameTime) in listOf(-300f to 16L, -1200f to 8L, -2200f to 16L)) {
+            val scroll = CompactLyricScroll()
+            val textWidth = 100f - target
+            scroll.update(0f, 0L, 100f, textWidth, settleAtSubpixel = true)
+            assertFalse(scroll.isSettling)
+            val firstFrame = scroll.update(target, frameTime, 100f, textWidth, settleAtSubpixel = true)
+            assertTrue(scroll.isSettling)
+            // A second draw in the same playback sample must preserve the visible position.
+            assertEquals(firstFrame, scroll.update(target, frameTime, 100f, textWidth, settleAtSubpixel = true), 0f)
+            val position = (2..512).fold(firstFrame) { _, frame ->
+                scroll.update(target, frame * frameTime, 100f, textWidth, settleAtSubpixel = true)
+            }
+            assertEquals(target, position, 0f)
+            assertFalse(scroll.isSettling)
+        }
+    }
+
+    @Test
+    fun portraitLyricsRespectSpaceBudgetAndPlayingArtworkBounds() {
         val geometry = compactArtworkLayout(600.dp, 330.dp, 28.dp)
         val playingInset = (PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION -
             PLAYER_ARTWORK_CONTAINER_EXPANSION) / 2f + PLAYER_ARTWORK_PLAYING_PADDING
         val artworkBottom = geometry.artworkTop + geometry.artworkHeight - playingInset
         val lyricCenter = geometry.lyricsTop + geometry.lyricsHeight / 2f
         assertEquals((artworkBottom.value + 628f) / 2f, lyricCenter.value, 0.001f)
-        assertEquals(68.dp, geometry.lyricsHeight)
+        assertEquals(64.dp, geometry.lyricsHeight)
         assertEquals(330.dp + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION, geometry.artworkHeight)
         assertTrue(geometry.artworkTop < (600.dp - geometry.artworkHeight) / 2f)
         assertTrue(geometry.lyricsTop >= artworkBottom)
@@ -368,7 +478,7 @@ class LyricPlaybackClockTest {
             withoutLyrics.artworkHeight - PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
 
         assertEquals(24.dp, compactArtworkLayout(416.dp, 330.dp, 28.dp).lyricsHeight)
-        assertEquals(68.dp, compactArtworkLayout(417.dp, 330.dp, 28.dp).lyricsHeight)
+        assertEquals(64.dp, compactArtworkLayout(417.dp, 330.dp, 28.dp).lyricsHeight)
 
         val small = compactArtworkLayout(300.dp, 330.dp, 28.dp)
         assertEquals(24.dp, small.lyricsHeight)

@@ -36,6 +36,7 @@ import com.melox.player.ui.screen.playback.lyricOffscreenTranslationDistance
 import com.melox.player.ui.screen.playback.lyricOutgoingSeekCanClear
 import com.melox.player.ui.screen.playback.lyricPlaybackPositionMs
 import com.melox.player.ui.screen.playback.lyricProgrammaticTranslationStart
+import com.melox.player.ui.screen.playback.lyricRowIntersectsViewport
 import com.melox.player.ui.screen.playback.lyricScrollIsManual
 import com.melox.player.ui.screen.playback.lyricSeekPositionIsApplied
 import com.melox.player.ui.screen.playback.lyricSeekRequestIsAcknowledged
@@ -203,6 +204,15 @@ class LyricsUiLogicTest {
             ),
             0f,
         )
+    }
+
+    @Test
+    fun retainedLyricRowsKeepRenderingUntilTheirBlurLeavesTheViewport() {
+        assertTrue(lyricRowIntersectsViewport(-65f, 48, 320, 24f, 24f))
+        assertFalse(lyricRowIntersectsViewport(-74f, 48, 320, 24f, 24f))
+        assertTrue(lyricRowIntersectsViewport(337f, 48, 320, 24f, 24f))
+        assertFalse(lyricRowIntersectsViewport(346f, 48, 320, 24f, 24f))
+        assertTrue(lyricRowIntersectsViewport(346f, 48, 0, 24f, 24f))
     }
 
     @Test

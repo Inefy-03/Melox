@@ -298,11 +298,14 @@ private fun textBoundaries(text: String, iterator: BreakIterator): List<Int> {
 /** Extend platform character boundaries for emoji sequences on older Android/JVM runtimes. */
 internal fun lyricGraphemeRanges(text: String): List<IntRange> {
     if (text.isEmpty()) return emptyList()
-    val boundaries = textBoundaries(text, BreakIterator.getCharacterInstance(Locale.ROOT))
-    val retained = mutableListOf(0)
+    val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
+    iterator.setText(text)
+    val ranges = mutableListOf<IntRange>()
+    var start = iterator.first()
     var scannedOffset = 0
     var regionalCount = 0
-    for (boundary in boundaries.drop(1).dropLast(1)) {
+    var boundary = iterator.next()
+    while (boundary != BreakIterator.DONE && boundary < text.length) {
         while (scannedOffset < boundary) {
             val codePoint = text.codePointAt(scannedOffset)
             regionalCount = if (codePoint in 0x1F1E6..0x1F1FF) regionalCount + 1 else 0
@@ -317,8 +320,12 @@ internal fun lyricGraphemeRanges(text: String): List<IntRange> {
             nextType == Character.NON_SPACING_MARK.toInt() ||
             nextType == Character.COMBINING_SPACING_MARK.toInt() ||
             (previous in 0x1F1E6..0x1F1FF && next in 0x1F1E6..0x1F1FF && regionalCount % 2 == 1)
-        if (!joins) retained += boundary
+        if (!joins) {
+            ranges += start until boundary
+            start = boundary
+        }
+        boundary = iterator.next()
     }
-    retained += text.length
-    return retained.zipWithNext { start, end -> start until end }
+    ranges += start until text.length
+    return ranges
 }

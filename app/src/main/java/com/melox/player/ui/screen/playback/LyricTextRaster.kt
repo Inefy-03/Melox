@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+internal data class LyricRasterSlice(val offset: IntOffset, val size: IntSize)
+
 /** A shaped paragraph drawn once; fractional translation filters its fixed glyph coverage. */
 internal class LyricTextRaster(
     val image: ImageBitmap,
@@ -38,18 +40,26 @@ internal class LyricTextRaster(
     }
 
     fun draw(scope: DrawScope, position: Offset, bounds: Rect, alpha: Float = 1f) {
+        slice(bounds)?.let { draw(scope, position, it, alpha) }
+    }
+
+    fun slice(bounds: Rect): LyricRasterSlice? {
         val start = (bounds.left + padding).roundToInt().coerceIn(0, image.width)
         val end = (bounds.right + padding).roundToInt().coerceIn(start, image.width)
         val top = (bounds.top + padding).roundToInt().coerceIn(0, image.height)
         val bottom = (bounds.bottom + padding).roundToInt().coerceIn(top, image.height)
-        if (end <= start || bottom <= top) return
+        if (end <= start || bottom <= top) return null
+        return LyricRasterSlice(IntOffset(start, top), IntSize(end - start, bottom - top))
+    }
+
+    fun draw(scope: DrawScope, position: Offset, slice: LyricRasterSlice, alpha: Float) {
         with(scope) {
-            translate(position.x + start - padding, position.y + top - padding) {
+            translate(position.x + slice.offset.x - padding, position.y + slice.offset.y - padding) {
                 drawImage(
                     image = image,
-                    srcOffset = IntOffset(start, top),
-                    srcSize = IntSize(end - start, bottom - top),
-                    dstSize = IntSize(end - start, bottom - top),
+                    srcOffset = slice.offset,
+                    srcSize = slice.size,
+                    dstSize = slice.size,
                     alpha = alpha,
                     filterQuality = FilterQuality.Low,
                 )
@@ -92,9 +102,10 @@ internal fun DrawScope.drawLyricRasterOrText(
     position: Offset,
     bounds: Rect,
     alpha: Float = 1f,
+    slice: LyricRasterSlice? = raster?.slice(bounds),
 ) {
     if (raster != null) {
-        raster.draw(this, position, bounds, alpha)
+        if (slice != null) raster.draw(this, position, slice, alpha)
     } else {
         clipRect(position.x + bounds.left, position.y + bounds.top,
             position.x + bounds.right, position.y + bounds.bottom) {
@@ -103,16 +114,16 @@ internal fun DrawScope.drawLyricRasterOrText(
     }
 }
 
-internal class LyricGlyphGlow(val image: ImageBitmap, private val offset: Offset, private val color: Color) {
+internal class LyricGlyphGlow(val image: ImageBitmap, private val offset: Offset, private val tint: ColorFilter) {
     val byteCount: Long get() = image.width.toLong() * image.height * 4L
     val bounds = Rect(offset, Size(image.width.toFloat(), image.height.toFloat()))
 
-    fun translated(delta: Offset): LyricGlyphGlow = LyricGlyphGlow(image, offset + delta, color)
+    fun translated(delta: Offset): LyricGlyphGlow = LyricGlyphGlow(image, offset + delta, tint)
 
     fun draw(scope: DrawScope, position: Offset, alpha: Float) {
         with(scope) {
             translate(position.x + offset.x, position.y + offset.y) {
-                drawImage(image, alpha = alpha, colorFilter = ColorFilter.tint(color), filterQuality = FilterQuality.Low)
+                drawImage(image, alpha = alpha, colorFilter = tint, filterQuality = FilterQuality.Low)
             }
         }
     }
@@ -156,5 +167,6 @@ internal fun prepareLyricGlyphGlow(
     }, offset)
     if (slice !== original) slice.recycle()
     return LyricGlyphGlow(coverage.asImageBitmap(),
-        Offset((start - raster.padding + offset[0]).toFloat(), (top - raster.padding + offset[1]).toFloat()), color)
+        Offset((start - raster.padding + offset[0]).toFloat(), (top - raster.padding + offset[1]).toFloat()),
+        ColorFilter.tint(color))
 }

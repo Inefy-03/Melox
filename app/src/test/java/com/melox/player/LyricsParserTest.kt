@@ -309,11 +309,11 @@ class LyricsParserTest {
     @Test
     fun splSupportsDelayedFirstWordAndMixedInlineDelimiters() {
         val line = LyricsParser.parse(
-            "[05:20.22]<05:21.22>你好<05:23.22>椒盐音乐[05:24.22]",
+            "[05:20.22]<05:21.22>你好<05:23.22>夏日微风[05:24.22]",
             LyricsSource.SIDECAR,
         )!!.lines.single()
 
-        assertEquals("你好椒盐音乐", line.displayText)
+        assertEquals("你好夏日微风", line.displayText)
         assertEquals(listOf(321_220L, 323_220L), line.words.map { it.startTimeMs })
         assertEquals(324_220L, line.endTimeMs)
     }

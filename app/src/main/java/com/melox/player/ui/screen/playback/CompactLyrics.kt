@@ -297,6 +297,7 @@ private fun rememberCompactLyricTime(
             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
             seekRequestKey = 0,
             seekPositionMs = playback.positionMs,
+            miniFrameDemand = frameDemand,
         )
     }
 }
@@ -344,37 +345,45 @@ internal fun MiniPlayerLyrics(
         }
     }
     val hasTimedWords = remember(lines) { lines.any { it.words.isNotEmpty() } }
-    AnimatedContent(
-        targetState = lines.getOrNull(index),
-        modifier = modifier.height(lineHeight).clipToBounds(),
-        transitionSpec = {
-            if (active) {
-                (slideInVertically(tween(COMPACT_LYRIC_HANDOFF_MS)) { it } togetherWith
-                    slideOutVertically(tween(COMPACT_LYRIC_HANDOFF_MS)) { -it }).using(null)
-            } else {
-                (EnterTransition.None togetherWith ExitTransition.None).using(null)
-            }
-        },
-        label = "miniLyricHandoff",
-    ) { line ->
-        if (line == null) {
-            Text(artist, modifier = Modifier.fillMaxWidth().padding(start = textStartPadding), style = style, color = color,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else {
-            // Keep sampling an outgoing line until its handoff to the artist finishes.
-            val linePlayback = timedPlayback ?: playback.collectMiniLyricPlayback()
-            val lineTime = time ?: remember(linePlayback) { { linePlayback.value.positionMs } }
-            val scrollResetKey by remember(linePlayback) {
-                derivedStateOf(structuralEqualityPolicy()) {
-                    val sample = linePlayback.value
-                    sample.playbackIteration to sample.positionDiscontinuityRevision
+    CompactLyricCacheScope(phoneticStyle = null) {
+        if (active && timedPlayback?.value?.isPlaying == true) {
+            val nextStart = lines.getOrNull(index + 1)?.startTimeMs
+            val nextLine = nextStart?.let { lines[compactLyricIndexAtPosition(lines, it)] }
+            PrepareNextCompactLyric(nextLine, style, color)
+        }
+        AnimatedContent(
+            targetState = lines.getOrNull(index),
+            modifier = modifier.height(lineHeight).clipToBounds(),
+            transitionSpec = {
+                if (active) {
+                    (slideInVertically(tween(COMPACT_LYRIC_HANDOFF_MS)) { it } togetherWith
+                        slideOutVertically(tween(COMPACT_LYRIC_HANDOFF_MS)) { -it }).using(null)
+                } else {
+                    (EnterTransition.None togetherWith ExitTransition.None).using(null)
                 }
+            },
+            label = "miniLyricHandoff",
+        ) { line ->
+            if (line == null) {
+                Text(artist, modifier = Modifier.fillMaxWidth().padding(start = textStartPadding), style = style, color = color,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                // Keep sampling an outgoing line until its handoff to the artist finishes.
+                val linePlayback = timedPlayback ?: playback.collectMiniLyricPlayback()
+                val lineTime = time ?: remember(linePlayback) { { linePlayback.value.positionMs } }
+                val scrollResetKey by remember(linePlayback) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        val sample = linePlayback.value
+                        sample.playbackIteration to sample.positionDiscontinuityRevision
+                    }
+                }
+                CompactTimedLyricLine(line, style, color, lineTime, animationMode, hasTimedWords,
+                    modifier = Modifier.fillMaxWidth().height(lineHeight).graphicsLayer(),
+                    textStartPadding = textStartPadding,
+                    textBaseline = textBaseline,
+                    resetKey = scrollResetKey,
+                    miniFrameDemand = frameDemand)
             }
-            CompactTimedLyricLine(line, style, color, lineTime, animationMode, hasTimedWords,
-                modifier = Modifier.fillMaxWidth().height(lineHeight).graphicsLayer(),
-                textStartPadding = textStartPadding,
-                textBaseline = textBaseline,
-                resetKey = scrollResetKey)
         }
     }
 }
@@ -581,35 +590,38 @@ private fun CompactLyricsViewport(
             },
     ) {
         val viewportHeight = with(density) { maxHeight.toPx() }
-        for (row in visibleRows) {
-            key(row) {
-                val localRow = row - visibleRows.first
-                val line = lines[row]
-                val focused = row == index
-                val rowColor = color.copy(alpha = color.alpha * if (focused) 1f else COMPACT_LYRIC_INACTIVE_ALPHA)
-                val rowHeight = rowHeights[localRow]
-                Column(
-                    modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-                        .height(rowHeight)
-                        .graphicsLayer {
-                            val rowHeightPx = rowHeight.toPx()
-                            val top = (viewportHeight - rowHeightPx) / 2f + rowCenters[localRow] - centerPosition
-                            translationY = top
-                            alpha = if (top + rowHeight.roundToPx() > -1f && top < viewportHeight + 1f) 1f else 0f
-                        },
-                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-                    verticalArrangement = Arrangement.Top,
-                ) {
-                    CompactTimedLyricLine(line, primaryStyle, rowColor, time, animationMode, hasTimedWords,
-                        modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused,
-                        activeOpacityLimit = if (focused) activeLyricAlpha else 1f,
-                        textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
-                        textEndPadding = CompactLyricHorizontalEdgeFadeWidth,
-                        phoneticStyle = auxiliaryStyle.takeIf { showRomanization },
-                        resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)
-                    auxiliary[localRow].forEach { text ->
-                        CompactAuxiliaryLine(line, text, auxiliaryStyle, auxiliaryColor, time, focused, centered,
-                            previewing)
+        CompactLyricCacheScope(auxiliaryStyle.takeIf { showRomanization }) {
+            for (row in visibleRows) {
+                key(row) {
+                    val localRow = row - visibleRows.first
+                    val line = lines[row]
+                    val focused = row == index
+                    val rowColor = color.copy(alpha = color.alpha * if (focused) 1f else COMPACT_LYRIC_INACTIVE_ALPHA)
+                    val rowHeight = rowHeights[localRow]
+                    Column(
+                        modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+                            .height(rowHeight)
+                            .graphicsLayer {
+                                val rowHeightPx = rowHeight.toPx()
+                                val top = (viewportHeight - rowHeightPx) / 2f + rowCenters[localRow] - centerPosition
+                                translationY = top
+                                alpha = if (top + rowHeight.roundToPx() > -1f && top < viewportHeight + 1f) 1f else 0f
+                            },
+                        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                        verticalArrangement = Arrangement.Top,
+                    ) {
+                        CompactTimedLyricLine(line, primaryStyle, rowColor, time, animationMode, hasTimedWords,
+                            modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused,
+                            activeOpacityLimit = if (focused) activeLyricAlpha else 1f,
+                            textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
+                            textEndPadding = CompactLyricHorizontalEdgeFadeWidth,
+                            phoneticStyle = auxiliaryStyle.takeIf { showRomanization },
+                            previewing = previewing,
+                            resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)
+                        auxiliary[localRow].forEach { text ->
+                            CompactAuxiliaryLine(line, text, auxiliaryStyle, auxiliaryColor, time, focused, centered,
+                                previewing)
+                        }
                     }
                 }
             }
@@ -623,7 +635,7 @@ private fun CompactAuxiliaryLine(line: LyricLine, text: String, style: TextStyle
 ) {
     val auxiliary = remember(line, text) { line.copy(text = text, words = emptyList()) }
     CompactTimedLyricLine(auxiliary, style, color, time, LyricAnimationMode.NEVER, false,
-        modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused,
+        modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused, previewing = previewing,
         textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
         textEndPadding = CompactLyricHorizontalEdgeFadeWidth)
 }

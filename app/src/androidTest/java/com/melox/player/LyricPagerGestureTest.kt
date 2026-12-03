@@ -114,10 +114,10 @@ class LyricPagerGestureTest {
                             pager = rememberPagerState(initialPage = 0, pageCount = { 2 })
                             PlayerContentPager(
                                 pagerState = pager, lyrics = LyricsUiState.Available(document),
-                                positionMs = position.value,
-                                positionUpdateElapsedRealtimeMs = updateTime.value,
+                                positionMs = { position.value },
+                                positionUpdateElapsedRealtimeMs = { updateTime.value },
                                 playbackIteration = 0L, playbackSpeed = 1f,
-                                previewPositionMs = null, isPlaying = playing.value,
+                                previewPositionMs = { null }, isPlaying = playing.value,
                                 lyricsActive = playerLyricsAreActive(
                                     PlayerLayout.PORTRAIT, pager.currentPage, pager.targetPage,
                                 ),

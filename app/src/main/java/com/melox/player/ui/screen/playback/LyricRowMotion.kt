@@ -39,7 +39,9 @@ internal fun lyricVisibleRowOrder(
 
 internal fun lyricCascadeDelays(visibleOrder: List<Int>): Map<Int, Long> {
     val stepMs = minOf(50.0, 200.0 / (visibleOrder.size - 1).coerceAtLeast(1))
-    return visibleOrder.mapIndexed { rank, index -> index to (rank * stepMs).roundToLong() }.toMap()
+    return buildMap(visibleOrder.size) {
+        visibleOrder.forEachIndexed { rank, index -> put(index, (rank * stepMs).roundToLong()) }
+    }
 }
 
 /** Document-owned values survive lazy-item disposal; one clock samples every row. */
@@ -95,10 +97,20 @@ internal class LyricRowMotion {
     fun offset(index: Int): Float = (rows[index] ?: reference).translation.floatValue
     fun velocity(index: Int): Float = (rows[index] ?: reference).velocity
 
-    fun retainedTravel(stiffness: Float): Float = (rows.values + reference).maxOf { row ->
-        // Include the old target followed during the delay, and its remaining kinetic energy.
-        abs(row.target) + abs(row.translation.floatValue - row.target) +
-            abs(row.velocity) / sqrt(stiffness.coerceAtLeast(1f))
+    private inline fun forEachRow(action: (Row) -> Unit) {
+        rows.values.forEach(action)
+        action(reference)
+    }
+
+    fun retainedTravel(stiffness: Float): Float {
+        val frequency = sqrt(stiffness.coerceAtLeast(1f))
+        var farthest = 0f
+        forEachRow { row ->
+            // Include the old target followed during the delay and its remaining kinetic energy.
+            val travel = abs(row.target) + abs(row.translation.floatValue - row.target) + abs(row.velocity) / frequency
+            farthest = maxOf(farthest, travel)
+        }
+        return farthest
     }
 
     fun place(
@@ -119,7 +131,7 @@ internal class LyricRowMotion {
 
     /** Positive consumed scroll moves layout upwards; compensate by the same amount. */
     fun absorbScroll(consumedPx: Float) {
-        for (row in rows.values + reference) {
+        forEachRow { row ->
             row.translation.floatValue += consumedPx
             row.velocity = 0f
             row.target = row.translation.floatValue
@@ -132,36 +144,30 @@ internal class LyricRowMotion {
         cascade: Boolean = false,
     ) {
         // Distant seeks can dispose the old visible rows before the spring starts.
-        val retainedVisibleOrder = visibleOrder.filter { it in rows }
-        val delays = if (cascade) lyricCascadeDelays(retainedVisibleOrder) else emptyMap()
-        val lastVisibleIndex = retainedVisibleOrder.maxOrNull()
-        val running = (rows.map { (index, row) ->
-            val delay = delays[index] ?: if (
-                cascade && lastVisibleIndex != null && index > lastVisibleIndex
-            ) delays.values.maxOrNull() ?: 0L else 0L
-            RunningRow(row, stiffness, delay * 1_000_000L)
-        } + RunningRow(reference, stiffness, 0L))
+        val delays = if (cascade) lyricCascadeDelays(visibleOrder.filter { it in rows }) else emptyMap()
+        val lastVisibleIndex = delays.keys.maxOrNull()
+        val lastDelay = delays.values.maxOrNull() ?: 0L
+        val running = ArrayList<RunningRow>(rows.size + 1)
+        for ((index, row) in rows) {
+            val delay = delays[index] ?: if (lastVisibleIndex != null && index > lastVisibleIndex) lastDelay else 0L
+            running.add(RunningRow(row, stiffness, delay * 1_000_000L))
+        }
+        running.add(RunningRow(reference, stiffness, 0L))
         val context = currentCoroutineContext()
         var previousFrame = withFrameNanos { it }
         var elapsedNanos = 0L
-        while (true) {
+        while (running.isNotEmpty()) {
             val scale = context[MotionDurationScale]?.scaleFactor ?: 1f
-            if (scale <= 0f) {
-                for (row in rows.values + reference) row.place(0f, 0f, false)
-                return
+            if (scale <= 0f) break
+            // Drop a row only after writing its final translation and velocity.
+            for (index in running.lastIndex downTo 0) {
+                if (running[index].sample(elapsedNanos)) running.removeAt(index)
             }
-            // Do not short-circuit: every row must be sampled at the same timestamp.
-            var finished = true
-            for (row in running) {
-                if (!row.sample(elapsedNanos)) finished = false
-            }
-            if (finished) {
-                for (row in rows.values + reference) row.place(0f, 0f, false)
-                return
-            }
+            if (running.isEmpty()) break
             val frame = withFrameNanos { it }
             elapsedNanos += ((frame - previousFrame).coerceAtLeast(0L) / scale).roundToLong()
             previousFrame = frame
         }
+        forEachRow { it.place(0f, 0f, false) }
     }
 }

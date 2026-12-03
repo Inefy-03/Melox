@@ -70,6 +70,8 @@ internal const val ACTION_CLOSE_APPLICATION_COMMAND =
     "com.melox.player.action.CLOSE_APPLICATION_COMMAND"
 internal const val ACTION_REMOVE_QUEUE_CONTENT_URIS = "com.melox.player.action.REMOVE_QUEUE_CONTENT_URIS"
 internal const val EXTRA_REMOVED_CONTENT_URIS = "removed_content_uris"
+internal const val ACTION_REFRESH_DESKTOP_LYRICS = "com.melox.player.action.REFRESH_DESKTOP_LYRICS"
+internal const val EXTRA_LYRICS_CONTENT_URI = "lyrics_content_uri"
 internal const val ACTION_SET_PAUSE_FADE = "com.melox.player.action.SET_PAUSE_FADE"
 internal const val ACTION_SET_PLAYBACK_INTENT = "com.melox.player.action.SET_PLAYBACK_INTENT"
 internal const val ACTION_APPLY_STARTUP_PLAYBACK = "com.melox.player.action.APPLY_STARTUP_PLAYBACK"
@@ -357,6 +359,9 @@ class PlaybackService : MediaSessionService() {
                             add(SessionCommand(ACTION_SET_TIMER_EXTENSION, Bundle.EMPTY))
                             add(SessionCommand(ACTION_ACKNOWLEDGE_TIMER_INTERRUPTION, Bundle.EMPTY))
                         }
+                        if (controller.packageName == packageName) {
+                            add(SessionCommand(ACTION_REFRESH_DESKTOP_LYRICS, Bundle.EMPTY))
+                        }
                     }.build(),
                 )
                 .build(),
@@ -403,6 +408,11 @@ class PlaybackService : MediaSessionService() {
                 val uris = args.getStringArrayList(EXTRA_REMOVED_CONTENT_URIS).orEmpty().toSet()
                 if (snapshotRestorePending) deferredRemovedContentUris += uris
                 else session.player.removePlaybackContentUris(uris)
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
+            ACTION_REFRESH_DESKTOP_LYRICS -> {
+                args.getString(EXTRA_LYRICS_CONTENT_URI)?.let(desktopLyrics::refresh)
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
 
@@ -953,6 +963,10 @@ class PlaybackService : MediaSessionService() {
                 snapshotStore.validate(activeSnapshot)
             }
             if (isClosing) return@launch
+            if (snapshotRestoreCancelledByQueueCommand) {
+                completeSnapshotRestore(player)
+                return@launch
+            }
             val reconciledSnapshot = reconcileValidatedPlaybackSnapshot(
                 restoredSnapshot = activeSnapshot,
                 validatedSnapshot = validatedSnapshot,

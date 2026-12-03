@@ -179,6 +179,7 @@ class PlaybackController(context: Context) {
         requestedMode: PlaybackMode? = null,
     ) {
         if (startIndex !in tracks.indices) return
+        cancelHomeRecommendationPlayback()
         val sourceItems = tracks.mapIndexed { index, track ->
             track.toPlaybackQueueItem(
                 context = applicationContext,
@@ -215,9 +216,10 @@ class PlaybackController(context: Context) {
         loadedRecommendations: List<MusicTrack>,
         allTracks: List<MusicTrack>,
     ) {
-        val request = ++homeRecommendationPlaybackRequest
-        homeRecommendationPlaybackJob?.cancel()
+        cancelHomeRecommendationPlayback()
+        val request = homeRecommendationPlaybackRequest
         withController { controller ->
+            if (request != homeRecommendationPlaybackRequest) return@withController
             val playbackMode = controller.currentPlaybackMode()
             homeRecommendationPlaybackJob = scope.launch(Dispatchers.Default) {
                 val queueTracks = buildHomeRecommendationPlaybackQueue(
@@ -252,6 +254,7 @@ class PlaybackController(context: Context) {
     }
 
     fun playExternal(uri: Uri) {
+        cancelHomeRecommendationPlayback()
         withController { controller ->
             val playbackMode = controller.currentPlaybackMode()
             controller.setMediaItem(
@@ -267,6 +270,7 @@ class PlaybackController(context: Context) {
     }
 
     fun togglePlayPause() {
+        cancelHomeRecommendationPlayback()
         val play = !mutableState.value.playWhenReady
         if (!play && mutableSleepTimerState.value.extending) cancelSleepTimer(interrupted = true)
         if (mutablePlaybackPauseFade.value) {
@@ -409,6 +413,7 @@ class PlaybackController(context: Context) {
         var dispatched = false
         withController { controller ->
             val targetIndex = controller.adjacentMediaItemIndex(direction) ?: return@withController
+            cancelHomeRecommendationPlayback()
             trackDirection.observeCurrentItem(controller.currentMediaItem?.mediaId, controller.currentMediaItemIndex)
             if (targetIndex != controller.currentMediaItemIndex) {
                 // Set the accepted intent before MediaController can publish its optimistic target.
@@ -426,6 +431,7 @@ class PlaybackController(context: Context) {
 
     fun cyclePlaybackMode() {
         if (!playbackModeChangeInFlight.compareAndSet(false, true)) return
+        cancelHomeRecommendationPlayback()
         withController { controller ->
             val queue = controller.currentPlaybackQueue()
             val currentMode = controller.currentPlaybackMode()
@@ -488,6 +494,7 @@ class PlaybackController(context: Context) {
 
     fun jumpTo(index: Int) = withController { controller ->
         if (isValidQueueIndex(index, controller.mediaItemCount)) {
+            cancelHomeRecommendationPlayback()
             controller.seekToDefaultPosition(index)
             controller.play()
         }
@@ -515,13 +522,27 @@ class PlaybackController(context: Context) {
         }
     }
 
+    fun refreshDesktopLyrics(contentUri: String) = withController { controller ->
+        controller.sendCustomCommand(
+            SessionCommand(ACTION_REFRESH_DESKTOP_LYRICS, Bundle.EMPTY),
+            Bundle().apply { putString(EXTRA_LYRICS_CONTENT_URI, contentUri) },
+        )
+    }
+
     fun clear() {
+        cancelHomeRecommendationPlayback()
         queueClearPending = true
         mutableState.value = PlaybackUiState(playbackMode = mutableState.value.playbackMode)
         withController { controller ->
             controller.stop()
             controller.clearMediaItems()
         }
+    }
+
+    private fun cancelHomeRecommendationPlayback() {
+        homeRecommendationPlaybackRequest++
+        homeRecommendationPlaybackJob?.cancel()
+        homeRecommendationPlaybackJob = null
     }
 
     fun release() {

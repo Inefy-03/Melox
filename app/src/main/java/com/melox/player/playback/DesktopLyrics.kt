@@ -104,7 +104,13 @@ internal class DesktopLyrics(
         updatePlayer(player)
     }
 
-    fun updatePlayer(player: Player?) {
+    fun refresh(contentUri: String) {
+        if (request?.contentUri == contentUri) updatePlayer(player, refresh = true)
+    }
+
+    fun updatePlayer(player: Player?) = updatePlayer(player, refresh = false)
+
+    private fun updatePlayer(player: Player?, refresh: Boolean) {
         if (released) return
         this.player = player
         if (editor != null) updateEditorPlayback()
@@ -121,10 +127,10 @@ internal class DesktopLyrics(
                 )
             }
         } else null
-        if (target != request) {
+        if (refresh || target != request) {
+            if (target != request) document = null
             request = target
             loadJob?.cancel()
-            document = null
             loadJob = target?.let {
                 scope.launch {
                     document = withContext(Dispatchers.IO) {

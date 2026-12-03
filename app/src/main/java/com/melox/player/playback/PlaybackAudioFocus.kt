@@ -17,7 +17,7 @@ internal class PlaybackAudioFocus(
     private var requested = false
     private var granted = false
     private var resumeOnGain = false
-    private var changingPlayback = false
+    private var internalPausePending = false
     private var lastFocusChange = AudioManager.AUDIOFOCUS_GAIN
     private var generation = 0L
     var volumeMultiplier = 1f
@@ -37,8 +37,11 @@ internal class PlaybackAudioFocus(
     }
 
     fun onPlaybackIntentChanged(play: Boolean) {
-        if (changingPlayback) return
         if (!play) {
+            if (internalPausePending) {
+                internalPausePending = false
+                return
+            }
             clearFocus(restoreVolume = !isPlaybackRequested())
         } else if (enabled && !granted) {
             resumeOnGain = false
@@ -84,7 +87,7 @@ internal class PlaybackAudioFocus(
                 updateVolume(1f)
                 val shouldResume = resumeOnGain
                 resumeOnGain = false
-                if (shouldResume) changePlayback(resume)
+                if (shouldResume) resume()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 pauseInternally()
@@ -107,11 +110,10 @@ internal class PlaybackAudioFocus(
         }
     }
 
-    private fun pauseInternally() = changePlayback(pause)
-
-    private fun changePlayback(action: () -> Unit) {
-        changingPlayback = true
-        try { action() } finally { changingPlayback = false }
+    private fun pauseInternally() {
+        // Media3 can deliver a nested pause event after the initiating listener returns.
+        if (isPlaybackRequested()) internalPausePending = true
+        pause()
     }
 
     private fun updateVolume(value: Float) {

@@ -97,6 +97,23 @@ class PlaybackAudioFocusTest {
     }
 
     @Test
+    fun delayedFocusRetainsTheRequestWhenThePauseCallbackIsQueued() {
+        val fixture = Fixture(
+            result = AudioManager.AUDIOFOCUS_REQUEST_DELAYED,
+            deferPauseCallback = true,
+        )
+        fixture.play()
+        assertFalse(fixture.playing)
+
+        fixture.dispatchPaused()
+        assertEquals(0, fixture.abandons)
+        fixture.change(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertTrue(fixture.playing)
+        assertEquals(1, fixture.resumes)
+    }
+
+    @Test
     fun replacingARequestAndReleasingRejectEarlierFocusEvents() {
         val fixture = Fixture()
         fixture.play()
@@ -130,6 +147,7 @@ class PlaybackAudioFocusTest {
     private class Fixture(
         behavior: TransientAudioFocusBehavior = TransientAudioFocusBehavior.DUCK,
         val result: Int = AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+        deferPauseCallback: Boolean = false,
     ) {
         var playing = false
         var volume = 1f
@@ -141,13 +159,16 @@ class PlaybackAudioFocusTest {
             requestFocus = { listener = it; requests++; result },
             abandonFocus = { abandons++ },
             isPlaybackRequested = { playing },
-            pause = { updatePlaying(false) },
+            pause = {
+                if (deferPauseCallback) playing = false else updatePlaying(false)
+            },
             resume = { resumes++; updatePlaying(true) },
             setVolumeMultiplier = { volume = it },
         ).apply { updateSettings(true, behavior) }
 
         fun play() = updatePlaying(true)
         fun change(value: Int) = listener(value)
+        fun dispatchPaused() = focus.onPlaybackIntentChanged(false)
         private fun updatePlaying(value: Boolean) {
             playing = value
             focus.onPlaybackIntentChanged(value)

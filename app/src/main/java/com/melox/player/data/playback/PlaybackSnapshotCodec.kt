@@ -290,10 +290,6 @@ internal class MiniPlaybackSnapshotStore(context: Context) {
         }
     }
 
-    fun clear() {
-        atomicFile.delete()
-    }
-
     private companion object {
         const val FILE_NAME = "playback_mini_snapshot.bin"
     }

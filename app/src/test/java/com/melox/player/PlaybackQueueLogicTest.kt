@@ -1,5 +1,7 @@
 package com.melox.player
 
+import androidx.compose.runtime.mutableStateListOf
+
 import com.melox.player.data.playback.PlaybackSnapshotCodec
 import com.melox.player.data.playback.retainReadableItems
 import com.melox.player.data.playback.toStartupPlaybackPreview
@@ -19,12 +21,14 @@ import com.melox.player.playback.reconcileValidatedPlaybackSnapshot
 import com.melox.player.playback.reorderQueueForPlaybackMode
 import com.melox.player.playback.sourceOrderForPlayNext
 import com.melox.player.playback.toInitialPlaybackState
+import com.melox.player.ui.screen.playback.indexOfSlot
 import com.melox.player.ui.screen.playback.moveQueueListItem
 import com.melox.player.ui.screen.playback.queueMoveTargetAfterCurrent
 import com.melox.player.ui.screen.playback.queueOffscreenExitAlpha
 import com.melox.player.ui.screen.playback.queueOffscreenExitTranslation
 import com.melox.player.ui.screen.playback.queuePlayNextPeerTranslation
 import com.melox.player.ui.screen.playback.queueShowsPlayNextAction
+import com.melox.player.ui.screen.playback.queueSlotKey
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -450,12 +454,21 @@ class PlaybackQueueLogicTest {
 
     @Test
     fun queueDraftMoveAndPlayNextTargetPreserveSlotIdentity() {
-        val queue = listOf("a", "b", "current", "d", "e")
-
-        assertEquals(
-            listOf("b", "current", "a", "d", "e"),
-            moveQueueListItem(queue, fromIndex = 0, toIndex = 2),
+        val first = playbackQueueItem("repeat").copy(sourceOrder = 0.0)
+        val current = playbackQueueItem("repeat").copy(sourceOrder = 2.0)
+        val queue = mutableStateListOf(
+            first, playbackQueueItem("b"), current, playbackQueueItem("d"), playbackQueueItem("e"),
         )
+        val original = queue.toList()
+        val currentKey = current.queueSlotKey()
+
+        queue.moveQueueListItem(fromIndex = 0, toIndex = 2)
+        assertEquals(
+            listOf("b", "repeat", "repeat", "d", "e"),
+            queue.map(PlaybackQueueItem::mediaId),
+        )
+        assertEquals(1, queue.indexOfSlot(currentKey, indexHint = 2))
+        assertEquals(2, queue.indexOfSlot(first.queueSlotKey(), indexHint = 2))
         assertEquals(
             2,
             queueMoveTargetAfterCurrent(itemIndex = 0, currentIndex = 2, itemCount = 5),
@@ -467,7 +480,9 @@ class PlaybackQueueLogicTest {
         assertNull(
             queueMoveTargetAfterCurrent(itemIndex = 2, currentIndex = 2, itemCount = 5),
         )
-        assertEquals("current", moveQueueListItem(queue, 2, 4)[4])
+        queue.moveQueueListItem(fromIndex = 1, toIndex = 4)
+        assertEquals(4, queue.indexOfSlot(current.copy(title = "Updated title").queueSlotKey()))
+        assertEquals(current, original[2])
     }
 
     @Test

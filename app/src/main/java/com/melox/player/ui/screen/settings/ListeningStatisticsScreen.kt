@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
@@ -212,7 +213,6 @@ internal fun ListeningStatisticsScreen(
     }
     var captureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { captureCoordinates })
-    val fallbackBackdrop = rememberLayerBackdrop()
     val tracksByUri = remember(tracks) { tracks.associateBy(MusicTrack::contentUri) }
 
     PageScaffold(
@@ -250,7 +250,7 @@ internal fun ListeningStatisticsScreen(
                             ),
                             selectedIndex = pagerState.targetPage,
                             onSelect = { index -> scope.launch { pagerState.springAnimateToPage(index) } },
-                            backdrop = backdrop ?: fallbackBackdrop,
+                            backdrop = backdrop ?: rememberLayerBackdrop(),
                             shadow = if (backdrop != null) GlassShadows.Float else null,
                             surfaceAlpha = if (backdrop != null && contentUnderTopBar) 1f else 0f,
                             modifier = Modifier
@@ -391,6 +391,7 @@ private fun ListeningStatisticsCard(
     val displayedPeriod = loadedPeriod?.period ?: range.period(today, periodOffset)
     val displayedOffset = loadedPeriod?.offset ?: periodOffset
     val context = LocalContext.current
+    val resources = LocalResources.current
     val dateFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale) }
     val monthFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM"), locale) }
     val periodLabel = when (range) {
@@ -502,7 +503,7 @@ private fun ListeningStatisticsCard(
                         else metric.format(context, it, locale, splitHours = true)
                     },
                     formatValue = { metric.format(context, it, locale, splitHours = true) },
-                    promptLabel = { context.getString(R.string.listening_statistics_period_metric, it, metricLabel) },
+                    promptLabel = { resources.getString(R.string.listening_statistics_period_metric, it, metricLabel) },
                 )
             }
             Column(

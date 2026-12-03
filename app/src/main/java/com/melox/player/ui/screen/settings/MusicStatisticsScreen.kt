@@ -32,6 +32,7 @@ import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -39,7 +40,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -349,7 +350,32 @@ private fun CylinderStatistics(
             bottomInset = chartSize.height - cylinderTop - cylinderBodyHeight,
         )
     }
+    val bodyPaths = remember(geometry) { geometry.segments.map { geometry.bodyPath(it) } }
     val darkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val bodyGradients = remember(items, geometry.left, geometry.right, darkSurface) {
+        val lighten = if (darkSurface) 0.03f else 0.04f
+        val darken = if (darkSurface) 0.06f else 0.05f
+        items.map { item ->
+            CylinderGradient(geometry.left, geometry.right, listOf(
+                lerp(item.color, Color.White, lighten),
+                lerp(item.color, Color.White, lighten * 0.55f),
+                item.color,
+                lerp(item.color, Color.Black, darken * 0.45f),
+                lerp(item.color, Color.Black, darken),
+            ))
+        }
+    }
+    val capColor = items.firstOrNull()?.color
+    val capGradient = remember(capColor, geometry.left, geometry.right, darkSurface) {
+        capColor?.let { color ->
+            val darken = if (darkSurface) 0.08f else 0.06f
+            CylinderGradient(geometry.left, geometry.right, listOf(
+                lerp(color, Color.Black, darken * 0.55f),
+                lerp(color, Color.Black, darken * 0.72f),
+                lerp(color, Color.Black, darken),
+            ))
+        }
+    }
     val itemAlphas = items.mapIndexed { index, item ->
         key(item.id) {
             animateFloatAsState(
@@ -362,7 +388,7 @@ private fun CylinderStatistics(
                 },
                 animationSpec = tween(durationMillis = 140),
                 label = "statisticsFocusAlpha",
-            ).value
+            )
         }
     }
 
@@ -442,86 +468,16 @@ private fun CylinderStatistics(
         ) {
             if (geometry.segments.isEmpty()) return@Canvas
             val ellipseHeight = geometry.width * ELLIPSE_HEIGHT_RATIO
-            val leftLighten = if (darkSurface) 0.03f else 0.04f
-            val rightDarken = if (darkSurface) 0.06f else 0.05f
-            val capDarken = if (darkSurface) 0.08f else 0.06f
-
-            geometry.segments.asReversed().forEach { segment ->
-                val item = items[segment.index]
-                val alpha = itemAlphas[segment.index]
-                val bodyTop = segment.top
-                val curveDepth = ellipseHeight / 2f
-                val centerX = (geometry.left + geometry.right) / 2f
-                val radiusX = geometry.width / 2f
-                val bodyPath = Path().apply {
-                    moveTo(geometry.left, bodyTop)
-                    lineTo(geometry.left, segment.bottom)
-                    cubicTo(
-                        geometry.left,
-                        segment.bottom + ELLIPSE_CONTROL_POINT * curveDepth,
-                        centerX - ELLIPSE_CONTROL_POINT * radiusX,
-                        segment.bottom + curveDepth,
-                        centerX,
-                        segment.bottom + curveDepth,
-                    )
-                    cubicTo(
-                        centerX + ELLIPSE_CONTROL_POINT * radiusX,
-                        segment.bottom + curveDepth,
-                        geometry.right,
-                        segment.bottom + ELLIPSE_CONTROL_POINT * curveDepth,
-                        geometry.right,
-                        segment.bottom,
-                    )
-                    lineTo(geometry.right, bodyTop)
-                    cubicTo(
-                        geometry.right,
-                        bodyTop + ELLIPSE_CONTROL_POINT * curveDepth,
-                        centerX + ELLIPSE_CONTROL_POINT * radiusX,
-                        bodyTop + curveDepth,
-                        centerX,
-                        bodyTop + curveDepth,
-                    )
-                    cubicTo(
-                        centerX - ELLIPSE_CONTROL_POINT * radiusX,
-                        bodyTop + curveDepth,
-                        geometry.left,
-                        bodyTop + ELLIPSE_CONTROL_POINT * curveDepth,
-                        geometry.left,
-                        bodyTop,
-                    )
-                    close()
-                }
+            for (index in geometry.segments.indices.reversed()) {
+                val segment = geometry.segments[index]
+                val alpha = itemAlphas[segment.index].value
                 drawPath(
-                    path = bodyPath,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            lerp(item.color, Color.White, leftLighten).copy(alpha = alpha),
-                            lerp(item.color, Color.White, leftLighten * 0.55f)
-                                .copy(alpha = alpha),
-                            item.color.copy(alpha = alpha),
-                            lerp(item.color, Color.Black, rightDarken * 0.45f)
-                                .copy(alpha = alpha),
-                            lerp(item.color, Color.Black, rightDarken)
-                                .copy(alpha = alpha),
-                        ),
-                        startX = geometry.left,
-                        endX = geometry.right,
-                    ),
+                    path = bodyPaths[segment.index],
+                    brush = bodyGradients[segment.index].brush(alpha),
                 )
-                if (segment.index == 0) {
+                if (segment.index == 0 && capGradient != null) {
                     drawOval(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                lerp(item.color, Color.Black, capDarken * 0.55f)
-                                    .copy(alpha = alpha),
-                                lerp(item.color, Color.Black, capDarken * 0.72f)
-                                    .copy(alpha = alpha),
-                                lerp(item.color, Color.Black, capDarken)
-                                    .copy(alpha = alpha),
-                            ),
-                            startX = geometry.left,
-                            endX = geometry.right,
-                        ),
+                        brush = capGradient.brush(alpha),
                         topLeft = Offset(geometry.left, segment.top - ellipseHeight / 2f),
                         size = Size(geometry.width, ellipseHeight),
                     )
@@ -573,11 +529,17 @@ private fun CylinderStatistics(
         ) {
             items.forEachIndexed { index, item ->
                 val itemDescription = "${item.label}, ${item.valueText}"
+                val itemAlpha = itemAlphas[index]
+                val dimmed by remember(itemAlpha) { derivedStateOf { itemAlpha.value < 1f } }
+                val opacity = if (dimmed) Modifier.graphicsLayer {
+                    alpha = itemAlpha.value
+                    clip = true
+                } else Modifier
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .alpha(itemAlphas[index])
+                        .then(opacity)
                         .semantics(mergeDescendants = true) {
                             contentDescription = itemDescription
                         }
@@ -622,6 +584,20 @@ private fun CylinderStatistics(
     }
 }
 
+private class CylinderGradient(private val left: Float, private val right: Float, private val colors: List<Color>) {
+    private var lastAlpha = Float.NaN
+    private var lastBrush: Brush? = null
+
+    fun brush(alpha: Float): Brush {
+        val cached = lastBrush
+        if (cached != null && alpha == lastAlpha) return cached
+        return Brush.horizontalGradient(colors.map { it.copy(alpha = alpha) }, left, right).also {
+            lastBrush = it
+            lastAlpha = alpha
+        }
+    }
+}
+
 private enum class GestureAxis {
     UNDECIDED,
     VERTICAL,
@@ -654,6 +630,51 @@ private data class CylinderGeometry(
     fun segmentIndexAt(y: Float): Int? = segments
         .firstOrNull { y in it.top..it.bottom }
         ?.index
+}
+
+private fun CylinderGeometry.bodyPath(segment: CylinderSegment): Path {
+    val bodyTop = segment.top
+    val curveDepth = width * ELLIPSE_HEIGHT_RATIO / 2f
+    val centerX = (left + right) / 2f
+    val radiusX = width / 2f
+    return Path().apply {
+        moveTo(left, bodyTop)
+        lineTo(left, segment.bottom)
+        cubicTo(
+            left,
+            segment.bottom + ELLIPSE_CONTROL_POINT * curveDepth,
+            centerX - ELLIPSE_CONTROL_POINT * radiusX,
+            segment.bottom + curveDepth,
+            centerX,
+            segment.bottom + curveDepth,
+        )
+        cubicTo(
+            centerX + ELLIPSE_CONTROL_POINT * radiusX,
+            segment.bottom + curveDepth,
+            right,
+            segment.bottom + ELLIPSE_CONTROL_POINT * curveDepth,
+            right,
+            segment.bottom,
+        )
+        lineTo(right, bodyTop)
+        cubicTo(
+            right,
+            bodyTop + ELLIPSE_CONTROL_POINT * curveDepth,
+            centerX + ELLIPSE_CONTROL_POINT * radiusX,
+            bodyTop + curveDepth,
+            centerX,
+            bodyTop + curveDepth,
+        )
+        cubicTo(
+            centerX - ELLIPSE_CONTROL_POINT * radiusX,
+            bodyTop + curveDepth,
+            left,
+            bodyTop + ELLIPSE_CONTROL_POINT * curveDepth,
+            left,
+            bodyTop,
+        )
+        close()
+    }
 }
 
 private fun calculateCylinderGeometry(

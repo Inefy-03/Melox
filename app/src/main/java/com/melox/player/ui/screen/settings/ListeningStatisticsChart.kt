@@ -82,7 +82,8 @@ internal fun ListeningStatisticsChart(
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentValues by rememberUpdatedState(values)
-    val maxValue = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+    val tickMax = values.maxOrNull() ?: 0L
+    val maxValue = tickMax.coerceAtLeast(1L)
     val nonZeroCount = values.count { it > 0 }
     val average = if (range != ListeningRange.DAY && nonZeroCount > 1) {
         values.recordedDayAverage()
@@ -119,15 +120,17 @@ internal fun ListeningStatisticsChart(
     val weekday = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
     val hour = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
     val todayLabel = stringResource(R.string.listening_statistics_today)
-    val axisLabels = values.indices.map { index ->
-        if (range == ListeningRange.DAY) {
-            hour.format(LocalTime.of(index, 0))
-        } else {
-            val date = start.plusDays(index.toLong())
-            when {
-                date == today -> todayLabel
-                range == ListeningRange.WEEK -> weekday.format(date)
-                else -> shortDate.format(date)
+    val axisLabels = remember(values.size, range, start, today, todayLabel, locale) {
+        values.indices.map { index ->
+            if (range == ListeningRange.DAY) {
+                hour.format(LocalTime.of(index, 0))
+            } else {
+                val date = start.plusDays(index.toLong())
+                when {
+                    date == today -> todayLabel
+                    range == ListeningRange.WEEK -> weekday.format(date)
+                    else -> shortDate.format(date)
+                }
             }
         }
     }
@@ -171,7 +174,6 @@ internal fun ListeningStatisticsChart(
     } else headerSpace
     val chartStart = maxOf(headerSpace + 22.dp, reservedHeader + 14.dp)
 
-    val tickMax = values.maxOrNull() ?: 0L
     val ticks = listOf(tickMax, tickMax / 2, 0L)
         .map { it to formatAxis(it) }
         .distinctBy { (_, label) -> label }
@@ -195,6 +197,14 @@ internal fun ListeningStatisticsChart(
         ListeningRange.MONTH -> 7
     }
     val axisIndices = values.indices.filter { it % axisDivisor == 0 || it == values.lastIndex }
+    val axisLayouts = (if (rtl) axisIndices.asReversed() else axisIndices).map { index ->
+        index to text.measure(axisLabels[index], axisStyle)
+    }
+    val verticalDash = remember(density) {
+        val dash = with(density) { 2.dp.toPx() }
+        PathEffect.dashPathEffect(floatArrayOf(dash, dash))
+    }
+    val barPath = remember { Path() }
 
     val touchGutter by rememberUpdatedState(gutter)
     val touchTop by rememberUpdatedState(top)
@@ -277,13 +287,12 @@ internal fun ListeningStatisticsChart(
         val axisTextTop = bottom + halfYAxisLabelHeight
         val guideBottom = axisTextTop + axisLabelHeight
         val barCorner = 4.dp.toPx()
+        val barProgress = animation.value
         fun barHeight(value: Long) = height.coerceAtLeast(0f) *
-            (value.toDouble() / maxValue).toFloat() * animation.value
+            (value.toDouble() / maxValue).toFloat() * barProgress
         val grid = if (darkSurface) Color(0x33FFFFFF) else Color(0x1A000000)
         val axis = if (darkSurface) color.onSurfaceVariantSummary else color.onSurfaceVariantActions
         val gridStroke = 0.5.dp.toPx()
-        val dash = 2.dp.toPx()
-        val verticalDash = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
         val verticalGrid = if (darkSurface) Color(0x33FFFFFF) else Color(0x4D000000)
         for (boundary in 0..values.size) {
             if (boundary % axisDivisor != 0 && boundary != values.size) continue
@@ -301,9 +310,8 @@ internal fun ListeningStatisticsChart(
                 drawText(label, color = axis, topLeft = Offset(labelX, lineY - label.size.height / 2f))
             }
         }
-        val barPath = Path()
         values.forEachIndexed { index, value ->
-            if (value <= 0 || animation.value <= 0f) return@forEachIndexed
+            if (value <= 0 || barProgress <= 0f) return@forEachIndexed
             val cx = center(index)
             val barHeight = barHeight(value)
             val radius = CornerRadius(minOf(barCorner, halfBar, barHeight))
@@ -332,8 +340,7 @@ internal fun ListeningStatisticsChart(
         val axisGap = 4.dp.toPx()
         val guideClearance = 2.dp.toPx()
         var lastLabelEnd = -axisGap
-        for (index in if (rtl) axisIndices.asReversed() else axisIndices) {
-            val label = text.measure(axisLabels[index], axisStyle)
+        for ((index, label) in axisLayouts) {
             val groupStart = index - index % axisDivisor
             val groupEnd = minOf(groupStart + axisDivisor, values.size)
             val startX = groupBoundary(groupStart)

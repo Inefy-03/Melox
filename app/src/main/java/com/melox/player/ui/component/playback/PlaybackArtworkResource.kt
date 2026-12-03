@@ -170,11 +170,11 @@ private suspend fun loadFirstPlaybackBackground(
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
     )
-    loadArtworkBitmapFromCache(context, blurredCacheKey)?.let {
+    loadArtworkBitmapFromCache(context, blurredCacheKey, sourceUri = contentUri)?.let {
         return blurredCacheKey to it
     }
     val placeholderKey = "$blurredCacheKey-${placeholderPalette.cacheKey}"
-    loadArtworkBitmapFromCache(context, placeholderKey)?.let {
+    loadArtworkBitmapFromCache(context, placeholderKey, sourceUri = contentUri)?.let {
         return placeholderKey to it
     }
 

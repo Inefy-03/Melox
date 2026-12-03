@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,21 +41,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.melox.player.data.library.PlaceholderArtworkPalette
+import com.melox.player.data.library.probeMp4FileType
 import com.melox.player.data.library.readEmbeddedArtwork
 import com.melox.player.data.library.renderPlaceholderArtwork
+import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.playback.ArtworkFlipLayer
 import com.melox.player.ui.screen.playback.rememberArtworkBlend
 import com.melox.player.ui.screen.playback.ArtworkBlend
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -95,7 +100,7 @@ fun TrackArtwork(
 
     if (bitmap != null) {
         Image(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = remember(bitmap) { bitmap.asImageBitmap() },
             contentDescription = null,
             modifier = modifier
                 .size(size)
@@ -110,13 +115,13 @@ fun TrackArtwork(
                 .squircleBackground(MiuixTheme.colorScheme.secondaryContainer, cornerRadius),
         )
     } else {
-        PlaceholderArtwork(
-            modifier = modifier
-                .size(size)
-                .squircleClip(cornerRadius)
-                .graphicsLayer { alpha = 0.3f },
-        )
+        TrackArtworkPlaceholder(size, cornerRadius, modifier)
     }
+}
+
+@Composable
+internal fun TrackArtworkPlaceholder(size: Dp, cornerRadius: Dp, modifier: Modifier = Modifier) {
+    PlaceholderArtwork(modifier.size(size).squircleClip(cornerRadius).graphicsLayer { alpha = 0.3f })
 }
 
 /** Displays artwork at a caller-selected size while sharing the bounded memory/disk cache. */
@@ -336,7 +341,7 @@ internal fun PlaybackArtworkFrame(
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
                 contentDescription = null,
                 modifier = imageModifier,
                 contentScale = resolvedContentScale,
@@ -472,14 +477,12 @@ internal fun rememberArtworkBitmap(
     fileSizeBytes: Long,
     size: Dp,
     foreground: Boolean = false,
-    onLoadCompleted: (Boolean) -> Unit = {},
 ): Bitmap? = rememberRetainedArtworkBitmap(rememberArtworkBitmapLoadState(
     contentUri = contentUri,
     dateModifiedEpochSeconds = dateModifiedEpochSeconds,
     fileSizeBytes = fileSizeBytes,
     size = size,
     foreground = foreground,
-    onLoadCompleted = onLoadCompleted,
 ))
 
 @Composable
@@ -489,7 +492,6 @@ internal fun rememberArtworkBitmapLoadState(
     fileSizeBytes: Long,
     size: Dp,
     foreground: Boolean = false,
-    onLoadCompleted: (Boolean) -> Unit = {},
 ): ArtworkBitmapLoadState {
     val targetSizePx = normalizeArtworkTargetSize(
         with(LocalDensity.current) { size.roundToPx() },
@@ -499,7 +501,6 @@ internal fun rememberArtworkBitmapLoadState(
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
         targetSizePx = targetSizePx,
-        onLoadCompleted = onLoadCompleted,
         foreground = foreground,
     )
 }
@@ -541,8 +542,9 @@ internal fun rememberFullPlayerArtworkBitmapPixels(
             targetSizePx = normalizedTargetSizePx,
         )
     }
-    val result = rememberArtworkLoad(cacheKey to enabled) {
-        if (enabled) {
+    val result: ArtworkLoadResult<Bitmap?>? = if (enabled && contentUri.isNotBlank()) {
+        val cached = remember(cacheKey) { getArtworkLoadResultFromMemoryCache(cacheKey) }
+        cached ?: rememberArtworkLoad(cacheKey) {
             loadFullPlayerArtworkBitmap(
                 context = context,
                 contentUri = contentUri,
@@ -550,10 +552,8 @@ internal fun rememberFullPlayerArtworkBitmapPixels(
                 fileSizeBytes = fileSizeBytes,
                 targetSizePx = normalizedTargetSizePx,
             )
-        } else {
-            null
         }
-    }
+    } else ArtworkLoadResult(null)
     return rememberRetainedArtworkValue(result, contentKey = contentUri, enabled = enabled)
 }
 
@@ -564,24 +564,14 @@ private fun rememberArtworkBitmapForTargetSize(
     fileSizeBytes: Long,
     targetSizePx: Int,
     foreground: Boolean = false,
-    onLoadCompleted: (Boolean) -> Unit = {},
 ): ArtworkBitmapLoadState {
     val context = LocalContext.current.applicationContext
-    val cacheKey = createArtworkCacheKey(
-        contentUri = contentUri,
-        dateModifiedEpochSeconds = dateModifiedEpochSeconds,
-        fileSizeBytes = fileSizeBytes,
-        targetSizePx = targetSizePx,
-    )
-    val initialResult = remember(cacheKey) {
-        ArtworkCache.getCached(
-            context = context,
-            key = cacheKey,
-            includeDisk = false,
-        )?.let { ArtworkLoadResult(it) }
+    val cacheKey = remember(contentUri, dateModifiedEpochSeconds, fileSizeBytes, targetSizePx) {
+        createArtworkCacheKey(contentUri, dateModifiedEpochSeconds, fileSizeBytes, targetSizePx)
     }
-    val result = rememberArtworkLoad(cacheKey, initialResult) {
-        ArtworkCache.getOrLoad(context, cacheKey, foreground = foreground) {
+    val memoryResult = remember(cacheKey) { ArtworkCache.get(cacheKey) }
+    val result = memoryResult ?: rememberArtworkLoad(cacheKey) {
+        ArtworkCache.getOrLoad(context, cacheKey, sourceUri = contentUri, foreground = foreground) {
             loadArtworkThumbnail(
                 context = context,
                 contentUri = contentUri,
@@ -589,7 +579,6 @@ private fun rememberArtworkBitmapForTargetSize(
             )
         }
     }?.value
-    LaunchedEffect(result, contentUri) { onLoadCompleted(result != null) }
     return ArtworkBitmapLoadState(
         bitmap = (result as? ArtworkResult.Loaded)?.bitmap,
         isLoading = result == null,
@@ -621,15 +610,17 @@ internal suspend fun loadArtworkBitmap(
 ): Bitmap? {
     if (contentUri.isBlank()) return null
     val normalizedTargetSizePx = normalizeArtworkTargetSize(targetSizePx)
-    val cacheKey = (if (artistImage) "artist|" else "") + createArtworkCacheKey(
+    val cacheKey = libraryArtworkCacheKey(
         contentUri = contentUri,
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
         targetSizePx = normalizedTargetSizePx,
+        artistImage = artistImage,
     )
     return when (val result = ArtworkCache.getOrLoad(
         context.applicationContext,
         cacheKey,
+        sourceUri = contentUri,
         foreground = foreground,
     ) {
         loadArtworkThumbnail(
@@ -644,6 +635,36 @@ internal suspend fun loadArtworkBitmap(
     }
 }
 
+internal fun getCachedLibraryArtwork(
+    track: MusicTrack,
+    targetSizePx: Int,
+    artistImage: Boolean = false,
+): ArtworkLoadResult<Bitmap?>? {
+    if (track.contentUri.isBlank()) return ArtworkLoadResult(null)
+    return getArtworkLoadResultFromMemoryCache(
+        libraryArtworkCacheKey(
+            contentUri = track.contentUri,
+            dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
+            fileSizeBytes = track.fileSizeBytes,
+            targetSizePx = normalizeArtworkTargetSize(targetSizePx),
+            artistImage = artistImage,
+        ),
+    )
+}
+
+private fun libraryArtworkCacheKey(
+    contentUri: String,
+    dateModifiedEpochSeconds: Long,
+    fileSizeBytes: Long,
+    targetSizePx: Int,
+    artistImage: Boolean,
+): String = (if (artistImage) "artist|" else "") + createArtworkCacheKey(
+    contentUri = contentUri,
+    dateModifiedEpochSeconds = dateModifiedEpochSeconds,
+    fileSizeBytes = fileSizeBytes,
+    targetSizePx = targetSizePx,
+)
+
 internal fun getArtworkBitmapFromMemoryCache(cacheKey: String): Bitmap? =
     (ArtworkCache.get(cacheKey) as? ArtworkResult.Loaded)?.bitmap
 
@@ -657,12 +678,12 @@ internal fun getArtworkLoadResultFromMemoryCache(cacheKey: String): ArtworkLoadR
 internal suspend fun loadArtworkBitmapFromCache(
     context: Context,
     cacheKey: String,
-): Bitmap? = withContext(Dispatchers.IO) {
-    (ArtworkCache.getCached(
-        context = context.applicationContext,
-        key = cacheKey,
-        includeDisk = true,
-    ) as? ArtworkResult.Loaded)?.bitmap
+    sourceUri: String,
+): Bitmap? {
+    val result = ArtworkCache.get(cacheKey) ?: withContext(Dispatchers.IO) {
+        ArtworkCache.getCached(context.applicationContext, cacheKey, sourceUri)
+    }
+    return (result as? ArtworkResult.Loaded)?.bitmap
 }
 
 internal suspend fun loadFullPlayerArtworkBitmap(
@@ -701,9 +722,16 @@ internal suspend fun loadFullPlayerArtworkBitmap(
 internal suspend fun loadCachedArtworkDerivative(
     context: Context,
     cacheKey: String,
+    sourceUri: String? = null,
+    foreground: Boolean = false,
     createBitmap: () -> Bitmap?,
 ): Bitmap? = runCatching {
-    when (val result = ArtworkCache.getOrLoad(context.applicationContext, cacheKey) {
+    when (val result = ArtworkCache.getOrLoad(
+        context = context.applicationContext,
+        key = cacheKey,
+        sourceUri = sourceUri,
+        foreground = foreground,
+    ) {
         createBitmap()
             ?.let(ArtworkExtractionResult::Loaded)
             ?: ArtworkExtractionResult.Failed
@@ -728,20 +756,16 @@ internal fun rememberPlaceholderArtworkBitmapLoadState(
     )
     val cacheKey = "${palette.cacheKey}:$targetSizePx"
     val initialResult = remember(cacheKey) {
-        ArtworkCache.getCached(
-            context = context,
-            key = cacheKey,
-            includeDisk = false,
-        )?.let { ArtworkLoadResult(it) }
+        ArtworkCache.get(cacheKey)?.let { ArtworkLoadResult(it) }
     }
-    val result = rememberArtworkLoad(cacheKey, initialResult) {
+    val result = (initialResult ?: rememberArtworkLoad(cacheKey) {
         loadPlaceholderArtworkBitmap(
             context = context,
             palette = palette,
             targetSizePx = targetSizePx,
         )
             ?.let { ArtworkResult.Loaded(it) } ?: ArtworkResult.Missing
-    }?.value
+    })?.value
     return ArtworkBitmapLoadState(
         bitmap = (result as? ArtworkResult.Loaded)?.bitmap,
         isLoading = result == null,
@@ -884,6 +908,13 @@ internal fun createArtworkCacheKey(
     append(contentUri)
 }
 
+internal fun legacyArtworkCacheKey(cacheKey: String): String? {
+    val prefix = if (cacheKey.startsWith("artist|")) "artist|" else ""
+    val currentVersion = "$prefix$ARTWORK_CACHE_SCHEMA_VERSION|"
+    if (!cacheKey.startsWith(currentVersion)) return null
+    return "$prefix$LEGACY_ARTWORK_CACHE_SCHEMA_VERSION|" + cacheKey.removePrefix(currentVersion)
+}
+
 internal fun artworkCacheFileStem(cacheKey: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
         .digest(cacheKey.toByteArray(Charsets.UTF_8))
@@ -922,7 +953,14 @@ private object ArtworkCache {
     private class Request(
         val priority: ArtworkDecodeLimiter.Request,
         val result: Deferred<ArtworkResult>,
-    )
+        val cacheJob: Deferred<Unit>,
+    ) {
+        suspend fun await(foreground: Boolean): ArtworkResult {
+            if (foreground) priority.promote()
+            cacheJob.start()
+            return result.await()
+        }
+    }
     private val inFlight = ConcurrentHashMap<String, Request>()
     private val loaderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val decodeLimiter = ArtworkDecodeLimiter()
@@ -941,11 +979,10 @@ private object ArtworkCache {
     fun getCached(
         context: Context,
         key: String,
-        includeDisk: Boolean,
+        sourceUri: String?,
     ): ArtworkResult? {
         get(key)?.let { return it }
-        if (!includeDisk) return null
-        return ArtworkDiskCache.get(context, key)?.also { result ->
+        return ArtworkDiskCache.get(context, key, sourceUri)?.also { result ->
             remember(key, result)
         }
     }
@@ -954,49 +991,47 @@ private object ArtworkCache {
         context: Context,
         key: String,
         useDiskCache: Boolean = true,
+        sourceUri: String? = null,
         foreground: Boolean = false,
         loader: () -> ArtworkExtractionResult,
     ): ArtworkResult {
         get(key)?.let { return it }
 
+        inFlight[key]?.let { return it.await(foreground) }
         val priority = decodeLimiter.request(foreground)
-        val newRequest = Request(priority, loaderScope.async(start = CoroutineStart.LAZY) {
-            try {
-                if (useDiskCache) {
-                    ArtworkDiskCache.get(context, key)?.let { cachedResult ->
-                        remember(key, cachedResult)
-                        return@async cachedResult
-                    }
-                }
-
-                when (val extracted = decodeLimiter.decode(priority) { loader() }) {
-                    is ArtworkExtractionResult.Loaded -> {
-                        val result = ArtworkResult.Loaded(extracted.bitmap)
-                        remember(key, result)
-                        if (useDiskCache) ArtworkDiskCache.put(context, key, result)
-                        result
-                    }
-
-                    ArtworkExtractionResult.Missing -> {
-                        val result = ArtworkResult.Missing
-                        remember(key, result)
-                        if (useDiskCache) ArtworkDiskCache.put(context, key, result)
-                        result
-                    }
-
-                    ArtworkExtractionResult.Failed -> ArtworkResult.Missing
-                }
-            } finally {
-                inFlight.remove(key)
+        val ready = CompletableDeferred<ArtworkResult>()
+        val cacheJob = loaderScope.async(start = CoroutineStart.LAZY) {
+            val cached = if (useDiskCache) getCached(context, key, sourceUri) else get(key)
+            if (cached != null) {
+                ready.complete(cached)
+                return@async
             }
-        })
-        val request = inFlight.putIfAbsent(key, newRequest) ?: newRequest
-        if (request !== newRequest) {
-            newRequest.result.cancel()
+            decodeLimiter.decode<Unit>(priority) {
+                val result = when (val extracted = loader()) {
+                    is ArtworkExtractionResult.Loaded -> ArtworkResult.Loaded(extracted.bitmap)
+                    ArtworkExtractionResult.Missing -> ArtworkResult.Missing
+                    ArtworkExtractionResult.Failed -> {
+                        ready.complete(ArtworkResult.Missing)
+                        return@decode
+                    }
+                }
+                remember(key, result)
+                // Publish before encoding, but keep the permit until the write finishes.
+                ready.complete(result)
+                if (useDiskCache) ArtworkDiskCache.put(context, key, result)
+            }
         }
-        if (foreground) request.priority.promote()
-        request.result.start()
-        return request.result.await()
+        val newRequest = Request(priority, ready, cacheJob)
+        val request = inFlight.putIfAbsent(key, newRequest) ?: newRequest
+        if (request === newRequest) {
+            cacheJob.invokeOnCompletion { cause ->
+                if (cause != null) ready.completeExceptionally(cause)
+                inFlight.remove(key, newRequest)
+            }
+        } else {
+            cacheJob.cancel()
+        }
+        return request.await(foreground)
     }
 
     @Synchronized
@@ -1009,58 +1044,81 @@ private object ArtworkCache {
     }
 }
 
-internal data class ArtworkDiskCacheEntry(
+private data class ArtworkDiskCacheEntry(
     val file: File,
     val lastModifiedEpochMillis: Long,
     val sizeBytes: Long,
 )
 
-internal fun snapshotArtworkDiskCacheEntries(files: Array<File>): List<ArtworkDiskCacheEntry> =
-    files
-        .asSequence()
-        .filter(File::isFile)
-        .map { file ->
-            ArtworkDiskCacheEntry(
-                file = file,
-                lastModifiedEpochMillis = file.lastModified(),
-                sizeBytes = file.length(),
-            )
+internal fun trimArtworkDiskCache(files: Array<File>, maxBytes: Long, maxEntries: Int) {
+    val entries = ArrayList<ArtworkDiskCacheEntry>(files.size)
+    var bytes = 0L
+    for (file in files) {
+        // AtomicFile owns this temporary file until the PNG is published.
+        if (file.name.endsWith(".png.new")) continue
+        val attributes = try {
+            Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        } catch (_: IOException) {
+            continue
         }
-        .sortedWith(
-            compareBy<ArtworkDiskCacheEntry>(ArtworkDiskCacheEntry::lastModifiedEpochMillis)
-                .thenBy { entry -> entry.file.name },
-        )
-        .toList()
+        if (!attributes.isRegularFile) continue
+        val size = attributes.size()
+        entries.add(ArtworkDiskCacheEntry(file, attributes.lastModifiedTime().toMillis(), size))
+        bytes += size
+    }
+    var count = entries.size
+    if (bytes <= maxBytes && count <= maxEntries) return
+    entries.sortWith(compareBy<ArtworkDiskCacheEntry> { it.lastModifiedEpochMillis }.thenBy { it.file.name })
+    for (entry in entries) {
+        if (entry.file.delete()) {
+            bytes -= entry.sizeBytes
+            count--
+            if (bytes <= maxBytes && count <= maxEntries) break
+        }
+    }
+}
 
 private object ArtworkDiskCache {
     private val initialized = AtomicBoolean(false)
     private val writesSinceMaintenance = AtomicInteger(0)
     private val maintenanceLock = Any()
 
-    fun get(context: Context, key: String): ArtworkResult? {
+    fun get(context: Context, key: String, sourceUri: String?): ArtworkResult? {
         val directory = directory(context) ?: return null
         val fileStem = artworkCacheFileStem(key)
         val artworkFile = directory.resolve("$fileStem.png")
-        val atomicArtworkFile = AtomicFile(artworkFile)
-        val backupFile = directory.resolve("$fileStem.png.bak")
-        if (artworkFile.isFile || backupFile.isFile) {
-            val bitmap = runCatching {
-                atomicArtworkFile.openRead().use(BitmapFactory::decodeStream)
-            }.getOrNull()
-            if (bitmap != null) {
-                artworkFile.touchIfStale()
-                return ArtworkResult.Loaded(bitmap)
-            }
-            atomicArtworkFile.delete()
-        }
+        artworkFile.readBitmap()?.let { return ArtworkResult.Loaded(it) }
 
         val missingFile = directory.resolve("$fileStem.missing")
-        return if (missingFile.isFile) {
+        if (missingFile.isFile) {
             missingFile.touchIfStale()
-            ArtworkResult.Missing
-        } else {
-            null
+            return ArtworkResult.Missing
         }
+        val source = sourceUri?.takeIf(String::isNotBlank) ?: return null
+        val legacyKey = legacyArtworkCacheKey(key) ?: return null
+        val legacyFile = directory.resolve("${artworkCacheFileStem(legacyKey)}.png")
+        if (!legacyFile.hasBitmapFile()) return null
+        // Only the MP4 reader changed. Check the actual header, since a URI or extension can lie.
+        val canReuse = runCatching {
+            context.contentResolver.openInputStream(source.toUri())?.use(::probeMp4FileType) == false
+        }.getOrDefault(false)
+        if (!canReuse) return null
+        val bitmap = legacyFile.readBitmap() ?: return null
+        // Adopt the PNG without re-encoding it. If another reader won, keep that entry.
+        runCatching { Files.move(legacyFile.toPath(), artworkFile.toPath()) }
+        return ArtworkResult.Loaded(bitmap)
+    }
+
+    private fun File.hasBitmapFile(): Boolean = isFile || resolveSibling("$name.bak").isFile
+
+    private fun File.readBitmap(): Bitmap? {
+        if (!hasBitmapFile()) return null
+        val atomicFile = AtomicFile(this)
+        val bitmap = runCatching {
+            atomicFile.openRead().use(BitmapFactory::decodeStream)
+        }.getOrNull()
+        if (bitmap != null) touchIfStale() else atomicFile.delete()
+        return bitmap
     }
 
     fun put(context: Context, key: String, result: ArtworkResult) {
@@ -1104,7 +1162,7 @@ private object ArtworkDiskCache {
 
     private fun directory(context: Context): File? {
         val directory = context.noBackupFilesDir.resolve(ARTWORK_DISK_CACHE_DIRECTORY)
-        if ((!directory.exists() && !directory.mkdirs()) || !directory.isDirectory) {
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             return null
         }
         if (initialized.compareAndSet(false, true)) {
@@ -1126,23 +1184,8 @@ private object ArtworkDiskCache {
     }
 
     private fun trim(directory: File) {
-        val entries = directory.listFiles()
-            ?.let(::snapshotArtworkDiskCacheEntries)
-            ?: return
-        var totalBytes = entries.sumOf(ArtworkDiskCacheEntry::sizeBytes)
-        var fileCount = entries.size
-        for (entry in entries) {
-            if (
-                totalBytes <= MAX_DISK_CACHE_BYTES &&
-                fileCount <= MAX_DISK_CACHE_ENTRIES
-            ) {
-                break
-            }
-            if (entry.file.delete()) {
-                totalBytes -= entry.sizeBytes
-                fileCount -= 1
-            }
-        }
+        val files = directory.listFiles() ?: return
+        trimArtworkDiskCache(files, MAX_DISK_CACHE_BYTES, MAX_DISK_CACHE_ENTRIES)
     }
 
     private fun File.touchIfStale() {
@@ -1153,7 +1196,8 @@ private object ArtworkDiskCache {
     }
 }
 
-private const val ARTWORK_CACHE_SCHEMA_VERSION = 7
+private const val ARTWORK_CACHE_SCHEMA_VERSION = 8
+private const val LEGACY_ARTWORK_CACHE_SCHEMA_VERSION = 7
 private const val ARTWORK_DISK_CACHE_DIRECTORY = "artwork_thumbnails_v2"
 private const val MAX_MEMORY_MISSING_ENTRIES = 10_000
 private const val MAX_DISK_CACHE_ENTRIES = 20_000

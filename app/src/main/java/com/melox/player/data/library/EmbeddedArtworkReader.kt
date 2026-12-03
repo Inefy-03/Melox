@@ -27,7 +27,7 @@ private val embeddedCoverTypes = listOf(
 private val embeddedCoverNames = embeddedCoverTypes.map { (_, name) -> name }
 private val embeddedArtistNames = listOf("Artist")
 
-/** Opens a fresh image stream for each decode pass. Prefer typed pictures over platform artwork. */
+/** Opens a fresh image stream for each decode pass and keeps artist pictures separate from covers. */
 @OptIn(UnstableApi::class)
 internal fun <T : Any> readEmbeddedArtwork(
     context: Context,
@@ -51,16 +51,42 @@ internal fun <T : Any> readEmbeddedArtwork(
         decode(open) ?: throw IOException("Unable to decode embedded artwork")
     }
 
+    fun readPlatformArtwork(): T? {
+        val bytes = attempt {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                retriever.embeddedPicture?.takeIf(ByteArray::isNotEmpty)
+            } finally {
+                runCatching(retriever::release)
+            }
+        }
+        return bytes?.let { decodeImage { it.inputStream() } }
+    }
+
     var id3Pictures = emptyList<ApicFrame>()
+    var isMp4 = false
     val flac = attempt {
         openAudio().buffered().use { stream ->
-            stream.mark(4)
+            stream.mark(8)
             readFlacPictureMetadata(stream, artistImage) ?: run {
                 stream.reset()
-                id3Pictures = readId3Pictures(stream)
+                isMp4 = hasMp4FileType(stream)
+                if (!isMp4) {
+                    stream.reset()
+                    id3Pictures = readId3Pictures(stream)
+                }
                 null
             }
         }
+    }
+    if (isMp4 && !artistImage) {
+        readPlatformArtwork()?.let { return it }
+        attempt {
+            openAudio().buffered().use { stream ->
+                readMp4Artwork(stream) { bytes -> decodeImage { bytes.inputStream() } }
+            }
+        }?.let { return it }
     }
     flac?.cover?.let { cover ->
         decodeImage { cover.openStream(resolver, uri) }?.let { return it }
@@ -85,23 +111,14 @@ internal fun <T : Any> readEmbeddedArtwork(
     selectEmbeddedCover(pictures.orEmpty(), artistImage) { bytes -> decodeImage { bytes.inputStream() } }
         ?.let { return it }
 
-    val wav = if (flac == null && id3Pictures.isEmpty()) {
+    val wav = if (!isMp4 && flac == null && id3Pictures.isEmpty()) {
         attempt { openAudio().use { readWavMetadata(it, artistImage) } }
     } else null
     wav?.artwork?.let { bytes -> decodeImage { bytes.inputStream() } }?.let { return it }
-    if (!artistImage && flac?.hasPictureBlocks != true && id3Pictures.isEmpty() &&
+    if (!isMp4 && !artistImage && flac?.hasPictureBlocks != true && id3Pictures.isEmpty() &&
         pictures.isNullOrEmpty() && wav?.hasPictures != true
     ) {
-        val platformArtwork = attempt {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, uri)
-                retriever.embeddedPicture?.takeIf(ByteArray::isNotEmpty)
-            } finally {
-                runCatching(retriever::release)
-            }
-        }
-        platformArtwork?.let { bytes -> decodeImage { bytes.inputStream() } }?.let { return it }
+        readPlatformArtwork()?.let { return it }
     }
 
     // A failed read or decode must be retried instead of becoming a cached miss.

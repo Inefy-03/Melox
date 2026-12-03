@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -28,6 +29,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -108,32 +112,49 @@ internal fun ArtistArtwork(
 ) {
     val context = LocalContext.current.applicationContext
     val targetSizePx = with(LocalDensity.current) { ArtistDetailArtworkSize.roundToPx() }
-    val bitmap = rememberArtworkLoad(artist to targetSizePx) {
-        val portrait = if (artist.name != null) {
-            artist.tracks.firstNotNullOfOrNull { track ->
+    val cached = remember(artist, targetSizePx) {
+        artist.coverTrack?.let { cover ->
+            if (artist.name == null) {
+                getCachedLibraryArtwork(cover, targetSizePx)
+            } else {
+                val portrait = getCachedLibraryArtwork(cover, targetSizePx, artistImage = true)
+                when {
+                    portrait?.value != null -> portrait
+                    portrait != null && artist.tracks.size == 1 -> getCachedLibraryArtwork(cover, targetSizePx)
+                    else -> null
+                }
+            }
+        }
+    }
+    val bitmap = (cached ?: rememberArtworkLoad(artist to targetSizePx) {
+        withContext(Dispatchers.Default) {
+            val portrait = if (artist.name != null) {
+                artist.tracks.firstNotNullOfOrNull { track ->
+                    ensureActive()
+                    loadArtworkBitmap(
+                        context = context,
+                        contentUri = track.contentUri,
+                        dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
+                        fileSizeBytes = track.fileSizeBytes,
+                        targetSizePx = targetSizePx,
+                        artistImage = true,
+                    )
+                }
+            } else null
+            portrait ?: artist.coverTrack?.let { track ->
                 loadArtworkBitmap(
                     context = context,
                     contentUri = track.contentUri,
                     dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
                     fileSizeBytes = track.fileSizeBytes,
                     targetSizePx = targetSizePx,
-                    artistImage = true,
                 )
             }
-        } else null
-        portrait ?: artist.coverTrack?.let { track ->
-            loadArtworkBitmap(
-                context = context,
-                contentUri = track.contentUri,
-                dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
-                fileSizeBytes = track.fileSizeBytes,
-                targetSizePx = targetSizePx,
-            )
         }
-    }?.value
+    })?.value
     if (bitmap != null) {
         Image(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = remember(bitmap) { bitmap.asImageBitmap() },
             contentDescription = null,
             modifier = modifier
                 .size(size)

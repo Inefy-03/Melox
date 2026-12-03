@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.renderscript.Toolkit
-import com.melox.player.ui.component.library.ArtworkLoadResult
 import com.melox.player.ui.component.library.createArtworkCacheKey
 import com.melox.player.ui.component.library.getArtworkLoadResultFromMemoryCache
 import com.melox.player.ui.component.library.loadCachedArtworkDerivative
@@ -26,32 +25,20 @@ internal fun rememberHomeRecommendationReflection(
     enabled: Boolean,
 ): Bitmap? {
     val context = LocalContext.current.applicationContext
-    val cacheKey = createHomeRecommendationReflectionCacheKey(
-        contentUri = contentUri,
-        dateModifiedEpochSeconds = dateModifiedEpochSeconds,
-        fileSizeBytes = fileSizeBytes,
-    )
-    val requestKey = Triple(cacheKey, enabled, sourceBitmap)
-    val initialResult = remember(requestKey) {
-        if (enabled && sourceBitmap != null) {
-            getArtworkLoadResultFromMemoryCache(cacheKey)
-        } else {
-            ArtworkLoadResult<Bitmap?>(null)
-        }
+    if (!enabled || sourceBitmap == null) return null
+    val cacheKey = remember(contentUri, dateModifiedEpochSeconds, fileSizeBytes) {
+        createHomeRecommendationReflectionCacheKey(contentUri, dateModifiedEpochSeconds, fileSizeBytes)
     }
-    return rememberArtworkLoad(requestKey, initialResult) {
-        if (enabled && sourceBitmap != null) {
-            loadHomeRecommendationReflection(
-                context = context,
-                contentUri = contentUri,
-                dateModifiedEpochSeconds = dateModifiedEpochSeconds,
-                fileSizeBytes = fileSizeBytes,
-                sourceBitmap = sourceBitmap,
-            )
-        } else {
-            null
-        }
-    }?.value
+    val cached = remember(cacheKey, sourceBitmap) { getArtworkLoadResultFromMemoryCache(cacheKey) }
+    return (cached ?: rememberArtworkLoad(cacheKey to sourceBitmap) {
+        loadHomeRecommendationReflection(
+            context = context,
+            contentUri = contentUri,
+            dateModifiedEpochSeconds = dateModifiedEpochSeconds,
+            fileSizeBytes = fileSizeBytes,
+            sourceBitmap = sourceBitmap,
+        )
+    })?.value
 }
 
 internal suspend fun loadHomeRecommendationReflection(
@@ -67,6 +54,7 @@ internal suspend fun loadHomeRecommendationReflection(
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
     ),
+    sourceUri = contentUri,
 ) {
     createHomeRecommendationReflectionBitmap(sourceBitmap)
 }

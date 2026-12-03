@@ -4,7 +4,8 @@ import com.melox.player.ui.component.library.artworkCacheFileStem
 import com.melox.player.ui.component.library.createArtworkCacheKey
 import com.melox.player.ui.component.library.fitArtworkDimensions
 import com.melox.player.ui.component.library.fullPlayerArtworkTargetSizePx
-import com.melox.player.ui.component.library.snapshotArtworkDiskCacheEntries
+import com.melox.player.ui.component.library.legacyArtworkCacheKey
+import com.melox.player.ui.component.library.trimArtworkDiskCache
 import com.melox.player.ui.component.playback.DYNAMIC_FLOW_ARTWORK_SATURATION
 import com.melox.player.ui.component.playback.DYNAMIC_FLOW_BACKGROUND_DARKEN_AMOUNT
 import com.melox.player.ui.component.playback.KenBurnsFrame
@@ -14,10 +15,11 @@ import com.melox.player.ui.component.playback.createRenderScriptBlurBoxSizes
 import com.melox.player.ui.component.playback.dynamicFlowDownsampleFactor
 import com.melox.player.ui.component.playback.interpolateKenBurnsFrame
 import com.melox.player.ui.component.playback.scaledDynamicFlowTimeMs
-import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -141,6 +143,19 @@ class ArtworkLogicTest {
     }
 
     @Test
+    fun legacyArtworkCacheKeyChangesOnlyTheSchema() {
+        val source = "content://music/8|keep"
+        val current = createArtworkCacheKey(source, 2L, 3L, 48)
+        assertEquals("7|48|2|3|$source", legacyArtworkCacheKey(current))
+        assertEquals("artist|7|48|2|3|$source", legacyArtworkCacheKey("artist|$current"))
+        assertEquals(
+            "7|48|2|3|$source|playback-blur|2|128|25",
+            legacyArtworkCacheKey("$current|playback-blur|2|128|25"),
+        )
+        assertNull(legacyArtworkCacheKey("placeholder:48"))
+    }
+
+    @Test
     fun artworkThumbnailDimensionsPreserveAspectRatioWithoutUpscaling() {
         assertEquals(256 to 256, fitArtworkDimensions(512, 512, 256))
         assertEquals(256 to 128, fitArtworkDimensions(1024, 512, 256))
@@ -149,38 +164,31 @@ class ArtworkLogicTest {
     }
 
     @Test
-    fun artworkDiskCacheSnapshotsMutableFileMetadataBeforeSorting() {
-        val newer = CountingMetadataFile("newer.png", lastModifiedValue = 20L)
-        val older = CountingMetadataFile("older.png", lastModifiedValue = 10L)
-
-        val entries = snapshotArtworkDiskCacheEntries(arrayOf(newer, older))
-
-        assertEquals(listOf("older.png", "newer.png"), entries.map { it.file.name })
-        assertEquals(1, newer.lastModifiedCalls)
-        assertEquals(1, older.lastModifiedCalls)
-        assertEquals(1, newer.lengthCalls)
-        assertEquals(1, older.lengthCalls)
-    }
-}
-
-private class CountingMetadataFile(
-    path: String,
-    private val lastModifiedValue: Long,
-) : File(path) {
-    var lastModifiedCalls: Int = 0
-        private set
-    var lengthCalls: Int = 0
-        private set
-
-    override fun isFile(): Boolean = true
-
-    override fun lastModified(): Long {
-        lastModifiedCalls += 1
-        return lastModifiedValue
-    }
-
-    override fun length(): Long {
-        lengthCalls += 1
-        return 1L
+    fun artworkDiskCacheTrimsOldestFilesOnlyWhenOverBudget() {
+        val directory = Files.createTempDirectory("artwork-trim").toFile()
+        try {
+            val files = listOf("c.png", "b.png", "a.png").map { name ->
+                directory.resolve(name).apply {
+                    writeBytes(byteArrayOf(1, 2))
+                    check(setLastModified(if (name == "c.png") 20_000L else 10_000L))
+                }
+            }
+            val subdirectory = directory.resolve("folder").also { check(it.mkdir()) }
+            val pendingWrite = directory.resolve("new.png.new").apply {
+                writeBytes(ByteArray(8))
+                check(setLastModified(5_000L))
+            }
+            val listing = (files + listOf(subdirectory, directory.resolve("vanished.png"), pendingWrite)).toTypedArray()
+            trimArtworkDiskCache(listing, maxBytes = 6L, maxEntries = 3)
+            assertTrue(files.all { it.exists() })
+            trimArtworkDiskCache(listing, maxBytes = 6L, maxEntries = 2)
+            assertEquals(listOf("c.png", "b.png"), files.filter { it.exists() }.map { it.name })
+            trimArtworkDiskCache(listing, maxBytes = 2L, maxEntries = 2)
+            assertEquals(listOf("c.png"), files.filter { it.exists() }.map { it.name })
+            assertTrue(pendingWrite.isFile)
+            assertTrue(subdirectory.isDirectory)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 }

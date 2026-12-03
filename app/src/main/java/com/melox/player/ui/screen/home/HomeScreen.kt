@@ -18,7 +18,6 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import com.melox.player.ui.component.Icon
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -55,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.nativeCanvas
@@ -572,9 +572,15 @@ internal fun rememberHomeRecommendationSelection(
     var selectedTrackIds by rememberSaveable { mutableStateOf(LongArray(0)) }
     var artworkTrackIds by rememberSaveable { mutableStateOf(LongArray(0)) }
     val selectedTracks = remember(tracks, selectedTrackIds) {
-        val tracksById = tracks.associateBy(MusicTrack::id)
-        selectedTrackIds.map { trackId -> tracksById[trackId] }.filterNotNull()
+        if (selectedTrackIds.isEmpty()) return@remember emptyList()
+        val selectedIds = selectedTrackIds.toHashSet()
+        val tracksById = HashMap<Long, MusicTrack>(selectedIds.size)
+        for (track in tracks) {
+            if (track.id in selectedIds) tracksById[track.id] = track
+        }
+        buildList { for (id in selectedTrackIds) tracksById[id]?.let(::add) }
     }
+    val artworkIds = remember(artworkTrackIds) { artworkTrackIds.toSet() }
 
     val preparationCount = if (active) initialRecommendationCount else {
         (initialRecommendationCount - HomeRecommendationPrefetchCount)
@@ -586,12 +592,13 @@ internal fun rememberHomeRecommendationSelection(
         val prepare = currentPrepareTrack
         val selected = withContext(Dispatchers.Default) {
             val selection = if (selectionComplete) {
-                HomeRecommendationSelection(selectedTracks, artworkTrackIds.toSet())
+                HomeRecommendationSelection(selectedTracks, artworkIds)
             } else {
                 loader.select(
                     tracks = tracks,
                     count = HomeRecommendationLimit,
                     probeBatchSize = HomeRecommendationProbeBatchSize,
+                    currentSources = sources,
                     probeArtwork = probe,
                 )
             }
@@ -604,15 +611,16 @@ internal fun rememberHomeRecommendationSelection(
             selection
         }
         currentCoroutineContext().ensureActive()
-        selectedTrackIds = selected.tracks.map(MusicTrack::id).toLongArray()
-        artworkTrackIds = selected.artworkTrackIds.toLongArray()
+        val newTrackIds = LongArray(selected.tracks.size) { selected.tracks[it].id }
+        if (!selectedTrackIds.contentEquals(newTrackIds)) selectedTrackIds = newTrackIds
+        if (artworkIds != selected.artworkTrackIds) artworkTrackIds = selected.artworkTrackIds.toLongArray()
         selectionComplete = true
     }
 
     return when {
         tracks.isEmpty() -> HomeRecommendations(emptyList(), emptySet())
         !selectionComplete -> null
-        else -> HomeRecommendations(selectedTracks, artworkTrackIds.toSet())
+        else -> remember(selectedTracks, artworkIds) { HomeRecommendations(selectedTracks, artworkIds) }
     }
 }
 
@@ -789,73 +797,46 @@ private fun HomeRecommendationReflectionArtwork(
     clearArtworkHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val clearArtworkHeight = clearArtworkHeight.toPx()
-        val reflectionTop = clearArtworkHeight / 2f
-        drawIntoCanvas { composeCanvas ->
-            val nativeCanvas = composeCanvas.nativeCanvas
-            val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val clearPlacement = homeRecommendationCropPlacement(
-                sourceWidth = clearArtwork.width,
-                sourceHeight = clearArtwork.height,
-                destinationWidth = size.width,
-                destinationHeight = clearArtworkHeight,
+    Spacer(modifier.drawWithCache {
+        val clearHeight = clearArtworkHeight.toPx()
+        val reflectionTop = clearHeight / 2f
+        val clearRect = homeRecommendationCropPlacement(
+            sourceWidth = clearArtwork.width,
+            sourceHeight = clearArtwork.height,
+            destinationWidth = size.width,
+            destinationHeight = clearHeight,
+        ).toRectF()
+        val reflectionRect = homeRecommendationCropPlacement(
+            sourceWidth = reflectedArtwork.width,
+            sourceHeight = reflectedArtwork.height,
+            destinationWidth = size.width,
+            destinationHeight = size.height - reflectionTop,
+            verticalOffset = reflectionTop / 2f,
+        ).toRectF()
+        val pivotY = homeRecommendationReflectionPivotY(size.height, clearHeight)
+        val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val gradientMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, clearHeight * 2f / 3f, 0f, clearHeight,
+                HomeRecommendationReflectionGradientColors, null, Shader.TileMode.CLAMP,
             )
-            nativeCanvas.drawBitmap(
-                clearArtwork,
-                null,
-                clearPlacement.toRectF(),
-                bitmapPaint,
-            )
-
-            val layerSave = nativeCanvas.saveLayer(
-                0f,
-                reflectionTop,
-                size.width,
-                size.height,
-                Paint(Paint.ANTI_ALIAS_FLAG),
-            )
-            val transformSave = nativeCanvas.save()
-            nativeCanvas.scale(
-                1f,
-                -1f,
-                size.width / 2f,
-                homeRecommendationReflectionPivotY(
-                    cardHeight = size.height,
-                    clearArtworkHeight = clearArtworkHeight,
-                ),
-            )
-            val reflectionPlacement = homeRecommendationCropPlacement(
-                sourceWidth = reflectedArtwork.width,
-                sourceHeight = reflectedArtwork.height,
-                destinationWidth = size.width,
-                destinationHeight = size.height - reflectionTop,
-                verticalOffset = reflectionTop / 2f,
-            )
-            nativeCanvas.drawBitmap(
-                reflectedArtwork,
-                null,
-                reflectionPlacement.toRectF(),
-                bitmapPaint,
-            )
-            nativeCanvas.restoreToCount(transformSave)
-
-            val gradientMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f,
-                    clearArtworkHeight * 2f / 3f,
-                    0f,
-                    clearArtworkHeight,
-                    HomeRecommendationReflectionGradientColors,
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            }
-            nativeCanvas.drawRect(0f, 0f, size.width, size.height, gradientMaskPaint)
-            nativeCanvas.restoreToCount(layerSave)
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         }
-    }
+        onDrawBehind {
+            drawIntoCanvas { composeCanvas ->
+                val canvas = composeCanvas.nativeCanvas
+                canvas.drawBitmap(clearArtwork, null, clearRect, bitmapPaint)
+                val layerSave = canvas.saveLayer(0f, reflectionTop, size.width, size.height, layerPaint)
+                val transformSave = canvas.save()
+                canvas.scale(1f, -1f, size.width / 2f, pivotY)
+                canvas.drawBitmap(reflectedArtwork, null, reflectionRect, bitmapPaint)
+                canvas.restoreToCount(transformSave)
+                canvas.drawRect(0f, 0f, size.width, size.height, gradientMaskPaint)
+                canvas.restoreToCount(layerSave)
+            }
+        }
+    })
 }
 
 internal data class HomeRecommendationCropPlacement(

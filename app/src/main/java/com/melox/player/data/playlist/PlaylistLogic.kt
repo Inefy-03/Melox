@@ -31,15 +31,16 @@ internal suspend fun <Artwork : Any> loadPlaylistArtwork(
     sameArtwork: (Artwork, Artwork) -> Boolean,
     loadCustomArtwork: suspend () -> Artwork? = { null },
 ): List<Artwork> {
-    val tracks = playlist.entries.map(PlaylistTrackEntry::trackSnapshot)
+    val entries = playlist.entries.toTypedArray()
     loadCustomArtwork()?.let {
         currentCoroutineContext().ensureActive()
         return listOf(it)
     }
     val selected = ArrayList<Artwork>(3)
     val representedAlbums = HashSet<String>()
-    for (track in tracks) {
+    for (entry in entries) {
         currentCoroutineContext().ensureActive()
+        val track = entry.trackSnapshot
         val albumKey = track.album?.takeIf(String::isNotBlank)?.let {
             albumGroupKey(it, track.albumArtist)
         }

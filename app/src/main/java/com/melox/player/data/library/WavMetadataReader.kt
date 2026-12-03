@@ -88,10 +88,19 @@ private fun ByteArray.uint32le(offset: Int): Long =
 
 internal fun InputStream.skipFully(length: Long) {
     var remaining = length
+    var scratch: ByteArray? = null
     while (remaining > 0) {
         val skipped = skip(remaining)
-        if (skipped > 0) remaining -= skipped
-        else if (read() < 0) throw EOFException()
-        else remaining--
+        if (skipped > 0) {
+            remaining -= skipped
+        } else {
+            val buffer = scratch ?: ByteArray(8 * 1024).also { scratch = it }
+            val count = read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+            when {
+                count > 0 -> remaining -= count
+                count < 0 || read() < 0 -> throw EOFException()
+                else -> remaining--
+            }
+        }
     }
 }

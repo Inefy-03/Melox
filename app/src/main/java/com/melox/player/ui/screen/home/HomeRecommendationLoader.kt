@@ -38,10 +38,10 @@ internal class HomeRecommendationLoader(private val seed: Int) {
         tracks: List<MusicTrack>,
         count: Int,
         probeBatchSize: Int,
+        currentSources: Set<HomeRecommendationSource> = homeRecommendationSources(tracks),
         probeArtwork: suspend (MusicTrack) -> Boolean?,
     ): HomeRecommendationSelection {
         val caller = currentCoroutineContext()
-        val currentSources = homeRecommendationSources(tracks)
         val orderedCandidates = synchronized(lock) {
             caller.ensureActive()
             if (currentSources != sources) {

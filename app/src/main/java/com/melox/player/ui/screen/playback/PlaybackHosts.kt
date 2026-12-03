@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -388,10 +390,17 @@ internal fun QueueSheetHost(
     show: Boolean,
     onDismiss: () -> Unit,
 ) {
-    val playback by viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val queue by remember(playback) {
+        derivedStateOf(structuralEqualityPolicy()) { playback.value.queue }
+    }
+    val currentIndex by remember(playback) {
+        derivedStateOf(structuralEqualityPolicy()) { playback.value.currentIndex }
+    }
     QueueSheet(
         show = show,
-        playback = playback,
+        queue = queue,
+        currentIndex = currentIndex,
         onDismiss = onDismiss,
         onJumpTo = viewModel::jumpToQueueItem,
         onMove = viewModel::moveQueueItem,

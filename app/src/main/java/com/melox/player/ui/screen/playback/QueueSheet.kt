@@ -29,11 +29,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,8 +60,8 @@ import androidx.compose.ui.zIndex
 import com.melox.player.R
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.PlaybackQueueItem
-import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.component.library.TrackArtwork
+import java.io.Serializable
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -106,26 +111,31 @@ private fun QueueSheetPosition(position: String, modifier: Modifier = Modifier) 
     }
 }
 
-private fun PlaybackQueueItem.queueSlotKey(): String = buildString {
-    append(mediaId.length)
-    append(':')
-    append(mediaId)
-    append(contentUri.length)
-    append(':')
-    append(contentUri)
-    append(':')
-    append(sourceOrder.toBits())
+// Lazy list keys are saveable, and duplicate tracks keep distinct queue positions.
+internal data class QueueSheetSlotKey(
+    private val mediaId: String,
+    private val contentUri: String,
+    private val sourceOrderBits: Long,
+) : Serializable {
+    fun matches(item: PlaybackQueueItem): Boolean =
+        mediaId == item.mediaId && contentUri == item.contentUri && sourceOrderBits == item.sourceOrder.toBits()
 }
 
-internal fun <T> moveQueueListItem(
-    items: List<T>,
+internal fun PlaybackQueueItem.queueSlotKey(): QueueSheetSlotKey =
+    QueueSheetSlotKey(mediaId, contentUri, sourceOrder.toBits())
+
+internal fun List<PlaybackQueueItem>.indexOfSlot(key: Any, indexHint: Int = -1): Int {
+    if (key !is QueueSheetSlotKey) return -1
+    val hintedSlot = getOrNull(indexHint)
+    return if (hintedSlot != null && key.matches(hintedSlot)) indexHint else indexOfFirst(key::matches)
+}
+
+internal fun <T> SnapshotStateList<T>.moveQueueListItem(
     fromIndex: Int,
     toIndex: Int,
-): List<T> {
-    if (fromIndex !in items.indices || toIndex !in items.indices || fromIndex == toIndex) {
-        return items
-    }
-    return items.toMutableList().apply {
+) {
+    if (fromIndex !in indices || toIndex !in indices || fromIndex == toIndex) return
+    Snapshot.withMutableSnapshot {
         add(toIndex, removeAt(fromIndex))
     }
 }
@@ -201,9 +211,10 @@ internal fun queuePlayNextPeerTranslation(
 }
 
 @Composable
-fun QueueSheet(
+internal fun QueueSheet(
     show: Boolean,
-    playback: PlaybackUiState,
+    queue: List<PlaybackQueueItem>,
+    currentIndex: Int,
     onDismiss: () -> Unit,
     onJumpTo: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -212,10 +223,19 @@ fun QueueSheet(
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
     val queueListState = rememberLazyListState()
-    var draftQueue by remember { mutableStateOf(playback.queue) }
+    var draftSlots by remember {
+        mutableStateOf<List<PlaybackQueueItem>?>(null, referentialEqualityPolicy())
+    }
+    val draftSnapshot by remember {
+        derivedStateOf(referentialEqualityPolicy()) {
+            val slots = draftSlots
+            if (slots is SnapshotStateList) slots.toList() else slots
+        }
+    }
+    val draftQueue = draftSnapshot ?: queue
     var dragStartIndex by remember { mutableIntStateOf(-1) }
-    var draggedKey by remember { mutableStateOf<String?>(null) }
-    var playNextExitKey by remember { mutableStateOf<String?>(null) }
+    var draggedKey by remember { mutableStateOf<QueueSheetSlotKey?>(null) }
+    var playNextExitKey by remember { mutableStateOf<QueueSheetSlotKey?>(null) }
     var playNextExitTranslationY by remember { mutableStateOf(0f) }
     var playNextExitItemOffsetPx by remember { mutableIntStateOf(0) }
     var playNextExitItemSizePx by remember { mutableIntStateOf(0) }
@@ -225,12 +245,21 @@ fun QueueSheet(
     val queueCoroutineScope = rememberCoroutineScope()
     val currentOnMove by rememberUpdatedState(onMove)
     val density = LocalDensity.current
+    val rowHeightPx = with(density) { QueueRowHeight.toPx() }
     val hapticFeedback = LocalHapticFeedback.current
 
-    fun finishDraggedItem(activeKey: String) {
+    fun moveDraftItem(from: Int, to: Int) {
+        val slots = draftSlots ?: queue
+        if (from !in slots.indices || to !in slots.indices || from == to) return
+        val editableSlots = (slots as? SnapshotStateList) ?: slots.toMutableStateList()
+        editableSlots.moveQueueListItem(from, to)
+        draftSlots = editableSlots
+    }
+
+    fun finishDraggedItem(activeKey: QueueSheetSlotKey) {
         if (draggedKey != activeKey) return
         val fromIndex = dragStartIndex
-        val toIndex = draftQueue.indexOfFirst { it.queueSlotKey() == activeKey }
+        val toIndex = draftQueue.indexOfSlot(activeKey)
         if (fromIndex in draftQueue.indices && toIndex in draftQueue.indices && fromIndex != toIndex) {
             currentOnMove(fromIndex, toIndex)
             hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
@@ -242,17 +271,17 @@ fun QueueSheet(
     LaunchedEffect(show) {
         if (!show) {
             showClearConfirm = false
-            draftQueue = playback.queue
+            if (draftSlots != null) draftSlots = queue
             playNextExitKey = null
             playNextExitProgress.snapTo(0f)
             draggedKey = null
             dragStartIndex = -1
         } else {
-            draftQueue = playback.queue
+            draftSlots = null
             withFrameNanos { }
-            if (playback.currentIndex in playback.queue.indices) {
+            if (currentIndex in queue.indices) {
                 queueListState.scrollToItem(
-                    playback.currentIndex,
+                    currentIndex,
                     -with(density) { 16.dp.roundToPx() },
                 )
             }
@@ -261,14 +290,16 @@ fun QueueSheet(
     val queueListBottomPadding = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding() + 12.dp
-    val currentKey = playback.currentItem?.queueSlotKey()
-    val displayedCurrentIndex = draftQueue.indexOfFirst { item ->
-        item.queueSlotKey() == currentKey
+    val currentSlot = queue.getOrNull(currentIndex)
+    val displayedCurrentIndex = when {
+        currentSlot == null -> -1
+        draftQueue === queue -> currentIndex
+        else -> remember(draftQueue, currentSlot) { draftQueue.indexOfSlot(currentSlot.queueSlotKey()) }
     }
-    val queuePosition =
-        "${(displayedCurrentIndex + 1).coerceAtLeast(0)} / ${draftQueue.size}"
-
-    fun moveAfterCurrent(index: Int, slotKey: String) {
+    val playNextExitIndex = playNextExitKey?.let { key ->
+        remember(draftQueue, key) { draftQueue.indexOfSlot(key) }
+    }
+    fun moveAfterCurrent(index: Int, slotKey: QueueSheetSlotKey) {
         if (playNextExitKey != null) return
         val targetIndex = queueMoveTargetAfterCurrent(
             itemIndex = index,
@@ -277,6 +308,7 @@ fun QueueSheet(
         ) ?: return
         val layoutInfo = queueListState.layoutInfo
         val viewportStart = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
+        val currentKey = currentSlot?.queueSlotKey()
         val currentVisible = layoutInfo.visibleItemsInfo.any { itemInfo ->
             itemInfo.key == currentKey && itemInfo.offset + itemInfo.size > viewportStart
         }
@@ -285,7 +317,7 @@ fun QueueSheet(
         }
 
         if (currentVisible || itemInfo == null) {
-            draftQueue = moveQueueListItem(draftQueue, index, targetIndex)
+            moveDraftItem(index, targetIndex)
             currentOnMove(index, targetIndex)
             return
         }
@@ -310,7 +342,7 @@ fun QueueSheet(
                 targetValue = 1f,
                 animationSpec = folmeSpring(damping = 0.9f, response = 0.38f),
             )
-            draftQueue = moveQueueListItem(draftQueue, index, targetIndex)
+            moveDraftItem(index, targetIndex)
             currentOnMove(index, targetIndex)
             playNextExitProgress.snapTo(0f)
             withFrameNanos { }
@@ -337,7 +369,7 @@ fun QueueSheet(
         },
         endAction = {
             val currentTrackAvailable = displayedCurrentIndex in draftQueue.indices
-            val queueNotEmpty = playback.queue.isNotEmpty()
+            val queueNotEmpty = queue.isNotEmpty()
             Row(
                 modifier = Modifier.padding(end = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,9 +409,13 @@ fun QueueSheet(
                 }
             }
         },
-        headerBottomContent = { QueueSheetPosition(queuePosition) },
+        headerBottomContent = {
+            QueueSheetPosition("${(displayedCurrentIndex + 1).coerceAtLeast(0)} / ${draftQueue.size}")
+        },
         enableWindowDim = true,
         onDismissRequest = onDismiss,
+        onDismissFinished = { draftSlots = null },
+        progressiveBlur = true,
         scrollOffset = {
             when {
                 draftQueue.isEmpty() -> 0f
@@ -392,15 +428,15 @@ fun QueueSheet(
             lazyListState = queueListState,
             scrollThresholdPadding = headerPadding,
         ) { from, to ->
-            val fromIndex = draftQueue.indexOfFirst { item -> item.queueSlotKey() == from.key }
-            val toIndex = draftQueue.indexOfFirst { item -> item.queueSlotKey() == to.key }
-            if (fromIndex in draftQueue.indices && toIndex in draftQueue.indices) {
-                draftQueue = moveQueueListItem(draftQueue, fromIndex, toIndex)
-            }
+            val slots = draftQueue
+            // A drag callback can arrive before the layout reflects the last move.
+            val fromIndex = slots.indexOfSlot(from.key, from.index)
+            val toIndex = slots.indexOfSlot(to.key, to.index)
+            moveDraftItem(fromIndex, toIndex)
         }
-        LaunchedEffect(show, playback.queue) {
+        LaunchedEffect(show, queue) {
             if (show && !queueReorderState.isAnyItemDragging && playNextExitKey == null) {
-                draftQueue = playback.queue
+                draftSlots = null
             }
         }
         val listPadding = remember(headerPadding, queueListBottomPadding) {
@@ -435,19 +471,16 @@ fun QueueSheet(
                     items = draftQueue,
                     key = { _, item -> item.queueSlotKey() },
                 ) { index, item ->
-                    val slotKey = item.queueSlotKey()
-                    val isCurrent = slotKey == currentKey
+                    val slotKey = remember(item.mediaId, item.contentUri, item.sourceOrder) { item.queueSlotKey() }
+                    val isCurrent = index == displayedCurrentIndex
                     val isPlayNextExiting = slotKey == playNextExitKey
-                    val peerTranslationY = playNextExitKey?.let { movingKey ->
-                        val movingIndex = draftQueue.indexOfFirst { queueItem ->
-                            queueItem.queueSlotKey() == movingKey
-                        }
+                    val peerExitOffsetY = playNextExitIndex?.let { movingIndex ->
                         queuePlayNextPeerTranslation(
                             itemIndex = index,
                             movingIndex = movingIndex,
                             currentIndex = displayedCurrentIndex,
-                            rowHeightPx = with(density) { QueueRowHeight.toPx() },
-                            progress = playNextExitProgress.value,
+                            rowHeightPx = rowHeightPx,
+                            progress = 1f,
                         )
                     } ?: 0f
                     ReorderableItem(
@@ -473,9 +506,7 @@ fun QueueSheet(
                                             HapticFeedbackType.LongPress,
                                         )
                                         draggedKey = slotKey
-                                        dragStartIndex = draftQueue.indexOfFirst { queueItem ->
-                                            queueItem.queueSlotKey() == slotKey
-                                        }
+                                        dragStartIndex = draftQueue.indexOfSlot(slotKey, index)
                                     },
                                     onDragStopped = { finishDraggedItem(slotKey) },
                                 )
@@ -496,8 +527,8 @@ fun QueueSheet(
                                                     viewportEndPx = playNextExitViewportEndPx,
                                                 )
                                             }
-                                        peerTranslationY != 0f -> Modifier.graphicsLayer {
-                                            translationY = peerTranslationY
+                                        peerExitOffsetY != 0f -> Modifier.graphicsLayer {
+                                            translationY = peerExitOffsetY * playNextExitProgress.value
                                         }
                                         else -> Modifier
                                     }

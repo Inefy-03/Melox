@@ -736,14 +736,15 @@ internal fun participatingArtistGroups(
     tracks: List<MusicTrack>,
     artistGroups: List<ArtistGroup>,
 ): List<ArtistGroup> {
-    val artistGroupsByKey = artistGroups.associateBy(ArtistGroup::key)
-    return tracks
-        .asSequence()
-        .flatMap { track -> splitArtistNames(track.artist).asSequence() }
-        .map(::artistGroupKey)
-        .distinct()
-        .mapNotNull { artistGroupsByKey[it] }
-        .toList()
+    val matches = LinkedHashMap<String, ArtistGroup?>()
+    for (track in tracks) {
+        for (name in splitArtistNames(track.artist)) matches.putIfAbsent(artistGroupKey(name), null)
+    }
+    if (matches.isEmpty()) return emptyList()
+    for (group in artistGroups) {
+        if (group.key in matches) matches[group.key] = group
+    }
+    return matches.values.filterNotNull()
 }
 
 internal fun MusicTrack.audioFormatLabel(): String? {

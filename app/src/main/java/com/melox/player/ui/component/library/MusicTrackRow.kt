@@ -268,7 +268,8 @@ private fun RowScope.MusicTrackLeadingContent(
     titleOverride: String? = null,
 ) {
     val title = titleOverride ?: track.title ?: stringResource(R.string.music_unknown_title)
-    val artist = displayArtistName(track.artist) ?: stringResource(R.string.music_unknown_artist)
+    val artist = remember(track.artist) { displayArtistName(track.artist) }
+        ?: stringResource(R.string.music_unknown_artist)
     val description = descriptionOverride ?: when (descriptionMode) {
         MusicTrackDescriptionMode.ArtistAndAlbum -> track.album?.let { album ->
             stringResource(R.string.music_artist_album, artist, album)
@@ -277,7 +278,7 @@ private fun RowScope.MusicTrackLeadingContent(
             track.album ?: stringResource(R.string.album_unknown)
         MusicTrackDescriptionMode.Artist -> artist
     }
-    val quality = track.resolveAudioQuality().takeIf { descriptionOverride == null }
+    val quality = if (descriptionOverride == null) remember(track) { track.resolveAudioQuality() } else null
     val contentAlpha = if (enabled) 1f else 0.45f
     val qualityLabel = quality?.let {
         stringResource(
@@ -431,10 +432,16 @@ internal fun formatDuration(durationMs: Long): String {
     val hours = totalSeconds / 3_600L
     val minutes = (totalSeconds % 3_600L) / 60L
     val seconds = totalSeconds % 60L
-    return if (hours > 0L) {
-        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    return buildString {
+        if (hours > 0L) {
+            append(hours)
+            append(':')
+            if (minutes < 10L) append('0')
+        }
+        append(minutes)
+        append(':')
+        if (seconds < 10L) append('0')
+        append(seconds)
     }
 }
 

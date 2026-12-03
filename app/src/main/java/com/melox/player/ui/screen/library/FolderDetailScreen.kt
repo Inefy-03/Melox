@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +39,7 @@ import com.melox.player.data.library.FolderGroup
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
-import com.melox.player.data.library.createMusicSortKeys
+import com.melox.player.data.library.musicSectionKey
 import com.melox.player.data.library.filterMusicTracks
 import com.melox.player.data.library.sortMusicTracks
 import com.melox.player.model.MusicTrack
@@ -59,8 +57,6 @@ import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedCont
 import com.melox.player.ui.component.library.TrackSelectionActions
 import com.melox.player.ui.component.library.selectedItemsInDisplayedOrder
 import com.melox.player.ui.component.library.toggleAllTrackSelection
-import com.melox.player.ui.component.miuixBarColor
-import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.BreadcrumbBar
 import top.yukonga.miuix.kmp.basic.BreadcrumbBarDefaults
@@ -69,7 +65,6 @@ import com.melox.player.ui.component.IconButton
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.LocalGlassSearchQuery
 import com.melox.player.ui.component.library.LocalSongListFileNameVisible
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
 
@@ -143,15 +138,13 @@ fun FolderDetailScreen(
     val directoryStateHolder = rememberSaveableStateHolder()
     val breadcrumbListState = remember(folder.key) { LazyListState() }
     val showSongActions = breadcrumbItems.isEmpty() || folder.tracks.isNotEmpty()
-    var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val sortedTracks = remember(folder.tracks, sortConfig) { sortMusicTracks(folder.tracks, sortConfig) }
     val sectionIndexMap = remember(sortedTracks, sortConfig.field) {
         buildMap {
             sortedTracks.forEachIndexed { index, track ->
                 val key = when (sortConfig.field) {
-                    MusicSortField.ARTIST -> createMusicSortKeys(track.artist).section
-                    MusicSortField.FILE_NAME -> createMusicSortKeys(track.fileName).section
+                    MusicSortField.ARTIST -> musicSectionKey(track.artist)
+                    MusicSortField.FILE_NAME -> musicSectionKey(track.fileName)
                     else -> track.titleSectionKey
                 }
                 putIfAbsent(key, index)
@@ -159,7 +152,6 @@ fun FolderDetailScreen(
         }
     }
     var pendingBlockFolder by remember(folder.key) { mutableStateOf<FolderGroup?>(null) }
-    val displayedKeys = sortedTracks.map(MusicTrack::contentUri)
     BackHandler(enabled = selectionMode && !searchVisible) {
         selectedTrackUris = emptySet()
         selectionMode = false
@@ -177,7 +169,7 @@ fun FolderDetailScreen(
     PageScaffold(
         hasAlphabetIndex = true,
             topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = if (selectionMode) {
                         if (selectedTrackUris.isEmpty()) {
@@ -191,7 +183,6 @@ fun FolderDetailScreen(
                     } else {
                         titleOverride ?: folder.name ?: stringResource(R.string.folder_unknown)
                     },
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         SelectionNavigationIconAnimatedContent(
@@ -231,6 +222,9 @@ fun FolderDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
+                                val displayedKeys = remember(sortedTracks) {
+                                    sortedTracks.map(MusicTrack::contentUri)
+                                }
                                 TrackSelectionActions(
                                     allSelected = displayedKeys.isNotEmpty() &&
                                         selectedTrackUris.containsAll(displayedKeys),
@@ -321,8 +315,7 @@ fun FolderDetailScreen(
         val showingResults = searchQuery != null
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(backdrop?.takeUnless { showingResults }?.let { Modifier.onGloballyPositioned { coordinates -> backdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             val displayedChildFolders = if (showingResults) emptyList() else childFolders
             val displayedTracks = if (searchQuery == null) sortedTracks else remember(sortedTracks, searchQuery, searchFields) {
@@ -382,7 +375,11 @@ fun FolderDetailScreen(
                     } else null,
                     leadingItemCount = displayedChildFolders.size,
                     leadingContent = {
-                        items(displayedChildFolders, key = { "directory:${it.key}" }) { child ->
+                        items(
+                            items = displayedChildFolders,
+                            key = { "directory:${it.key}" },
+                            contentType = { "folder" },
+                        ) { child ->
                             FolderListItem(
                                 folder = child,
                                 songCount = childSongCounts[child.key] ?: child.tracks.size,

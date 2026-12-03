@@ -123,6 +123,7 @@ fun AlbumLibraryScreen(
                 item(
                     key = "empty_album",
                     span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty",
                 ) {
                     Box(
                         modifier = Modifier
@@ -149,6 +150,7 @@ fun AlbumLibraryScreen(
                 items(
                     items = displayedAlbums,
                     key = AlbumGroup::key,
+                    contentType = { sortConfig.gridStyle },
                 ) { album ->
                     AlbumGridItem(
                         album = album,

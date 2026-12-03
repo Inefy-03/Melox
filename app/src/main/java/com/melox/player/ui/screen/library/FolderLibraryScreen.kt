@@ -109,7 +109,7 @@ fun FolderLibraryScreen(
             ),
             overscrollEffect = null,
         ) {
-            item(key = "internal_storage") {
+            item(key = "internal_storage", contentType = "storage") {
                 PageCard(
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 20.dp).padding(bottom = 12.dp),
@@ -128,7 +128,7 @@ fun FolderLibraryScreen(
                 }
             }
             if (displayedFolders.isEmpty()) {
-                item(key = "empty_folder") {
+                item(key = "empty_folder", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -146,6 +146,7 @@ fun FolderLibraryScreen(
                 items(
                     items = displayedFolders,
                     key = FolderGroup::key,
+                    contentType = { "folder" },
                 ) { folder ->
                     FolderListItem(
                         folder = folder,

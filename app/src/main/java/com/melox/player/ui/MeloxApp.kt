@@ -100,7 +100,6 @@ import com.melox.player.data.library.ArtistSortField
 import com.melox.player.data.library.FolderSortConfig
 import com.melox.player.data.library.INTERNAL_STORAGE_ROOT
 import com.melox.player.data.library.internalStorageDirectoryTrail
-import com.melox.player.ui.component.library.offsetSectionIndices
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import com.melox.player.data.library.FolderSortField
@@ -139,8 +138,9 @@ import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
 import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
+import com.melox.player.ui.component.library.LibraryViewButton
+import com.melox.player.ui.component.LocalGlassTopBackdrop
 import com.melox.player.ui.component.LocalAlphabetIndexBottomPadding
-import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.MusicSortButton
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
@@ -178,11 +178,12 @@ import com.melox.player.ui.component.playback.playerSheetResidentHostTranslation
 import com.melox.player.ui.component.playback.rememberDynamicFlowBackgroundState
 import com.melox.player.ui.component.playback.rememberPlayerSheetTransitionState
 import com.melox.player.ui.navigation.PredictiveNavDisplay
-import com.melox.player.ui.navigation.ImmediateNavigationTransition
-import com.melox.player.ui.screen.library.LibraryOverviewScreen
 import com.melox.player.data.library.sortAlbums
 import com.melox.player.data.library.sortArtists
 import com.melox.player.data.library.sortFolders
+import com.melox.player.ui.navigation.ImmediateNavigationTransition
+import com.melox.player.ui.screen.library.LibraryOverviewScreen
+import com.melox.player.ui.screen.library.LibraryTabs
 import com.melox.player.ui.navigation.secondaryPageEnterMotion
 import com.melox.player.ui.screen.library.MusicListScreen
 import com.melox.player.ui.screen.library.AlbumDetailScreen
@@ -280,9 +281,6 @@ fun MeloxApp(
     val hiddenTrackUris by viewModel.hiddenTrackUris.collectAsStateWithLifecycle()
     val folderPresentation = remember(preparedFolderPresentation, hiddenFolderPaths) {
         preparedFolderPresentation.withHiddenFolders(hiddenFolderPaths)
-    }
-    val folderLibrarySectionIndexMap = remember(folderPresentation.sectionIndexMap) {
-        offsetSectionIndices(folderPresentation.sectionIndexMap, 1)
     }
     val playlistState by viewModel.playlistState.collectAsStateWithLifecycle()
     val settings = uiState.settings
@@ -411,6 +409,8 @@ fun MeloxApp(
     )
     var homeRecommendationGestureActive by remember { mutableStateOf(false) }
     val playerPagerState = rememberPlayerPagerState(pagerState)
+    val libraryPagerState = rememberPagerState(pageCount = { LIBRARY_TAB_COUNT })
+    val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
     val navigationPresentationPage = if (playerPagerState.isNavigating) playerPagerState.selectedPage else pagerState.currentPage
     val homeRecommendations = rememberHomeRecommendations(
@@ -449,7 +449,6 @@ fun MeloxApp(
         mutableIntStateOf(FolderSortField.NAME.ordinal)
     }
     var folderSortDescending by rememberSaveable { mutableStateOf(false) }
-    var pendingAlbumGridReset by remember { mutableStateOf<AlbumGridStyle?>(null) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val playerTransition = rememberPlayerSheetTransitionState()
     val miniPlayerTop by remember(playerTransition) {
@@ -770,16 +769,6 @@ fun MeloxApp(
         val homeListState = rememberLazyListState()
         val songsListState = rememberLazyListState()
         val songsSearchListState = rememberLazyListState()
-        val secondaryAlbumsGridState = rememberLazyGridState()
-        val secondaryArtistsListState = rememberLazyListState()
-        val secondaryAlbumsSearchGridState = rememberLazyGridState()
-        val secondaryArtistsSearchListState = rememberLazyListState()
-        val secondaryFoldersListState = rememberLazyListState()
-        val secondaryLibraryScrollBehaviors = List(LIBRARY_TAB_COUNT) { index ->
-            rememberSearchTopBarScrollBehavior(
-                index != LIBRARY_FOLDERS_TAB_INDEX && secondarySearchVisible[index].value,
-            )
-        }
         val themeSettingsListState = rememberLazyListState()
         var renderedBottomBarStyle by remember {
             mutableStateOf(settings.bottomBarStyle)
@@ -811,7 +800,6 @@ fun MeloxApp(
         val useSmallTopAppBar = landscape
         val homeScrollBehavior = MiuixScrollBehavior()
         val songsScrollBehavior = rememberSearchTopBarScrollBehavior(songSearchVisible)
-        val libraryScrollBehavior = rememberSearchTopBarScrollBehavior(false)
         val settingsScrollBehavior = MiuixScrollBehavior()
         val themeSettingsScrollBehavior = MiuixScrollBehavior()
         val openPlaylistPicker: (List<MusicTrack>) -> Unit = { tracks ->
@@ -868,7 +856,7 @@ fun MeloxApp(
                     AppRoute.FOLDER_DETAIL, AppRoute.INTERNAL_STORAGE,
                 )
             ) {
-                standaloneLibraryParent = AppRoute.ROOT
+                standaloneLibraryParent = currentRoute.takeIf { it == AppRoute.PLAYLIST_DETAIL } ?: AppRoute.ROOT
             }
             uiState.albums.firstOrNull { album ->
                 album.tracks.any { it.id == track.id }
@@ -893,7 +881,7 @@ fun MeloxApp(
                     AppRoute.FOLDER_DETAIL, AppRoute.INTERNAL_STORAGE,
                 )
             ) {
-                standaloneLibraryParent = AppRoute.ROOT
+                standaloneLibraryParent = currentRoute.takeIf { it == AppRoute.PLAYLIST_DETAIL } ?: AppRoute.ROOT
             }
             if (
                 currentRoute == AppRoute.ALBUM_DETAIL &&
@@ -937,26 +925,38 @@ fun MeloxApp(
         }
         val libraryRoutes = listOf(AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.FOLDERS)
         val sidebarRoutes = listOf(AppRoute.PLAYLISTS) + libraryRoutes
-        val libraryOverviewListState = rememberLazyListState()
         val libraryContent: @Composable (PaddingValues, Int?, () -> Unit) -> Unit =
-            { outerPadding, section, onBack ->
+            { outerPadding, standaloneSection, onBack ->
+                val split = standaloneSection == null && settings.librarySplitView
+                val section = standaloneSection ?: libraryPagerSelection.selectedPage.takeIf { split }
                 val overview = section == null
+                val libraryPageActive = if (standaloneSection == null) {
+                    currentRoute == AppRoute.ROOT && !showEqualizer && navigationPresentationPage == LIBRARY_TAB_INDEX
+                } else currentRoute == libraryRoutes[standaloneSection]
                 val canSearch = section == LIBRARY_ALBUMS_TAB_INDEX || section == LIBRARY_ARTISTS_TAB_INDEX
                 val librarySearchQuery = secondarySearchQuery[section ?: LIBRARY_ALBUMS_TAB_INDEX]
                 var librarySearchVisible by secondarySearchVisible[section ?: LIBRARY_ALBUMS_TAB_INDEX]
                 var librarySearchFocused by secondarySearchFocused[section ?: LIBRARY_ALBUMS_TAB_INDEX]
-                val pageLibraryScrollBehavior = if (section == null) {
-                    libraryScrollBehavior
-                } else {
-                    secondaryLibraryScrollBehaviors[section]
+                val pageLibraryScrollBehavior = key(split) {
+                    rememberSearchTopBarScrollBehavior(canSearch && librarySearchVisible)
                 }
-                val pageFoldersListState = secondaryFoldersListState
-                val pageArtistsListState = secondaryArtistsListState
-                val pageAlbumsGridState = secondaryAlbumsGridState
-                LaunchedEffect(pendingAlbumGridReset, albumSortConfig.gridStyle, currentRoute) {
-                    val pageRoute = section?.let { libraryRoutes[it] } ?: AppRoute.ROOT
+                // Keep state across category changes. Switching view modes disposes the outgoing lists.
+                val previewListState = if (overview) rememberLazyListState() else null
+                val hasAlbums = split || section == LIBRARY_ALBUMS_TAB_INDEX
+                val hasArtists = split || section == LIBRARY_ARTISTS_TAB_INDEX
+                val pageAlbumsGridState = if (hasAlbums) rememberLazyGridState() else null
+                val pageAlbumsSearchGridState = if (hasAlbums) rememberLazyGridState() else null
+                val pageArtistsListState = if (hasArtists) rememberLazyListState() else null
+                val pageArtistsSearchListState = if (hasArtists) rememberLazyListState() else null
+                val pageFoldersListState = if (split || section == LIBRARY_FOLDERS_TAB_INDEX) {
+                    rememberLazyListState()
+                } else null
+                var pendingAlbumGridReset by remember(split) { mutableStateOf<AlbumGridStyle?>(null) }
+                LaunchedEffect(pageAlbumsGridState, pendingAlbumGridReset, albumSortConfig.gridStyle, libraryPageActive) {
                     val pendingGridStyle = pendingAlbumGridReset ?: return@LaunchedEffect
-                    if (currentRoute != pageRoute || albumSortConfig.gridStyle != pendingGridStyle) {
+                    if (pageAlbumsGridState == null || !libraryPageActive ||
+                        albumSortConfig.gridStyle != pendingGridStyle
+                    ) {
                         return@LaunchedEffect
                     }
                     withFrameNanos { }
@@ -966,9 +966,9 @@ fun MeloxApp(
                     pendingAlbumGridReset = null
                 }
                 PlayerPage(
-                    title = section?.let { libraryTabs[it] } ?: libraryTitle,
+                    title = standaloneSection?.let { libraryTabs[it] } ?: libraryTitle,
                     navigationIcon = {
-                        if (section != null) {
+                        if (standaloneSection != null) {
                             IconButton(onClick = onBack) {
                                 Icon(
                                     com.melox.player.ui.component.navigationBackIcon(),
@@ -980,10 +980,12 @@ fun MeloxApp(
                     outerPadding = outerPadding,
                     scrollBehavior = pageLibraryScrollBehavior,
                     useSmallTopAppBar = useSmallTopAppBar,
-                    isRootPage = section == null,
+                    isRootPage = standaloneSection == null,
                     hasAlphabetIndex = !overview,
                     actions = {
                         if (!overview) {
+                            val sortIcon = if (split) MiuixIcons.Symbol.Sort1.toImageVector()
+                            else MiuixIcons.Symbol.Tune.toImageVector()
                             if (canSearch) {
                                 val searchLabel = when (section) {
                                     LIBRARY_ARTISTS_TAB_INDEX -> stringResource(R.string.artist_search_hint)
@@ -996,6 +998,7 @@ fun MeloxApp(
                                 val searchInBottomBar = publishLibraryBottomSearchAction(
                                     visible = librarySearchVisible,
                                     contentDescription = searchLabel,
+                                    bottomActionActive = libraryPageActive,
                                     onClick = toggleSearch,
                                 )
                                 if (!searchInBottomBar) {
@@ -1005,6 +1008,7 @@ fun MeloxApp(
                             when (section) {
                                 LIBRARY_ARTISTS_TAB_INDEX -> ArtistSortButton(
                                     config = artistSortConfig,
+                                    icon = sortIcon,
                                     onConfigChange = { config ->
                                         artistSortFieldOrdinal = config.field.ordinal
                                         artistSortDescending = config.descending
@@ -1014,6 +1018,7 @@ fun MeloxApp(
 
                                 LIBRARY_FOLDERS_TAB_INDEX -> FolderSortButton(
                                     config = folderSortConfig,
+                                    icon = sortIcon,
                                     onConfigChange = { config ->
                                         folderSortFieldOrdinal = config.field.ordinal
                                         folderSortDescending = config.descending
@@ -1023,6 +1028,7 @@ fun MeloxApp(
 
                                 else -> AlbumSortButton(
                                     config = albumSortConfig,
+                                    icon = sortIcon,
                                     onConfigChange = { config ->
                                         val gridStyleChanged =
                                             config.gridStyle != albumSortConfig.gridStyle
@@ -1037,15 +1043,49 @@ fun MeloxApp(
                                 )
                             }
                         }
+                        if (standaloneSection == null) {
+                            LibraryViewButton(
+                                splitView = split,
+                                onSplitViewChange = { enabled ->
+                                    if (enabled != split) {
+                                        if (canSearch && librarySearchVisible) {
+                                            dismissLibrarySearchFocus()
+                                            librarySearchVisible = false
+                                            librarySearchFocused = false
+                                        }
+                                        viewModel.setLibrarySplitView(enabled)
+                                    }
+                                },
+                            )
+                        }
                     },
                     bottomContent = {
-                        if (canSearch) {
+                        if (split || canSearch) {
                             Column {
-
-                                LibrarySearchBar(
+                                if (split) {
+                                    val canScrollBackward = when (libraryPagerState.currentPage) {
+                                        LIBRARY_ALBUMS_TAB_INDEX -> checkNotNull(pageAlbumsGridState).canScrollBackward
+                                        LIBRARY_ARTISTS_TAB_INDEX -> checkNotNull(pageArtistsListState).canScrollBackward
+                                        else -> checkNotNull(pageFoldersListState).canScrollBackward
+                                    }
+                                    val contentUnderTopBar = canScrollBackward ||
+                                        pageLibraryScrollBehavior.state.overscrollOffset < -1f
+                                    LibraryTabs(
+                                        tabs = libraryTabs,
+                                        selectedIndex = libraryPagerSelection.selectedPage,
+                                        onSelect = { target ->
+                                            if (section != target) dismissLibrarySearchFocus()
+                                            libraryPagerSelection.animateToPage(target)
+                                        },
+                                        backdrop = LocalGlassTopBackdrop.current,
+                                        surfaceAlpha = if (contentUnderTopBar) 1f else 0f,
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                }
+                                if (canSearch) LibrarySearchBar(
                                     visible = librarySearchVisible,
                                     focused = librarySearchFocused,
-                                    backEnabled = currentRoute == libraryRoutes[checkNotNull(section)],
+                                    backEnabled = libraryPageActive,
                                     queryState = librarySearchQuery,
                                     label = stringResource(R.string.search_hint),
                                     onFocusedChange = { librarySearchFocused = it },
@@ -1060,13 +1100,46 @@ fun MeloxApp(
                         }
                     },
                 ) { contentPadding, _ ->
+                    // The library and its prepared lists arrive through independent flows.
+                    // Preserve the current library and sort order if preparation is still catching up.
+                    val sortedAlbums = @Composable {
+                        if (
+                            albumPresentation.sourceItems === uiState.albums &&
+                            albumPresentation.sortConfig == albumSortConfig &&
+                            albumPresentation.query.isBlank()
+                        ) {
+                            albumPresentation.items
+                        } else {
+                            remember(uiState.albums, albumSortConfig) { sortAlbums(uiState.albums, albumSortConfig) }
+                        }
+                    }
+                    val sortedArtists = @Composable {
+                        if (
+                            artistPresentation.sourceItems === uiState.artists &&
+                            artistPresentation.sortConfig == artistSortConfig &&
+                            artistPresentation.query.isBlank()
+                        ) {
+                            artistPresentation.items
+                        } else {
+                            remember(uiState.artists, artistSortConfig) { sortArtists(uiState.artists, artistSortConfig) }
+                        }
+                    }
+                    val searchQuery = LocalGlassSearchQuery.current
+                    if (searchQuery != null && !canSearch) return@PlayerPage
                     if (overview) {
                         LibraryOverviewScreen(
-                            albums = remember(uiState.albums, albumSortConfig) { sortAlbums(uiState.albums, albumSortConfig) },
-                            artists = remember(uiState.artists, artistSortConfig) { sortArtists(uiState.artists, artistSortConfig) },
-                            folders = remember(uiState.folders, folderSortConfig) { sortFolders(uiState.folders, folderSortConfig) },
+                            albums = sortedAlbums(),
+                            artists = sortedArtists(),
+                            folders = if (
+                                preparedFolderPresentation.sourceItems === uiState.folders &&
+                                preparedFolderPresentation.sortConfig == folderSortConfig
+                            ) {
+                                preparedFolderPresentation.items
+                            } else {
+                                remember(uiState.folders, folderSortConfig) { sortFolders(uiState.folders, folderSortConfig) }
+                            },
                             gridStyle = albumSortConfig.gridStyle,
-                            listState = libraryOverviewListState,
+                            listState = checkNotNull(previewListState),
                             scrollBehavior = pageLibraryScrollBehavior,
                             contentPadding = contentPadding,
                             onOpenSection = { index ->
@@ -1087,15 +1160,15 @@ fun MeloxApp(
                             },
                         )
                     } else {
-                        val searchQuery = LocalGlassSearchQuery.current
+                        val detailParent = standaloneSection?.let { libraryRoutes[it] } ?: AppRoute.ROOT
                         Box(modifier = Modifier.fillMaxSize()) {
-                            val libraryIndexModifier = Modifier
-                                .align(Alignment.TopEnd)
                             val renderLibrarySection: @Composable (Int) -> Unit = { libraryPage ->
+                                val showIndex = searchQuery == null &&
+                                    (!split || libraryPagerState.currentPage == libraryPage)
                                 when (libraryPage) {
                                     LIBRARY_ALBUMS_TAB_INDEX -> AlbumLibraryScreen(
                                         displayedAlbums = if (searchQuery == null) albumPresentation.items else {
-                                            val sorted = remember(uiState.albums, albumSortConfig) { sortAlbums(uiState.albums, albumSortConfig) }
+                                            val sorted = sortedAlbums()
                                             remember(sorted, searchQuery, unknownAlbumName) {
                                                 if (searchQuery.isBlank()) emptyList() else filterAlbums(sorted, searchQuery, unknownAlbumName)
                                             }
@@ -1108,21 +1181,21 @@ fun MeloxApp(
                                         ),
                                         onAlbumClick = { album ->
                                             dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = libraryRoutes[section]
+                                            standaloneLibraryParent = detailParent
                                             selectedAlbumKey = album.key
                                             albumParentRoute = AppRoute.ROOT
                                             albumParentArtistKey = null
                                             currentRoute = AppRoute.ALBUM_DETAIL
                                         },
                                         scrollBehavior = pageLibraryScrollBehavior,
-                                        gridState = if (searchQuery != null) secondaryAlbumsSearchGridState else pageAlbumsGridState,
+                                        gridState = checkNotNull(if (searchQuery != null) pageAlbumsSearchGridState else pageAlbumsGridState),
                                         contentPadding = contentPadding,
-                                        showIndex = false,
+                                        showIndex = showIndex,
                                     )
 
                                     LIBRARY_ARTISTS_TAB_INDEX -> ArtistLibraryScreen(
                                         displayedArtists = if (searchQuery == null) artistPresentation.items else {
-                                            val sorted = remember(uiState.artists, artistSortConfig) { sortArtists(uiState.artists, artistSortConfig) }
+                                            val sorted = sortedArtists()
                                             remember(sorted, searchQuery, unknownArtistName) {
                                                 if (searchQuery.isBlank()) emptyList() else filterArtists(sorted, searchQuery, unknownArtistName)
                                             }
@@ -1133,13 +1206,13 @@ fun MeloxApp(
                                         sortConfig = artistPresentation.sortConfig,
                                         onArtistClick = { artist ->
                                             dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = libraryRoutes[section]
+                                            standaloneLibraryParent = detailParent
                                             openTrackArtist(artist)
                                         },
                                         scrollBehavior = pageLibraryScrollBehavior,
-                                        listState = if (searchQuery != null) secondaryArtistsSearchListState else pageArtistsListState,
+                                        listState = checkNotNull(if (searchQuery != null) pageArtistsSearchListState else pageArtistsListState),
                                         contentPadding = contentPadding,
-                                        showIndex = false,
+                                        showIndex = showIndex,
                                     )
 
                                     LIBRARY_FOLDERS_TAB_INDEX -> FolderLibraryScreen(
@@ -1149,13 +1222,13 @@ fun MeloxApp(
                                         sortConfig = folderPresentation.sortConfig,
                                         onFolderClick = { folder ->
                                             dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = libraryRoutes[section]
+                                            standaloneLibraryParent = detailParent
                                             selectedFolderKey = folder.key
                                             currentRoute = AppRoute.FOLDER_DETAIL
                                         },
                                         onOpenInternalStorage = {
                                             dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = libraryRoutes[section]
+                                            standaloneLibraryParent = detailParent
                                             internalStoragePath = INTERNAL_STORAGE_ROOT
                                             currentRoute = AppRoute.INTERNAL_STORAGE
                                         },
@@ -1163,93 +1236,24 @@ fun MeloxApp(
                                             viewModel.addBlockedFolderPath(path)
                                         },
                                         scrollBehavior = pageLibraryScrollBehavior,
-                                        listState = pageFoldersListState,
+                                        listState = checkNotNull(pageFoldersListState),
                                         contentPadding = contentPadding,
-                                        showIndex = false,
+                                        showIndex = showIndex,
                                     )
                                 }
                             }
-                            renderLibrarySection(checkNotNull(section))
-
-                            if (searchQuery == null) when (section) {
-                                LIBRARY_ALBUMS_TAB_INDEX -> if (
-                                    albumPresentation.items.isNotEmpty() &&
-                                    (
-                                        albumSortConfig.field == AlbumSortField.ALBUM ||
-                                            albumSortConfig.field ==
-                                            AlbumSortField.ALBUM_ARTIST
-                                    )
-                                ) {
-                                    AlphabetSideBar(
-                                        contentPadding = LocalPageAlphabetIndexPadding.current,
-                                        sectionIndexMap = albumPresentation.sectionIndexMap,
-                                        itemCount = albumPresentation.items.size,
-                                        scrollStateKey = pageAlbumsGridState,
-                                        isAtTarget = { index ->
-                                            pageAlbumsGridState.firstVisibleItemIndex == index &&
-                                                pageAlbumsGridState.firstVisibleItemScrollOffset == 0
-                                        },
-                                        scrollToItem = pageAlbumsGridState::scrollToItem,
-                                        sections = if (albumSortConfig.descending) {
-                                            AlphabetSections.asReversed()
-                                        } else {
-                                            AlphabetSections
-                                        },
-                                        canScrollBackward = { pageAlbumsGridState.canScrollBackward },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        modifier = libraryIndexModifier,
-                                    )
+                            if (split && searchQuery == null) {
+                                HorizontalPager(
+                                    state = libraryPagerState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    userScrollEnabled = false,
+                                    overscrollEffect = null,
+                                    verticalAlignment = Alignment.Top,
+                                ) { libraryPage ->
+                                    renderLibrarySection(libraryPage)
                                 }
-
-                                LIBRARY_ARTISTS_TAB_INDEX -> if (
-                                    artistPresentation.items.isNotEmpty() &&
-                                    artistSortConfig.field == ArtistSortField.NAME
-                                ) {
-                                    AlphabetSideBar(
-                                        contentPadding = LocalPageAlphabetIndexPadding.current,
-                                        sectionIndexMap = artistPresentation.sectionIndexMap,
-                                        itemCount = artistPresentation.items.size,
-                                        scrollStateKey = pageArtistsListState,
-                                        isAtTarget = { index ->
-                                            pageArtistsListState.firstVisibleItemIndex == index &&
-                                                pageArtistsListState.firstVisibleItemScrollOffset == 0
-                                        },
-                                        scrollToItem = pageArtistsListState::scrollToItem,
-                                        sections = if (artistSortConfig.descending) {
-                                            AlphabetSections.asReversed()
-                                        } else {
-                                            AlphabetSections
-                                        },
-                                        canScrollBackward = { pageArtistsListState.canScrollBackward },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        modifier = libraryIndexModifier,
-                                    )
-                                }
-
-                                LIBRARY_FOLDERS_TAB_INDEX -> if (
-                                    folderPresentation.items.isNotEmpty() &&
-                                    folderSortConfig.field == FolderSortField.NAME
-                                ) {
-                                    AlphabetSideBar(
-                                        contentPadding = LocalPageAlphabetIndexPadding.current,
-                                        sectionIndexMap = folderLibrarySectionIndexMap,
-                                        itemCount = folderPresentation.items.size + 1,
-                                        scrollStateKey = pageFoldersListState,
-                                        isAtTarget = { index ->
-                                            pageFoldersListState.firstVisibleItemIndex == index &&
-                                                pageFoldersListState.firstVisibleItemScrollOffset == 0
-                                        },
-                                        scrollToItem = pageFoldersListState::scrollToItem,
-                                        sections = if (folderSortConfig.descending) {
-                                            AlphabetSections.asReversed()
-                                        } else {
-                                            AlphabetSections
-                                        },
-                                        canScrollBackward = { pageFoldersListState.canScrollBackward },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        modifier = libraryIndexModifier,
-                                    )
-                                }
+                            } else {
+                                renderLibrarySection(checkNotNull(section))
                             }
                         }
                     }
@@ -1260,7 +1264,8 @@ fun MeloxApp(
             FixedPageBackgroundHost(
                 modifier = Modifier.fillMaxSize(),
                 refreshSignal = {
-                    pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    pagerState.currentPage + pagerState.currentPageOffsetFraction +
+                        if (settings.librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
                 },
             ) {
             // Each page owns its top bar so the title moves with the Pager, like the Miuix demo.
@@ -1560,25 +1565,32 @@ fun MeloxApp(
             artistParentRoute,
             artistParentAlbumKey,
             playlistParentRoute,
+            selectedPlaylistId,
             standaloneLibraryParent,
         ) {
             val root = AppNavDestination(AppRoute.ROOT, depth = 0)
+            val playlistStack = buildList {
+                add(root)
+                if (playlistParentRoute == AppRoute.PLAYLISTS) {
+                    add(AppNavDestination(AppRoute.PLAYLISTS, depth = size))
+                }
+                add(AppNavDestination(AppRoute.PLAYLIST_DETAIL, selectedPlaylistId, depth = size))
+            }
+            val libraryParentStack = when (standaloneLibraryParent) {
+                AppRoute.ROOT -> listOf(root)
+                AppRoute.PLAYLIST_DETAIL -> playlistStack
+                else -> listOf(root, AppNavDestination(standaloneLibraryParent, depth = 1))
+            }
             when {
                 currentRoute == AppRoute.ROOT || currentRoute == AppRoute.BACKUP -> listOf(root)
                 currentRoute == AppRoute.INTERNAL_STORAGE -> buildList {
-                    add(root)
-                    if (standaloneLibraryParent != AppRoute.ROOT) {
-                        add(AppNavDestination(standaloneLibraryParent, depth = size))
-                    }
+                    addAll(libraryParentStack)
                     add(AppNavDestination(AppRoute.INTERNAL_STORAGE, contentKey = INTERNAL_STORAGE_ROOT, depth = size))
                 }
                 currentRoute == AppRoute.ALBUM_DETAIL &&
                     albumParentRoute == AppRoute.ARTIST_DETAIL &&
                     albumParentArtistKey != null -> buildList {
-                    add(root)
-                    if (standaloneLibraryParent != AppRoute.ROOT) {
-                        add(AppNavDestination(standaloneLibraryParent, depth = size))
-                    }
+                    addAll(libraryParentStack)
                     add(
                         AppNavDestination(
                             route = AppRoute.ARTIST_DETAIL,
@@ -1597,10 +1609,7 @@ fun MeloxApp(
                 currentRoute == AppRoute.ARTIST_DETAIL &&
                     artistParentRoute == AppRoute.ALBUM_DETAIL &&
                     artistParentAlbumKey != null -> buildList {
-                    add(root)
-                    if (standaloneLibraryParent != AppRoute.ROOT) {
-                        add(AppNavDestination(standaloneLibraryParent, depth = size))
-                    }
+                    addAll(libraryParentStack)
                     if (
                         albumParentRoute == AppRoute.ARTIST_DETAIL &&
                             albumParentArtistKey != null
@@ -1655,24 +1664,12 @@ fun MeloxApp(
                     AppNavDestination(AppRoute.ABOUT, depth = 1),
                     AppNavDestination(AppRoute.SPONSOR, depth = 2),
                 )
-                currentRoute == AppRoute.PLAYLIST_DETAIL &&
-                    playlistParentRoute == AppRoute.PLAYLISTS -> listOf(
-                    root,
-                    AppNavDestination(
-                        route = AppRoute.PLAYLISTS,
-                        depth = 1,
-                    ),
-                    AppNavDestination(
-                        route = AppRoute.PLAYLIST_DETAIL,
-                        contentKey = selectedPlaylistId,
-                        depth = 2,
-                    ),
-                )
+                currentRoute == AppRoute.PLAYLIST_DETAIL -> playlistStack
                 currentRoute in listOf(AppRoute.ALBUM_DETAIL, AppRoute.ARTIST_DETAIL, AppRoute.FOLDER_DETAIL) &&
-                    standaloneLibraryParent != AppRoute.ROOT -> listOf(
-                    root,
-                    AppNavDestination(standaloneLibraryParent, depth = 1),
-                    AppNavDestination(currentRoute, contentKey = currentRouteContentKey, depth = 2),
+                    standaloneLibraryParent != AppRoute.ROOT -> libraryParentStack + AppNavDestination(
+                    route = currentRoute,
+                    contentKey = currentRouteContentKey,
+                    depth = libraryParentStack.size,
                 )
                 else -> listOf(
                     root,
@@ -1759,7 +1756,9 @@ fun MeloxApp(
             }
         }
         val missingLibraryDetails = if (uiState.settingsLoaded && uiState.scanStatus !is ScanStatus.Scanning) {
-            desiredNavBackStack.missingLibraryDetailCount(uiState.albums, uiState.artists, uiState.folders)
+            remember(desiredNavBackStack, uiState.albums, uiState.artists, uiState.folders) {
+                desiredNavBackStack.missingLibraryDetailCount(uiState.albums, uiState.artists, uiState.folders)
+            }
         } else 0
         val hapticFeedback = LocalHapticFeedback.current
         val onNavigationTabSelected: (Int) -> Unit = { selectedTab ->
@@ -1862,7 +1861,9 @@ fun MeloxApp(
                     val searchDestinationKey = searchDestination to navigationPresentationPage.takeIf { currentRoute == AppRoute.ROOT }
                     var preparedSearchDestination by remember { mutableStateOf<Pair<String?, Int?>?>(null) }
                     val destinationHasSearch = !showEqualizer && useBottomSearch && when (currentRoute) {
-                        AppRoute.ROOT -> navigationPresentationPage == SONGS_TAB_INDEX
+                        AppRoute.ROOT -> navigationPresentationPage == SONGS_TAB_INDEX ||
+                            navigationPresentationPage == LIBRARY_TAB_INDEX && settings.librarySplitView &&
+                            libraryPagerSelection.selectedPage != LIBRARY_FOLDERS_TAB_INDEX
                         AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.PLAYLIST_DETAIL -> true
                         AppRoute.FOLDER_DETAIL -> uiState.folders.any {
                             it.key == selectedFolderKey && it.tracks.isNotEmpty()
@@ -1904,13 +1905,19 @@ fun MeloxApp(
                             selectedSidebarPrimaryTab = sidebarShortcutPrimaryPage(sidebarSelection?.let { sidebarRoutes[it] }),
                             onSidebarShortcutSelected = { index ->
                                 val target = sidebarRoutes[index]
-                                Snapshot.withMutableSnapshot {
-                                    if (showEqualizer || currentRoute != target) {
-                                        sidebarEntryRoute = target
+                                val librarySection = libraryRoutes.indexOf(target)
+                                if (settings.librarySplitView && librarySection >= 0) {
+                                    onNavigationTabSelected(LIBRARY_TAB_INDEX)
+                                    libraryPagerSelection.snapToPage(librarySection)
+                                } else {
+                                    Snapshot.withMutableSnapshot {
+                                        if (showEqualizer || currentRoute != target) {
+                                            sidebarEntryRoute = target
+                                        }
+                                        showEqualizer = false
+                                        returnToPlayerFromEqualizer = false
+                                        currentRoute = target
                                     }
-                                    showEqualizer = false
-                                    returnToPlayerFromEqualizer = false
-                                    currentRoute = target
                                 }
                             },
                             navigationHideMotion = pageNavigationHideMotion,
@@ -1935,7 +1942,8 @@ fun MeloxApp(
                             blurEnabled = settings.blurEnabled,
                             backdropRefreshKey = currentRoute,
                             backdropPagingSignal = {
-                                pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                pagerState.currentPage + pagerState.currentPageOffsetFraction +
+                                    if (settings.librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
                             },
                             miniPlayer = { chrome ->
                                 MiniPlayerHost(

@@ -85,7 +85,7 @@ fun ArtistLibraryScreen(
             overscrollEffect = null,
         ) {
             if (displayedArtists.isEmpty() && !showingSearchResults) {
-                item(key = "empty_artist") {
+                item(key = "empty_artist", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -103,6 +103,7 @@ fun ArtistLibraryScreen(
                 items(
                     items = displayedArtists,
                     key = ArtistGroup::key,
+                    contentType = { "artist" },
                 ) { artist ->
                     ArtistListItem(
                         artist = artist,

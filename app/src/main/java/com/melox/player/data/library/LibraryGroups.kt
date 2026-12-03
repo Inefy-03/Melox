@@ -100,42 +100,25 @@ internal fun buildAlbumDiscSections(tracks: List<MusicTrack>): List<AlbumDiscSec
         )
 }
 
-internal fun buildArtistGroups(tracks: List<MusicTrack>): List<ArtistGroup> =
-    tracks
-        .flatMap { track ->
-            val artistNames = splitArtistNames(track.artist)
-            if (artistNames.isEmpty()) {
-                listOf(ArtistTrackEntry(key = artistGroupKey(null), name = null, track = track))
-            } else {
-                artistNames.map { name ->
-                    ArtistTrackEntry(
-                        key = artistGroupKey(name),
-                        name = name,
-                        track = track,
-                    )
-                }
-            }
-        }
-        .groupBy(ArtistTrackEntry::key)
-        .map { (key, artistEntries) ->
-            val artistTracks = artistEntries
-                .map(ArtistTrackEntry::track)
-                .distinctBy(MusicTrack::id)
-            ArtistGroup(
-                key = key,
-                name = artistEntries.firstNotNullOfOrNull { it.name },
-                tracks = artistTracks,
-                albumCount = artistTracks
-                    .map { track ->
-                        albumGroupKey(
-                            album = track.album,
-                            albumArtist = track.albumArtist,
-                        )
-                    }
-                    .distinct()
-                    .size,
-            )
-        }
+internal fun buildArtistGroups(tracks: List<MusicTrack>): List<ArtistGroup> {
+    val groups = LinkedHashMap<String, ArtistTracks>()
+    fun add(name: String?, track: MusicTrack) {
+        groups.getOrPut(artistGroupKey(name)) { ArtistTracks(name) }.tracks.add(track)
+    }
+    for (track in tracks) {
+        val names = splitArtistNames(track.artist)
+        if (names.isEmpty()) add(null, track) else names.forEach { add(it, track) }
+    }
+    return groups.map { (key, group) ->
+        val artistTracks = group.tracks.distinctBy(MusicTrack::id)
+        ArtistGroup(
+            key = key,
+            name = group.name,
+            tracks = artistTracks,
+            albumCount = artistTracks.mapTo(HashSet()) { albumGroupKey(it.album, it.albumArtist) }.size,
+        )
+    }
+}
 
 internal fun filterAlbums(
     albums: List<AlbumGroup>,
@@ -149,13 +132,14 @@ internal fun sortAlbums(
     albums: List<AlbumGroup>,
     config: AlbumSortConfig,
 ): List<AlbumGroup> {
+    val nameKeys = HashMap<String?, String>()
     val albumNameComparator = compareBy<AlbumGroup> {
-        createMusicSortKeys(it.name).value
+        nameKeys.getOrPut(it.name) { createMusicSortKeys(it.name).value }
     }.thenBy(AlbumGroup::key)
     val comparator = when (config.field) {
         AlbumSortField.ALBUM -> albumNameComparator
         AlbumSortField.ALBUM_ARTIST -> compareBy<AlbumGroup> {
-            createMusicSortKeys(it.albumArtist).value
+            nameKeys.getOrPut(it.albumArtist) { createMusicSortKeys(it.albumArtist).value }
         }.then(albumNameComparator)
         AlbumSortField.SONG_COUNT -> compareBy<AlbumGroup> { it.tracks.size }
             .then(albumNameComparator)
@@ -177,8 +161,9 @@ internal fun sortArtists(
     artists: List<ArtistGroup>,
     config: ArtistSortConfig,
 ): List<ArtistGroup> {
+    val nameKeys = HashMap<String?, String>()
     val nameComparator = compareBy<ArtistGroup> {
-        createMusicSortKeys(it.name).value
+        nameKeys.getOrPut(it.name) { createMusicSortKeys(it.name).value }
     }.thenBy(ArtistGroup::key)
     val comparator = when (config.field) {
         ArtistSortField.NAME -> nameComparator
@@ -193,7 +178,7 @@ internal fun sortArtists(
 internal fun albumSectionKey(
     album: AlbumGroup,
     field: AlbumSortField,
-): String = createMusicSortKeys(
+): String = musicSectionKey(
     when (field) {
         AlbumSortField.ALBUM -> album.name
         AlbumSortField.ALBUM_ARTIST -> album.albumArtist
@@ -201,10 +186,10 @@ internal fun albumSectionKey(
         AlbumSortField.YEAR,
         -> null
     },
-).section
+)
 
 internal fun artistSectionKey(artist: ArtistGroup): String =
-    createMusicSortKeys(artist.name).section
+    musicSectionKey(artist.name)
 
 internal fun albumGroupKey(
     album: String?,
@@ -216,10 +201,9 @@ internal fun artistGroupKey(artist: String?): String = artist.normalizedGroupVal
 internal fun displayArtistName(artist: String?): String? =
     splitArtistNames(artist).takeIf { it.isNotEmpty() }?.joinToString(" / ")
 
-private data class ArtistTrackEntry(
-    val key: String,
+private class ArtistTracks(
     val name: String?,
-    val track: MusicTrack,
+    val tracks: MutableList<MusicTrack> = mutableListOf(),
 )
 
 private val ArtistNameSeparatorRegex = Regex("""[，,、/&]+""")

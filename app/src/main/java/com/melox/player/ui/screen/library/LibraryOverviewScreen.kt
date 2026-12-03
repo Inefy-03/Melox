@@ -82,13 +82,17 @@ internal fun LibraryOverviewScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             overscrollEffect = null,
         ) {
-            item(key = "albums_title") {
+            item(key = "albums_title", contentType = "section_title") {
                 HomeSectionTitle(R.string.navigation_albums, onClick = { onOpenSection(0) }, endPadding = 28.dp)
             }
             if (albums.isEmpty()) {
-                item(key = "albums_empty") { LibraryPreviewEmptyCard(0) }
+                item(key = "albums_empty", contentType = "empty") { LibraryPreviewEmptyCard(0) }
             } else {
-                items(albums.take(columns * albumRows).chunked(columns), key = { it.first().key }) { row ->
+                items(
+                    items = albums.take(columns * albumRows).chunked(columns),
+                    key = { it.first().key },
+                    contentType = { gridStyle },
+                ) { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = AlbumGridHorizontalPadding).padding(bottom = LibraryPreviewBottomPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { album ->
                             AlbumGridItem(album, gridStyle, { onAlbumClick(album) }, Modifier.weight(1f))
@@ -97,10 +101,10 @@ internal fun LibraryOverviewScreen(
                     }
                 }
             }
-            item(key = "artists_title") {
+            item(key = "artists_title", contentType = "section_title") {
                 HomeSectionTitle(R.string.navigation_artists, onClick = { onOpenSection(1) }, topPadding = HomeSectionSpacing - LibraryPreviewBottomPadding, endPadding = 28.dp)
             }
-            item(key = "artists") {
+            item(key = "artists", contentType = if (artists.isEmpty()) "empty" else "preview") {
                 if (artists.isEmpty()) LibraryPreviewEmptyCard(1) else LibraryPreviewCards(artists.size, landscape, viewportWidth, contentPadding = contentPadding) { index ->
                     val artist = artists[index]
                     LibraryPreviewRow(
@@ -113,10 +117,10 @@ internal fun LibraryOverviewScreen(
                     }
                 }
             }
-            item(key = "folders_title") {
+            item(key = "folders_title", contentType = "section_title") {
                 HomeSectionTitle(R.string.navigation_folders, onClick = { onOpenSection(2) }, topPadding = HomeSectionSpacing - LibraryPreviewBottomPadding, endPadding = 28.dp)
             }
-            item(key = "folders") {
+            item(key = "folders", contentType = if (folders.isEmpty()) "empty" else "preview") {
                 if (folders.isEmpty()) LibraryPreviewEmptyCard(2) else LibraryPreviewCards(
                     folders.size, landscape, viewportWidth, contentPadding = contentPadding, packColumns = landscape,
                 ) { index ->

@@ -5,11 +5,10 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.library.AlbumGridStyle
 import com.melox.player.data.library.AlbumSortConfig
@@ -23,10 +22,36 @@ import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 
 @Composable
+internal fun LibraryViewButton(
+    splitView: Boolean,
+    onSplitViewChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverlayIconDropdownMenu(
+        modifier = modifier,
+        entry = DropdownEntry(listOf(
+            DropdownItem(
+                text = stringResource(R.string.library_view_preview),
+                selected = !splitView,
+                onClick = { onSplitViewChange(false) },
+            ),
+            DropdownItem(
+                text = stringResource(R.string.library_view_split),
+                selected = splitView,
+                onClick = { onSplitViewChange(true) },
+            ),
+        )),
+    ) {
+        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.library_view_action), Modifier.topBarIconSize())
+    }
+}
+
+@Composable
 fun AlbumSortButton(
     config: AlbumSortConfig,
     onConfigChange: (AlbumSortConfig) -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = MiuixIcons.Symbol.Tune.toImageVector(),
 ) {
     val gridStyles = listOf(
         AlbumGridStyle.THREE to stringResource(R.string.album_grid_three),
@@ -59,7 +84,7 @@ fun AlbumSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.album_sort_action), Modifier.topBarIconSize())
+        Icon(icon, stringResource(R.string.album_sort_action), Modifier.topBarIconSize())
     }
 }
 
@@ -68,6 +93,7 @@ fun ArtistSortButton(
     config: ArtistSortConfig,
     onConfigChange: (ArtistSortConfig) -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = MiuixIcons.Symbol.Tune.toImageVector(),
 ) {
     val fields = listOf(
         ArtistSortField.NAME to stringResource(R.string.artist_sort_name),
@@ -88,7 +114,7 @@ fun ArtistSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.artist_sort_action), Modifier.topBarIconSize())
+        Icon(icon, stringResource(R.string.artist_sort_action), Modifier.topBarIconSize())
     }
 }
 
@@ -97,6 +123,7 @@ fun FolderSortButton(
     config: FolderSortConfig,
     onConfigChange: (FolderSortConfig) -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = MiuixIcons.Symbol.Tune.toImageVector(),
 ) {
     val fields = listOf(
         FolderSortField.NAME to stringResource(R.string.folder_sort_name),
@@ -116,6 +143,6 @@ fun FolderSortButton(
         ),
         collapseOnSelection = true,
     ) {
-        Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.folder_sort_action), Modifier.topBarIconSize())
+        Icon(icon, stringResource(R.string.folder_sort_action), Modifier.topBarIconSize())
     }
 }

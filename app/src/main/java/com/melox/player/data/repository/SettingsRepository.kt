@@ -289,6 +289,7 @@ class SettingsRepository(context: Context) {
                 ?.coerceIn(MusicSortField.entries.indices)
                 ?: MusicSortField.TITLE.ordinal,
             musicSortDescending = preferences[Keys.MusicSortDescending] ?: false,
+            librarySplitView = preferences[Keys.LibrarySplitView] ?: false,
             albumSortFieldOrdinal = preferences[Keys.AlbumSortField]
                 ?.coerceIn(AlbumSortField.entries.indices)
                 ?: AlbumSortField.ALBUM.ordinal,
@@ -868,6 +869,12 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setLibrarySplitView(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.LibrarySplitView] = enabled
+        }
+    }
+
     suspend fun setAlbumSortConfig(config: AlbumSortConfig) {
         dataStore.edit { preferences ->
             preferences[Keys.AlbumSortField] = config.field.ordinal
@@ -998,6 +1005,7 @@ class SettingsRepository(context: Context) {
         val DefaultHomePage = stringPreferencesKey("default_home_page")
         val MusicSortField = intPreferencesKey("music_sort_field")
         val MusicSortDescending = booleanPreferencesKey("music_sort_descending")
+        val LibrarySplitView = booleanPreferencesKey("library_split_view")
         val AlbumSortField = intPreferencesKey("album_sort_field")
         val AlbumSortDescending = booleanPreferencesKey("album_sort_descending")
         val AlbumGridStyle = intPreferencesKey("album_grid_style")

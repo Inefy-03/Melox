@@ -16,7 +16,7 @@ import com.melox.player.data.library.artistSectionKey
 import com.melox.player.data.library.buildAlbumGroups
 import com.melox.player.data.library.buildArtistGroups
 import com.melox.player.data.library.buildFolderGroups
-import com.melox.player.data.library.createMusicSortKeys
+import com.melox.player.data.library.musicSectionKey
 import com.melox.player.data.library.filterAlbums
 import com.melox.player.data.library.filterArtists
 import com.melox.player.data.library.SongSearchFields
@@ -53,6 +53,7 @@ data class AlbumPresentationState(
     val sectionIndexMap: Map<String, Int> = emptyMap(),
     val query: String = "",
     val sortConfig: AlbumSortConfig = AlbumSortConfig(),
+    internal val sourceItems: List<AlbumGroup> = emptyList(),
 )
 
 data class ArtistPresentationState(
@@ -60,12 +61,14 @@ data class ArtistPresentationState(
     val sectionIndexMap: Map<String, Int> = emptyMap(),
     val query: String = "",
     val sortConfig: ArtistSortConfig = ArtistSortConfig(),
+    internal val sourceItems: List<ArtistGroup> = emptyList(),
 )
 
 data class FolderPresentationState(
     val items: List<FolderGroup> = emptyList(),
     val sectionIndexMap: Map<String, Int> = emptyMap(),
     val sortConfig: FolderSortConfig = FolderSortConfig(),
+    internal val sourceItems: List<FolderGroup> = emptyList(),
 )
 
 internal data class MusicPresentationRequest(
@@ -159,8 +162,8 @@ internal fun musicPresentations(
                             sorted.forEachIndexed { index, track ->
                                 currentCoroutineContext().ensureActive()
                                 val key = when (request.sortConfig.field) {
-                                    MusicSortField.ARTIST -> createMusicSortKeys(track.artist).section
-                                    MusicSortField.FILE_NAME -> createMusicSortKeys(track.fileName).section
+                                    MusicSortField.ARTIST -> musicSectionKey(track.artist)
+                                    MusicSortField.FILE_NAME -> musicSectionKey(track.fileName)
                                     else -> track.titleSectionKey
                                 }
                                 putIfAbsent(key, index)
@@ -214,6 +217,7 @@ internal fun albumPresentations(
         sectionIndexMap = sectionIndexMap,
         query = request.query,
         sortConfig = request.sortConfig,
+        sourceItems = projection.albums,
     )
 }
 
@@ -241,6 +245,7 @@ internal fun artistPresentations(
         sectionIndexMap = sectionIndexMap,
         query = request.query,
         sortConfig = request.sortConfig,
+        sourceItems = projection.artists,
     )
 }
 
@@ -265,5 +270,6 @@ internal fun folderPresentations(
         items = items,
         sectionIndexMap = sectionIndexMap,
         sortConfig = request.sortConfig,
+        sourceItems = projection.folders,
     )
 }

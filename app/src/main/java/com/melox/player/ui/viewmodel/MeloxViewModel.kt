@@ -832,6 +832,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLibrarySplitView(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setLibrarySplitView(enabled)
+        }
+    }
+
     fun setAlbumSortConfig(config: AlbumSortConfig) {
         viewModelScope.launch {
             settingsRepository.setAlbumSortConfig(config)

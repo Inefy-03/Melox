@@ -22,7 +22,9 @@ internal fun visibleMusicTracks(
     hiddenPaths: List<String>,
     hiddenTrackUris: Set<String> = emptySet(),
 ): List<MusicTrack> {
-    if (hiddenPaths.isEmpty() && hiddenTrackUris.isEmpty()) return tracks
+    if (hiddenPaths.isEmpty()) {
+        return if (hiddenTrackUris.isEmpty()) tracks else tracks.filterNot { it.contentUri in hiddenTrackUris }
+    }
     val prefixes = normalizedHiddenFolderPaths(hiddenPaths)
     val hiddenByFolder = HashMap<Pair<String?, String>, Boolean>()
     return tracks.filterNot { track ->

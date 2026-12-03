@@ -95,17 +95,37 @@ private fun LibraryDetailTabs(
     tabs: List<String>,
     pagerState: PagerState,
     backdrop: Backdrop?,
-    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val fallbackBackdrop = rememberLayerBackdrop()
-    GlassSegmentedTabRow(
+    LibraryTabs(
         tabs = tabs,
         selectedIndex = pagerState.targetPage,
         onSelect = { index -> scope.launch { pagerState.springAnimateToPage(index) } },
-        backdrop = backdrop ?: fallbackBackdrop,
-        modifier = modifier,
-        surfaceAlpha = if (backdrop != null) LocalGlassTopAppBarContext.current?.materialProgress?.value ?: 1f else 0f,
+        backdrop = backdrop,
+        surfaceAlpha = LocalGlassTopAppBarContext.current?.materialProgress?.value ?: 1f,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
+}
+
+@Composable
+internal fun LibraryTabs(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: Backdrop?,
+    surfaceAlpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    GlassSegmentedTabRow(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        backdrop = backdrop ?: rememberLayerBackdrop(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
+            .padding(top = 6.dp),
+        surfaceAlpha = if (backdrop != null) surfaceAlpha else 0f,
     )
 }
 
@@ -138,9 +158,8 @@ fun AlbumDetailScreen(
     val layoutDirection = LocalLayoutDirection.current
     val pagerState = rememberPagerState(pageCount = { 2 })
     val trackSections = remember(album.tracks) { buildAlbumDiscSections(album.tracks) }
-    val orderedTracks = remember(trackSections) { trackSections.flatMap(AlbumDiscSection::tracks) }
-    val orderedTrackIndices = remember(orderedTracks) {
-        orderedTracks.mapIndexed { index, track -> track.id to index }.toMap()
+    val orderedTracks by remember(trackSections) {
+        lazy(LazyThreadSafetyMode.NONE) { trackSections.flatMap(AlbumDiscSection::tracks) }
     }
     val participatingArtists = remember(album.tracks, artistGroups) {
         participatingArtistGroups(album.tracks, artistGroups)
@@ -150,7 +169,6 @@ fun AlbumDetailScreen(
         mutableStateOf<Set<String>>(emptySet())
     }
     var selectionMode by remember(album.key) { mutableStateOf(false) }
-    val displayedKeys = orderedTracks.map(MusicTrack::contentUri)
     BackHandler(enabled = selectionMode) {
         selectedTrackUris = emptySet()
         selectionMode = false
@@ -211,6 +229,9 @@ fun AlbumDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
+                                val displayedKeys = remember(trackSections) {
+                                    orderedTracks.map(MusicTrack::contentUri)
+                                }
                                 TrackSelectionActions(
                                     allSelected = displayedKeys.isNotEmpty() &&
                                         selectedTrackUris.containsAll(displayedKeys),
@@ -249,10 +270,6 @@ fun AlbumDetailScreen(
                             ),
                             pagerState = pagerState,
                             backdrop = backdrop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
-                                .padding(top = 6.dp, bottom = 6.dp),
                         )
                     },
                 )
@@ -284,16 +301,20 @@ fun AlbumDetailScreen(
                         ),
                         overscrollEffect = null,
                     ) {
+                        var nextTrackIndex = 0
                         trackSections.forEachIndexed { sectionIndex, section ->
+                            val firstTrackIndex = nextTrackIndex
+                            nextTrackIndex += section.tracks.size
                             section.discNumber?.let { discNumber ->
-                                item(key = "disc:$discNumber") {
+                                item(key = "disc:$discNumber", contentType = "disc") {
                                     AlbumDiscSectionHeader(section, isFirst = sectionIndex == 0)
                                 }
                             }
-                            items(
+                            itemsIndexed(
                                 items = section.tracks,
-                                key = MusicTrack::id,
-                            ) { track ->
+                                key = { _, track -> track.id },
+                                contentType = { _, _ -> "track" },
+                            ) { index, track ->
                                 MusicTrackRow(
                                     track = track,
                                     isCurrent = track.id == currentTrackId,
@@ -306,7 +327,7 @@ fun AlbumDetailScreen(
                                         } else {
                                             onTrackClick(
                                                 orderedTracks,
-                                                orderedTrackIndices.getValue(track.id),
+                                                firstTrackIndex + index,
                                             )
                                         }
                                     },
@@ -455,7 +476,6 @@ fun ArtistDetailScreen(
         mutableStateOf<Set<String>>(emptySet())
     }
     var selectionMode by remember(artist.key) { mutableStateOf(false) }
-    val displayedKeys = artist.tracks.map(MusicTrack::contentUri)
     BackHandler(enabled = selectionMode) {
         selectedTrackUris = emptySet()
         selectionMode = false
@@ -516,6 +536,9 @@ fun ArtistDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
+                                val displayedKeys = remember(artist.tracks) {
+                                    artist.tracks.map(MusicTrack::contentUri)
+                                }
                                 TrackSelectionActions(
                                     allSelected = displayedKeys.isNotEmpty() &&
                                         selectedTrackUris.containsAll(displayedKeys),
@@ -554,10 +577,6 @@ fun ArtistDetailScreen(
                             ),
                             pagerState = pagerState,
                             backdrop = backdrop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
-                                .padding(top = 6.dp, bottom = 6.dp),
                         )
                     },
                 )
@@ -673,7 +692,9 @@ private fun AlbumDetailHeader(album: AlbumGroup) {
     val cover = album.coverTrack
     val albumArtist = displayArtistName(album.albumArtist)
         ?: stringResource(R.string.album_artist_unknown)
-    val totalDurationMs = album.tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+    val totalDurationMs = remember(album.tracks) {
+        album.tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+    }
     Box(modifier = Modifier.fillMaxWidth()) {
         val coverSize = albumDetailHeaderCoverSize()
         Row(

@@ -274,6 +274,7 @@ data class AppSettings(
     val hiddenTrackUris: Set<String> = emptySet(),
     val musicSortFieldOrdinal: Int = 0,
     val musicSortDescending: Boolean = false,
+    val librarySplitView: Boolean = false,
     val albumSortFieldOrdinal: Int = 0,
     val albumSortDescending: Boolean = false,
     val albumGridStyleOrdinal: Int = AlbumGridStyle.THREE.ordinal,

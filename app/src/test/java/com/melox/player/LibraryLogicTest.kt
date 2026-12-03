@@ -455,8 +455,9 @@ class LibraryLogicTest {
         )
         assertEquals(
             listOf("Artist B", "Artist A", "Artist C", "Artist D"),
-            participatingArtistGroups(tracks, groups).map { it.name },
+            participatingArtistGroups(tracks, groups.asReversed()).map { it.name },
         )
+        assertEquals(listOf("Artist B"), participatingArtistGroups(tracks, groups.take(1)).map { it.name })
     }
 
     @Test

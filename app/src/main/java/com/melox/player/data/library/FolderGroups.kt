@@ -111,10 +111,12 @@ internal fun sortFolders(
     folders: List<FolderGroup>,
     config: FolderSortConfig,
 ): List<FolderGroup> {
+    val nameKeys = HashMap<String?, String>()
+    val pathKeys = HashMap<String, String>()
     val nameComparator = compareBy<FolderGroup> {
-        createMusicSortKeys(it.name).value
+        nameKeys.getOrPut(it.name) { createMusicSortKeys(it.name).value }
     }
-        .thenBy { it.displayPath.lowercase(Locale.ROOT) }
+        .thenBy { pathKeys.getOrPut(it.displayPath) { it.displayPath.lowercase(Locale.ROOT) } }
         .thenBy(FolderGroup::key)
     val comparator = when (config.field) {
         FolderSortField.NAME -> nameComparator
@@ -130,4 +132,4 @@ internal fun sortFolders(
 }
 
 internal fun folderSectionKey(folder: FolderGroup): String =
-    createMusicSortKeys(folder.name).section
+    musicSectionKey(folder.name)

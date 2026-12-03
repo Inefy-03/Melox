@@ -22,11 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import com.melox.player.ui.component.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +47,7 @@ import com.melox.player.model.LocalPlaylist
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.TopBarBackdrop
-import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.playlist.PlaylistGridItem
-import com.melox.player.ui.component.rememberBlurBackdrop
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import com.melox.player.ui.component.Icon
@@ -59,7 +55,6 @@ import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
@@ -79,8 +74,6 @@ fun PlaylistLibraryScreen(
     onMovePlaylists: (List<String>) -> Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
     val gridState = rememberLazyGridState()
     var draftPlaylists by remember { mutableStateOf(playlists) }
@@ -113,10 +106,9 @@ fun PlaylistLibraryScreen(
 
     PageScaffold(
         topBar = {
-            TopBarBackdrop(backdrop = backdrop) {
+            TopBarBackdrop {
                 TopAppBar(
                     title = stringResource(R.string.home_playlists_title),
-                    color = backdrop.miuixBarColor(),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = { if (draggedPlaylistId == null) onBack() }) {
@@ -142,8 +134,7 @@ fun PlaylistLibraryScreen(
     ) { padding ->
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .then(backdrop?.let { Modifier.onGloballyPositioned { coordinates -> backdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier),
+                .fillMaxSize(),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val viewportWidth = maxWidth
@@ -223,10 +214,10 @@ fun PlaylistLibraryScreen(
                             }
                         }
                     } else {
-                        items(
+                        itemsIndexed(
                             items = draftPlaylists,
-                            key = LocalPlaylist::id,
-                        ) { playlist ->
+                            key = { _, playlist -> playlist.id },
+                        ) { displayedIndex, playlist ->
                             ReorderableItem(state = reorderState, key = playlist.id) { _ ->
                                 fun moveBy(offset: Int): Boolean {
                                     if (draggedPlaylistId != null) return false
@@ -258,11 +249,16 @@ fun PlaylistLibraryScreen(
                                         )
                                         .semantics {
                                             customActions = buildList {
-                                                val index = draftPlaylists.indexOfFirst { it.id == playlist.id }
+                                                val draft = draftPlaylists
+                                                val index = if (draft.getOrNull(displayedIndex)?.id == playlist.id) {
+                                                    displayedIndex
+                                                } else {
+                                                    draft.indexOfFirst { it.id == playlist.id }
+                                                }
                                                 if (index > 0) {
                                                     add(CustomAccessibilityAction(moveEarlierLabel) { moveBy(-1) })
                                                 }
-                                                if (index < draftPlaylists.lastIndex) {
+                                                if (index < draft.lastIndex) {
                                                     add(CustomAccessibilityAction(moveLaterLabel) { moveBy(1) })
                                                 }
                                             }

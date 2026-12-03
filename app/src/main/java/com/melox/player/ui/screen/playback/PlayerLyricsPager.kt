@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +62,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,6 +144,7 @@ import com.melox.player.ui.component.playback.fittedArtworkRect
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -165,11 +169,11 @@ import com.melox.player.ui.component.overScrollVertical
 internal fun PlayerContentPager(
     pagerState: PagerState,
     lyrics: LyricsUiState,
-    positionMs: Long,
-    positionUpdateElapsedRealtimeMs: Long,
+    positionMs: () -> Long,
+    positionUpdateElapsedRealtimeMs: () -> Long,
     playbackIteration: Long,
     playbackSpeed: Float,
-    previewPositionMs: Long?,
+    previewPositionMs: () -> Long?,
     isPlaying: Boolean,
     lyricsActive: Boolean,
     onSeek: (Long) -> Unit,
@@ -204,8 +208,17 @@ internal fun PlayerContentPager(
     lyricsViewportBottomInset: Dp = 0.dp,
     controlsHiddenProgress: State<Float>? = null,
     immersiveMode: Boolean = false,
+    allowPagingOutsideLyricViewport: Boolean = false,
     artworkCenterInRootY: State<Float?>? = null,
+    immersiveLyricColor: Color? = null,
 ) {
+    // Keep both pages once the lyrics have been reached. The first artwork opening
+    // can prepare its transition frame without also laying out the offscreen list.
+    var keepAdjacentPage by remember(pagerState) { mutableStateOf(pagerState.currentPage == 1) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.first { it == 1 }
+        keepAdjacentPage = true
+    }
     val immersiveAlpha = playerChromeAlpha(immersiveMode)
     val overscrollEffect = rememberOverscrollEffect()
     val pagerOverscroll = remember(overscrollEffect) {
@@ -219,7 +232,7 @@ internal fun PlayerContentPager(
         userScrollEnabled = lyricsPagingEnabled,
         overscrollEffect = eventOverscrollEffect,
         modifier = modifier.clipToBounds(),
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = if (keepAdjacentPage) 1 else 0,
         verticalAlignment = Alignment.CenterVertically,
         key = { it },
     ) { page ->
@@ -233,6 +246,12 @@ internal fun PlayerContentPager(
             if (page == 0) {
                 artworkContent(overscrollModifier)
             } else {
+                val pageVisible by remember(pagerState, page) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        abs(page - pagerState.currentPage - pagerState.currentPageOffsetFraction) < 1f ||
+                            pagerState.targetPage == page
+                    }
+                }
                 val lyricBackdrop = lyricsBackdrop ?: if (lyricsBackground != null && lyricsBottomContent != null) {
                     rememberLayerBackdrop()
                 } else null
@@ -247,15 +266,16 @@ internal fun PlayerContentPager(
                     positionUpdateElapsedRealtimeMs = positionUpdateElapsedRealtimeMs,
                     playbackIteration = playbackIteration,
                     playbackSpeed = playbackSpeed,
-                    previewPositionMs = previewPositionMs,
+                    previewPositionMs = if (lyricsActive) previewPositionMs() else null,
                     isPlaying = isPlaying,
                     active = lyricsActive && playerActive,
-                    playerActive = playerActive,
+                    playerActive = playerActive && pageVisible,
                     positionDiscontinuityRevision = positionDiscontinuityRevision,
                     onSeek = onSeek,
                     contentWidth = contentWidth,
                     controlColor = controlColor,
                     emphasisControlColor = emphasisControlColor,
+                    immersiveLyricColor = immersiveLyricColor,
                     lyricFontScale = lyricFontScale,
                     lyricFontWeight = lyricFontWeight,
                     lyricAnimationMode = lyricAnimationMode,
@@ -283,6 +303,7 @@ internal fun PlayerContentPager(
                                 immersiveMode = immersiveMode,
                                 immersiveAlpha = immersiveAlpha,
                                 controlsHiddenProgress = controlsHiddenProgress,
+                                allowHorizontalSwipe = allowPagingOutsideLyricViewport,
                             )
                         } else Modifier,
                     ),
@@ -300,6 +321,7 @@ internal fun Modifier.portraitLyricViewport(
     immersiveMode: Boolean,
     immersiveAlpha: State<Float>,
     controlsHiddenProgress: State<Float>? = null,
+    allowHorizontalSwipe: Boolean = false,
 ): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
         val top = topInset.toPx().coerceIn(0f, size.height)
@@ -333,7 +355,7 @@ internal fun Modifier.portraitLyricViewport(
             drawRect(brush = mask, blendMode = BlendMode.DstIn)
         }
     }
-    .pointerInput(topInset, bottomInset, immersiveMode, controlsHiddenProgress) {
+    .pointerInput(topInset, bottomInset, immersiveMode, controlsHiddenProgress, allowHorizontalSwipe) {
         if (immersiveMode) return@pointerInput
         val top = topInset.toPx()
         awaitEachGesture {
@@ -341,11 +363,27 @@ internal fun Modifier.portraitLyricViewport(
             val controlsVisible = 1f - (controlsHiddenProgress?.value ?: 0f)
             val bottom = size.height - bottomInset.toPx() * controlsVisible
             if (down.position.y < top || down.position.y >= bottom) {
-                down.consume()
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
+                if (allowHorizontalSwipe) {
+                    // The faded margins still belong to the pager for horizontal gestures.
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                            .firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        val delta = change.position - down.position
+                        if (change.pressed && abs(delta.x) > abs(delta.y) &&
+                            abs(delta.x) >= viewConfiguration.touchSlop
+                        ) return@awaitEachGesture
+                        if (!change.pressed || abs(delta.y) >= viewConfiguration.touchSlop) {
+                            change.consume()
+                            break
+                        }
+                    }
+                } else down.consume()
+                if (currentEvent.changes.any { it.pressed }) {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
             }
         }
     }
@@ -399,10 +437,23 @@ internal fun LyricContentTransition(
 }
 
 @Composable
+internal fun rememberLyricFrameColor(
+    liveColor: Color,
+    immersiveColor: Color?,
+    currentFrame: Boolean,
+): Color {
+    if (immersiveColor == null) return liveColor
+    var retainedColor by remember { mutableStateOf(immersiveColor) }
+    if (!currentFrame) return retainedColor
+    SideEffect { retainedColor = immersiveColor }
+    return immersiveColor
+}
+
+@Composable
 internal fun SyncedLyrics(
     lyrics: LyricsUiState,
-    positionMs: Long,
-    positionUpdateElapsedRealtimeMs: Long,
+    positionMs: () -> Long,
+    positionUpdateElapsedRealtimeMs: () -> Long,
     playbackIteration: Long,
     playbackSpeed: Float,
     previewPositionMs: Long?,
@@ -432,6 +483,7 @@ internal fun SyncedLyrics(
     positionDiscontinuityRevision: Long = 0L,
     applyEdgeFade: Boolean = true,
     artworkCenterInRootY: State<Float?>? = null,
+    immersiveLyricColor: Color? = null,
 ) {
     val density = LocalDensity.current
     var viewportInRoot by remember(artworkCenterInRootY) { mutableStateOf(Rect.Zero) }
@@ -474,11 +526,19 @@ internal fun SyncedLyrics(
         val available = frame as? LyricsUiState.Available
         val document = available?.document
         val current = target && frame == lyrics && currentMediaId != null && available?.mediaId == currentMediaId
-        var retainedPosition by remember(frame) { mutableLongStateOf(positionMs) }
+        val frameColor = rememberLyricFrameColor(
+            liveColor = emphasisControlColor,
+            immersiveColor = immersiveLyricColor,
+            currentFrame = current || target && frame == LyricsUiState.Unavailable && lyrics != LyricsUiState.Loading,
+        )
         // Seed each entering layout once; ongoing drag samples must not recompose the viewport.
         val initialBrowseAnchor = remember(frame) { browseAnchor }
-        if (current) SideEffect { retainedPosition = positionMs }
         if (document != null) {
+            var retainedPosition by remember(frame) { mutableLongStateOf(positionMs()) }
+            val followsPlayback = current && playerActive
+            val renderPosition = if (followsPlayback) {
+                positionMs().also { sample -> SideEffect { retainedPosition = sample } }
+            } else retainedPosition
             document.let { document ->
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -490,14 +550,14 @@ internal fun SyncedLyrics(
                         annotationFrameTarget = target,
                         initialBrowseAnchor = initialBrowseAnchor,
                         onBrowseAnchorChange = { if (target) browseAnchor = it },
-                        positionMs = if (current) positionMs else retainedPosition,
-                        positionUpdateElapsedRealtimeMs = positionUpdateElapsedRealtimeMs,
+                        positionMs = renderPosition,
+                        positionUpdateElapsedRealtimeMs = if (followsPlayback) positionUpdateElapsedRealtimeMs() else 0L,
                         playbackIteration = playbackIteration,
                         playbackSpeed = playbackSpeed,
                         previewPositionMs = previewPositionMs,
                         isPlaying = isPlaying && current,
                         active = active && current,
-                        playerActive = playerActive && current,
+                        playerActive = followsPlayback,
                         positionDiscontinuityRevision = positionDiscontinuityRevision,
                         onSeek = onSeek,
                         contentWidth = contentWidth,
@@ -516,7 +576,7 @@ internal fun SyncedLyrics(
                         resumeFollowRequestKey = if (current) resumeFollowRequestKey else 0,
                         seekRequestKey = if (current) seekRequestKey else 0,
                         seekPositionMs = seekPositionMs,
-                        emphasisColor = emphasisControlColor,
+                        emphasisColor = frameColor,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -543,7 +603,7 @@ internal fun SyncedLyrics(
                         fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
                         fontSynthesis = FontSynthesis.None,
                     ),
-                    color = controlColor.copy(alpha = 0.72f),
+                    color = (if (immersiveLyricColor != null) frameColor else controlColor).copy(alpha = 0.72f),
                     textAlign = TextAlign.Start,
                     onTextLayout = { unavailableTextLayout = it },
                 )

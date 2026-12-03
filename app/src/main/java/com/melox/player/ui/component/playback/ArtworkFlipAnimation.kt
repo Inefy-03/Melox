@@ -78,7 +78,9 @@ internal class ArtworkFlipState<T>(initialValue: T?, initialKey: Any?, initialPl
     val progress = Animatable(1f)
     // Keep the incoming face active until it is promoted to the front.
     val isRunning: Boolean get() = back != null
-    val frame: ArtworkFlipFrame get() = artworkFlipFrame(if (isRunning) progress.value else 0f, direction)
+    val frame: ArtworkFlipFrame by derivedStateOf {
+        artworkFlipFrame(if (isRunning) progress.value else 0f, direction)
+    }
     // Consumers recompose at the face boundary instead of on every animation frame.
     private val visibleIsBack by derivedStateOf { isRunning && progress.value >= 0.5f }
     val visibleValue: T? get() = if (visibleIsBack) back ?: front else front

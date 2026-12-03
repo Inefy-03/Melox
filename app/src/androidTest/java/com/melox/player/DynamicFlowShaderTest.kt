@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.graphics.Color as ComposeColor
 import com.melox.player.ui.component.playback.DynamicFlowBackgroundState
+import com.melox.player.ui.component.playback.DynamicFlowForeground
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,16 +59,24 @@ class DynamicFlowShaderTest {
         val red = solid(Color.RED)
         val blue = solid(Color.BLUE)
         val state = DynamicFlowBackgroundState()
+        val dark = DynamicFlowForeground(ComposeColor.White, 0f)
+        val light = DynamicFlowForeground(ComposeColor(0xFF282828), 1f)
+        state.beginTransition(red, foregroundTarget = dark)
         state.publishFrame(red)
-        state.beginTransition(blue)
+        state.beginTransition(blue, foregroundTarget = light)
+        assertEquals(dark, state.foreground)
         state.updateTransition(0.25f)
         val before = pixels(state)
+        val foregroundBefore = dark.interpolateTo(light, 64f / 255f)
+        assertEquals(foregroundBefore, state.foreground)
         state.freezeTransition()
         red.eraseColor(Color.YELLOW)
         blue.eraseColor(Color.YELLOW)
-        state.beginTransition(solid(Color.GREEN))
+        state.beginTransition(solid(Color.GREEN), foregroundTarget = dark)
         assertEquals(before, pixels(state))
+        assertEquals(foregroundBefore, state.foreground)
         state.updateTransition(1f)
         assertTrue(pixels(state).all { it == Color.GREEN })
+        assertEquals(dark, state.foreground)
     }
 }

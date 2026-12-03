@@ -31,10 +31,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -108,6 +110,7 @@ internal fun PlayerDetails(
     primaryControlsWidth: Dp = contentWidth,
     secondaryControlsWidth: Dp = contentWidth,
     spacing: PlayerVerticalSpacing = PlayerVerticalSpacing(),
+    positionMs: () -> Long = { playback.positionMs },
 ) {
     val hasTrack = playback.currentItem != null
     val primaryControlColor = emphasisControlColor.copy(
@@ -123,29 +126,20 @@ internal fun PlayerDetails(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(contentWidth)
-                    .zIndex(1f)
-                    .playerChromeVisibility(
-                        visible = !immersiveMode,
-                        drawingOutsets = PlayerProgressGlowOutsets,
-                    ),
-            ) {
-                PlayerProgress(
-                    positionMs = playback.positionMs,
-                    durationMs = playback.durationMs,
-                    playbackIteration = playback.playbackIteration,
-                    smartTransitionId = playback.smartTransitionId,
-                    enabled = hasTrack,
-                    interactive = !immersiveMode,
-                    indicatorColor = progressIndicatorColor,
-                    labelColor = progressLabelColor,
-                    primaryControlSpacing = spacing.progressToPrimary,
-                    onSeek = onSeek,
-                    onPreviewPositionChange = onPreviewPositionChange,
-                )
-            }
+            PlayerProgress(
+                positionMs = positionMs,
+                durationMs = playback.durationMs,
+                playbackIteration = playback.playbackIteration,
+                smartTransitionId = playback.smartTransitionId,
+                enabled = hasTrack,
+                interactive = !immersiveMode,
+                indicatorColor = progressIndicatorColor,
+                labelColor = progressLabelColor,
+                primaryControlSpacing = spacing.progressToPrimary,
+                onSeek = onSeek,
+                onPreviewPositionChange = onPreviewPositionChange,
+                modifier = Modifier.width(contentWidth).zIndex(1f),
+            )
             BoxWithConstraints(
                 modifier = Modifier
                     .width(primaryControlsWidth)
@@ -387,7 +381,7 @@ private val PlayerProgressGlowDurationMillis = (
 
 @Composable
 private fun PlayerProgress(
-    positionMs: Long,
+    positionMs: () -> Long,
     durationMs: Long,
     playbackIteration: Long,
     smartTransitionId: Long,
@@ -398,6 +392,7 @@ private fun PlayerProgress(
     primaryControlSpacing: Dp,
     onSeek: (Long) -> Unit,
     onPreviewPositionChange: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L)
     val interactionEnabled = enabled && interactive && durationMs > 0L
@@ -409,8 +404,8 @@ private fun PlayerProgress(
     val currentSmartTransitionId by rememberUpdatedState(smartTransitionId)
     val currentPositionMs by rememberUpdatedState(positionMs)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val showGlow = enabled && interactive && !isSeeking && smartTransitionId != 0L &&
-        smartTransitionId != hiddenGlowId
+    val showGlow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        enabled && interactive && !isSeeking && smartTransitionId != 0L && smartTransitionId != hiddenGlowId
     val glowAlpha = animateFloatAsState(
         targetValue = if (showGlow) 1f else 0f,
         animationSpec = tween(PlayerProgressGlowDurationMillis, easing = LinearOutSlowInEasing),
@@ -419,15 +414,20 @@ private fun PlayerProgress(
     val glow = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         val painter = remember(context) { lazy { runCatching { PlayerProgressGlow(context) }.getOrNull() } }
-        if (showGlow || glowAlpha.value > 0f) painter.value else null
+        val glowVisible by remember(showGlow, glowAlpha) {
+            derivedStateOf(structuralEqualityPolicy()) { showGlow || glowAlpha.value > 0f }
+        }
+        if (glowVisible) painter.value else null
     } else null
-    val displayedPosition = if (isSeeking) {
-        seekPositionMs
-    } else {
-        positionMs.coerceIn(0L, safeDuration)
+    val displayedPosition = remember(positionMs, safeDuration) {
+        { if (isSeeking) seekPositionMs else positionMs().coerceIn(0L, safeDuration) }
     }
-    val progress = (displayedPosition / safeDuration.toFloat()).coerceIn(0f, 1f)
-    val currentProgress by rememberUpdatedState(progress)
+    val progress = remember(displayedPosition, safeDuration) {
+        { (displayedPosition() / safeDuration.toFloat()).coerceIn(0f, 1f) }
+    }
+    val displayedSecond by remember(displayedPosition) {
+        derivedStateOf(structuralEqualityPolicy()) { displayedPosition() / 1_000L }
+    }
     val unavailableTime = stringResource(R.string.player_time_unavailable)
     val indicatorHeight = animateDpAsState(
         targetValue = if (isSeeking) PlayerProgressPressedHeight else PLAYER_PROGRESS_IDLE_HEIGHT,
@@ -440,7 +440,14 @@ private fun PlayerProgress(
         label = "playerProgressPressedWidth",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .playerChromeVisibility(
+                visible = interactive,
+                drawingOutsets = { alpha ->
+                    // The chrome fade can also place time labels outside the layer bounds.
+                    if (glow != null || (alpha > 0f && alpha < 1f)) PlayerProgressGlowOutsets else LayerOutsets.Zero
+                },
+            )
             .fillMaxWidth()
             .height(playerProgressLayoutHeight(primaryControlSpacing)),
     ) {
@@ -449,7 +456,7 @@ private fun PlayerProgress(
                 .fillMaxWidth()
                 .height(PLAYER_PROGRESS_TOUCH_HEIGHT)
                 .semantics {
-                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f)
                     if (interactionEnabled) {
                         setProgress { targetProgress ->
                             hiddenGlowId = currentSmartTransitionId
@@ -463,7 +470,7 @@ private fun PlayerProgress(
                     if (!interactionEnabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val anchorPositionMs = currentPositionMs.coerceIn(0L, safeDuration)
+                        val anchorPositionMs = currentPositionMs().coerceIn(0L, safeDuration)
                         seekPositionMs = anchorPositionMs
                         isSeeking = true
                         down.consume()
@@ -543,7 +550,7 @@ private fun PlayerProgress(
                             onDrawBehind {
                                 glow.draw(
                                     scope = this,
-                                    progress = currentProgress,
+                                    progress = progress(),
                                     trackHeight = indicatorHeight.value.roundToPx().toFloat(),
                                     alpha = glowAlpha.value,
                                     tint = indicatorColor,
@@ -562,8 +569,8 @@ private fun PlayerProgress(
         ) {
             Text(
                 text = if (enabled) {
-                    val displayedSecond = displayedPosition / 1_000L
-                    remember(displayedSecond) { formatPlayerProgressTime(displayedSecond * 1_000L) }
+                    val second = displayedSecond
+                    remember(second) { formatPlayerProgressTime(second * 1_000L) }
                 } else unavailableTime,
                 style = MiuixTheme.textStyles.footnote1,
                 color = labelColor,

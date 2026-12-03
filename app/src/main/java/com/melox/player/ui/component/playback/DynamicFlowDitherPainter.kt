@@ -1,6 +1,8 @@
 package com.melox.player.ui.component.playback
 
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Build
@@ -12,22 +14,46 @@ import top.yukonga.miuix.kmp.material.asComposeShader
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class DynamicFlowDitherPainter {
     private val shader = RuntimeShader(DYNAMIC_FLOW_DITHER_SHADER)
+    private val unusedPreviousFrame =
+        LinearGradient(0f, 0f, 1f, 0f, Color.BLACK, Color.BLACK, Shader.TileMode.CLAMP)
     private val paint = Paint().apply { shader = this@DynamicFlowDitherPainter.shader.asComposeShader() }
+    private var boundCurrent: Shader? = null
+    private var boundPrevious: Shader? = null
+    private var lastProgress = Float.NaN
+    private var lastHeight = Float.NaN
+    private var lastLightFraction = Float.NaN
 
     fun draw(
         canvas: Canvas,
         width: Float,
         height: Float,
         current: Shader,
-        previous: Shader,
+        previous: Shader?,
         progress: Float,
-        dark: Boolean = true,
+        lightFraction: Float,
     ) {
-        shader.setInputShader("currentFrame", current)
-        shader.setInputShader("previousFrame", previous)
-        shader.setFloatUniform("progress", progress)
-        shader.setFloatUniform("height", height)
-        shader.setFloatUniform("lightStyle", if (dark) 0f else 1f)
+        if (boundCurrent !== current) {
+            shader.setInputShader("currentFrame", current)
+            boundCurrent = current
+        }
+        // The settled shader needs a bound input but no longer samples the previous bitmap.
+        val previousInput = if (progress < 1f) previous ?: current else unusedPreviousFrame
+        if (boundPrevious !== previousInput) {
+            shader.setInputShader("previousFrame", previousInput)
+            boundPrevious = previousInput
+        }
+        if (lastProgress != progress) {
+            shader.setFloatUniform("progress", progress)
+            lastProgress = progress
+        }
+        if (lastHeight != height) {
+            shader.setFloatUniform("height", height)
+            lastHeight = height
+        }
+        if (lastLightFraction != lightFraction) {
+            shader.setFloatUniform("lightStyle", lightFraction)
+            lastLightFraction = lightFraction
+        }
         canvas.drawRect(0f, 0f, width, height, paint)
     }
 }

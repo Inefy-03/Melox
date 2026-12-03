@@ -79,7 +79,7 @@ class PlayerResizeTransitionTest {
         assertFalse(state.fullPlayerDrawsAboveRoot)
         assertEquals(312f, state.overlayMiniPlayerBounds.width, 0.001f)
         assertTrue(state.currentFrameRecordingGeneration > oldGeneration)
-        state.markMiniFrameRecorded(portrait, oldGeneration, IntSize(300, 64))
+        state.markMiniContentFrameRecorded(portrait, oldGeneration, IntSize(300, 64))
         state.markFullFrameRecorded(portrait, oldGeneration, portrait)
         assertFalse(state.sharedLayersReady)
 
@@ -109,7 +109,7 @@ class PlayerResizeTransitionTest {
 
         state.dragMiniPlayerBy(-100f, miniPlayerScale = 1.04f)
         assertTrue(state.isMounted)
-        state.markMiniFrameRecorded(portrait, oldGeneration, IntSize(300, 64))
+        state.markMiniContentFrameRecorded(portrait, oldGeneration, IntSize(300, 64))
         state.markFullFrameRecorded(portrait, oldGeneration, portrait)
         assertFalse(state.sharedLayersReady)
         reportFrames(state, portrait)
@@ -439,12 +439,8 @@ class PlayerResizeTransitionTest {
     fun missingFullArtworkBoundsDisableOnlyTheArtworkOverlay() {
         val state = PlayerSheetTransitionState(initialProgress = 1f)
         state.updateWindowSize(portrait)
-        state.updateMiniPlayerBounds(Rect(0f, 0f, 300f, 64f), portrait)
+        reportContainerBounds(state, portrait)
         state.updateMiniArtworkBounds(Rect(8f, 8f, 56f, 56f), portrait)
-        state.updateFullPlayerBounds(
-            Rect(0f, 0f, portrait.width.toFloat(), portrait.height.toFloat()),
-            portrait,
-        )
         reportFrames(state, portrait)
 
         assertTrue(state.sharedLayersReady)
@@ -578,12 +574,14 @@ class PlayerResizeTransitionTest {
 
     private fun reportContainerBounds(state: PlayerSheetTransitionState, window: IntSize) {
         state.updateMiniPlayerBounds(Rect(0f, 0f, 300f, 64f), window)
+        state.updateMiniPlayerContentBounds(Rect(0f, 0f, 300f, 64f), window)
         state.updateFullPlayerBounds(Rect(0f, 0f, window.width.toFloat(), window.height.toFloat()), window)
     }
 
     private fun reportFrames(state: PlayerSheetTransitionState, window: IntSize) {
         val generation = state.currentFrameRecordingGeneration
-        state.markMiniFrameRecorded(window, generation, IntSize(300, 64))
+        val mini = state.miniPlayerContentBounds
+        state.markMiniContentFrameRecorded(window, generation, IntSize(mini.width.toInt(), mini.height.toInt()))
         state.markFullFrameRecorded(window, generation, window)
     }
 
@@ -603,7 +601,7 @@ class PlayerResizeTransitionTest {
         assertFalse(state.sharedLayersReady)
         val generation = state.currentFrameRecordingGeneration
         state.markFullFrameRecorded(landscape, generation, portrait)
-        state.markMiniFrameRecorded(landscape, generation, IntSize(300, 64))
+        state.markMiniContentFrameRecorded(landscape, generation, IntSize(300, 64))
         assertFalse(state.sharedLayersReady)
         state.markFullFrameRecorded(landscape, generation, landscape)
         assertTrue(state.sharedLayersReady)
@@ -669,7 +667,7 @@ class PlayerResizeTransitionTest {
             assertEquals(1f, state.progress, 0f)
             state.markFullFrameRecorded(window, previousGeneration, window)
             assertTrue(state.fullPlayerFramesNeedRecording)
-            state.markMiniFrameRecorded(window, generation, IntSize(300, 64))
+            state.markMiniContentFrameRecorded(window, generation, IntSize(300, 64))
             state.markFullBackgroundFrameRecorded(window, generation, window)
             assertTrue(state.fullPlayerFramesNeedRecording)
             assertFalse(state.sharedLayersReady)
@@ -685,16 +683,89 @@ class PlayerResizeTransitionTest {
     }
 
     @Test
+    fun switchingToImmersiveArtworkInvalidatesFramesAndKeepsTheCurrentPage() {
+        val state = PlayerSheetTransitionState(initialProgress = 1f)
+        state.updateWindowSize(portrait)
+        reportBounds(state, portrait)
+        reportFrames(state, portrait)
+        assertTrue(state.separateArtworkOverlayReady)
+        val standardGeneration = state.currentFrameRecordingGeneration
+
+        state.updateSharedArtworkAvailable(false)
+
+        assertTrue(state.fullPlayerArtworkPageSelected)
+        assertFalse(state.separateArtworkOverlayReady)
+        assertTrue(state.fullPlayerFramesNeedRecording)
+        state.markFullFrameRecorded(portrait, standardGeneration, portrait)
+        assertTrue(state.fullPlayerFramesNeedRecording)
+        reportFrames(state, portrait)
+        assertTrue(state.sharedLayersReady)
+
+        state.updateSharedArtworkAvailable(true)
+
+        assertFalse(state.separateArtworkOverlayReady)
+        reportBounds(state, portrait)
+        reportFrames(state, portrait)
+        assertTrue(state.separateArtworkOverlayReady)
+    }
+
+    @Test
+    fun immersiveOpeningCanStartWithGeometryBeforeItsFramesAreRecorded() {
+        val state = PlayerSheetTransitionState()
+        state.updateWindowSize(portrait)
+        state.updateSharedArtworkAvailable(false)
+        reportContainerBounds(state, portrait)
+        state.open()
+        val generation = state.currentFrameRecordingGeneration
+        assertTrue(state.canSettle)
+        assertFalse(state.sharedLayersReady)
+
+        state.markFullContentFrameRecorded(portrait, generation, portrait)
+        state.markMiniContentFrameRecorded(portrait, generation, IntSize(300, 64))
+        state.markFullBackgroundFrameRecorded(portrait, generation - 1, portrait)
+        assertFalse(state.sharedLayersReady)
+        state.markFullBackgroundFrameRecorded(portrait, generation, portrait)
+
+        assertTrue(state.sharedLayersReady)
+        assertTrue(state.fullPlayerDrawsAboveRoot)
+        assertFalse(state.separateArtworkOverlayReady)
+    }
+
+    @Test
+    fun immersiveMiniDragFollowsThePointerWhileItsFramesArePending() {
+        val state = PlayerSheetTransitionState()
+        state.updateWindowSize(portrait)
+        state.updateSharedArtworkAvailable(false)
+        reportContainerBounds(state, portrait)
+        state.beginMiniPlayerDrag()
+        state.dragBy(-portrait.height * 0.8f)
+        assertTrue(state.progress > 0.8f)
+        state.endMiniPlayerDrag(velocityY = 0f, miniPlayerScale = 1f)
+
+        assertTrue(state.targetOpen)
+        assertTrue(state.canSettle)
+        assertFalse(state.sharedLayersReady)
+        assertFalse(state.separateArtworkOverlayReady)
+    }
+
+    @Test
     fun preparedResizedFramesServeBothCollapsePathsWithoutArtworkBounds() {
         for (dragged in listOf(false, true)) {
             val state = PlayerSheetTransitionState(initialProgress = 1f)
-            state.updateFullPlayerArtworkPageSelected(false)
+            state.updateSharedArtworkAvailable(false)
             state.updateWindowSize(landscape)
             reportContainerBounds(state, landscape)
             reportFrames(state, landscape)
             state.updateWindowSize(portrait)
             reportContainerBounds(state, portrait)
-            reportFrames(state, portrait)
+            state.updateMiniPlayerContentBounds(Rect(0f, 8f, 300f, 56f), portrait)
+            val generation = state.currentFrameRecordingGeneration
+            state.markFullContentFrameRecorded(portrait, generation, portrait)
+            // A drawn preview is a valid background frame before the portrait texture is refined.
+            state.markFullBackgroundFrameRecorded(portrait, generation, portrait)
+            state.markMiniContentFrameRecorded(portrait, generation, IntSize(300, 64))
+            assertFalse(state.sharedLayersReady)
+            state.markMiniContentFrameRecorded(portrait, generation, IntSize(300, 48))
 
             if (dragged) {
                 state.beginFullPlayerDrag()
@@ -792,7 +863,7 @@ class PlayerResizeTransitionTest {
         state.updateWindowSize(landscape)
         state.updateWindowSize(portrait)
         reportBounds(state, portrait)
-        state.markMiniFrameRecorded(
+        state.markMiniContentFrameRecorded(
             portrait,
             firstPortraitGeneration,
             IntSize(300, 64),
@@ -819,11 +890,11 @@ class PlayerResizeTransitionTest {
 
         val retryGeneration = state.currentFrameRecordingGeneration
         assertTrue(retryGeneration > staleGeneration)
-        state.markMiniFrameRecorded(portrait, staleGeneration, IntSize(300, 64))
+        state.markMiniContentFrameRecorded(portrait, staleGeneration, IntSize(300, 64))
         state.markFullFrameRecorded(portrait, staleGeneration, portrait)
         assertFalse(state.sharedLayersReady)
 
-        state.markMiniFrameRecorded(portrait, retryGeneration, IntSize(300, 64))
+        state.markMiniContentFrameRecorded(portrait, retryGeneration, IntSize(300, 64))
         state.markFullFrameRecorded(portrait, retryGeneration, portrait)
         assertTrue(state.sharedLayersReady)
     }
@@ -835,7 +906,7 @@ class PlayerResizeTransitionTest {
         reportBounds(state, portrait)
         val generation = state.currentFrameRecordingGeneration
 
-        state.markMiniFrameRecorded(portrait, generation, IntSize(299, 63))
+        state.markMiniContentFrameRecorded(portrait, generation, IntSize(299, 63))
         state.markFullFrameRecorded(portrait, generation, IntSize(399, 799))
 
         assertTrue(state.sharedLayersReady)

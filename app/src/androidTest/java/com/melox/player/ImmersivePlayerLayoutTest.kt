@@ -1,5 +1,6 @@
 package com.melox.player
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -10,12 +11,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -35,6 +39,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,7 +50,13 @@ import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
+import com.melox.player.ui.screen.playback.ArtworkBlend
 import com.melox.player.ui.screen.playback.LyricsView
+import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
+import com.melox.player.ui.screen.playback.ImmersiveArtworkPlacement
+import com.melox.player.ui.screen.playback.ImmersivePlayerArtwork
+import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.playerChromeAlpha
 import com.melox.player.ui.screen.playback.portraitLyricViewport
 import com.melox.player.model.PlaybackUiState
@@ -57,15 +68,19 @@ import com.melox.player.ui.screen.playback.CompactLandscapePlayerLayout
 import com.melox.player.ui.screen.playback.PlayerDetails
 import com.melox.player.ui.screen.playback.PlayerVerticalSpacing
 import com.melox.player.ui.screen.playback.PortraitPlayerLayout
+import com.melox.player.ui.screen.playback.WidePlayerContent
 import com.melox.player.ui.screen.playback.playerChromeVisibility
 import com.melox.player.ui.screen.playback.rememberPlayerHeaderGestureModifier
 import com.melox.player.ui.component.playback.rememberPlayerSheetVerticalDragModifier
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +88,149 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @RunWith(AndroidJUnit4::class)
 class ImmersivePlayerLayoutTest {
+    @Test
+    fun wideLyricsReachBothWindowEdgesWithPlaybackInsets() {
+        val viewport = AtomicReference(Rect.Zero)
+        val playback = AtomicReference(Rect.Zero)
+        val lyrics = AtomicReference(Rect.Zero)
+        val ready = CountDownLatch(3)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned {
+                            viewport.set(it.boundsInRoot())
+                            ready.countDown()
+                        }) {
+                            WidePlayerContent(
+                                topPadding = 48.dp,
+                                bottomPadding = 36.dp,
+                                playbackPaneWidth = maxWidth / 3,
+                                lyricsPaneWidth = maxWidth / 3,
+                                paneSpacing = 12.dp,
+                                playbackContent = {
+                                    Box(Modifier.fillMaxSize().onGloballyPositioned {
+                                        playback.set(it.boundsInRoot())
+                                        ready.countDown()
+                                    })
+                                },
+                                lyricsContent = {
+                                    Box(Modifier.fillMaxHeight().fillMaxWidth().onGloballyPositioned {
+                                        lyrics.set(it.boundsInRoot())
+                                        ready.countDown()
+                                    })
+                                },
+                            )
+                        }
+                    }
+                })
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            assertEquals(viewport.get().top, lyrics.get().top, 1f)
+            assertEquals(viewport.get().bottom, lyrics.get().bottom, 1f)
+            assertTrue(playback.get().top > lyrics.get().top)
+            assertTrue(playback.get().bottom < lyrics.get().bottom)
+        }
+    }
+
+    @Test
+    fun resizedViewportDrawsTheCoverWithItsFirstBackgroundFrame() {
+        val landscape = mutableStateOf(false)
+        val placement = mutableStateOf(ImmersiveArtworkPlacement(IntSize.Zero, Rect.Zero, Rect.Zero, null))
+        val firstDraws = LinkedBlockingQueue<Pair<Boolean, Boolean>>()
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.MAGENTA)
+        }
+        val frames = listOf(WeightedCrossfadeFrame(bitmap, 1f))
+        val artwork = ArtworkBlend(frames = { frames }, currentBitmap = bitmap)
+        val backdrops = ImmersiveArtworkBackdrops(mutableStateOf(false))
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    var lastSize = Size.Zero
+                    var drawingCover = false
+                    activity.setContentView(ComposeView(activity).apply {
+                        setContent {
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                val edge = minOf(maxWidth, maxHeight)
+                                Box(Modifier.size(
+                                    width = if (landscape.value) edge else edge / 2,
+                                    height = if (landscape.value) edge / 2 else edge,
+                                ).drawWithContent {
+                                    drawingCover = false
+                                    drawContent()
+                                    if (size != lastSize && !size.isEmpty()) {
+                                        lastSize = size
+                                        firstDraws.offer((size.width > size.height) to drawingCover)
+                                    }
+                                }) {
+                                    ImmersivePlayerArtwork(
+                                        placement = placement,
+                                        artwork = artwork,
+                                        backdrops = backdrops,
+                                        lyricsVisibility = { 0f },
+                                        showBackdrop = true,
+                                        showArtwork = {
+                                            drawingCover = true
+                                            true
+                                        },
+                                        modifier = Modifier.matchParentSize(),
+                                    )
+                                    Spacer(Modifier.matchParentSize().onGloballyPositioned {
+                                        val coverEdge = minOf(it.size.width, it.size.height).toFloat()
+                                        val frame = Rect(0f, 0f, coverEdge, coverEdge)
+                                        placement.value = ImmersiveArtworkPlacement(it.size, frame, frame, null)
+                                    })
+                                }
+                            }
+                        }
+                    })
+                }
+                assertEquals(false to true, firstDraws.poll(5, TimeUnit.SECONDS))
+                scenario.onActivity { landscape.value = true }
+                assertEquals(true to true, firstDraws.poll(5, TimeUnit.SECONDS))
+                scenario.onActivity { landscape.value = false }
+                assertEquals(false to true, firstDraws.poll(5, TimeUnit.SECONDS))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun cachedSongRebuildsItsImmersiveBackdropBeforeItIsReusedAfterRotation() = runBlocking {
+        val landscape = requireNotNull(immersiveRasterGeometry(Size(800f, 400f), Rect(0f, 0f, 400f, 400f), 44f))
+        val portrait = requireNotNull(immersiveRasterGeometry(Size(400f, 800f), Rect(0f, 120f, 400f, 520f), 44f))
+        val backdrops = ImmersiveArtworkBackdrops(mutableStateOf(false))
+        val cachedSong = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.MAGENTA)
+        }
+        try {
+            backdrops.prepare(cachedSong)
+            val backdrop = requireNotNull(backdrops[cachedSong])
+            val preview = backdrop.preview
+            assertEquals(IntSize(16, 16), preview.size)
+            assertNull(backdrop.rasterFor(landscape))
+
+            backdrops.geometry = landscape
+            backdrops.prepare(cachedSong)
+            assertEquals(landscape.size, backdrop.rasterFor(landscape)?.size)
+
+            backdrops.geometry = portrait
+            assertNull(backdrop.rasterFor(portrait))
+            assertEquals(preview, backdrop.preview)
+            backdrops.prepare(cachedSong)
+            assertEquals(portrait.size, backdrop.rasterFor(portrait)?.size)
+            assertNull(backdrop.rasterFor(landscape))
+            assertEquals(IntSize(48, 24), backdrop.previewFor(landscape).size)
+            assertEquals(IntSize(24, 48), backdrop.previewFor(portrait).size)
+        } finally {
+            cachedSong.recycle()
+        }
+    }
+
     @Test
     fun hiddenLyricActionsLetBothButtonRegionsScrollTheLyrics() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -244,6 +402,58 @@ class ImmersivePlayerLayoutTest {
             swipe(Offset(page.get().center.x, page.get().top + 280f * density), -64f * density)
             assertEquals("Lyric scrolling must not start a sheet drag", before, starts.get())
             assertTrue("The lyric viewport must still scroll", scrollPosition.get() > 0)
+        }
+    }
+
+    @Test
+    fun immersiveArtworkCanPageBackFromTheFadedLyricMargin() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ready = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        lateinit var view: ComposeView
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            val pager = rememberPagerState(initialPage = 1, pageCount = { 2 })
+                            val viewportAlpha = playerChromeAlpha(false)
+                            val settledPage = pager.settledPage
+                            SideEffect { if (settledPage == 0) returned.countDown() }
+                            HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { page ->
+                                if (page == 1) {
+                                    Box(Modifier.fillMaxSize().portraitLyricViewport(
+                                        topInset = 80.dp,
+                                        bottomInset = 120.dp,
+                                        showBottomFade = true,
+                                        immersiveMode = false,
+                                        immersiveAlpha = viewportAlpha,
+                                        allowHorizontalSwipe = true,
+                                    ).onGloballyPositioned { ready.countDown() })
+                                }
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            val downTime = SystemClock.uptimeMillis()
+            fun event(action: Int, fraction: Float) = instrumentation.runOnMainSync {
+                MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                    view.width * (0.18f + fraction * 0.64f), 32f, 0).also {
+                    view.dispatchTouchEvent(it)
+                    it.recycle()
+                }
+            }
+            event(MotionEvent.ACTION_DOWN, 0f)
+            for (step in 1..8) {
+                SystemClock.sleep(16)
+                event(MotionEvent.ACTION_MOVE, step / 8f)
+            }
+            event(MotionEvent.ACTION_UP, 1f)
+            assertTrue(returned.await(5, TimeUnit.SECONDS))
         }
     }
 
@@ -451,6 +661,7 @@ class ImmersivePlayerLayoutTest {
         val ready = CountDownLatch(1)
         val cover = AtomicReference(Rect.Zero)
         val header = AtomicReference(Rect.Zero)
+        val titleCenterOffset = AtomicReference(0f)
         val toggle = AtomicReference(Rect.Zero)
         val pane = AtomicReference(Rect.Zero)
         val controls = AtomicReference(Rect.Zero)
@@ -481,7 +692,8 @@ class ImmersivePlayerLayoutTest {
                                         ready.countDown()
                                     })
                                 },
-                                headerContent = { width ->
+                                headerContent = { width, centerOffset ->
+                                    SideEffect { titleCenterOffset.set(centerOffset) }
                                     Box(Modifier.width(width).height(52.dp).onGloballyPositioned {
                                         header.set(it.boundsInRoot())
                                     })
@@ -515,6 +727,7 @@ class ImmersivePlayerLayoutTest {
             instrumentation.waitForIdleSync()
             val originalHeader = header.get()
             val originalControls = controls.get()
+            assertEquals(originalControls.center.x, originalHeader.center.x + titleCenterOffset.get(), 1f)
             val originalPageGap = controls.get().top - lyrics.get().bottom
             fun tap(point: Offset) {
                 instrumentation.runOnMainSync {

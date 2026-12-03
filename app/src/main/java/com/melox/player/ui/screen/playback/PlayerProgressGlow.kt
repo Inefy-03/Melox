@@ -24,6 +24,13 @@ internal class PlayerProgressGlow(context: Context) {
         setInputShader("headTexture", texture)
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = this@PlayerProgressGlow.shader }
+    private var lastTrackWidth = Float.NaN
+    private var lastTrackHeight = Float.NaN
+    private var lastTextureLeft = Float.NaN
+    private var lastTextureTop = Float.NaN
+    private var lastAlpha = Float.NaN
+    private var lastTint = Color.Unspecified
+    private var lastRtl: Boolean? = null
 
     fun draw(scope: DrawScope, progress: Float, trackHeight: Float, alpha: Float, tint: Color, rtl: Boolean) {
         with(scope) {
@@ -35,13 +42,32 @@ internal class PlayerProgressGlow(context: Context) {
             val textureTop = (size.height - 38f * textureScale) / 2f
             val textureWidth = 75f * textureScale
             val drawLeft = if (rtl) size.width - textureLeft - textureWidth else textureLeft
-            shader.setFloatUniform("trackWidth", size.width)
-            shader.setFloatUniform("textureOrigin", textureLeft, textureTop)
-            shader.setFloatUniform("textureScale", textureScale)
-            shader.setFloatUniform("startFadeWidth", height * (75f / 38f) * 1.5f)
-            shader.setFloatUniform("headAlpha", alpha)
-            shader.setFloatUniform("tint", tint.red, tint.green, tint.blue)
-            shader.setIntUniform("rtl", if (rtl) 1 else 0)
+            if (lastTrackWidth != size.width) {
+                shader.setFloatUniform("trackWidth", size.width)
+                lastTrackWidth = size.width
+            }
+            if (lastTrackHeight != height) {
+                shader.setFloatUniform("textureScale", textureScale)
+                shader.setFloatUniform("startFadeWidth", height * (75f / 38f) * 1.5f)
+                lastTrackHeight = height
+            }
+            if (lastTextureLeft != textureLeft || lastTextureTop != textureTop) {
+                shader.setFloatUniform("textureOrigin", textureLeft, textureTop)
+                lastTextureLeft = textureLeft
+                lastTextureTop = textureTop
+            }
+            if (lastAlpha != alpha) {
+                shader.setFloatUniform("headAlpha", alpha)
+                lastAlpha = alpha
+            }
+            if (lastTint != tint) {
+                shader.setFloatUniform("tint", tint.red, tint.green, tint.blue)
+                lastTint = tint
+            }
+            if (lastRtl != rtl) {
+                shader.setIntUniform("rtl", if (rtl) 1 else 0)
+                lastRtl = rtl
+            }
             drawIntoCanvas {
                 it.nativeCanvas.drawRect(
                     drawLeft, textureTop, drawLeft + textureWidth, textureTop + 38f * textureScale, paint,

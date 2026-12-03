@@ -1,8 +1,15 @@
 package com.melox.player
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
 import com.melox.player.ui.screen.playback.PLAYER_PORTRAIT_CONTENT_MAX_WIDTH
 import com.melox.player.ui.screen.playback.PlayerLayout
+import com.melox.player.ui.screen.playback.compactArtworkLayout
 import com.melox.player.ui.screen.playback.compactLandscapeArtworkSize
 import com.melox.player.ui.screen.playback.compactLandscapeArtworkPaneWidth
 import com.melox.player.ui.screen.playback.compactLandscapeHeaderTop
@@ -31,6 +38,16 @@ import com.melox.player.ui.screen.playback.playerPrimaryControlLayout
 import com.melox.player.ui.screen.playback.playerUnboundedContentWidth
 import com.melox.player.ui.screen.playback.playerVerticalSpacing
 import com.melox.player.ui.screen.playback.fitPlayerArtworkSize
+import com.melox.player.ui.screen.playback.immersiveArtworkFrame
+import com.melox.player.ui.screen.playback.immersiveArtworkPalette
+import com.melox.player.ui.screen.playback.immersiveBackdropTone
+import com.melox.player.ui.screen.playback.immersiveBackdropColorGrid
+import com.melox.player.ui.screen.playback.ImmersiveColorField
+import com.melox.player.ui.screen.playback.immersiveArtworkFeather
+import com.melox.player.ui.screen.playback.revealImmersiveArtwork
+import com.melox.player.ui.screen.playback.immersiveRasterGeometry
+import com.melox.player.ui.screen.playback.immersiveForegroundColor
+import com.melox.player.ui.component.playback.playbackArtworkLightCoverage
 import com.melox.player.ui.screen.playback.usesWidePlayerLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +55,185 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerResponsiveLayoutTest {
+    @Test
+    fun immersiveArtworkFillsPortraitWidthAndStaysInTheViewport() {
+        val viewport = Rect(0f, 0f, 400f, 800f)
+        val artworkSlot = Rect(20f, 60f, 380f, 460f)
+
+        assertEquals(Rect(0f, 60f, 400f, 460f), immersiveArtworkFrame(
+            viewport, artworkSlot, PlayerLayout.PORTRAIT,
+        ))
+        assertEquals(Rect.Zero, immersiveArtworkFrame(viewport, Rect.Zero, PlayerLayout.PORTRAIT))
+    }
+
+    @Test
+    fun immersivePortraitRetainsTheCommonArtworkCenterWhenItsLargerCoverOverlapsLyrics() {
+        val slotTop = 120f
+        for (height in listOf(300, 600)) {
+            val shared = compactArtworkLayout(height.dp, 330.dp, 28.dp)
+            val center = slotTop + (shared.artworkTop + shared.artworkHeight / 2f).value
+            val artwork = immersiveArtworkFrame(
+                viewport = Rect(0f, 0f, 400f, slotTop + height + 100f),
+                slot = Rect(20f, slotTop, 380f, slotTop + height),
+                layout = PlayerLayout.PORTRAIT,
+                portraitCenterY = center,
+            )
+
+            assertEquals(center, artwork.center.y, 0.001f)
+            assertEquals(400f, artwork.height, 0.001f)
+            assertEquals(height == 300, artwork.bottom > slotTop + shared.lyricsTop.value)
+        }
+    }
+
+    @Test
+    fun immersiveBackdropExtendsSampledColorWithoutRepeatingAThinOppositeToneEdge() {
+        val size = 96
+        for ((base, rim) in listOf(Color.Black to Color.White, Color.White to Color.Black)) {
+            val pixels = IntArray(size * size) { base.toArgb() }
+            for (row in 0 until size) {
+                pixels[row * size] = rim.toArgb()
+                pixels[(row + 1) * size - 1] = rim.toArgb()
+            }
+            val grid = immersiveBackdropColorGrid(pixels, size, base)
+            assertEquals(16 * 16, grid.size)
+            val field = ImmersiveColorField(grid)
+            val boundary = field.sample(0f, 0.5f)
+            val nearby = field.sample(-0.001f, 0.5f)
+            val outside = field.sample(-0.25f, 0.5f)
+
+            assertEquals((base.red * 5f + rim.red) / 6f, boundary.red, 0.005f)
+            assertEquals(boundary.red, field.sample(1f, 0.5f).red, 0.005f)
+            assertEquals(boundary.red, nearby.red, 0.005f)
+            assertTrue(kotlin.math.abs(outside.red - base.red) < kotlin.math.abs(boundary.red - base.red))
+        }
+    }
+
+    @Test
+    fun revealedPortraitBackdropRemovesTheMotifAndBothFeatheredEdgeBands() {
+        val width = 3
+        val height = 9
+        val colors = IntArray(width * height) { Color.Red.toArgb() }
+        val other = IntArray(width * height) { Color.Yellow.toArgb() }
+        val mean = Color(0xFF808080)
+        for (pixels in listOf(colors, other)) {
+            pixels.fill(Color.Green.toArgb(), 0, width)
+            pixels.fill(Color.Blue.toArgb(), (height - 1) * width)
+            revealImmersiveArtwork(pixels, width, mean)
+            assertEquals(Color.Green.toArgb(), pixels.first())
+            assertEquals(Color.Blue.toArgb(), pixels.last())
+            assertEquals(mean.toArgb(), pixels[4 * width])
+            for (column in 0 until width) {
+                assertEquals(Color(0xFF40C040).toArgb(), pixels[2 * width + column])
+                assertEquals(Color(0xFF4040C0).toArgb(), pixels[6 * width + column])
+            }
+        }
+        assertTrue(colors.contentEquals(other))
+    }
+
+    @Test
+    fun immersiveArtworkFollowsThePlaybackPaneOnWideWindows() {
+        val viewport = Rect(0f, 0f, 1000f, 700f)
+        val startSlot = Rect(40f, 80f, 440f, 480f)
+        val endSlot = Rect(560f, 80f, 960f, 480f)
+
+        for (layout in listOf(PlayerLayout.COMPACT_LANDSCAPE, PlayerLayout.WIDE_TWO_PANE)) {
+            val startArtwork = immersiveArtworkFrame(viewport, startSlot, layout)
+            val endArtwork = immersiveArtworkFrame(viewport, endSlot, layout)
+
+            assertTrue(startArtwork.width > startSlot.width)
+            assertEquals(startArtwork.width, endArtwork.width, 0.01f)
+            assertEquals(viewport.width - startArtwork.right, endArtwork.left, 0.01f)
+            if (layout == PlayerLayout.COMPACT_LANDSCAPE) {
+                assertEquals(viewport.left, startArtwork.left, 0.01f)
+                assertEquals(viewport.right, endArtwork.right, 0.01f)
+                assertEquals(viewport.top, startArtwork.top, 0.01f)
+                assertEquals(viewport.bottom, startArtwork.bottom, 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun immersiveFeatherFollowsWindowEdgesEvenWhenCompactContentIsInset() {
+        val viewport = Rect(0f, 0f, 840f, 380f)
+        val slot = Rect(44f, 20f, 408f, 360f)
+        val compact = immersiveArtworkFrame(viewport, slot, PlayerLayout.COMPACT_LANDSCAPE)
+        assertEquals(Rect(0f, 0f, 380f, 380f), compact)
+        val edges = immersiveArtworkFeather(compact, viewport.size)
+        assertEquals(0f, edges.left, 0f)
+        assertTrue(edges.right > 0f)
+        assertEquals(0f, edges.top + edges.bottom, 0f)
+
+        val wide = Rect(0f, 0f, 1280f, 800f)
+        val wideFrame = immersiveArtworkFrame(wide, slot, PlayerLayout.WIDE_TWO_PANE)
+        val wideEdges = immersiveArtworkFeather(wideFrame, wide.size)
+        assertEquals(wide.topLeft, wideFrame.topLeft)
+        assertTrue(wideEdges.right > 0f && wideEdges.bottom > 0f)
+        assertEquals(0f, wideEdges.left + wideEdges.top, 0f)
+        val tablet = Rect(0f, 0f, 800f, 1280f)
+        val tabletSlot = Rect(40f, 250f, 440f, 600f)
+        assertEquals(tabletSlot.center.y,
+            immersiveArtworkFrame(tablet, tabletSlot, PlayerLayout.WIDE_TWO_PANE).center.y, 0.01f)
+        val raster = requireNotNull(immersiveRasterGeometry(wide.size, wideFrame, 88f))
+        assertEquals(192, raster.size.width)
+        assertEquals(120, raster.size.height)
+        assertEquals(13, raster.blur)
+    }
+
+    @Test
+    fun immersiveForegroundOnlyInterpolatesBetweenDifferentBackgroundTones() {
+        val light = immersiveArtworkPalette(null, appDark = false)
+        val dark = immersiveArtworkPalette(null, appDark = true)
+        fun foreground(first: Boolean, second: Boolean, lightAccent: Color? = null) = immersiveForegroundColor(
+            listOf(WeightedCrossfadeFrame(first, 0.75f), WeightedCrossfadeFrame(second, 0.25f)),
+            light,
+            lightAccent,
+        ) { it }
+
+        assertEquals(light.foreground, foreground(false, false))
+        assertEquals(dark.foreground, foreground(true, true))
+        val towardDark = foreground(false, true).luminance()
+        val towardLight = foreground(true, false).luminance()
+        assertTrue(light.foreground.luminance() < towardDark)
+        assertTrue(towardDark < towardLight)
+        assertTrue(towardLight < dark.foreground.luminance())
+
+        val accent = Color(0xFF345284)
+        assertEquals(accent, foreground(false, false, accent))
+        assertEquals(Color.White, foreground(true, true, accent))
+        assertEquals(lerp(accent, Color.White, 0.25f), foreground(false, true, accent))
+        assertEquals(accent, light.foregroundColor(accent))
+        assertEquals(Color.White, dark.foregroundColor(accent))
+    }
+
+    @Test
+    fun immersivePaletteSelectsContrastFromArtworkBeforeAppTheme() {
+        val light = immersiveArtworkPalette(Color(0xFFF2DFBE), appDark = true)
+        val dark = immersiveArtworkPalette(Color(0xFF102840), appDark = false)
+
+        assertFalse(light.dark)
+        assertTrue(light.background.luminance() > light.foreground.luminance())
+        assertTrue(dark.dark)
+        assertTrue(dark.background.luminance() < dark.foreground.luminance())
+        assertTrue(immersiveArtworkPalette(null, appDark = true).dark)
+        assertFalse(immersiveArtworkPalette(null, appDark = false).dark)
+        assertFalse(immersiveArtworkPalette(Color(0xFF102840), appDark = true, lightCoverage = 0.8f).dark)
+        assertTrue(immersiveArtworkPalette(Color(0xFFF2DFBE), appDark = false, lightCoverage = 0.2f).dark)
+    }
+
+    @Test
+    fun immersiveBackdropKeepsBrightMagentaAndAccountsForWhiteEdges() {
+        val magenta = Color(0xFFFE00E2)
+        val darkBlue = Color(0xFF102840)
+        val rimCoverage = playbackArtworkLightCoverage(artworkCoverage = 0.26f, edgeCoverage = 1f)
+
+        assertFalse(immersiveArtworkPalette(magenta, appDark = true).dark)
+        assertFalse(immersiveArtworkPalette(darkBlue, appDark = true, lightCoverage = rimCoverage).dark)
+        assertEquals(magenta, immersiveBackdropTone(magenta, dark = false))
+        assertEquals(darkBlue, immersiveBackdropTone(darkBlue, dark = true))
+        assertTrue(immersiveBackdropTone(Color.White, dark = true).luminance() < 0.21f)
+        assertTrue(immersiveBackdropTone(Color.Black, dark = false).luminance() > 0.21f)
+    }
+
     @Test
     fun primaryControlsSpaceTheIconBoundsEvenly() {
         val layout = playerPrimaryControlLayout(320.dp)

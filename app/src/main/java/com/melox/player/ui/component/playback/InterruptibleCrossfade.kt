@@ -6,16 +6,22 @@ internal data class WeightedCrossfadeFrame<T>(
     val isPlaceholder: Boolean = false,
 )
 
-internal fun sourceOverAlphas(weights: List<Float>): List<Float> {
-    val clampedWeights = weights.map { it.coerceIn(0f, 1f) }
-    val totalWeight = clampedWeights.sum().coerceAtMost(1f)
-    var accumulatedWeight = 1f - totalWeight
-    return clampedWeights.map { weight ->
+internal inline fun <T> sourceOverAlphas(frames: List<T>, weightOf: (T) -> Float): FloatArray {
+    var totalWeight = 0f
+    val alphas = FloatArray(frames.size) { index ->
+        val weight = weightOf(frames[index]).coerceIn(0f, 1f)
+        totalWeight += weight
+        weight
+    }
+    var accumulatedWeight = 1f - totalWeight.coerceAtMost(1f)
+    for (index in alphas.indices) {
+        val weight = alphas[index]
         val combinedWeight = accumulatedWeight + weight
         val alpha = if (combinedWeight > 0f) weight / combinedWeight else 0f
         accumulatedWeight = combinedWeight
-        alpha.coerceIn(0f, 1f)
+        alphas[index] = alpha.coerceIn(0f, 1f)
     }
+    return alphas
 }
 
 internal fun <T> weightedCrossfadeFrames(

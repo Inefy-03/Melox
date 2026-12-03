@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,8 +36,6 @@ internal fun ArtworkFlipLayer(
 ) {
     // Only a face change recomposes content; sample continuous motion in the layers below.
     val bitmap = state.visibleValue ?: return
-    val frontBlur = rememberLegacyFlipBlur(state.front)
-    val backBlur = rememberLegacyFlipBlur(state.back)
     Box(
         modifier = modifier,
     ) {
@@ -52,24 +51,28 @@ internal fun ArtworkFlipLayer(
                     val radius = minOf(size.width, size.height) * 0.08f * state.frame.blurFraction
                     renderEffect = if (radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 }
-            } else Modifier.drawWithContent {
-                drawContent()
-                val frame = state.frame
-                val blurredBitmap = if (frame.showBack) backBlur else frontBlur
-                if (blurredBitmap != null && frame.blurFraction > 0f) {
-                    val scale = contentScale.computeScaleFactor(
-                        Size(blurredBitmap.width.toFloat(), blurredBitmap.height.toFloat()), size,
-                    )
-                    val width = (blurredBitmap.width * scale.scaleX).roundToInt().coerceAtLeast(1)
-                    val height = (blurredBitmap.height * scale.scaleY).roundToInt().coerceAtLeast(1)
-                    drawImage(
-                        image = blurredBitmap.asImageBitmap(),
-                        dstOffset = IntOffset(((size.width - width) / 2f).roundToInt(),
-                            ((size.height - height) / 2f).roundToInt()),
-                        dstSize = IntSize(width, height),
-                        alpha = frame.blurFraction,
-                        filterQuality = FilterQuality.High,
-                    )
+            } else {
+                val frontBlur = rememberLegacyFlipBlur(state.front)
+                val backBlur = rememberLegacyFlipBlur(state.back)
+                Modifier.drawWithContent {
+                    drawContent()
+                    val frame = state.frame
+                    val blurredBitmap = if (frame.showBack) backBlur else frontBlur
+                    if (blurredBitmap != null && frame.blurFraction > 0f) {
+                        val scale = contentScale.computeScaleFactor(
+                            Size(blurredBitmap.width.toFloat(), blurredBitmap.height.toFloat()), size,
+                        )
+                        val width = (blurredBitmap.width * scale.scaleX).roundToInt().coerceAtLeast(1)
+                        val height = (blurredBitmap.height * scale.scaleY).roundToInt().coerceAtLeast(1)
+                        drawImage(
+                            image = blurredBitmap,
+                            dstOffset = IntOffset(((size.width - width) / 2f).roundToInt(),
+                                ((size.height - height) / 2f).roundToInt()),
+                            dstSize = IntSize(width, height),
+                            alpha = frame.blurFraction,
+                            filterQuality = FilterQuality.High,
+                        )
+                    }
                 }
             }
             content(bitmap, blurModifier)
@@ -78,10 +81,10 @@ internal fun ArtworkFlipLayer(
 }
 
 @Composable
-private fun rememberLegacyFlipBlur(bitmap: Bitmap?): Bitmap? {
-    var blurred by remember(bitmap) { mutableStateOf<Bitmap?>(null) }
+private fun rememberLegacyFlipBlur(bitmap: Bitmap?): ImageBitmap? {
+    var blurred by remember(bitmap) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(bitmap) {
-        if (Build.VERSION.SDK_INT >= 31 || bitmap == null) return@LaunchedEffect
+        if (bitmap == null) return@LaunchedEffect
         blurred = withContext(Dispatchers.Default) {
             val scale = (128f / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
             val sampled = Bitmap.createScaledBitmap(
@@ -96,7 +99,7 @@ private fun rememberLegacyFlipBlur(bitmap: Bitmap?): Bitmap? {
                 .roundToInt().coerceIn(1, 25))
             if (source !== sampled) source.recycle()
             if (sampled !== bitmap) sampled.recycle()
-            result
+            result.asImageBitmap()
         }
     }
     return blurred

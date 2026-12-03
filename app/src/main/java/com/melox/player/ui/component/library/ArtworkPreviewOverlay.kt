@@ -59,6 +59,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
@@ -114,6 +115,7 @@ import com.melox.player.ui.component.navigationBackIcon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
+import com.melox.player.ui.component.TrackRootOverlayBackdrop
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlin.math.min
@@ -126,6 +128,9 @@ internal data class ArtworkPreviewRequest(
     val thumbnail: Bitmap,
     val sourceCornerRadius: Dp = 8.dp,
     val circularSource: Boolean = false,
+    val sourceMask: ((Float) -> Modifier)? = null,
+    val drawsPreviewArtwork: (() -> Boolean)? = null,
+    val returnThumbnail: (() -> Bitmap?)? = null,
 )
 
 @Composable
@@ -140,8 +145,7 @@ internal fun PreviewableTrackArtwork(
         track.fileSizeBytes, size)
     var bounds by remember { mutableStateOf(Rect.Zero) }
     if (bitmap == null) {
-        TrackArtwork(track.contentUri, track.dateModifiedEpochSeconds, track.fileSizeBytes,
-            size = size, cornerRadius = cornerRadius)
+        TrackArtworkPlaceholder(size, cornerRadius)
     } else {
         Card(
             modifier = Modifier
@@ -161,7 +165,7 @@ internal fun PreviewableTrackArtwork(
             },
         ) {
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
                 contentDescription = stringResource(R.string.artwork_preview),
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High,
@@ -326,6 +330,7 @@ internal fun ArtworkPreviewOverlay(
             Toast.makeText(context, R.string.artwork_save_permission_denied, Toast.LENGTH_SHORT).show()
         }
     }
+    TrackRootOverlayBackdrop(visible.value)
     MiuixPopupUtils.PopupLayout(
         visible = visible,
         enterTransition = EnterTransition.None,
@@ -351,8 +356,13 @@ internal fun ArtworkPreviewOverlay(
                     visibilityThreshold = 0.0001f,
                 ))
             if (closing) {
+                if (request.drawsPreviewArtwork != null) {
+                    // Both draw layers read the same handoff state before removing the popup.
+                    onPresented(false)
+                    withFrameNanos { }
+                }
                 visible.value = false
-                onPresented(false)
+                if (request.drawsPreviewArtwork == null) onPresented(false)
                 onClosed()
             }
         }
@@ -393,12 +403,14 @@ internal fun ArtworkPreviewOverlay(
                     value = it
                 }
             }
+            val thumbnail = if (closing) request.returnThumbnail?.invoke() ?: request.thumbnail else request.thumbnail
             val artworkBlend = rememberArtworkBlend(
-                targetBitmap = if (closing) request.thumbnail else preview ?: request.thumbnail,
+                targetBitmap = if (closing) thumbnail else preview ?: thumbnail,
                 animate = true,
                 durationMillis = 100,
             )
-            val artworkLayerAlphas = sourceOverAlphas(artworkBlend.frames().map { it.alpha })
+            val artworkFrames = artworkBlend.frames()
+            val artworkLayerAlphas = sourceOverAlphas(artworkFrames) { it.alpha }
             val source = request.sourceBounds().translate(-origin)
             val rect = artworkPreviewTransitionBounds(source, target, previewProgress)
             val artworkScale = 1f + (zoom - 1f) * previewProgress
@@ -476,7 +488,9 @@ internal fun ArtworkPreviewOverlay(
                 }
             }) {
                 val sourceAlpha = 1f - previewProgress
-                val coverClip = if (request.circularSource) {
+                val coverClip = if (request.sourceMask != null) {
+                    Modifier
+                } else if (request.circularSource) {
                     val radius = with(density) { (minOf(source.width, source.height) / 2f).toDp() }
                     Modifier.clip(RoundedCornerShape(radius * sourceAlpha))
                 } else {
@@ -486,19 +500,22 @@ internal fun ArtworkPreviewOverlay(
                         .absoluteOffset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                         .requiredSize(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
                         .graphicsLayer {
+                            alpha = if (request.drawsPreviewArtwork?.invoke() == false) 0f else 1f
                             scaleX = artworkScale
                             scaleY = artworkScale
                             translationX = artworkTranslation.x
                             translationY = artworkTranslation.y
                         }
-                        .then(coverClip)) {
-                    artworkBlend.frames().forEachIndexed { index, frame ->
+                        .then(coverClip)
+                        .then(request.sourceMask?.invoke(previewProgress) ?: Modifier)) {
+                    artworkFrames.forEachIndexed { index, frame ->
                         Image(
-                            bitmap = frame.value.asImageBitmap(),
+                            bitmap = remember(frame.value) { frame.value.asImageBitmap() },
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = artworkLayerAlphas[index] },
                             contentScale = ContentScale.Crop,
-                            filterQuality = FilterQuality.High,
+                            filterQuality = if (request.sourceMask != null && frame.value === thumbnail)
+                                FilterQuality.Low else FilterQuality.High,
                         )
                     }
                 }

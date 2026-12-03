@@ -114,6 +114,7 @@ import com.melox.player.model.ScanStatus
 import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.animation.InteractiveHighlight
 import com.melox.player.ui.component.playback.playerSheetBarAlpha
+import com.melox.player.ui.component.playback.playerSheetMiniContentAlpha
 import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
 import com.melox.player.ui.component.GlassMenuEntry
@@ -152,10 +153,9 @@ import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.library.rememberArtworkBitmap
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.model.CoverShape
+import com.melox.player.model.DynamicFlowStyle
 import com.melox.player.model.withTrackMetadata
-import com.melox.player.ui.component.playback.rememberPlaybackArtworkTransition
-import com.melox.player.ui.component.library.AlphabetSections
-import com.melox.player.ui.component.library.AlphabetSideBar
+import com.melox.player.ui.component.playback.rememberPlaybackArtworkTransitions
 import com.melox.player.ui.component.library.AlbumSortButton
 import com.melox.player.ui.component.library.ArtistSortButton
 import com.melox.player.ui.component.library.FolderSortButton
@@ -176,6 +176,7 @@ import com.melox.player.ui.component.playback.sharedArtworkTargetIsOnscreen
 import com.melox.player.ui.component.playback.playerSheetUsesFullPlayerStatusBar
 import com.melox.player.ui.component.playback.playerSheetResidentHostTranslationY
 import com.melox.player.ui.component.playback.rememberDynamicFlowBackgroundState
+import com.melox.player.ui.component.playback.rememberPlaybackArtworkResource
 import com.melox.player.ui.component.playback.rememberPlayerSheetTransitionState
 import com.melox.player.ui.navigation.PredictiveNavDisplay
 import com.melox.player.data.library.sortAlbums
@@ -201,6 +202,7 @@ import com.melox.player.ui.screen.playback.PlaybackArtworkPrefetchEffect
 import com.melox.player.ui.screen.playback.QueueSheetHost
 import com.melox.player.ui.screen.playback.playerLayout
 import com.melox.player.ui.screen.playback.playerHidesSystemNavigation
+import com.melox.player.ui.screen.playback.rememberImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playlist.PlaylistDetailScreen
 import com.melox.player.ui.screen.playlist.PlaylistLibraryScreen
 import com.melox.player.ui.screen.settings.SettingsScreen
@@ -360,13 +362,10 @@ fun MeloxApp(
     val activity = remember(context) { context.findActivity() }
     val systemDark = isSystemInDarkTheme()
     val isDark = isInDarkTheme(settings.themeMode)
-    val dynamicFlowDark = settings.dynamicFlowStyle.isDark(systemDark)
-    val playerBackgroundDark = usesDarkPlaybackBackground(
-        backgroundStyle = settings.playbackBackgroundStyle,
-        dynamicFlowDark = dynamicFlowDark,
-        appDark = isDark,
-        hasItem = compactPlayback.currentItem != null,
-    )
+    val immersiveArtwork = settings.coverShape == CoverShape.IMMERSIVE
+    val adaptiveFlow = !immersiveArtwork && settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW &&
+        settings.dynamicFlowStyle == DynamicFlowStyle.ADAPTIVE
+    val squarePlayerArtwork = settings.circularArtwork || settings.coverShape == CoverShape.ROUNDED_RECT
     val dynamicFlowBackgroundState = rememberDynamicFlowBackgroundState()
     // API level alone is insufficient: liquid glass also needs RuntimeShader support at runtime.
     val liquidGlassSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -451,6 +450,16 @@ fun MeloxApp(
     var folderSortDescending by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val playerTransition = rememberPlayerSheetTransitionState()
+    val playerMounted by remember(playerTransition) {
+        derivedStateOf(structuralEqualityPolicy()) { playerTransition.isMounted }
+    }
+    val animateMiniArtwork = if (immersiveArtwork) {
+        remember(playerTransition) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                !playerTransition.isFullyExpanded || !playerTransition.targetOpen
+            }
+        }.value
+    } else true
     val miniPlayerTop by remember(playerTransition) {
         derivedStateOf(structuralEqualityPolicy()) {
             val bounds = playerTransition.miniPlayerBounds
@@ -467,10 +476,10 @@ fun MeloxApp(
             uiState.tracks.firstOrNull { it.id == item.trackId }?.let(item::withTrackMetadata) ?: item
         }
     }
+    val keepFullPlayerPrepared = playerTransition.fullPlayerHostMounted
     var playerContentBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val sharedPlayerArtworkEnabled = compactPlayback.currentItem != null &&
+    val sharedPlayerArtworkEnabled = !immersiveArtwork && compactPlayback.currentItem != null &&
         playerTransition.fullPlayerArtworkPageSelected
-    val miniPlayerLayer = rememberGraphicsLayer()
     val miniPlayerContentLayer = rememberGraphicsLayer()
     val miniPlayerHighlightScope = rememberCoroutineScope()
     val miniPlayerInteractiveHighlight = remember(miniPlayerHighlightScope) {
@@ -482,7 +491,10 @@ fun MeloxApp(
     }
     val fullPlayerBackgroundLayer = rememberGraphicsLayer()
     val fullPlayerContentLayer = rememberGraphicsLayer()
-    SideEffect { playerTransition.updateWindowSize(windowSize) }
+    SideEffect {
+        playerTransition.updateWindowSize(windowSize)
+        playerTransition.updateSharedArtworkAvailable(!immersiveArtwork)
+    }
     val frameRecordingGeneration = playerTransition.currentFrameRecordingGeneration
     var miniPlayerChrome by remember { mutableStateOf<MiniPlayerChrome?>(null) }
     var currentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
@@ -555,9 +567,11 @@ fun MeloxApp(
         listOf(albumsTitle, artistsTitle, foldersTitle)
     }
     val closePlayer = { playerTransition.close() }
-    val playerUsesFullPlayerStatusBar = playerSheetUsesFullPlayerStatusBar(
-        progress = playerTransition.progress,
-    )
+    val playerUsesFullPlayerStatusBar by remember(playerTransition) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            playerSheetUsesFullPlayerStatusBar(playerTransition.progress)
+        }
+    }
     val playerLayoutDirection = LocalLayoutDirection.current
     val stablePlayerInsets = WindowInsets.systemBarsIgnoringVisibility
         .union(WindowInsets.displayCutout).asPaddingValues()
@@ -572,15 +586,9 @@ fun MeloxApp(
         hidden = settings.statusBarHidden,
         navigationBarHidden = playerHidesSystemNavigation(
             layout = systemChromePlayerLayout,
-            fullPlayerVisible = playerTransition.isMounted && playerUsesFullPlayerStatusBar,
+            fullPlayerVisible = playerMounted && playerUsesFullPlayerStatusBar,
         ),
     )
-    val statusBarUsesDarkMode = if (playerUsesFullPlayerStatusBar) playerBackgroundDark else isDark
-    val navigationBarUsesDarkMode = if (
-        playerUsesFullPlayerStatusBar &&
-            (settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW ||
-                compactPlayback.currentItem == null)
-    ) playerBackgroundDark else isDark
     LaunchedEffect(uiState.settingsLoaded) {
         if (uiState.settingsLoaded && !libraryPreferencesHydrated) {
             musicSortFieldOrdinal = settings.musicSortFieldOrdinal
@@ -672,8 +680,8 @@ fun MeloxApp(
         focusManager.clearFocus(force = true)
         softwareKeyboardController?.hide()
     }
-    LaunchedEffect(playerTransition.isMounted) {
-        if (playerTransition.isMounted) {
+    LaunchedEffect(playerMounted) {
+        if (playerMounted) {
             songSearchFocused = false
             secondarySearchFocused.forEach { it.value = false }
             focusManager.clearFocus(force = true)
@@ -718,13 +726,14 @@ fun MeloxApp(
             settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK
     ) {
         compactPlayback.currentItem?.let { item ->
-            rememberArtworkBitmap(
+            val artwork = rememberArtworkBitmap(
                 contentUri = item.contentUri,
                 dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
                 fileSizeBytes = item.fileSizeBytes,
                 size = 48.dp,
                 foreground = true,
-            )?.extractArtworkColor()
+            )
+            remember(artwork) { artwork?.extractArtworkColor() }
         }
     } else {
         null
@@ -734,16 +743,61 @@ fun MeloxApp(
         settings = settings,
         playbackArtworkColor = playbackArtworkColor,
     ) {
-        val artworkState = rememberPlaybackArtworkTransition(
+        val immersiveBackdrops = if (immersiveArtwork) rememberImmersiveArtworkBackdrops(isDark) else null
+        val playbackArtworkResource = if (!immersiveArtwork && playerTransition.fullPlayerHostMounted) {
+            val blurred = settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK
+            rememberPlaybackArtworkResource(
+                contentUri = artworkItem?.contentUri.orEmpty(),
+                dateModifiedEpochSeconds = artworkItem?.dateModifiedEpochSeconds ?: 0L,
+                fileSizeBytes = artworkItem?.fileSizeBytes ?: 0L,
+                requestSize = PLAYER_FULL_ARTWORK_REQUEST_SIZE,
+                prioritizeBlurredBackground = blurred,
+                classifyArtwork = adaptiveFlow,
+            )
+        } else null
+        val prepareImmersiveArtwork = remember(immersiveBackdrops) {
+            immersiveBackdrops?.let { it::prepare }
+        }
+        val (miniArtworkState, artworkState) = rememberPlaybackArtworkTransitions(
             item = artworkItem,
             direction = compactPlayback.trackChangeDirection,
-            flipAnimationEnabled = settings.artworkFlipAnimation,
+            flipAnimationEnabled = settings.artworkFlipAnimation && !immersiveArtwork,
             fullPlayerTargetSizePx = artworkDisplaySizePx,
-            fullPlayerMounted = playerTransition.fullPlayerHostMounted,
+            fullPlayerMounted = keepFullPlayerPrepared,
+            fullPlayerActive = playerMounted,
+            animateMiniArtwork = animateMiniArtwork,
+            prepareArtwork = prepareImmersiveArtwork,
         )
+        val immersivePalette = if (immersiveBackdrops != null && playerMounted) {
+            val hasTrack = compactPlayback.currentItem != null
+            remember(artworkState, immersiveBackdrops, hasTrack) {
+                derivedStateOf {
+                    val visible = if (hasTrack) artworkState.frames.maxByOrNull { it.alpha } else null
+                    visible?.takeUnless { it.isPlaceholder }?.let { immersiveBackdrops[it.value]?.palette }
+                        ?: immersiveBackdrops.fallback
+                }
+            }.value
+        } else immersiveBackdrops?.fallback
+        val playerBackgroundDark = immersivePalette?.dark ?: usesDarkPlaybackBackground(
+            backgroundStyle = settings.playbackBackgroundStyle,
+            dynamicFlowDark = settings.dynamicFlowStyle.isDark(
+                systemDark = systemDark,
+                appDark = isDark,
+                artworkDark = playbackArtworkResource?.artworkDark.takeIf { artworkItem != null },
+            ),
+            appDark = isDark,
+            hasItem = artworkItem != null,
+        )
+        val statusBarUsesDarkMode = if (playerUsesFullPlayerStatusBar) playerBackgroundDark else isDark
+        val navigationBarUsesDarkMode = if (
+            playerUsesFullPlayerStatusBar &&
+                (immersiveArtwork || settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW ||
+                    compactPlayback.currentItem == null)
+        ) playerBackgroundDark else isDark
         PlaybackArtworkPrefetchEffect(
             viewModel = viewModel,
-            playbackBackgroundStyle = settings.playbackBackgroundStyle,
+            includeBlurredArtwork = !immersiveArtwork &&
+                settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK,
         )
 
         DisposableEffect(activity, navigationBarUsesDarkMode, statusBarUsesDarkMode) {
@@ -1948,9 +2002,9 @@ fun MeloxApp(
                             miniPlayer = { chrome ->
                                 MiniPlayerHost(
                                     viewModel = viewModel,
-                                    artworkState = artworkState,
+                                    artworkState = miniArtworkState,
                                     circularArtwork = settings.circularArtwork,
-                                    squareArtwork = settings.coverShape != CoverShape.DEFAULT,
+                                    squareArtwork = squarePlayerArtwork,
                                     showMiniPlayerLyrics = settings.showMiniPlayerLyrics,
                                     lyricAnimationMode = settings.lyricAnimationMode,
                                     chrome = chrome,
@@ -1978,12 +2032,14 @@ fun MeloxApp(
                                     onPlayerDragCancel = playerTransition::cancelDrag,
                                     capturedPressScale = playerTransition.capturedMiniPlayerPressScale,
                                     capturedSwipeTranslationX = playerTransition.capturedMiniPlayerOffsetX,
-                                    playerLayer = miniPlayerLayer,
                                     playerContentLayer = miniPlayerContentLayer,
                                     frameRecordingGeneration = frameRecordingGeneration,
                                     recordForTransition = playerTransition.isMounted,
                                     drawInPlace =
                                         !playerTransition.isMounted || !playerTransition.sharedLayersReady,
+                                    inPlaceContentAlpha = if (immersiveArtwork) {
+                                        { playerSheetMiniContentAlpha(playerTransition.progress) }
+                                    } else null,
                                     surfaceVisible =
                                         !playerTransition.isMounted ||
                                             !playerTransition.sharedLayersReady,
@@ -1994,7 +2050,7 @@ fun MeloxApp(
                                             playerSheetArtworkIsOffscreen(playerTransition),
                                     playerSheetProgress = { playerTransition.progress },
                                     onLayerRecorded = { generation, size ->
-                                        playerTransition.markMiniFrameRecorded(
+                                        playerTransition.markMiniContentFrameRecorded(
                                             windowSize,
                                             generation,
                                             size,
@@ -2325,11 +2381,9 @@ fun MeloxApp(
                                                         )
 
                                                     AppRoute.LISTENING_STATISTICS -> {
-                                                        val currentUri = viewModel.playbackState
-                                                            .collectAsStateWithLifecycle().value.currentItem?.contentUri
                                                         ListeningStatisticsScreen(
                                                             tracks = uiState.tracks,
-                                                            currentUri = currentUri,
+                                                            currentUri = compactPlayback.currentItem?.contentUri,
                                                             hiddenUris = hiddenTrackUris,
                                                             showDuration = settings.showListeningDuration,
                                                             onShowDurationChange = viewModel::setShowListeningDuration,
@@ -2356,7 +2410,6 @@ fun MeloxApp(
                                                     )
 
                                                     AppRoute.AUDIO_OUTPUT -> {
-                                                        val playback by viewModel.playbackState.collectAsStateWithLifecycle()
                                                         val highPrecision by viewModel.highPrecisionOutput.collectAsStateWithLifecycle()
                                                         val pauseFade by viewModel.playbackPauseFade.collectAsStateWithLifecycle()
                                                         AudioOutputScreen(
@@ -2365,8 +2418,8 @@ fun MeloxApp(
                                                             listState = rememberLazyListState(),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
-                                                            playbackSpeed = playback.playbackSpeed,
-                                                            audioSessionId = playback.audioSessionId,
+                                                            playbackSpeed = compactPlayback.playbackSpeed,
+                                                            audioSessionId = compactPlayback.audioSessionId,
                                                             onOpenEqualizer = {
                                                                 returnToPlayerFromEqualizer = false
                                                                 showEqualizer = true
@@ -2811,7 +2864,7 @@ fun MeloxApp(
                     BackHandler(enabled = playerTransition.isMounted && !menuOwnsBack) {
                         if (!menuOwnsBack) closePlayer()
                     }
-                    if (playerTransition.fullPlayerHostMounted) {
+                    if (keepFullPlayerPrepared) {
                         val fullPlayerRecordingActive =
                             playerTransition.sharedLayersReady &&
                             playerTransition.isTransitionActive
@@ -2819,25 +2872,44 @@ fun MeloxApp(
                             miniPlayerAcceptsInput = playerTransition.miniPlayerAcceptsInput,
                             windowHeight = windowSize.height,
                         ).takeUnless { fullPlayerRecordingActive } ?: 0f
+                        val contentArtworkColor = if (adaptiveFlow && !playerBackgroundDark &&
+                            settings.dynamicColorEnabled && settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK
+                        ) {
+                            val source = playbackArtworkResource?.takeIf { it.artworkDark != null }?.artwork
+                            remember(source) { source?.extractArtworkColor() }
+                        } else playbackArtworkColor
                         FullPlayerHost(
                             viewModel = viewModel,
                             artworkState = artworkState,
                             onArtworkDisplaySizeChanged = { artworkDisplaySizePx = it },
-                            circularArtwork = settings.circularArtwork,
-                            squareArtwork = settings.coverShape != CoverShape.DEFAULT,
+                            coverShape = settings.coverShape,
                             tracks = uiState.tracks,
                             artistGroups = uiState.artists,
                             playbackBackgroundStyle =
                                 settings.playbackBackgroundStyle,
+                            artworkResource = playbackArtworkResource,
                             dynamicFlowBackgroundState = dynamicFlowBackgroundState,
                             playbackBackgroundDark = playerBackgroundDark,
+                            adaptiveFlow = adaptiveFlow,
+                            immersiveBackdrops = immersiveBackdrops,
                             dynamicColorEnabled = settings.dynamicColorEnabled,
-                            playbackContentColor = rememberPlaybackContentColor(
+                            playbackContentColor = immersivePalette?.foreground ?: rememberPlaybackContentColor(
                                 settings = settings,
-                                playbackArtworkColor = playbackArtworkColor,
+                                playbackArtworkColor = contentArtworkColor,
                                 backgroundDark = playerBackgroundDark,
                                 hasItem = compactPlayback.currentItem != null,
+                                animateArtworkChanges = !adaptiveFlow,
                             ),
+                            immersiveLightAccent = if (immersiveArtwork && settings.dynamicColorEnabled &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && compactPlayback.currentItem != null
+                            ) {
+                                rememberPlaybackContentColor(
+                                    settings = settings,
+                                    playbackArtworkColor = playbackArtworkColor,
+                                    backgroundDark = false,
+                                    hasItem = true,
+                                )
+                            } else null,
                             lyricFontScale = settings.lyricFontScale,
                             lyricFontWeight = settings.lyricFontWeight,
                             lyricAnimationMode = settings.lyricAnimationMode,
@@ -2964,6 +3036,7 @@ fun MeloxApp(
                             miniPlayerChrome?.cornerRadius ?: if (miniPlayerUsesNormalChrome) 18.dp else 32.dp,
                         floatingMiniPlayer = !miniPlayerUsesNormalChrome,
                         isDark = isDark,
+                        immersiveArtwork = immersiveArtwork,
                     )
                     PlayerSheetArtworkOverlay(
                         playback = compactPlayback,
@@ -2979,7 +3052,7 @@ fun MeloxApp(
                         ),
                         enabled = sharedPlayerArtworkEnabled,
                         circularArtwork = settings.circularArtwork,
-                        squareArtwork = settings.coverShape != CoverShape.DEFAULT,
+                        squareArtwork = squarePlayerArtwork,
                     )
                 QueueSheetHost(
                     viewModel = viewModel,

@@ -1,0 +1,765 @@
+package com.melox.player.ui.screen.playback
+
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import android.graphics.Bitmap
+import android.graphics.ComposeShader
+import android.graphics.LinearGradient
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Shader
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.IntSize
+import com.melox.player.ui.component.library.extractArtworkColor
+import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
+import com.melox.player.ui.component.playback.playbackArtworkBackgroundIsDark
+import com.melox.player.ui.component.playback.samplePlaybackArtworkColors
+import com.melox.player.ui.component.playback.sourceOverAlphas
+import com.melox.player.ui.component.playback.withPlaybackArtworkSample
+import java.util.WeakHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+private val ImmersiveDarkForeground = Color(0xFF18191B)
+
+internal data class ImmersiveArtworkPalette(val background: Color, val dark: Boolean) {
+    val foreground: Color get() = foregroundColor()
+
+    fun foregroundColor(lightAccent: Color? = null): Color =
+        if (dark) Color.White else lightAccent ?: ImmersiveDarkForeground
+}
+
+internal inline fun <T> immersiveForegroundColor(
+    frames: List<WeightedCrossfadeFrame<T>>,
+    fallback: ImmersiveArtworkPalette,
+    lightAccent: Color? = null,
+    isBackdropDark: (T) -> Boolean,
+): Color {
+    var whiteWeight = 0f
+    var darkWeight = 0f
+    for (frame in frames) {
+        val dark = if (frame.isPlaceholder) fallback.dark else isBackdropDark(frame.value)
+        if (dark) whiteWeight += frame.alpha else darkWeight += frame.alpha
+    }
+    val lightForeground = lightAccent ?: ImmersiveDarkForeground
+    return when {
+        whiteWeight <= 0f && darkWeight <= 0f -> fallback.foregroundColor(lightAccent)
+        whiteWeight <= 0f -> lightForeground
+        darkWeight <= 0f -> Color.White
+        else -> lerp(lightForeground, Color.White, whiteWeight / (darkWeight + whiteWeight))
+    }
+}
+
+internal fun immersiveArtworkPalette(
+    artworkColor: Color?,
+    appDark: Boolean,
+    lightCoverage: Float? = null,
+): ImmersiveArtworkPalette {
+    val dark = playbackArtworkBackgroundIsDark(artworkColor, lightCoverage) ?: appDark
+    val base = if (dark) Color(0xFF141820) else Color(0xFFF5F3EF)
+    return ImmersiveArtworkPalette(
+        background = if (artworkColor == null) base else immersiveBackdropTone(lerp(base, artworkColor, 0.70f), dark),
+        dark = dark,
+    )
+}
+
+internal fun immersiveBackdropTone(color: Color, dark: Boolean): Color {
+    val luminance = color.luminance()
+    val target = when {
+        dark && luminance > 0.15f -> 0.15f + (luminance - 0.15f) * 0.06f
+        !dark && luminance < 0.25f -> 0.25f - (0.25f - luminance) * 0.12f
+        else -> return color
+    }
+    val linear = color.convert(ColorSpaces.LinearSrgb)
+    val neutral = if (dark) 0f else 1f
+    val weight = (target - luminance) / (neutral - luminance)
+    return Color(
+        red = linear.red + (neutral - linear.red) * weight,
+        green = linear.green + (neutral - linear.green) * weight,
+        blue = linear.blue + (neutral - linear.blue) * weight,
+        alpha = linear.alpha,
+        colorSpace = ColorSpaces.LinearSrgb,
+    ).convert(ColorSpaces.Srgb)
+}
+
+private const val ImmersiveColorGridSize = 16
+private const val ImmersiveColorGridLastIndex = ImmersiveColorGridSize - 1
+private const val ImmersiveToneStrength = 0.85f
+
+internal fun immersiveArtworkFrame(
+    viewport: Rect,
+    slot: Rect,
+    layout: PlayerLayout,
+    portraitCenterY: Float = slot.center.y,
+): Rect {
+    if (viewport.isEmpty || slot.isEmpty) return Rect.Zero
+    val preferredEdge = when (layout) {
+        PlayerLayout.PORTRAIT, PlayerLayout.COMPACT_LANDSCAPE -> viewport.width
+        PlayerLayout.WIDE_TWO_PANE -> minOf(slot.width, slot.height) * 1.26f
+    }
+    val compact = layout == PlayerLayout.COMPACT_LANDSCAPE
+    val anchored = compact || layout == PlayerLayout.WIDE_TWO_PANE && viewport.width > viewport.height
+    val edge = minOf(viewport.width, viewport.height, preferredEdge)
+    if (edge <= 0f) return Rect.Zero
+    val left = if (anchored) {
+        if (slot.center.x <= viewport.center.x) viewport.left else viewport.right - edge
+    } else {
+        (slot.center.x - edge / 2).coerceIn(viewport.left, viewport.right - edge)
+    }
+    val top = when (layout) {
+        PlayerLayout.PORTRAIT -> portraitCenterY - edge / 2
+        PlayerLayout.COMPACT_LANDSCAPE -> viewport.top
+        PlayerLayout.WIDE_TWO_PANE -> if (anchored) viewport.top else (slot.center.y - edge / 2).coerceIn(viewport.top, viewport.bottom - edge)
+    }
+    return Rect(left, top, left + edge, top + edge)
+}
+
+internal data class ImmersiveFeather(val left: Float, val right: Float, val top: Float, val bottom: Float) {
+    fun mask(bounds: Rect, strength: Float): Shader? {
+        fun gradient(start: Float, end: Float, horizontal: Boolean): Shader? {
+            if (start == 0f && end == 0f) return null
+            val stops = IntArray(101) { index ->
+                val x = index / 100f
+                val leading = if (start > 0f) x / start else 1f
+                val trailing = if (end > 0f) (1f - x) / end else 1f
+                val coverage = smoothImmersiveBlend(minOf(leading, trailing))
+                ((1f - strength * (1f - coverage)) * 255f).roundToInt() shl 24
+            }
+            return LinearGradient(bounds.left, bounds.top,
+                if (horizontal) bounds.right else bounds.left,
+                if (horizontal) bounds.top else bounds.bottom, stops, null, Shader.TileMode.CLAMP)
+        }
+        val horizontal = gradient(left, right, true)
+        val vertical = gradient(top, bottom, false)
+        return when {
+            horizontal == null -> vertical
+            vertical == null -> horizontal
+            else -> ComposeShader(horizontal, vertical, PorterDuff.Mode.DST_IN)
+        }
+    }
+
+    fun previewMask(strength: Float): Modifier {
+        if (strength <= 0f) return Modifier
+        return Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+            val paint = android.graphics.Paint().apply {
+                shader = mask(Rect(Offset.Zero, size), strength)
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            }
+            onDrawWithContent {
+                drawContent()
+                if (paint.shader != null) drawIntoCanvas {
+                    it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
+                }
+            }
+        }
+    }
+}
+
+internal fun immersiveArtworkFeather(frame: Rect, viewport: Size) = ImmersiveFeather(
+    left = if (frame.left.roundToInt() > 0) 0.22f else 0f,
+    right = if (frame.right.roundToInt() < viewport.width.roundToInt()) 0.28f else 0f,
+    top = if (frame.top.roundToInt() > 0) 0.14f else 0f,
+    bottom = if (frame.bottom.roundToInt() < viewport.height.roundToInt()) 0.14f else 0f,
+)
+
+internal data class ImmersiveRasterGeometry(val size: IntSize, val frame: IntRect, val blur: Int)
+
+internal data class ImmersiveArtworkPlacement(
+    val viewportSize: IntSize,
+    val frame: Rect,
+    val backdropFrame: Rect,
+    val rasterGeometry: ImmersiveRasterGeometry?,
+)
+
+internal fun immersiveRasterGeometry(
+    viewport: Size,
+    frame: Rect,
+    blurPx: Float,
+    maxEdge: Int = 192,
+): ImmersiveRasterGeometry? {
+    if (frame.isEmpty || viewport.isEmpty()) return null
+    val scale = (maxEdge / maxOf(viewport.width, viewport.height)).coerceAtMost(1f)
+    val width = (viewport.width * scale).roundToInt().coerceAtLeast(1)
+    val height = (viewport.height * scale).roundToInt().coerceAtLeast(1)
+    val sx = width / viewport.width
+    val sy = height / viewport.height
+    val rect = IntRect((frame.left * sx).roundToInt(), (frame.top * sy).roundToInt(),
+        (frame.right * sx).roundToInt(), (frame.bottom * sy).roundToInt())
+    return if (rect.isEmpty) null else ImmersiveRasterGeometry(IntSize(width, height), rect,
+        (blurPx * scale).roundToInt().coerceIn(1, 25))
+}
+
+@Composable
+internal fun ImmersivePlayerArtwork(
+    placement: State<ImmersiveArtworkPlacement>,
+    artwork: ArtworkBlend,
+    backdrops: ImmersiveArtworkBackdrops,
+    active: Boolean = true,
+    lyricsVisibility: () -> Float,
+    showBackdrop: Boolean,
+    showArtwork: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val currentArtwork = rememberUpdatedState(artwork)
+    val geometry = placement.value.rasterGeometry
+    SideEffect { backdrops.geometry = geometry }
+    LaunchedEffect(active, geometry, artwork.frames, backdrops) {
+        if (active && geometry != null) {
+            snapshotFlow {
+                val visible = artwork.frames().filterNot { it.isPlaceholder }.map { it.value }
+                val current = currentArtwork.value.takeUnless { it.isPlaceholder }?.currentBitmap
+                (visible + listOfNotNull(current)).distinct().mapNotNull { backdrops[it] }
+            }.collectLatest { visible -> visible.forEach { it.prepareRaster { backdrops.geometry } } }
+        }
+    }
+    // Cache bitmap shaders across all animation frames, including interrupted song changes.
+    val covers = remember(artwork.frames) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            artwork.frames().filterNot { it.isPlaceholder }.map { it.value }
+        }
+    }
+    Spacer(modifier.drawWithCache {
+        // Read the artwork slot from this layout pass before drawing the resized window.
+        val viewportSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        val drawPlacement = placement.value.takeIf { it.viewportSize == viewportSize }
+        val drawGeometry = drawPlacement?.rasterGeometry
+        val bounds = drawPlacement?.frame ?: Rect.Zero
+        val feather = immersiveArtworkFeather(bounds, size)
+        val mask = if (bounds.isEmpty) null else feather.mask(bounds, 1f)
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        val coverShaders = covers.value.associateWith { image ->
+            val scale = bounds.width / minOf(image.width, image.height)
+            val shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            shader.setLocalMatrix(Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(bounds.center.x - image.width * scale / 2, bounds.center.y - image.height * scale / 2)
+            })
+            if (mask == null) shader else ComposeShader(shader, mask, PorterDuff.Mode.DST_IN)
+        }
+        val viewportOffset = if (drawPlacement != null && drawGeometry != null) {
+            Offset(
+                (bounds.left - drawPlacement.backdropFrame.left) / size.width,
+                (bounds.top - drawPlacement.backdropFrame.top) / size.height,
+            )
+        } else Offset.Zero
+        val backdropMatrix = Matrix()
+        val destination = android.graphics.RectF(0f, 0f, size.width, size.height)
+        onDrawBehind {
+            val frames = artwork.frames()
+            val lyrics = lyricsVisibility().coerceIn(0f, 1f)
+            drawRect(backdrops.fallback.background)
+            if (showBackdrop) {
+                val alphas = sourceOverAlphas(frames) { it.alpha }
+                frames.forEachIndexed { index, entry ->
+                    val backdrop = if (entry.isPlaceholder) null else backdrops[entry.value]
+                    val alpha = alphas[index]
+                    if (alpha == 0f) return@forEachIndexed
+                    val detail = backdrop?.rasterFor(drawGeometry)
+                    val detailAlpha = if (detail != null) backdrop.detailAlpha else 0f
+                    val texture = if (detailAlpha == 1f) detail else backdrop?.previewFor(drawGeometry)
+                    if (texture == null) {
+                        drawRect(backdrop?.palette?.background ?: backdrops.fallback.background, alpha = alpha)
+                    } else drawIntoCanvas {
+                        val canvas = it.nativeCanvas
+                        fun drawBackdrop(shader: BitmapShader, opacity: Float) {
+                            shader.setLocalMatrix(backdropMatrix)
+                            paint.shader = shader
+                            paint.alpha = (255 * opacity).roundToInt()
+                            canvas.drawRect(destination, paint)
+                        }
+                        fun saveLayer(opacity: Float): Int {
+                            paint.shader = null
+                            paint.alpha = (255 * opacity).roundToInt()
+                            return canvas.saveLayer(destination, paint)
+                        }
+                        fun drawRaster(raster: ImmersiveRaster, opacity: Float) {
+                            val scaleX = size.width / raster.size.width
+                            val scaleY = size.height / raster.size.height
+                            val revealed = raster.revealed?.takeIf { lyrics > 0f }
+                            val layer = if (revealed != null && lyrics < 1f && opacity < 1f) saveLayer(opacity) else -1
+                            if (revealed == null || lyrics < 1f) {
+                                backdropMatrix.setScale(scaleX, scaleY)
+                                backdropMatrix.postTranslate(
+                                    viewportOffset.x * size.width,
+                                    viewportOffset.y * size.height,
+                                )
+                                drawBackdrop(raster.original, if (layer >= 0) 1f else opacity)
+                            }
+                            if (revealed != null) {
+                                backdropMatrix.setScale(scaleX, scaleY)
+                                drawBackdrop(revealed, if (lyrics == 1f) opacity else lyrics)
+                            }
+                            if (layer >= 0) canvas.restoreToCount(layer)
+                        }
+                        val refining = detail != null && detailAlpha > 0f && detailAlpha < 1f
+                        val layer = if (refining && alpha < 1f) saveLayer(alpha) else -1
+                        drawRaster(texture, if (layer >= 0) 1f else alpha)
+                        if (refining) drawRaster(detail, detailAlpha)
+                        if (layer >= 0) canvas.restoreToCount(layer)
+                    }
+                }
+            }
+            if (!bounds.isEmpty && showArtwork() && lyrics < 1f) drawIntoCanvas {
+                val canvas = it.nativeCanvas
+                val multiple = coverShaders.size > 1
+                val layer = if (multiple) canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null) else -1
+                if (multiple) paint.xfermode = add
+                for (entry in frames) {
+                    if (entry.isPlaceholder) continue
+                    paint.shader = coverShaders[entry.value] ?: continue
+                    paint.alpha = (255 * entry.alpha * (1f - lyrics)).roundToInt()
+                    canvas.drawRect(bounds.left, bounds.top, bounds.right, bounds.bottom, paint)
+                }
+                paint.shader = null
+                paint.xfermode = null
+                if (multiple) canvas.restoreToCount(layer)
+            }
+        }
+    })
+}
+
+internal class ImmersiveRaster(original: Bitmap, revealed: Bitmap?) {
+    val size = IntSize(original.width, original.height)
+    val original = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    val revealed = revealed?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+}
+
+internal class ImmersiveArtworkBackdrop(val palette: ImmersiveArtworkPalette, private val field: ImmersiveColorField) {
+    val preview = field.preview()
+    private var positionedPreview: Pair<ImmersiveRasterGeometry, ImmersiveRaster>? = null
+    private var prepared by mutableStateOf<Pair<ImmersiveRasterGeometry, ImmersiveRaster>?>(null)
+    var detailAlpha by mutableFloatStateOf(1f)
+        private set
+
+    fun previewFor(target: ImmersiveRasterGeometry?): ImmersiveRaster {
+        if (target == null) return preview
+        positionedPreview?.takeIf { it.first == target }?.let { return it.second }
+        // Render a small texture in this viewport's geometry while the detailed blur is pending.
+        val (size, frame, blur) = target
+        val coarse = immersiveRasterGeometry(
+            Size(size.width.toFloat(), size.height.toFloat()),
+            Rect(frame.left.toFloat(), frame.top.toFloat(), frame.right.toFloat(), frame.bottom.toFloat()),
+            blur.toFloat(),
+            maxEdge = 48,
+        ) ?: return preview
+        return field.renderRaster(coarse, palette.dark).also { positionedPreview = target to it }
+    }
+
+    fun rasterFor(target: ImmersiveRasterGeometry?): ImmersiveRaster? =
+        prepared?.takeIf { it.first == target }?.second
+
+    suspend fun prepareRaster(currentGeometry: () -> ImmersiveRasterGeometry?) {
+        while (true) {
+            val target = currentGeometry() ?: return
+            if (rasterFor(target) != null) return
+            val next = withContext(Dispatchers.Default) { field.render(target, palette.dark) }
+            // A resize can finish while this song's old geometry is still being rendered.
+            if (currentGeometry() == target) {
+                if (rasterFor(target) != null) return
+                val refine = positionedPreview?.first == target
+                detailAlpha = if (refine) 0f else 1f
+                prepared = target to next
+                if (refine) {
+                    try {
+                        animate(0f, 1f, animationSpec = tween(180)) { alpha, _ ->
+                            if (rasterFor(target) === next) detailAlpha = alpha
+                        }
+                    } finally {
+                        if (rasterFor(target) === next) detailAlpha = 1f
+                    }
+                }
+                return
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberImmersiveArtworkBackdrops(appDark: Boolean): ImmersiveArtworkBackdrops {
+    val currentAppDark = rememberUpdatedState(appDark)
+    return remember { ImmersiveArtworkBackdrops(currentAppDark) }
+}
+
+internal class ImmersiveArtworkBackdrops(appDark: State<Boolean>) {
+    val fallback by derivedStateOf { immersiveArtworkPalette(null, appDark.value) }
+    var geometry: ImmersiveRasterGeometry? = null
+    private val entries = WeakHashMap<Bitmap, ImmersiveArtworkBackdrop?>()
+    private var revision by mutableIntStateOf(0)
+
+    operator fun get(bitmap: Bitmap): ImmersiveArtworkBackdrop? = if (revision == 0) null else entries[bitmap]
+
+    fun preparedPalette(bitmap: Bitmap): ImmersiveArtworkPalette? =
+        if (revision != 0 && entries.containsKey(bitmap)) entries[bitmap]?.palette ?: fallback else null
+
+    suspend fun prepare(bitmap: Bitmap, waitForRaster: Boolean = true) {
+        if (entries.containsKey(bitmap)) {
+            if (waitForRaster) entries[bitmap]?.prepareRaster { geometry }
+            return
+        }
+        val backdrop = withContext(Dispatchers.Default) { createImmersiveBackdrop(bitmap) }
+        if (waitForRaster) backdrop?.prepareRaster { geometry }
+        entries[bitmap] = backdrop
+        revision++
+    }
+}
+
+private fun createImmersiveBackdrop(source: Bitmap): ImmersiveArtworkBackdrop? =
+    withPlaybackArtworkSample(source) { sampled ->
+        val colors = sampled.samplePlaybackArtworkColors() ?: return@withPlaybackArtworkSample null
+        val palette = immersiveArtworkPalette(
+            artworkColor = colors.edgeColor ?: sampled.extractArtworkColor(),
+            appDark = false,
+            lightCoverage = colors.lightCoverage,
+        )
+        val size = sampled.width
+        val pixels = IntArray(size * size)
+        sampled.getPixels(pixels, 0, size, 0, 0, size, size)
+        val neutral = if (palette.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+        val field = ImmersiveColorField(immersiveBackdropColorGrid(pixels, size, neutral, palette.dark))
+        ImmersiveArtworkBackdrop(palette, field)
+    }
+
+internal fun immersiveBackdropColorGrid(pixels: IntArray, size: Int, fallback: Color, dark: Boolean = true): List<Color> {
+    val cellSize = size / ImmersiveColorGridSize
+    val cellPixels = cellSize * cellSize
+    val coverage = FloatArray(ImmersiveColorGridSize * ImmersiveColorGridSize)
+    val grid = List(ImmersiveColorGridSize * ImmersiveColorGridSize) { cell ->
+        val left = cell % ImmersiveColorGridSize * cellSize
+        val top = cell / ImmersiveColorGridSize * cellSize
+        var red = 0f
+        var green = 0f
+        var blue = 0f
+        var alpha = 0f
+        for (row in top until top + cellSize) {
+            for (column in left until left + cellSize) {
+                val pixel = Color(pixels[row * size + column])
+                alpha += pixel.alpha
+                red += pixel.red * pixel.alpha
+                green += pixel.green * pixel.alpha
+                blue += pixel.blue * pixel.alpha
+            }
+        }
+        coverage[cell] = alpha / cellPixels
+        if (alpha == 0f) fallback else Color(red / alpha, green / alpha, blue / alpha)
+    }
+    if (dark) return grid.mapIndexed { index, color -> mixImmersiveRgb(fallback, color, coverage[index]) }
+    val labs = grid.map { it.convert(ColorSpaces.Oklab) }
+    return grid.mapIndexed { index, color ->
+        val opacity = coverage[index]
+        if (opacity == 0f) return@mapIndexed fallback
+        val luminance = color.luminance()
+        if (luminance >= 0.38f) return@mapIndexed mixImmersiveRgb(fallback, color, opacity)
+        val lab = labs[index]
+        val lift = ((0.38f - luminance) / 0.12f).coerceAtMost(1f)
+        val x = index % ImmersiveColorGridSize
+        val y = index / ImmersiveColorGridSize
+        var a = 0f
+        var b = 0f
+        var weight = 0f
+        for (row in maxOf(0, y - 2)..minOf(ImmersiveColorGridLastIndex, y + 2)) {
+            for (column in maxOf(0, x - 2)..minOf(ImmersiveColorGridLastIndex, x + 2)) {
+                val neighborIndex = row * ImmersiveColorGridSize + column
+                val neighbor = labs[neighborIndex]
+                val chroma = hypot(neighbor.green, neighbor.blue)
+                if (neighbor.red <= 0.12f || chroma <= 0.015f) continue
+                val dx = column - x
+                val dy = row - y
+                val w = coverage[neighborIndex] * ((chroma - 0.015f) / 0.03f).coerceAtMost(1f) /
+                    (1 + dx * dx + dy * dy)
+                a += w * neighbor.green
+                b += w * neighbor.blue
+                weight += w
+            }
+        }
+        val blend = (1f - lab.red / 0.4f).coerceAtLeast(0f) * 0.65f * lift
+        a = lab.green + ((if (weight > 0f) a / weight else 0f) - lab.green) * blend
+        b = lab.blue + ((if (weight > 0f) b / weight else 0f) - lab.blue) * blend
+        val chroma = hypot(a, b)
+        val scale = if (chroma > 0.14f) 1f - (1f - 0.14f / chroma) * lift else 1f
+        val tint = lab.copy(green = a * scale, blue = b * scale)
+        var low = lab.red
+        var high = 1f
+        repeat(15) {
+            val mid = (low + high) / 2
+            if (tint.copy(red = mid).convert(ColorSpaces.Srgb).luminance() >= 0.38f) high = mid else low = mid
+        }
+        val lifted = mixImmersiveRgb(color, tint.copy(red = high).convert(ColorSpaces.Srgb), ImmersiveToneStrength)
+        mixImmersiveRgb(fallback, lifted, opacity)
+    }
+}
+
+private fun immersiveBackdropBlur(
+    source: IntArray,
+    width: Int,
+    height: Int,
+    radius: Int,
+    checkActive: () -> Unit,
+): IntArray {
+    // A separable triangular kernel. Keep the horizontal sum unrounded for the vertical pass.
+    val taps = 2 * radius + 1
+    val weights = IntArray(taps) { radius + 1 - kotlin.math.abs(it - radius) }
+    val xSamples = IntArray(width * taps) { (it / taps + it % taps - radius).coerceIn(0, width - 1) }
+    val ySamples = IntArray(height * taps) { (it / taps + it % taps - radius).coerceIn(0, height - 1) * width }
+    val weight = (radius + 1) * (radius + 1)
+    val divisor = weight * weight
+    val horizontal = IntArray(source.size)
+    val output = IntArray(source.size) { 0xff000000.toInt() }
+    for (shift in 0..16 step 8) {
+        for (y in 0 until height) {
+            checkActive()
+            val start = y * width
+            for (x in 0 until width) {
+                var sum = 0
+                for (i in weights.indices) {
+                    val pixel = source[start + xSamples[x * taps + i]]
+                    sum += ((pixel ushr shift) and 255) * weights[i]
+                }
+                horizontal[start + x] = sum
+            }
+        }
+        for (y in 0 until height) {
+            checkActive()
+            for (x in 0 until width) {
+                var sum = 0
+                for (i in weights.indices) sum += horizontal[ySamples[y * taps + i] + x] * weights[i]
+                val index = y * width + x
+                output[index] = output[index] or (((sum + divisor / 2) / divisor) shl shift)
+            }
+        }
+    }
+    return output
+}
+
+internal fun revealImmersiveArtwork(pixels: IntArray, width: Int, mean: Color) {
+    val height = pixels.size / width
+    fun averageRow(start: Int): Color {
+        var red = 0f
+        var green = 0f
+        var blue = 0f
+        for (x in 0 until width) {
+            val color = Color(pixels[start + x])
+            red += color.red
+            green += color.green
+            blue += color.blue
+        }
+        return Color(red / width, green / width, blue / width)
+    }
+    // Interpolate across the viewport so neither artwork edge anchors a band in the lyric backdrop.
+    val upper = averageRow(0)
+    val lower = averageRow(pixels.size - width)
+    for (row in 0 until height) {
+        val progress = row.toFloat() / (height - 1).coerceAtLeast(1)
+        val edge = if (progress <= 0.5f) upper else lower
+        val mix = smoothImmersiveBlend(2 * minOf(progress, 1f - progress))
+        val color = mixImmersiveRgb(edge, mean, mix).toArgb()
+        pixels.fill(color, row * width, (row + 1) * width)
+    }
+}
+
+internal class ImmersiveColorField(private val cells: List<Color>) {
+    private val horizontal = smoothGrid(cells, true)
+    private val vertical = smoothGrid(cells, false)
+    private val soft = smoothGrid(horizontal, false)
+    private val across = fitGrid(vertical, true)
+    private val down = fitGrid(horizontal, false)
+    private val mean = Color(cells.map { it.red }.average().toFloat(), cells.map { it.green }.average().toFloat(),
+        cells.map { it.blue }.average().toFloat())
+
+    fun preview(): ImmersiveRaster {
+        val edge = ImmersiveColorGridSize
+        val pixels = IntArray(soft.size) { soft[it].toArgb() }
+        val original = Bitmap.createBitmap(pixels, edge, edge, Bitmap.Config.ARGB_8888)
+        revealImmersiveArtwork(pixels, edge, mean)
+        val revealed = Bitmap.createBitmap(pixels, edge, edge, Bitmap.Config.ARGB_8888)
+        return ImmersiveRaster(original, revealed)
+    }
+
+    private fun smoothGrid(source: List<Color>, horizontal: Boolean): List<Color> = List(source.size) { index ->
+        val i = if (horizontal) index % ImmersiveColorGridSize else index / ImmersiveColorGridSize
+        val stride = if (horizontal) 1 else ImmersiveColorGridSize
+        var red = 0f
+        var green = 0f
+        var blue = 0f
+        var total = 0
+        for (offset in maxOf(-4, -i)..minOf(4, ImmersiveColorGridLastIndex - i)) {
+            val weight = 5 - kotlin.math.abs(offset)
+            total += weight
+            val sample = source[index + stride * offset]
+            red += sample.red * weight
+            green += sample.green * weight
+            blue += sample.blue * weight
+        }
+        Color(red / total, green / total, blue / total)
+    }
+
+    // Least-squares color ramp along each row or column of the smoothed grid.
+    private fun fitGrid(source: List<Color>, horizontal: Boolean): List<Color> {
+        val result = source.toMutableList()
+        val stride = if (horizontal) 1 else ImmersiveColorGridSize
+        val positions = IntArray(ImmersiveColorGridSize) { 2 * it - ImmersiveColorGridLastIndex }
+        val variance = positions.sumOf { it * it }
+        for (line in positions.indices) {
+            val start = if (horizontal) line * ImmersiveColorGridSize else line
+            val row = List(ImmersiveColorGridSize) { source[start + it * stride] }
+            fun channel(at: Int, component: (Color) -> Float): Float {
+                var sum = 0f
+                var slope = 0f
+                for (i in row.indices) {
+                    val v = component(row[i])
+                    sum += v
+                    slope += v * positions[i]
+                }
+                return (sum / ImmersiveColorGridSize + slope * positions[at] / variance).coerceIn(0f, 1f)
+            }
+            for (i in row.indices) result[start + i * stride] =
+                Color(channel(i) { it.red }, channel(i) { it.green }, channel(i) { it.blue })
+        }
+        return result
+    }
+
+    fun sample(x: Float, y: Float): Color {
+        val u = x.coerceIn(0f, 1f)
+        val v = y.coerceIn(0f, 1f)
+        val edge = sampleGrid(cells, u, v)
+        val dx = x - u
+        val dy = y - v
+        val distance = hypot(dx, dy)
+        if (distance == 0f) return edge
+        val direction = dy * dy / (distance * distance)
+        fun directional(a: Float, b: Float) =
+            mixImmersiveRgb(sampleGrid(down, a, b), sampleGrid(across, a, b), direction)
+        val spread = smoothImmersiveBlend(distance / 0.15f)
+        val softened = sampleGrid(soft, u, v)
+        val ramp = directional(u, v)
+        val outer = mixImmersiveRgb(softened, ramp, spread)
+        val innerX = u - dx * 0.25f / distance
+        val innerY = v - dy * 0.25f / distance
+        val inner = mixImmersiveRgb(sampleGrid(soft, innerX, innerY), directional(innerX, innerY), spread)
+        fun difference(color: Color) = maxOf(kotlin.math.abs(edge.red - color.red),
+            kotlin.math.abs(edge.green - color.green), kotlin.math.abs(edge.blue - color.blue))
+        val contrast = smoothImmersiveBlend(maxOf(difference(softened), difference(ramp)) * 2.3181818f)
+        val local = mixImmersiveRgb(edge, outer, smoothImmersiveBlend(distance / (0.24f - 0.18f * contrast)))
+        val gain = distance / (distance + 0.25f)
+        fun extend(base: Float, a: Float, b: Float) =
+            (base + ((a - b) * gain).coerceIn(-20f / 255, 20f / 255)).coerceIn(0f, 1f)
+        val extended = Color(extend(local.red, outer.red, inner.red), extend(local.green, outer.green, inner.green),
+            extend(local.blue, outer.blue, inner.blue))
+        return mixImmersiveRgb(extended, mean, 0.82f * smoothImmersiveBlend(distance / 0.55f))
+    }
+
+    suspend fun render(geometry: ImmersiveRasterGeometry, dark: Boolean): ImmersiveRaster {
+        val context = coroutineContext
+        return renderRaster(geometry, dark, context::ensureActive)
+    }
+
+    fun renderRaster(geometry: ImmersiveRasterGeometry, dark: Boolean, checkActive: () -> Unit = {}): ImmersiveRaster {
+        val (width, height) = geometry.size
+        val frame = geometry.frame
+        val source = IntArray(width * height)
+        for (row in 0 until height) {
+            checkActive()
+            val y = (row + 0.5f - frame.top) / frame.height
+            for (column in 0 until width) {
+                val x = (column + 0.5f - frame.left) / frame.width
+                source[row * width + column] = sample(x, y).toArgb()
+            }
+        }
+        val pixels = immersiveBackdropBlur(source, width, height, geometry.blur, checkActive)
+        val neutral = if (dark) Color.Black else Color.White
+        val strength = if (dark) 0.34f else 0.30f
+        fun shade(p: Float, start: Int, end: Int, extent: Int) = when {
+            p < start -> 1f - strength * (1f - p / start)
+            p > end -> 1f - strength * (p - end) / (extent - end)
+            else -> 1f
+        }
+        for (row in 0 until height) {
+            checkActive()
+            val sy = shade(row + 0.5f, frame.top, frame.bottom, height)
+            for (column in 0 until width) {
+                val amount = sy * shade(column + 0.5f, frame.left, frame.right, width)
+                val i = row * width + column
+                if (amount < 1f) pixels[i] = mixImmersiveRgb(neutral, Color(pixels[i]), amount).toArgb()
+            }
+        }
+        val original = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        if (frame.left > 0 || frame.right < width) return ImmersiveRaster(original, null)
+
+        revealImmersiveArtwork(pixels, width, mean)
+        val chroma = cells.map { maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) }.average().toFloat()
+        val threshold = if (dark) 0.62f + 0.13f * smoothImmersiveBlend((chroma - 0.06f) / 0.14f)
+            else 1f - Math.cbrt(0.38).toFloat()
+        val knee = if (dark) 0.075f else 0.22f
+        for (row in 0 until height) {
+            checkActive()
+            val start = row * width
+            val lab = Color(pixels[start]).convert(ColorSpaces.Oklab)
+            val excess = (if (dark) lab.red else 1f - lab.red) - threshold
+            if (excess > 0f) {
+                val reduction = (excess - excess / (1f + excess / knee)) * ImmersiveToneStrength
+                val color = lab.copy(red = lab.red + if (dark) -reduction else reduction).toArgb()
+                pixels.fill(color, start, start + width)
+            }
+        }
+        return ImmersiveRaster(original, Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888))
+    }
+}
+
+private fun sampleGrid(field: List<Color>, x: Float, y: Float): Color {
+    val gx = (x * ImmersiveColorGridSize - 0.5f).coerceIn(0f, ImmersiveColorGridLastIndex.toFloat())
+    val gy = (y * ImmersiveColorGridSize - 0.5f).coerceIn(0f, ImmersiveColorGridLastIndex.toFloat())
+    val left = gx.toInt()
+    val right = (left + 1).coerceAtMost(ImmersiveColorGridLastIndex)
+    val top = gy.toInt() * ImmersiveColorGridSize
+    val bottom = (gy.toInt() + 1).coerceAtMost(ImmersiveColorGridLastIndex) * ImmersiveColorGridSize
+    return mixImmersiveRgb(
+        mixImmersiveRgb(field[top + left], field[top + right], gx - left),
+        mixImmersiveRgb(field[bottom + left], field[bottom + right], gx - left), gy % 1f)
+}
+
+private fun mixImmersiveRgb(from: Color, to: Color, fraction: Float): Color = Color(
+    red = from.red + (to.red - from.red) * fraction,
+    green = from.green + (to.green - from.green) * fraction,
+    blue = from.blue + (to.blue - from.blue) * fraction,
+)
+
+private fun smoothImmersiveBlend(value: Float): Float {
+    val fraction = value.coerceIn(0f, 1f)
+    return fraction * fraction * (3f - 2f * fraction)
+}

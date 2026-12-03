@@ -27,9 +27,7 @@ internal fun WidePlayerContent(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = topPadding, bottom = bottomPadding),
+        modifier = modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Top,
     ) {
@@ -37,7 +35,8 @@ internal fun WidePlayerContent(
         Column(
             modifier = Modifier
                 .width(playbackPaneWidth)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .padding(top = topPadding, bottom = bottomPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             playbackContent()

@@ -52,4 +52,20 @@ class PlayerTextAlignmentTest {
             ),
         )
     }
+
+    @Test
+    fun compactLandscapeTitleCentersOnThePaneWithinItsExistingViewport() {
+        fun offset(lineWidth: Float, progress: Float, centerOffset: Float = 30f) =
+            playerTextAlignmentOffset(
+                0f, lineWidth, playerMarqueeAlignmentWidth(324f, lineWidth), progress,
+                centerOffsetPx = centerOffset, edgeFadePx = 12f,
+            )
+
+        // The old header viewport starts 28 px into a 440 px pane.
+        assertEquals(220f, 28f + offset(200f, 1f) + 100f, 0f)
+        assertEquals(0f, offset(200f, 0f), 0f)
+        assertEquals(32f, offset(200f, 1f, centerOffset = -30f), 0f)
+        assertEquals(312f, offset(260f, 1f) + 260f, 0f)
+        assertEquals(0f, offset(360f, 1f), 0f)
+    }
 }

@@ -43,6 +43,7 @@ enum class CoverShape {
     DEFAULT,
     ROUNDED_RECT,
     CIRCLE,
+    IMMERSIVE,
 }
 
 /** Selects the dynamic-flow appearance independently of the app theme. */
@@ -50,12 +51,18 @@ enum class DynamicFlowStyle {
     SYSTEM,
     LIGHT,
     DARK,
+    ADAPTIVE,
     ;
 
-    fun isDark(systemDark: Boolean): Boolean = when (this) {
+    fun isDark(
+        systemDark: Boolean,
+        appDark: Boolean = systemDark,
+        artworkDark: Boolean? = null,
+    ): Boolean = when (this) {
         SYSTEM -> systemDark
         LIGHT -> false
         DARK -> true
+        ADAPTIVE -> artworkDark ?: appDark
     }
 }
 

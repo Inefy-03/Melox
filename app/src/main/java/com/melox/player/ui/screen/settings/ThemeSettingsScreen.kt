@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -144,11 +145,13 @@ fun ThemeSettingsScreen(
         DynamicFlowStyle.SYSTEM to stringResource(R.string.theme_mode_system),
         DynamicFlowStyle.LIGHT to stringResource(R.string.settings_dynamic_flow_light),
         DynamicFlowStyle.DARK to stringResource(R.string.settings_dynamic_flow_dark),
+        DynamicFlowStyle.ADAPTIVE to stringResource(R.string.settings_dynamic_flow_adaptive),
     )
     val coverShapes = listOf(
         CoverShape.DEFAULT to stringResource(R.string.settings_cover_shape_default),
         CoverShape.ROUNDED_RECT to stringResource(R.string.settings_cover_shape_rounded),
         CoverShape.CIRCLE to stringResource(R.string.settings_cover_shape_circle),
+        CoverShape.IMMERSIVE to stringResource(R.string.settings_cover_shape_immersive),
     )
     PageScaffold(
             topBar = {
@@ -335,45 +338,6 @@ fun ThemeSettingsScreen(
                 item {
                     ThemeCard {
                         OverlayDropdownPreference(
-                            items = playbackBackgroundStyles.map { it.second },
-                            selectedIndex = playbackBackgroundStyles.indexOfFirst {
-                                it.first == playbackBackgroundStyle
-                            }.coerceAtLeast(0),
-                            title = stringResource(R.string.settings_playback_background_title),
-                            onSelectedIndexChange = { index ->
-                                playbackBackgroundStyles.getOrNull(index)?.first?.let { style ->
-                                    if (style != playbackBackgroundStyle) {
-                                        playbackBackgroundStyle = style
-                                        onPlaybackBackgroundStyleChange(style)
-                                    }
-                                }
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW,
-                            enter = fadeIn(animationSpec = tween(200)) +
-                                expandVertically(animationSpec = tween(250)),
-                            exit = fadeOut(animationSpec = tween(150)) +
-                                shrinkVertically(animationSpec = tween(200)),
-                            label = "dynamicFlowStyleVisibility",
-                        ) {
-                            OverlayDropdownPreference(
-                                items = dynamicFlowStyles.map { it.second },
-                                selectedIndex = dynamicFlowStyles.indexOfFirst {
-                                    it.first == dynamicFlowStyle
-                                }.coerceAtLeast(0),
-                                title = stringResource(R.string.settings_dynamic_flow_style_title),
-                                onSelectedIndexChange = { index ->
-                                    dynamicFlowStyles.getOrNull(index)?.first?.let { style ->
-                                        if (style != dynamicFlowStyle) {
-                                            dynamicFlowStyle = style
-                                            onDynamicFlowStyleChange(style)
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                        OverlayDropdownPreference(
                             items = coverShapes.map { it.second },
                             selectedIndex = coverShapes.indexOfFirst {
                                 it.first == coverShape
@@ -388,14 +352,65 @@ fun ThemeSettingsScreen(
                                 }
                             },
                         )
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_artwork_flip_animation_title),
-                            checked = artworkFlipAnimationChecked,
-                            onCheckedChange = { checked ->
-                                artworkFlipAnimationChecked = checked
-                                onArtworkFlipAnimationChange(checked)
-                            },
-                        )
+                        AnimatedVisibility(
+                            visible = coverShape != CoverShape.IMMERSIVE,
+                            enter = fadeIn(tween(200)) + expandVertically(tween(250)),
+                            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+                            label = "standardCoverOptionsVisibility",
+                        ) {
+                            Column {
+                                OverlayDropdownPreference(
+                                    items = playbackBackgroundStyles.map { it.second },
+                                    selectedIndex = playbackBackgroundStyles.indexOfFirst {
+                                        it.first == playbackBackgroundStyle
+                                    }.coerceAtLeast(0),
+                                    title = stringResource(R.string.settings_playback_background_title),
+                                    enabled = coverShape != CoverShape.IMMERSIVE,
+                                    onSelectedIndexChange = { index ->
+                                        playbackBackgroundStyles.getOrNull(index)?.first?.let { style ->
+                                            if (style != playbackBackgroundStyle) {
+                                                playbackBackgroundStyle = style
+                                                onPlaybackBackgroundStyleChange(style)
+                                            }
+                                        }
+                                    },
+                                )
+                                AnimatedVisibility(
+                                    visible = playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW,
+                                    enter = fadeIn(animationSpec = tween(200)) +
+                                        expandVertically(animationSpec = tween(250)),
+                                    exit = fadeOut(animationSpec = tween(150)) +
+                                        shrinkVertically(animationSpec = tween(200)),
+                                    label = "dynamicFlowStyleVisibility",
+                                ) {
+                                    OverlayDropdownPreference(
+                                        items = dynamicFlowStyles.map { it.second },
+                                        selectedIndex = dynamicFlowStyles.indexOfFirst {
+                                            it.first == dynamicFlowStyle
+                                        }.coerceAtLeast(0),
+                                        title = stringResource(R.string.settings_dynamic_flow_style_title),
+                                        enabled = coverShape != CoverShape.IMMERSIVE,
+                                        onSelectedIndexChange = { index ->
+                                            dynamicFlowStyles.getOrNull(index)?.first?.let { style ->
+                                                if (style != dynamicFlowStyle) {
+                                                    dynamicFlowStyle = style
+                                                    onDynamicFlowStyleChange(style)
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                                SwitchPreference(
+                                    title = stringResource(R.string.settings_artwork_flip_animation_title),
+                                    enabled = coverShape != CoverShape.IMMERSIVE,
+                                    checked = artworkFlipAnimationChecked,
+                                    onCheckedChange = { checked ->
+                                        artworkFlipAnimationChecked = checked
+                                        onArtworkFlipAnimationChange(checked)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
                 item {

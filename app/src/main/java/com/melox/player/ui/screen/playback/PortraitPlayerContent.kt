@@ -1,6 +1,10 @@
 package com.melox.player.ui.screen.playback
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -17,6 +21,7 @@ internal fun PortraitPlayerLayout(
     spacing: PlayerVerticalSpacing,
     modifier: Modifier = Modifier,
     artworkModifier: Modifier = Modifier,
+    artworkSlotModifier: Modifier? = null,
     detailsModifier: Modifier = Modifier,
     artworkBottomOverlap: Dp = 0.dp,
     artworkTopPadding: Dp = 0.dp,
@@ -40,6 +45,15 @@ internal fun PortraitPlayerLayout(
         val viewportHeight = if (overlayDetails) height else artworkHeight
         val artwork = subcompose("artwork") {
             Box(modifier = artworkModifier, contentAlignment = Alignment.Center) {
+                if (artworkSlotModifier != null) {
+                    Spacer(
+                        Modifier.align(Alignment.TopCenter)
+                            .offset(y = if (overlayDetails) top.toDp() else 0.dp)
+                            .fillMaxWidth()
+                            .height(artworkHeight.toDp())
+                            .then(artworkSlotModifier),
+                    )
+                }
                 // Keep the artwork page's original height when lyrics extend behind controls.
                 artworkContent(artworkHeight.toDp())
             }

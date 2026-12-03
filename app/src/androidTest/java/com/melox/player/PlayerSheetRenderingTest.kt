@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,39 +44,52 @@ import androidx.compose.ui.zIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.melox.player.ui.component.animation.InteractiveHighlight
 import com.melox.player.ui.component.liquid.rememberCombinedBackdrop
+import com.melox.player.ui.component.playback.PlayerSheetContentOverlay
 import com.melox.player.ui.component.playback.PlayerSheetDragInputOverlay
 import com.melox.player.ui.component.playback.PlayerSheetTransitionState
+import com.melox.player.ui.component.playback.playerSheetMiniContentAlpha
+import com.melox.player.ui.component.playback.playerSheetVerticalTravel
 import com.melox.player.ui.component.playback.recordPlayerLayer
-import com.melox.player.ui.component.playback.recordMiniPlayerLayer
+import com.melox.player.ui.component.playback.recordPlayerContentLayer
+import com.melox.player.ui.component.playback.sharedContainerRenderRect
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @RunWith(AndroidJUnit4::class)
 class PlayerSheetRenderingTest {
     @Test
     fun expandedRoundTripPreparesCurrentFramesBeforeCollapsing() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val transition = PlayerSheetTransitionState(initialProgress = 1f)
+        val transition = PlayerSheetTransitionState(initialProgress = 1f).apply {
+            updateSharedArtworkAvailable(false)
+        }
         val landscape = mutableStateOf(false)
         val viewport = mutableStateOf(IntSize.Zero)
         val readyWindows = LinkedBlockingQueue<IntSize>()
         val intermediate = CountDownLatch(1)
         val collapsed = CountDownLatch(1)
+        lateinit var view: ComposeView
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                activity.setContentView(ComposeView(activity).apply {
+                view = ComposeView(activity).apply {
                     setContent {
-                        val miniLayer = rememberGraphicsLayer()
+                        val miniContentLayer = rememberGraphicsLayer()
                         val fullLayer = rememberGraphicsLayer()
+                        val fullContentLayer = rememberGraphicsLayer()
+                        val scope = rememberCoroutineScope()
+                        val highlight = remember(scope) { InteractiveHighlight(scope) }
                         val window = viewport.value
                         LaunchedEffect(transition.sharedLayersReady, window) {
                             if (transition.sharedLayersReady) readyWindows.offer(window)
@@ -110,32 +124,52 @@ class PlayerSheetRenderingTest {
                                         transition.markFullFrameRecorded(window, generation, size)
                                     },
                                 )) { drawRect(Color.Green) }
-                                Canvas(Modifier.align(Alignment.BottomCenter)
-                                    .fillMaxWidth().height(64.dp)
-                                    .onGloballyPositioned {
-                                        transition.updateMiniPlayerBounds(it.boundsInRoot(), window)
-                                    }
-                                    .recordMiniPlayerLayer(
-                                        layer = miniLayer,
-                                        drawInPlace = !transition.isMounted || !transition.sharedLayersReady,
-                                        drawLiveGlass = false,
-                                        recordingGeneration = transition.currentFrameRecordingGeneration,
-                                        onRecorded = { generation, size ->
-                                            transition.markMiniFrameRecorded(window, generation, size)
-                                        },
-                                    )) { drawRect(Color.Magenta) }
-                                Canvas(Modifier.fillMaxSize()) {
-                                    if (transition.sharedLayersReady && transition.isTransitionActive) {
-                                        drawLayer(fullLayer)
-                                        if (transition.progress in 0.1f..0.9f && fullLayer.size == window) {
-                                            intermediate.countDown()
+                                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp)
+                                    .onGloballyPositioned { transition.updateMiniPlayerBounds(it.boundsInRoot(), window) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Canvas(Modifier.fillMaxWidth().height(48.dp)
+                                        .onGloballyPositioned {
+                                            transition.updateMiniPlayerContentBounds(it.boundsInRoot(), window)
                                         }
+                                        .recordPlayerContentLayer(
+                                            layer = miniContentLayer,
+                                            drawInPlace = !transition.isMounted || !transition.sharedLayersReady,
+                                            recordForTransition = transition.isMounted,
+                                            recordingGeneration = transition.currentFrameRecordingGeneration,
+                                            inPlaceAlpha = { playerSheetMiniContentAlpha(transition.progress) },
+                                            onRecorded = { generation, size ->
+                                                transition.markMiniContentFrameRecorded(window, generation, size)
+                                            },
+                                        )) { drawRect(Color.Magenta) }
+                                }
+                                MiuixTheme {
+                                    PlayerSheetContentOverlay(
+                                        transition = transition,
+                                        miniPlayerContentLayer = miniContentLayer,
+                                        fullPlayerBackgroundLayer = fullLayer,
+                                        fullPlayerContentLayer = fullContentLayer,
+                                        miniPlayerChrome = null,
+                                        miniPlayerInteractiveHighlight = highlight,
+                                        collapsedCornerRadius = 18.dp,
+                                        floatingMiniPlayer = false,
+                                        isDark = false,
+                                        immersiveArtwork = true,
+                                    )
+                                }
+                                Canvas(Modifier.fillMaxSize()) {
+                                    if (transition.progress in 0.04f..0.15f && fullLayer.size == window &&
+                                        miniContentLayer.size.width == window.width &&
+                                        miniContentLayer.alpha > 0f && miniContentLayer.alpha < 1f
+                                    ) {
+                                        intermediate.countDown()
                                     }
                                 }
                             }
                         }
                     }
-                })
+                }
+                activity.setContentView(view)
             }
             repeat(3) { step ->
                 if (step > 0) {
@@ -152,8 +186,29 @@ class PlayerSheetRenderingTest {
                     assertEquals(1f, transition.progress, 0f)
                 }
             }
+            var sample = Offset.Zero
+            scenario.onActivity {
+                val miniBounds = transition.overlayMiniPlayerBounds
+                val fullBounds = transition.fullPlayerBounds
+                transition.beginFullPlayerDrag()
+                transition.dragBy(playerSheetVerticalTravel(miniBounds, fullBounds) * 0.8f)
+                assertEquals(0.2f, transition.progress, 0.001f)
+                val panel = sharedContainerRenderRect(miniBounds, fullBounds, transition.progress)
+                sample = Offset(
+                    x = miniBounds.center.x,
+                    y = panel.top + transition.miniPlayerContentBounds.center.y - miniBounds.top,
+                )
+            }
+            val frame = copyFrame(scenario, view)
+            try {
+                val pixel = frame.getPixel(sample.x.roundToInt(), sample.y.roundToInt())
+                assertTrue("Opaque player backdrop hid the returning mini-player content", AndroidColor.red(pixel) > 0)
+                assertTrue("The player backdrop should still be visible behind the mini player", AndroidColor.green(pixel) > 0)
+            } finally {
+                frame.recycle()
+            }
             scenario.onActivity { transition.close() }
-            assertTrue("Resized player skipped drawable collapse frames", intermediate.await(5, TimeUnit.SECONDS))
+            assertTrue("Mini-player content did not fade in before settling", intermediate.await(5, TimeUnit.SECONDS))
             assertTrue("Resized player did not finish collapsing", collapsed.await(5, TimeUnit.SECONDS))
         }
     }
@@ -211,12 +266,13 @@ class PlayerSheetRenderingTest {
         val viewport = mutableStateOf(IntSize.Zero)
         val ready = CountDownLatch(1)
         val intermediate = CountDownLatch(1)
+        var idleContentSize = IntSize.Zero
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContentView(ComposeView(activity).apply {
                     setContent {
-                        val miniLayer = rememberGraphicsLayer()
+                        val miniContentLayer = rememberGraphicsLayer()
                         val fullLayer = rememberGraphicsLayer()
                         val window = viewport.value
                         LaunchedEffect(transition.sharedLayersReady) {
@@ -244,14 +300,18 @@ class PlayerSheetRenderingTest {
                                 .fillMaxWidth().height(64.dp)
                                 .onGloballyPositioned {
                                     transition.updateMiniPlayerBounds(it.boundsInRoot(), window)
+                                    transition.updateMiniPlayerContentBounds(it.boundsInRoot(), window)
                                 }
-                                .recordMiniPlayerLayer(
-                                    layer = miniLayer,
+                                .recordPlayerContentLayer(
+                                    layer = miniContentLayer,
                                     drawInPlace = !transition.isMounted || !transition.sharedLayersReady,
-                                    drawLiveGlass = false,
+                                    recordForTransition = transition.isMounted,
                                     recordingGeneration = transition.currentFrameRecordingGeneration,
                                     onRecorded = { generation, size ->
-                                        transition.markMiniFrameRecorded(window, generation, size)
+                                        if (!transition.isMounted) {
+                                            idleContentSize = size
+                                        }
+                                        transition.markMiniContentFrameRecorded(window, generation, size)
                                     },
                                 )) { drawRect(Color.Magenta) }
                             Canvas(Modifier.fillMaxSize()) {
@@ -265,7 +325,10 @@ class PlayerSheetRenderingTest {
             }
             assertTrue("Visible mini player never prepared the transition", ready.await(5, TimeUnit.SECONDS))
             instrumentation.waitForIdleSync()
-            scenario.onActivity { transition.open() }
+            scenario.onActivity {
+                assertTrue(idleContentSize.width > 0 && idleContentSize.height > 0)
+                transition.open()
+            }
             assertTrue("No drawable intermediate transition frame", intermediate.await(5, TimeUnit.SECONDS))
         }
     }
@@ -311,7 +374,10 @@ class PlayerSheetRenderingTest {
     fun recordingHostHandoffStaysCompleteAcrossReopenings() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val live = mutableStateOf(false)
+        val active = mutableStateOf(true)
+        val upperColor = mutableStateOf(Color.Green)
         val firstDraw = CountDownLatch(1)
+        var contentDraws = 0
         lateinit var view: ComposeView
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -323,15 +389,16 @@ class PlayerSheetRenderingTest {
                             Canvas(Modifier.fillMaxSize()) { drawRect(Color.Red) }
                             Canvas(
                                 Modifier.fillMaxSize().zIndex(if (live.value) 1f else -1f)
-                                    .recordPlayerLayer(layer, drawInPlace = live.value) { _, _ ->
+                                    .recordPlayerLayer(layer, drawInPlace = live.value, active = active.value) { _, _ ->
                                         firstDraw.countDown()
                                     },
                             ) {
-                                drawRect(Color.Green)
+                                contentDraws++
+                                drawRect(upperColor.value)
                                 drawRect(Color.Magenta, Offset(0f, size.height / 2f),
                                     Size(size.width, size.height / 2f))
                             }
-                            if (!live.value) {
+                            if (active.value && !live.value) {
                                 Canvas(Modifier.fillMaxSize()) { drawLayer(layer) }
                             }
                         }
@@ -347,6 +414,25 @@ class PlayerSheetRenderingTest {
                 scenario.onActivity { live.value = false }
                 instrumentation.waitForIdleSync()
             }
+            scenario.onActivity { active.value = false }
+            copyFrame(scenario, view).let { bitmap ->
+                try {
+                    assertEquals(AndroidColor.RED, bitmap.getPixel(bitmap.width / 2, bitmap.height / 4))
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            var drawsAtRest = 0
+            scenario.onActivity {
+                drawsAtRest = contentDraws
+                upperColor.value = Color.Blue
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity {
+                assertEquals(drawsAtRest, contentDraws)
+                active.value = true
+            }
+            assertCompleteFrame(scenario, view, upperColor = AndroidColor.BLUE)
         }
     }
 
@@ -536,7 +622,21 @@ class PlayerSheetRenderingTest {
         }
     }
 
-    private fun assertCompleteFrame(scenario: ActivityScenario<MainActivity>, view: ComposeView) {
+    private fun assertCompleteFrame(
+        scenario: ActivityScenario<MainActivity>,
+        view: ComposeView,
+        upperColor: Int = AndroidColor.GREEN,
+    ) {
+        val bitmap = copyFrame(scenario, view)
+        try {
+            assertEquals(upperColor, bitmap.getPixel(bitmap.width / 2, bitmap.height / 4))
+            assertEquals(AndroidColor.MAGENTA, bitmap.getPixel(bitmap.width / 2, bitmap.height * 3 / 4))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun copyFrame(scenario: ActivityScenario<MainActivity>, view: ComposeView): Bitmap {
         val ready = CountDownLatch(1)
         lateinit var bitmap: Bitmap
         var result = -1
@@ -558,12 +658,7 @@ class PlayerSheetRenderingTest {
         }
         assertTrue("Frame was not copied", ready.await(5, TimeUnit.SECONDS))
         assertEquals(PixelCopy.SUCCESS, result)
-        try {
-            assertEquals(AndroidColor.GREEN, bitmap.getPixel(bitmap.width / 2, bitmap.height / 4))
-            assertEquals(AndroidColor.MAGENTA, bitmap.getPixel(bitmap.width / 2, bitmap.height * 3 / 4))
-        } finally {
-            bitmap.recycle()
-        }
+        return bitmap
     }
 
     private fun tap(view: ComposeView, x: Float, y: Float) {

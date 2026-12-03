@@ -319,6 +319,7 @@
     <string name="settings_cover_shape_default">Adaptive</string>
     <string name="settings_cover_shape_rounded">Square</string>
     <string name="settings_cover_shape_circle">Circle</string>
+    <string name="settings_cover_shape_immersive">Immersive</string>
     <string name="settings_artwork_flip_animation_title">Artwork flip animation</string>
     <string name="settings_section_song_list">Song list</string>
     <string name="settings_song_list_artwork_title">Show song artwork in lists</string>
@@ -329,6 +330,7 @@
     <string name="settings_dynamic_flow_style_title">Flow style</string>
     <string name="settings_dynamic_flow_light">Light flow</string>
     <string name="settings_dynamic_flow_dark">Dark flow</string>
+    <string name="settings_dynamic_flow_adaptive">Adaptive</string>
     <string name="settings_dynamic_color_title">Dynamic colors</string>
     <string name="settings_dynamic_color_summary">Adjust app colors based on the selected source</string>
     <string name="settings_dynamic_color_unsupported">Dynamic colors require Android 12 or later</string>

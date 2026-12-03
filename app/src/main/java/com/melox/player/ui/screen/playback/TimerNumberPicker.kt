@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -169,33 +170,35 @@ internal fun TimerNumberPicker(
         contentAlignment = Alignment.Center,
     ) {
         if (itemHeightPx > 0) {
-            val roundedPosition = state.position.roundToInt()
-            val centerOffset = state.position - roundedPosition
+            val roundedPosition = remember(state) { derivedStateOf { state.position.roundToInt() } }.value
             val selectedColor = MiuixTheme.colorScheme.onSurface
             val unselectedColor = MiuixTheme.colorScheme.onSurfaceSecondary
             val textStyle = MiuixTheme.textStyles.title1.let {
                 if (it.fontWeight == null) it.copy(fontWeight = FontWeight.SemiBold) else it
             }
             for (i in -2..2) {
-                val distance = i - centerOffset
-                val normalizedDistance = (abs(distance) / 1.5f).coerceIn(0f, 1f)
-                val alpha = (1f - normalizedDistance) * (1f - normalizedDistance * 0.5f)
-                val scale = 1f - 0.2f * normalizedDistance
+                fun distance() = i - (state.position - roundedPosition)
                 Text(
                     text = state.valueAt(roundedPosition + i).toString().padStart(2, '0'),
                     modifier = Modifier.graphicsLayer {
-                        this.alpha = alpha
+                        val distance = distance()
+                        val normalizedDistance = (abs(distance) / 1.5f).coerceIn(0f, 1f)
+                        val scale = 1f - 0.2f * normalizedDistance
+                        alpha = (1f - normalizedDistance) * (1f - normalizedDistance * 0.5f)
                         scaleX = scale
                         scaleY = scale
                         translationY = distance * itemHeightPx
                     },
                     style = textStyle,
-                    color = Color(
-                        red = lerp(selectedColor.red, unselectedColor.red, normalizedDistance),
-                        green = lerp(selectedColor.green, unselectedColor.green, normalizedDistance),
-                        blue = lerp(selectedColor.blue, unselectedColor.blue, normalizedDistance),
-                        alpha = lerp(selectedColor.alpha, unselectedColor.alpha, normalizedDistance),
-                    ),
+                    color = {
+                        val fraction = (abs(distance()) / 1.5f).coerceIn(0f, 1f)
+                        Color(
+                            red = lerp(selectedColor.red, unselectedColor.red, fraction),
+                            green = lerp(selectedColor.green, unselectedColor.green, fraction),
+                            blue = lerp(selectedColor.blue, unselectedColor.blue, fraction),
+                            alpha = lerp(selectedColor.alpha, unselectedColor.alpha, fraction),
+                        )
+                    },
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

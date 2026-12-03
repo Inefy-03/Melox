@@ -47,7 +47,7 @@ internal fun CompactLandscapePlayerLayout(
     immersiveMode: Boolean,
     chromeVerticalInset: Dp,
     artworkContent: @Composable (Dp) -> Unit,
-    headerContent: @Composable (contentWidth: Dp) -> Unit,
+    headerContent: @Composable (contentWidth: Dp, headerCenterOffsetPx: Float) -> Unit,
     lyricsToggleContent: @Composable (showLyrics: Boolean, enabled: Boolean, onToggle: () -> Unit) -> Unit,
     lyricsContent: @Composable (
         paneWidth: Dp,
@@ -58,6 +58,7 @@ internal fun CompactLandscapePlayerLayout(
     ) -> Unit,
     controlsContent: @Composable (paneWidth: Dp, contentWidth: Dp) -> Unit,
     modifier: Modifier = Modifier,
+    artworkSlotModifier: Modifier = Modifier,
 ) {
     val showLyrics = pagerState.currentPage == 1
     val toggleLyrics = {
@@ -84,7 +85,7 @@ internal fun CompactLandscapePlayerLayout(
         ) {
             Box(
                 modifier = Modifier.weight(COMPACT_LANDSCAPE_ARTWORK_WEIGHT).fillMaxHeight()
-                    .wrapContentHeight(unbounded = true),
+                    .then(artworkSlotModifier).wrapContentHeight(unbounded = true),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -118,8 +119,9 @@ internal fun CompactLandscapePlayerLayout(
                 ).roundToPx()
                 val contentStart = ((paneWidth - contentWidth.roundToPx()) / 2).coerceAtLeast(0)
                 val headerWidth = (toggleStart - contentStart - 8.dp.roundToPx()).coerceAtLeast(0)
+                val headerCenterOffsetPx = (paneWidth - headerWidth) / 2f - contentStart
                 val header = subcompose("header") {
-                    Box(contentAlignment = Alignment.Center) { headerContent(headerWidth.toDp()) }
+                    Box(contentAlignment = Alignment.Center) { headerContent(headerWidth.toDp(), headerCenterOffsetPx) }
                 }.single().measure(Constraints(maxWidth = headerWidth))
                 val headerHeight = maxOf(header.height, toggle.height)
                 val page = subcompose("page") {

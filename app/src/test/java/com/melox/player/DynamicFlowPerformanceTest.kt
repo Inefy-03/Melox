@@ -6,8 +6,9 @@ import com.melox.player.ui.component.playback.shouldRenderDynamicFlowFrame
 import com.melox.player.ui.component.playback.DYNAMIC_FLOW_DEFAULT_SPEED_TENTHS
 import com.melox.player.ui.component.playback.scaledDynamicFlowTimeMs
 import com.melox.player.ui.component.playback.dynamicFlowLayerMotion
-import com.melox.player.ui.component.playback.fillDynamicFlowMeshVertices
+import com.melox.player.ui.component.playback.DynamicFlowMesh
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,11 +30,12 @@ class DynamicFlowPerformanceTest {
 
     @Test
     fun meshMorphIsContinuousAtTemplateAndMinuteBoundaries() {
+        val mesh = DynamicFlowMesh(456)
         for (time in listOf(24_000L, 48_000L, 60_000L, 144_000L)) {
             val before = FloatArray(72)
             val after = FloatArray(72)
-            fillDynamicFlowMeshVertices(before, 100, 100, time - 1, 456)
-            fillDynamicFlowMeshVertices(after, 100, 100, time + 1, 456)
+            mesh.fillVertices(before, 100, 100, time - 1)
+            mesh.fillVertices(after, 100, 100, time + 1)
             assertTrue(before.indices.all { kotlin.math.abs(before[it] - after[it]) < 0.02f })
         }
     }
@@ -49,18 +51,20 @@ class DynamicFlowPerformanceTest {
     }
 
     @Test
-    fun pacingSupportsCommonDisplayRefreshRates() {
-        for (refreshRate in listOf(60, 90, 120)) {
+    fun pacingKeepsEvenFrameSpacingOnCommonDisplayRefreshRates() {
+        for (refreshRate in listOf(60, 90, 120, 144)) {
             var previous: Long? = null
-            var rendered = 0
-            repeat(refreshRate) { tick ->
-                val timestamp = tick * 1_000_000_000L / refreshRate
-                if (shouldRenderDynamicFlowFrame(previous, timestamp)) {
-                    previous = timestamp
-                    rendered++
+            val frames = buildList {
+                repeat(refreshRate) { tick ->
+                    val timestamp = tick * 1_000_000_000L / refreshRate
+                    if (shouldRenderDynamicFlowFrame(previous, timestamp)) {
+                        previous = timestamp
+                        add(tick)
+                    }
                 }
             }
-            org.junit.Assert.assertEquals(30, rendered)
+            val expectedSpacing = if (refreshRate == 144) 5 else refreshRate / 30
+            assertEquals((0 until refreshRate step expectedSpacing).toList(), frames)
         }
     }
 

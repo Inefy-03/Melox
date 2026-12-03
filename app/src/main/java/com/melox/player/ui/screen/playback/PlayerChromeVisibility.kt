@@ -33,13 +33,13 @@ internal fun playerChromeAlpha(visible: Boolean): State<Float> =
 @Composable
 internal fun Modifier.playerChromeVisibility(
     visible: Boolean,
-    drawingOutsets: LayerOutsets = LayerOutsets.Zero,
+    drawingOutsets: (alpha: Float) -> LayerOutsets = { LayerOutsets.Zero },
 ): Modifier {
     // Callers disable input immediately, including while the chrome fades out.
     val contentAlpha by playerChromeAlpha(visible)
     return graphicsLayer {
         alpha = contentAlpha
-        outsets = drawingOutsets
+        outsets = drawingOutsets(alpha)
     }
         .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
 }

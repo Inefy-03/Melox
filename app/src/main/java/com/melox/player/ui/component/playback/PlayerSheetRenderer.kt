@@ -110,8 +110,11 @@ internal fun Modifier.recordPlayerLayer(
     recordingGeneration: Int = 0,
     recordInPlace: Boolean = false,
     backdrop: LayerBackdrop? = null,
+    active: Boolean = true,
     onRecorded: (generation: Int, size: IntSize) -> Unit = { _, _ -> },
 ): Modifier = drawWithContent {
+    // A resident player still measures offscreen. Only record when a frame can be used.
+    if (!active && !drawInPlace && !recordInPlace) return@drawWithContent
     if (drawInPlace && !recordInPlace) {
         // Draw descendants into one target per frame across the live handoff.
         this@drawWithContent.drawContent()
@@ -131,33 +134,29 @@ internal fun Modifier.recordPlayerLayer(
     if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
 )
 
-internal fun Modifier.recordMiniPlayerLayer(
-    layer: GraphicsLayer,
-    drawInPlace: Boolean,
-    drawLiveGlass: Boolean,
-    recordingGeneration: Int,
-    onRecorded: (generation: Int, size: IntSize) -> Unit,
-): Modifier = drawWithContent {
-    // Mini readiness must be reported even while the mini player is visible.
-    layer.record { this@drawWithContent.drawContent() }
-    onRecorded(recordingGeneration, layer.size)
-    if (drawInPlace) {
-        if (drawLiveGlass) {
-            // Keep live glass sampling on the current canvas.
-            this@drawWithContent.drawContent()
-        } else {
-            drawLayer(layer)
-        }
-    }
-}
-
 internal fun Modifier.recordPlayerContentLayer(
     layer: GraphicsLayer,
+    drawInPlace: Boolean,
+    recordForTransition: Boolean,
+    recordingGeneration: Int,
+    inPlaceAlpha: (() -> Float)? = null,
+    onRecorded: (generation: Int, size: IntSize) -> Unit,
 ): Modifier = drawWithContent {
     layer.record {
         this@drawWithContent.drawContent()
     }
-    this@drawWithContent.drawContent()
+    if (drawInPlace) {
+        val opacity = inPlaceAlpha?.invoke() ?: 1f
+        if (opacity > 0f) {
+            if (recordForTransition && opacity == 1f) {
+                this@drawWithContent.drawContent()
+            } else {
+                layer.alpha = opacity
+                drawLayer(layer)
+            }
+        }
+    }
+    onRecorded(recordingGeneration, layer.size)
 }
 
 @Composable
@@ -306,6 +305,7 @@ internal fun PlayerSheetContentOverlay(
     floatingMiniPlayer: Boolean,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    immersiveArtwork: Boolean = false,
 ) {
     if (!transition.sharedLayersReady || !transition.isTransitionActive) return
 
@@ -431,61 +431,31 @@ internal fun PlayerSheetContentOverlay(
             ),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            if (
-                miniPlayerContentLayer.size.width > 0 &&
-                    progress < PLAYER_MINI_CONTENT_FADE_END_PROGRESS
-            ) {
-                    miniPlayerContentLayer.alpha = playerSheetMiniContentAlpha(progress)
-                    val sourceBounds = transition.overlayMiniPlayerBounds
-                    val contentLayerBounds = transition.overlayMiniPlayerContentBounds
-                    val contentOffset = if (contentLayerBounds.isUsable()) {
-                        sharedMiniPlayerContentOffset(
-                            sourcePlayerBounds = sourceBounds,
-                            animatedPlayerBounds = contentBounds,
-                            contentBounds = contentLayerBounds,
-                        )
-                    } else {
-                        Offset.Zero
-                    }
-                    val controlsBounds = transition.overlayMiniPlayerControlsBounds
-                    if (sourceBounds.isUsable() && controlsBounds.isUsable()) {
-                        val controlsLeft = controlsBounds.left - sourceBounds.left
-                        val controlsTranslationX = sharedMiniPlayerControlsTranslationX(
-                            sourcePlayerBounds = sourceBounds,
-                            animatedPlayerBounds = contentBounds,
-                            controlsBounds = controlsBounds,
-                        )
-                        clipRect(right = controlsLeft) {
-                            withTransform({
-                                translate(
-                                    left = contentOffset.x,
-                                    top = contentOffset.y,
-                                )
-                                scale(
-                                    scaleX = transition.overlayMiniPlayerScale,
-                                    scaleY = transition.overlayMiniPlayerScale,
-                                    pivot = Offset.Zero,
-                                )
-                            }) {
-                                drawLayer(miniPlayerContentLayer)
-                            }
-                        }
-                        clipRect(left = controlsLeft + controlsTranslationX) {
-                            withTransform({
-                                translate(
-                                    left = contentOffset.x + controlsTranslationX,
-                                    top = contentOffset.y,
-                                )
-                                scale(
-                                    scaleX = transition.overlayMiniPlayerScale,
-                                    scaleY = transition.overlayMiniPlayerScale,
-                                    pivot = Offset.Zero,
-                                )
-                            }) {
-                                drawLayer(miniPlayerContentLayer)
-                            }
-                        }
-                    } else {
+            fun drawMiniContent() {
+                if (miniPlayerContentLayer.size.width <= 0 || progress >= PLAYER_MINI_CONTENT_FADE_END_PROGRESS) {
+                    return
+                }
+                miniPlayerContentLayer.alpha = playerSheetMiniContentAlpha(progress)
+                val sourceBounds = transition.overlayMiniPlayerBounds
+                val contentLayerBounds = transition.overlayMiniPlayerContentBounds
+                val contentOffset = if (contentLayerBounds.isUsable()) {
+                    sharedMiniPlayerContentOffset(
+                        sourcePlayerBounds = sourceBounds,
+                        animatedPlayerBounds = contentBounds,
+                        contentBounds = contentLayerBounds,
+                    )
+                } else {
+                    Offset.Zero
+                }
+                val controlsBounds = transition.overlayMiniPlayerControlsBounds
+                if (sourceBounds.isUsable() && controlsBounds.isUsable()) {
+                    val controlsLeft = controlsBounds.left - sourceBounds.left
+                    val controlsTranslationX = sharedMiniPlayerControlsTranslationX(
+                        sourcePlayerBounds = sourceBounds,
+                        animatedPlayerBounds = contentBounds,
+                        controlsBounds = controlsBounds,
+                    )
+                    clipRect(right = controlsLeft) {
                         withTransform({
                             translate(
                                 left = contentOffset.x,
@@ -500,7 +470,38 @@ internal fun PlayerSheetContentOverlay(
                             drawLayer(miniPlayerContentLayer)
                         }
                     }
+                    clipRect(left = controlsLeft + controlsTranslationX) {
+                        withTransform({
+                            translate(
+                                left = contentOffset.x + controlsTranslationX,
+                                top = contentOffset.y,
+                            )
+                            scale(
+                                scaleX = transition.overlayMiniPlayerScale,
+                                scaleY = transition.overlayMiniPlayerScale,
+                                pivot = Offset.Zero,
+                            )
+                        }) {
+                            drawLayer(miniPlayerContentLayer)
+                        }
+                    }
+                } else {
+                    withTransform({
+                        translate(
+                            left = contentOffset.x,
+                            top = contentOffset.y,
+                        )
+                        scale(
+                            scaleX = transition.overlayMiniPlayerScale,
+                            scaleY = transition.overlayMiniPlayerScale,
+                            pivot = Offset.Zero,
+                        )
+                    }) {
+                        drawLayer(miniPlayerContentLayer)
+                    }
+                }
             }
+            if (!immersiveArtwork) drawMiniContent()
             if (fullPlayerBackgroundLayer.size.width > 0 && progress > 0f) {
                 val contentOffset = sharedContainerContentOffset(
                     renderBounds = bounds,
@@ -529,6 +530,8 @@ internal fun PlayerSheetContentOverlay(
                     drawLayer(fullPlayerContentLayer)
                 }
             }
+            // Immersive artwork can still cover the entire moving panel as the mini player fades in.
+            if (immersiveArtwork) drawMiniContent()
         }
     }
 }
@@ -669,7 +672,7 @@ internal fun PlayerSheetArtworkOverlay(
                 ArtworkFlipLayer(artworkBlend.flipState, Modifier.fillMaxSize(),
                     contentScale = if (squareClip) ContentScale.Crop else ContentScale.Fit) { face, blur ->
                     Image(
-                        bitmap = face.asImageBitmap(),
+                        bitmap = remember(face) { face.asImageBitmap() },
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize()
                             .playbackArtworkShadow(localCornerRadius, progress, circular = circularArtwork)
@@ -688,12 +691,12 @@ internal fun PlayerSheetArtworkOverlay(
                 }
             } else {
                 val frames = artworkBlend.frames()
-                val artworkLayerAlphas = sourceOverAlphas(frames.map { frame ->
+                val artworkLayerAlphas = sourceOverAlphas(frames) { frame ->
                     frame.alpha * if (frame.isPlaceholder) placeholderArtworkAlpha else 1f
-                })
+                }
                 frames.forEachIndexed { index, frame ->
                     Image(
-                        bitmap = frame.value.asImageBitmap(),
+                        bitmap = remember(frame.value) { frame.value.asImageBitmap() },
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxSize()

@@ -9,6 +9,8 @@ import com.melox.player.model.usesDarkPlaybackBackground
 import com.melox.player.ui.component.playback.dynamicFlowPrimaryWashColor
 import com.melox.player.ui.component.playback.dynamicFlowSecondaryWashColor
 import com.melox.player.ui.component.playback.dynamicFlowBackgroundColor
+import com.melox.player.ui.component.playback.playbackArtworkBackgroundIsDark
+import com.melox.player.ui.component.playback.playbackArtworkLightCoverage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +31,19 @@ class DynamicFlowStyleTest {
             assertFalse(DynamicFlowStyle.LIGHT.isDark(systemDark))
             assertTrue(DynamicFlowStyle.DARK.isDark(systemDark))
         }
+    }
+
+    @Test
+    fun adaptiveFlowFollowsTheCoverAndUsesAppAppearanceWithoutArtwork() {
+        val style = DynamicFlowStyle.ADAPTIVE
+        val lightCoverage = playbackArtworkLightCoverage(artworkCoverage = 0.26f, edgeCoverage = 1f)
+        val lightArtworkDark = playbackArtworkBackgroundIsDark(null, lightCoverage)
+        val darkArtworkDark = playbackArtworkBackgroundIsDark(null, lightCoverage = 0.24f)
+        assertFalse(style.isDark(systemDark = true, appDark = true, artworkDark = lightArtworkDark))
+        assertTrue(style.isDark(systemDark = false, appDark = false, artworkDark = darkArtworkDark))
+        assertFalse(style.isDark(systemDark = true, appDark = false))
+        assertTrue(style.isDark(systemDark = false, appDark = true))
+        assertTrue(DynamicFlowStyle.SYSTEM.isDark(systemDark = true, appDark = false, artworkDark = false))
     }
 
     @Test
@@ -87,7 +102,7 @@ class DynamicFlowStyleTest {
         for (background in listOf(Color.Black, Color(0xFF6080A0), Color.White)) {
             val primary = dynamicFlowPrimaryWashColor(background, dark = false)
             val secondary = dynamicFlowSecondaryWashColor(dark = false)
-            assertEquals(Color.White.copy(alpha = 0.48f), primary)
+            assertEquals(Color.White.copy(alpha = 0.44f), primary)
             assertEquals(Color.White.copy(alpha = 0.16f), secondary)
             val result = secondary.compositeOver(primary.compositeOver(background))
             assertTrue(result.red >= background.red)

@@ -25,6 +25,7 @@ import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackBackgroundStyle
+import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.MiniPlayerChrome
@@ -34,6 +35,7 @@ import com.melox.player.ui.component.playback.ArtworkTransitionState
 import com.melox.player.ui.component.playback.DynamicFlowBackgroundState
 import com.melox.player.ui.component.playback.MiniPlayer
 import com.melox.player.ui.component.playback.PLAYER_FULL_ARTWORK_REQUEST_SIZE
+import com.melox.player.ui.component.playback.PlaybackArtworkResource
 import com.melox.player.ui.component.playback.prefetchPlaybackArtworkResource
 import com.melox.player.ui.component.playback.prefetchPlaybackBackground
 import com.melox.player.ui.viewmodel.MeloxViewModel
@@ -43,15 +45,18 @@ internal fun FullPlayerHost(
     viewModel: MeloxViewModel,
     artworkState: ArtworkTransitionState<Bitmap>,
     onArtworkDisplaySizeChanged: (Int) -> Unit,
-    circularArtwork: Boolean,
-    squareArtwork: Boolean,
+    coverShape: CoverShape,
     tracks: List<MusicTrack>,
     artistGroups: List<ArtistGroup>,
     playbackBackgroundStyle: PlaybackBackgroundStyle,
+    artworkResource: PlaybackArtworkResource?,
     dynamicFlowBackgroundState: DynamicFlowBackgroundState,
     playbackBackgroundDark: Boolean,
+    adaptiveFlow: Boolean,
+    immersiveBackdrops: ImmersiveArtworkBackdrops?,
     dynamicColorEnabled: Boolean,
     playbackContentColor: Color,
+    immersiveLightAccent: Color?,
     lyricFontScale: Float,
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
@@ -97,7 +102,21 @@ internal fun FullPlayerHost(
     onArtworkPageSelectedChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val playback by viewModel.playbackState.collectAsStateWithLifecycle()
+    // Keep the layout resident, but only observe transport samples while a player frame is needed.
+    val playbackState = if (playerActive || recordInPlace || drawInPlace) {
+        viewModel.playbackState.collectAsStateWithLifecycle()
+    } else {
+        viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    }
+    val playback by remember(playbackState) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            playbackState.value.copy(
+                positionMs = 0L,
+                positionUpdateElapsedRealtimeMs = 0L,
+                bufferedPositionMs = 0L,
+            )
+        }
+    }
     val lyrics by viewModel.lyricsState.collectAsStateWithLifecycle()
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val sleepTimerSelectionSeconds by viewModel.sleepTimerSelectionSeconds.collectAsStateWithLifecycle()
@@ -109,17 +128,21 @@ internal fun FullPlayerHost(
     }
     FullPlayerScreen(
         playback = playback,
+        playbackState = playbackState,
         artworkState = artworkState,
         onArtworkDisplaySizeChanged = onArtworkDisplaySizeChanged,
-        circularArtwork = circularArtwork,
-        squareArtwork = squareArtwork,
+        coverShape = coverShape,
         currentTrack = currentTrack,
         lyrics = lyrics,
         playbackBackgroundStyle = playbackBackgroundStyle,
+        artworkResource = artworkResource,
         dynamicFlowBackgroundState = dynamicFlowBackgroundState,
         playbackBackgroundDark = playbackBackgroundDark,
+        adaptiveFlow = adaptiveFlow,
+        immersiveBackdrops = immersiveBackdrops,
         dynamicColorEnabled = dynamicColorEnabled,
         playbackContentColor = playbackContentColor,
+        immersiveLightAccent = immersiveLightAccent,
         lyricFontScale = lyricFontScale,
         lyricFontWeight = lyricFontWeight,
         lyricAnimationMode = lyricAnimationMode,
@@ -223,11 +246,11 @@ internal fun MiniPlayerHost(
     onPlayerDrag: (Float, Float) -> Unit,
     onPlayerDragEnd: (Float, Float) -> Unit,
     onPlayerDragCancel: () -> Unit,
-    playerLayer: GraphicsLayer,
     playerContentLayer: GraphicsLayer,
     frameRecordingGeneration: Int,
     recordForTransition: Boolean,
     drawInPlace: Boolean,
+    inPlaceContentAlpha: (() -> Float)?,
     surfaceVisible: Boolean,
     sharedArtworkVisible: Boolean,
     playerSheetProgress: () -> Float,
@@ -261,11 +284,11 @@ internal fun MiniPlayerHost(
         onPlayerDrag = onPlayerDrag,
         onPlayerDragEnd = onPlayerDragEnd,
         onPlayerDragCancel = onPlayerDragCancel,
-        playerLayer = playerLayer,
         playerContentLayer = playerContentLayer,
         frameRecordingGeneration = frameRecordingGeneration,
         recordForTransition = recordForTransition,
         drawInPlace = drawInPlace,
+        inPlaceContentAlpha = inPlaceContentAlpha,
         surfaceVisible = surfaceVisible,
         sharedArtworkVisible = sharedArtworkVisible,
         playerSheetProgress = playerSheetProgress,
@@ -280,6 +303,7 @@ internal fun MiniPlayerHost(
             MiniPlayerSubtitleHost(
                 viewModel = viewModel,
                 mediaId = mediaId,
+                currentMediaId = playback.currentItem?.mediaId,
                 artist = artist,
                 style = style,
                 color = color,
@@ -296,6 +320,7 @@ internal fun MiniPlayerHost(
 private fun MiniPlayerSubtitleHost(
     viewModel: MeloxViewModel,
     mediaId: String?,
+    currentMediaId: String?,
     artist: String,
     style: TextStyle,
     color: Color,
@@ -304,19 +329,18 @@ private fun MiniPlayerSubtitleHost(
     active: Boolean,
     animationMode: LyricAnimationMode,
 ) {
-    val playback by viewModel.playbackState.collectAsStateWithLifecycle()
-    val lyrics by viewModel.lyricsState.collectAsStateWithLifecycle()
     val document = if (enabled) {
+        val lyrics by viewModel.lyricsState.collectAsStateWithLifecycle()
         compactLyricsDocument(
-            lyrics, mediaId.takeIf { it == playback.currentItem?.mediaId },
+            lyrics, mediaId.takeIf { it == currentMediaId },
         )
     } else {
         null
     }
-    key(mediaId, playback.currentItem?.mediaId) {
+    key(mediaId, currentMediaId) {
         MiniPlayerLyrics(
             document = document,
-            playback = playback,
+            playback = viewModel.playbackState,
             artist = artist,
             style = style,
             color = color,
@@ -342,7 +366,7 @@ internal fun playbackArtworkPrefetchItems(playback: PlaybackUiState): List<Playb
 @Composable
 internal fun PlaybackArtworkPrefetchEffect(
     viewModel: MeloxViewModel,
-    playbackBackgroundStyle: PlaybackBackgroundStyle,
+    includeBlurredArtwork: Boolean,
 ) {
     val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle().value
     val applicationContext = LocalContext.current.applicationContext
@@ -355,12 +379,10 @@ internal fun PlaybackArtworkPrefetchEffect(
         playback.queue,
         artworkPrefetchSizePx,
         placeholderPalette,
-        playbackBackgroundStyle,
+        includeBlurredArtwork,
     ) {
         playbackArtworkPrefetchItems(playback).forEachIndexed { index, item ->
-            if (index == 0 &&
-                playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK
-            ) {
+            if (index == 0 && includeBlurredArtwork) {
                 prefetchPlaybackBackground(
                     context = applicationContext,
                     contentUri = item.contentUri,
@@ -376,8 +398,7 @@ internal fun PlaybackArtworkPrefetchEffect(
                 fileSizeBytes = item.fileSizeBytes,
                 targetSizePx = artworkPrefetchSizePx,
                 placeholderPalette = placeholderPalette,
-                includeBlurredArtwork =
-                    playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK,
+                includeBlurredArtwork = includeBlurredArtwork,
                 foreground = index == 0,
             )
         }

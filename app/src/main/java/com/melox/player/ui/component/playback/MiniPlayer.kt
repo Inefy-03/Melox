@@ -36,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -107,11 +106,11 @@ internal fun MiniPlayer(
     onPlayerDrag: (Float, Float) -> Unit,
     onPlayerDragEnd: (Float, Float) -> Unit,
     onPlayerDragCancel: () -> Unit,
-    playerLayer: GraphicsLayer,
     playerContentLayer: GraphicsLayer,
     frameRecordingGeneration: Int,
     recordForTransition: Boolean,
     drawInPlace: Boolean,
+    inPlaceContentAlpha: (() -> Float)?,
     surfaceVisible: Boolean,
     sharedArtworkVisible: Boolean,
     playerSheetProgress: () -> Float,
@@ -253,15 +252,6 @@ internal fun MiniPlayer(
                 playerBounds = coordinates.boundsInRoot()
                 onPlayerBoundsChanged(playerBounds)
             }
-            .then(
-                if (recordLayers) Modifier.recordMiniPlayerLayer(
-                    layer = playerLayer,
-                    drawInPlace = drawInPlace,
-                    drawLiveGlass = pressEnabled,
-                    recordingGeneration = frameRecordingGeneration,
-                    onRecorded = onLayerRecorded,
-                ) else Modifier,
-            )
             .then(pressModifier)
             .then(expansionGestureModifier)
             .clickable(
@@ -324,12 +314,10 @@ internal fun MiniPlayer(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .graphicsLayer {
-                    translationX = swipeTranslationX()
-                }
                 .then(
-                    when {
-                        pressEnabled && surfaceVisible -> Modifier
+                    if (pressEnabled && surfaceVisible) {
+                        Modifier
+                            .graphicsLayer { translationX = swipeTranslationX() }
                             .miniPlayerSurface(
                                 cornerRadius = surfaceCornerRadius,
                                 style = chrome.style,
@@ -346,17 +334,12 @@ internal fun MiniPlayer(
                                     scaleY = scale
                                 },
                             )
-                        pressEnabled -> Modifier.graphicsLayer {
-                            val scale = pressScale()
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        else -> Modifier
-                    },
+                    } else Modifier,
                 )
                 .then(
                     if (pressEnabled) {
-                        interactiveHighlight.modifier.then(interactiveHighlight.trackingGestureModifier)
+                        val highlight = if (surfaceVisible) interactiveHighlight.modifier else Modifier
+                        highlight.then(interactiveHighlight.trackingGestureModifier)
                     } else Modifier,
                 )
                 .onGloballyPositioned { contentCoordinates = it },
@@ -369,8 +352,14 @@ internal fun MiniPlayer(
                         onPlayerContentBoundsChanged(layoutBounds(coordinates))
                     }
                     .then(
-                        if (recordLayers) Modifier.recordPlayerContentLayer(playerContentLayer)
-                        else Modifier,
+                        if (recordLayers) Modifier.recordPlayerContentLayer(
+                            layer = playerContentLayer,
+                            drawInPlace = drawInPlace,
+                            recordForTransition = recordForTransition,
+                            recordingGeneration = frameRecordingGeneration,
+                            inPlaceAlpha = inPlaceContentAlpha,
+                            onRecorded = onLayerRecorded,
+                        ) else Modifier,
                     )
                     .padding(
                         start = if (isGlassLayout) chrome.glassArtworkStartPadding(circularArtwork)
@@ -590,8 +579,10 @@ private fun SwipeableMetadata(
             .onSizeChanged {
                 contentWidth = it.width.toFloat().coerceAtLeast(1f)
             }
-            .clipToBounds()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .graphicsLayer {
+                clip = true
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
             .drawWithCache {
                 val edgeFraction = (MiniMetadataEdgeMaskWidth.toPx() / size.width.coerceAtLeast(1f))
                     .coerceIn(0f, 0.18f)

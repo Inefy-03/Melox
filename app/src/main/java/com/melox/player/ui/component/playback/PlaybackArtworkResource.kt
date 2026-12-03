@@ -35,6 +35,7 @@ internal data class PlaybackArtworkResource(
     val backgroundColor: Color,
     val isLoading: Boolean,
     val isArtworkReady: Boolean = !isLoading,
+    val artworkDark: Boolean? = null,
 )
 
 @Composable
@@ -44,6 +45,7 @@ internal fun rememberPlaybackArtworkResource(
     fileSizeBytes: Long,
     requestSize: Dp,
     prioritizeBlurredBackground: Boolean,
+    classifyArtwork: Boolean,
 ): PlaybackArtworkResource {
     val context = LocalContext.current.applicationContext
     val targetSizePx = normalizeArtworkTargetSize(
@@ -83,7 +85,7 @@ internal fun rememberPlaybackArtworkResource(
                 }
         }
     }
-    val request = remember(cacheKey, blurredCacheKey, placeholderPalette, prioritizeBlurredBackground) {
+    val request = remember(cacheKey, blurredCacheKey, placeholderPalette, prioritizeBlurredBackground, classifyArtwork) {
         Any()
     }
     val currentRequest by rememberUpdatedState(request)
@@ -129,6 +131,8 @@ internal fun rememberPlaybackArtworkResource(
             targetSizePx = targetSizePx,
             placeholderPalette = placeholderPalette,
             includeBlurredArtwork = prioritizeBlurredBackground,
+            includeBackgroundColor = !prioritizeBlurredBackground,
+            classifyArtwork = classifyArtwork,
         )
         currentCoroutineContext().ensureActive()
         if (currentRequest === request) resource = loaded
@@ -196,6 +200,8 @@ private suspend fun loadFirstPlaybackBackground(
         loadCachedArtworkDerivative(
             context = context,
             cacheKey = layerKey,
+            sourceUri = contentUri,
+            foreground = true,
         ) {
             createBlurredArtwork(source)
         }
@@ -212,16 +218,19 @@ internal suspend fun prefetchPlaybackArtworkResource(
     placeholderPalette: PlaceholderArtworkPalette,
     includeBlurredArtwork: Boolean,
     foreground: Boolean = false,
-): PlaybackArtworkResource = loadPlaybackArtworkResource(
-    context = context.applicationContext,
-    contentUri = contentUri,
-    dateModifiedEpochSeconds = dateModifiedEpochSeconds,
-    fileSizeBytes = fileSizeBytes,
-    targetSizePx = targetSizePx,
-    placeholderPalette = placeholderPalette,
-    includeBlurredArtwork = includeBlurredArtwork,
-    foreground = foreground,
-)
+) {
+    loadPlaybackArtworkResource(
+        context = context.applicationContext,
+        contentUri = contentUri,
+        dateModifiedEpochSeconds = dateModifiedEpochSeconds,
+        fileSizeBytes = fileSizeBytes,
+        targetSizePx = targetSizePx,
+        placeholderPalette = placeholderPalette,
+        includeBlurredArtwork = includeBlurredArtwork,
+        includeBackgroundColor = false,
+        foreground = foreground,
+    )
+}
 
 private suspend fun loadPlaybackArtworkResource(
     context: Context,
@@ -231,7 +240,9 @@ private suspend fun loadPlaybackArtworkResource(
     targetSizePx: Int,
     placeholderPalette: PlaceholderArtworkPalette,
     includeBlurredArtwork: Boolean,
+    includeBackgroundColor: Boolean,
     foreground: Boolean = true,
+    classifyArtwork: Boolean = false,
 ): PlaybackArtworkResource {
     val normalizedTargetSizePx = normalizeArtworkTargetSize(targetSizePx)
     val cacheKey = createArtworkCacheKey(
@@ -264,13 +275,20 @@ private suspend fun loadPlaybackArtworkResource(
     } else {
         baseBlurredCacheKey
     }
-    val backgroundColor = withContext(Dispatchers.Default) {
-        dynamicFlowBackgroundColor(artwork)
-    }
+    val (backgroundColor, artworkDark) = if (includeBackgroundColor) withContext(Dispatchers.Default) {
+        val dark = embeddedArtwork?.takeIf { classifyArtwork }?.let { embedded ->
+            withPlaybackArtworkSample(embedded) { sampled ->
+                playbackArtworkBackgroundIsDark(null, sampled.samplePlaybackArtworkColors()?.lightCoverage)
+            }
+        }
+        dynamicFlowBackgroundColor(artwork) to dark
+    } else PlaybackArtworkFallbackColor to null
     val blurredArtwork = artwork?.takeIf { includeBlurredArtwork }?.let { source ->
         loadCachedArtworkDerivative(
             context = context,
             cacheKey = blurredCacheKey,
+            sourceUri = contentUri,
+            foreground = foreground,
         ) {
             createBlurredArtwork(source)
         }
@@ -282,6 +300,7 @@ private suspend fun loadPlaybackArtworkResource(
         blurredArtwork = blurredArtwork,
         backgroundColor = backgroundColor,
         isLoading = false,
+        artworkDark = artworkDark,
     )
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +27,9 @@ internal fun <T> rememberReadyArtworkTarget(
     value: T?,
     contentKey: Any?,
     ready: Boolean,
+    initialTarget: ArtworkTarget<T>? = null,
 ): ArtworkTarget<T> {
-    var published by remember { mutableStateOf(ArtworkTarget<T>(null, null)) }
+    var published by remember { mutableStateOf(initialTarget ?: ArtworkTarget<T>(null, null)) }
     val target = if (ready) ArtworkTarget(value, contentKey) else published
     SideEffect { published = target }
     return target
@@ -82,16 +84,17 @@ internal class ArtworkCrossfadeState<T>(
         private set
     var isPlaceholderArtwork by mutableStateOf(initialPlaceholder)
         private set
-    var contentKey: Any? = initialKey
+    var contentKey by mutableStateOf(initialKey)
         private set
     val progress = Animatable(1f)
     private var animationDurationMillis = 0
     private var animationEasing: Easing = LinearEasing
     val isRunning: Boolean get() = heldFrames != null || progress.value < 1f
-    val frames: List<WeightedCrossfadeFrame<T>>
-        get() = heldFrames ?: weightedCrossfadeFrames(
+    val frames: List<WeightedCrossfadeFrame<T>> by derivedStateOf {
+        heldFrames ?: weightedCrossfadeFrames(
             startingFrames, currentValue, progress.value, sameValue, isPlaceholderArtwork,
         )
+    }
 
     suspend fun snapTo(value: T?, key: Any?, isPlaceholder: Boolean = false) {
         heldFrames = listOfNotNull(value?.let { WeightedCrossfadeFrame(it, 1f, isPlaceholder) })

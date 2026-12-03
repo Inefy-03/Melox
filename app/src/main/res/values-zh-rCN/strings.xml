@@ -310,6 +310,7 @@
     <string name="settings_cover_shape_default">自适应</string>
     <string name="settings_cover_shape_rounded">方形</string>
     <string name="settings_cover_shape_circle">圆形</string>
+    <string name="settings_cover_shape_immersive">沉浸</string>
     <string name="settings_artwork_flip_animation_title">封面翻转动画</string>
     <string name="settings_section_song_list">歌曲列表</string>
     <string name="settings_song_list_artwork_title">列表显示歌曲封面</string>
@@ -320,6 +321,7 @@
     <string name="settings_dynamic_flow_style_title">流光样式</string>
     <string name="settings_dynamic_flow_light">浅色流光</string>
     <string name="settings_dynamic_flow_dark">深色流光</string>
+    <string name="settings_dynamic_flow_adaptive">自适应</string>
     <string name="settings_dynamic_color_title">动态取色</string>
     <string name="settings_dynamic_color_summary">根据来源调整应用配色</string>
     <string name="settings_dynamic_color_unsupported">动态取色需要 Android 12 或更高版本</string>

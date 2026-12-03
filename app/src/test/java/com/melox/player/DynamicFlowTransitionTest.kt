@@ -1,6 +1,8 @@
 package com.melox.player
 
-import com.melox.player.ui.component.playback.fillDynamicFlowMeshVertices
+import androidx.compose.ui.graphics.Color
+import com.melox.player.ui.component.playback.DynamicFlowForeground
+import com.melox.player.ui.component.playback.DynamicFlowMesh
 import com.melox.player.ui.component.playback.dynamicFlowBlurRadius
 import com.melox.player.ui.component.playback.dynamicFlowDownsampleFactor
 import com.melox.player.ui.component.playback.dynamicFlowGaussianBoxSizes
@@ -20,11 +22,23 @@ class DynamicFlowTransitionTest {
     }
 
     @Test
+    fun adaptiveForegroundInterpolatesColorAndOpacityFromTheSameFraction() {
+        val dark = DynamicFlowForeground(Color.White, 0f)
+        val light = DynamicFlowForeground(Color(0xFF282828), 1f)
+        assertEquals(dark, dark.interpolateTo(light, 0f))
+        assertEquals(light, dark.interpolateTo(light, 1f))
+        assertEquals(dark, dark.interpolateTo(dark, 0.5f))
+        val middle = dark.interpolateTo(light, 0.5f)
+        assertEquals(0.5f, middle.lightFraction, 0f)
+        assertTrue(middle.color.red > light.color.red && middle.color.red < dark.color.red)
+    }
+
+    @Test
     fun meshPerturbsEdgesWithinTheOverscanSafeArea() {
         val width = 100
         val height = 80
         val vertices = FloatArray(72)
-        fillDynamicFlowMeshVertices(vertices, width, height, timeMillis = 12_000L, seed = 123)
+        DynamicFlowMesh(123).fillVertices(vertices, width, height, timeMillis = 12_000L)
 
         fun value(column: Int, row: Int, axis: Int): Float =
             vertices[(row * 6 + column) * 2 + axis]
@@ -48,10 +62,11 @@ class DynamicFlowTransitionTest {
         val repeated = FloatArray(72)
         val later = FloatArray(72)
         val differentSeed = FloatArray(72)
-        fillDynamicFlowMeshVertices(initial, 100, 80, timeMillis = 0L, seed = 456)
-        fillDynamicFlowMeshVertices(repeated, 100, 80, timeMillis = 0L, seed = 456)
-        fillDynamicFlowMeshVertices(later, 100, 80, timeMillis = 9_000L, seed = 456)
-        fillDynamicFlowMeshVertices(differentSeed, 100, 80, timeMillis = 0L, seed = 457)
+        val mesh = DynamicFlowMesh(456)
+        mesh.fillVertices(initial, 100, 80, timeMillis = 0L)
+        mesh.fillVertices(repeated, 100, 80, timeMillis = 0L)
+        mesh.fillVertices(later, 100, 80, timeMillis = 9_000L)
+        DynamicFlowMesh(457).fillVertices(differentSeed, 100, 80, timeMillis = 0L)
 
         assertArrayEquals(initial, repeated, 0f)
         assertNotEquals(initial[42], later[42])

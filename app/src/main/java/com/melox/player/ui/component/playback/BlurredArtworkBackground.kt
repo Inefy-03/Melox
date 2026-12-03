@@ -35,7 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.melox.player.ui.component.library.createArtworkCacheKey
 import com.melox.player.ui.component.library.canRetainArtworkInMemory
-import java.util.LinkedHashMap
 import java.util.WeakHashMap
 import kotlin.math.PI
 import kotlin.math.cos
@@ -49,17 +48,10 @@ internal const val PLAYBACK_BACKGROUND_BLUR_SIZE_PX = 128
 private const val PLAYBACK_BACKGROUND_BLUR_RADIUS = 25
 private const val KEN_BURNS_TRANSITION_DURATION_MILLIS = 12_000
 private const val BLURRED_ARTWORK_CACHE_SCHEMA_VERSION = 2
-private const val BLURRED_ARTWORK_LAYER_MEMORY_CACHE_MAX_ENTRIES = 3
 private const val BLURRED_ARTWORK_BACKGROUND_SATURATION = 1.5f
 private const val BLURRED_ARTWORK_BACKGROUND_OVERLAY_COLOR = 0x4D000000
 private val MissingArtworkBackgroundColor = Color(0xFF242424)
 private val blurredArtworkMemoryCache = WeakHashMap<Bitmap, Bitmap>()
-private val blurredArtworkLayerMemoryCache =
-    object : LinkedHashMap<String, BlurredArtworkLayer>(8, 0.75f, true) {
-        override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, BlurredArtworkLayer>?,
-        ): Boolean = size > BLURRED_ARTWORK_LAYER_MEMORY_CACHE_MAX_ENTRIES
-    }
 
 private data class BlurredArtworkLayer(
     val key: String,
@@ -68,7 +60,6 @@ private data class BlurredArtworkLayer(
 
 internal fun trimBlurredArtworkMemoryCache() {
     synchronized(blurredArtworkMemoryCache) { blurredArtworkMemoryCache.clear() }
-    synchronized(blurredArtworkLayerMemoryCache) { blurredArtworkLayerMemoryCache.clear() }
 }
 
 private data class BlurredArtworkLayerBlend(
@@ -94,7 +85,7 @@ internal fun BlurredArtworkBackground(
             BlurredArtworkLayer(
                 key = resource.blurredCacheKey,
                 blurredArtwork = bitmap,
-            ).also(::cacheBlurredArtworkLayer)
+            )
         }
     }
     val layerBlend = rememberBlurredArtworkLayerBlend(
@@ -153,7 +144,7 @@ private fun MovingBlurredArtworkLayer(
     val endFrame = remember(animationKey, segmentIndex) {
         createKenBurnsFrame(animationKey.orEmpty(), segmentIndex + 1)
     }
-    val layerAlphas = sourceOverAlphas(layerBlend.frames.map { it.alpha })
+    val layerAlphas = sourceOverAlphas(layerBlend.frames) { it.alpha }
     Box(modifier = modifier) {
         layerBlend.frames.forEachIndexed { index, blendFrame ->
             MovingArtworkImage(
@@ -219,17 +210,6 @@ internal fun createBlurredArtworkLayerKey(
         append(PLAYBACK_BACKGROUND_BLUR_SIZE_PX)
         append('|')
         append(PLAYBACK_BACKGROUND_BLUR_RADIUS)
-    }
-}
-
-private fun getCachedBlurredArtworkLayer(key: String): BlurredArtworkLayer? =
-    synchronized(blurredArtworkLayerMemoryCache) {
-        blurredArtworkLayerMemoryCache[key]
-    }
-
-private fun cacheBlurredArtworkLayer(layer: BlurredArtworkLayer) {
-    synchronized(blurredArtworkLayerMemoryCache) {
-        if (canRetainArtworkInMemory()) blurredArtworkLayerMemoryCache[layer.key] = layer
     }
 }
 
@@ -329,31 +309,36 @@ internal fun createBlurredArtwork(source: Bitmap): Bitmap {
     return blurred
 }
 
-private fun blurArtworkLikeRenderScript(source: Bitmap, radius: Int): Bitmap {
+internal fun blurArtworkLikeRenderScript(source: Bitmap, radius: Int): Bitmap {
     val width = source.width
     val height = source.height
-    var pixels = IntArray(width * height)
+    val pixels = IntArray(width * height)
     source.getPixels(pixels, 0, width, 0, 0, width, height)
     val horizontalPixels = IntArray(pixels.size)
-
+    var channelAverages = ByteArray(0)
     createRenderScriptBlurBoxSizes(radius).forEach { boxSize ->
-        val outputPixels = IntArray(pixels.size)
         val boxRadius = boxSize / 2
+        // Every sum is between zero and 255 times the window size.
+        val averageCount = 255 * boxSize + 1
+        if (channelAverages.size != averageCount) {
+            channelAverages = ByteArray(averageCount) { sum -> (sum / boxSize).toByte() }
+        }
         boxBlurHorizontal(
             source = pixels,
             destination = horizontalPixels,
             width = width,
             height = height,
             radius = boxRadius,
+            channelAverages = channelAverages,
         )
         boxBlurVertical(
             source = horizontalPixels,
-            destination = outputPixels,
+            destination = pixels,
             width = width,
             height = height,
             radius = boxRadius,
+            channelAverages = channelAverages,
         )
-        pixels = outputPixels
     }
 
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
@@ -385,8 +370,8 @@ private fun boxBlurHorizontal(
     width: Int,
     height: Int,
     radius: Int,
+    channelAverages: ByteArray,
 ) {
-    val windowSize = radius * 2 + 1
     for (y in 0 until height) {
         val rowOffset = y * width
         var alpha = 0
@@ -406,7 +391,7 @@ private fun boxBlurHorizontal(
                 red = red,
                 green = green,
                 blue = blue,
-                divisor = windowSize,
+                channelAverages = channelAverages,
             )
             val removed = source[rowOffset + (x - radius).coerceIn(0, width - 1)]
             val added = source[rowOffset + (x + radius + 1).coerceIn(0, width - 1)]
@@ -424,8 +409,8 @@ private fun boxBlurVertical(
     width: Int,
     height: Int,
     radius: Int,
+    channelAverages: ByteArray,
 ) {
-    val windowSize = radius * 2 + 1
     for (x in 0 until width) {
         var alpha = 0
         var red = 0
@@ -444,7 +429,7 @@ private fun boxBlurVertical(
                 red = red,
                 green = green,
                 blue = blue,
-                divisor = windowSize,
+                channelAverages = channelAverages,
             )
             val removed = source[(y - radius).coerceIn(0, height - 1) * width + x]
             val added = source[(y + radius + 1).coerceIn(0, height - 1) * width + x]
@@ -461,12 +446,12 @@ private fun packAveragedArgb(
     red: Int,
     green: Int,
     blue: Int,
-    divisor: Int,
+    channelAverages: ByteArray,
 ): Int =
-    ((alpha / divisor).coerceIn(0, 0xff) shl 24) or
-        ((red / divisor).coerceIn(0, 0xff) shl 16) or
-        ((green / divisor).coerceIn(0, 0xff) shl 8) or
-        (blue / divisor).coerceIn(0, 0xff)
+    (channelAverages[alpha].toInt() shl 24) or
+        ((channelAverages[red].toInt() and 0xff) shl 16) or
+        ((channelAverages[green].toInt() and 0xff) shl 8) or
+        (channelAverages[blue].toInt() and 0xff)
 
 private fun createKenBurnsFrame(key: String, segmentIndex: Int): KenBurnsFrame {
     val seed = key.hashCode().toLong() xor

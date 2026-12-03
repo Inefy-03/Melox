@@ -86,6 +86,7 @@ internal fun rememberPlaybackContentColor(
     backgroundDark: Boolean,
     hasItem: Boolean,
     dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    animateArtworkChanges: Boolean = true,
 ): Color {
     if (backgroundDark) return Color.White
     if (!hasItem || !settings.dynamicColorEnabled || !dynamicColorSupported) return Color(0xFF282828)
@@ -102,7 +103,8 @@ internal fun rememberPlaybackContentColor(
         colorSchemeMode = ColorSchemeMode.MonetLight,
         keyColor = keyColor,
         isDark = false,
-        animateArtworkChanges = settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK,
+        animateArtworkChanges = animateArtworkChanges &&
+            settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK,
     )
     return rememberAnimatedThemeColors(controller.currentColors(), target).primary
 }

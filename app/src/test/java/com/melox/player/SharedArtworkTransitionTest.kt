@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.MotionDurationScale
+import com.melox.player.ui.component.playback.ArtworkTarget
 import com.melox.player.ui.component.playback.ArtworkTransitionState
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
 import com.melox.player.ui.component.playback.rememberArtworkTransitionState
@@ -47,9 +48,12 @@ class SharedArtworkTransitionTest {
     )
 
     @Composable
-    private fun rememberTransition(input: Input): ArtworkTransitionState<String> =
+    private fun rememberTransition(
+        input: Input,
+        initialTarget: ArtworkTarget<String>? = null,
+    ): ArtworkTransitionState<String> =
         rememberArtworkTransitionState(
-            target = rememberReadyArtworkTarget(input.image, input.song, input.ready),
+            target = rememberReadyArtworkTarget(input.image, input.song, input.ready, initialTarget),
             requestedContentKey = input.song,
             targetReady = input.ready,
             animate = true,
@@ -60,6 +64,29 @@ class SharedArtworkTransitionTest {
             easing = LinearEasing,
             sameValue = sameSharedArtwork,
         )
+
+    @Test
+    fun pendingFullArtworkStartsFromItsThumbnailAndKeepsItsLastPublishedCover() = runBlocking {
+        val thumbnail = mutableStateOf(Input(image = "a-thumbnail", flip = false))
+        val full = mutableStateOf(Input(image = "a-full", ready = false, flip = false))
+        lateinit var miniState: ArtworkTransitionState<String>
+        lateinit var fullState: ArtworkTransitionState<String>
+        withArtworkComposition(content = {
+            miniState = rememberTransition(thumbnail.value)
+            fullState = rememberTransition(full.value, ArtworkTarget(thumbnail.value.image, thumbnail.value.song))
+        }) {
+            advanceTo(0)
+            assertEquals("a-thumbnail", fullState.currentValue)
+            thumbnail.value = Input(image = "b-thumbnail", song = "b", flip = false)
+            full.value = Input(image = "b-full", song = "b", ready = false, flip = false)
+            advanceTo(32)
+            assertEquals("b-thumbnail", miniState.currentValue)
+            assertEquals("a-thumbnail", fullState.currentValue)
+            full.value = Input(image = "c-full", song = "c", ready = true, flip = false)
+            advanceTo(64)
+            assertEquals("c-full", fullState.currentValue)
+        }
+    }
 
     @Composable
     private fun Observe(state: ArtworkTransitionState<String>, onFrame: (Frame) -> Unit) {

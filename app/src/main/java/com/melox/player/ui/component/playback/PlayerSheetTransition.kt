@@ -168,8 +168,9 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
     var fullPlayerArtworkPageSelected by mutableStateOf(true)
         private set
 
+    private var sharedArtworkAvailable by mutableStateOf(true)
     private var layoutWindowSize by mutableStateOf(IntSize.Zero)
-    private var miniFrameReady by mutableStateOf(false)
+    private var miniContentFrameReady by mutableStateOf(false)
     private var fullBackgroundFrameReady by mutableStateOf(false)
     private var fullContentFrameReady by mutableStateOf(false)
     private var frameRecordingGeneration by mutableIntStateOf(0)
@@ -244,7 +245,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         fullPlayerBounds = Rect.Zero
         miniArtworkBounds = Rect.Zero
         fullArtworkBounds = Rect.Zero
-        miniFrameReady = false
+        miniContentFrameReady = false
         fullBackgroundFrameReady = false
         fullContentFrameReady = false
         frameRecordingGeneration += 1
@@ -254,13 +255,13 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         miniPlayerExpansionStarted = false
     }
 
-    fun markMiniFrameRecorded(
+    fun markMiniContentFrameRecorded(
         windowSize: IntSize,
         generation: Int,
         size: IntSize,
     ) {
-        if (acceptsRecordedFrame(windowSize, generation, size, miniPlayerBounds)) {
-            miniFrameReady = true
+        if (!miniContentFrameReady && acceptsRecordedFrame(windowSize, generation, size, miniPlayerContentBounds)) {
+            miniContentFrameReady = true
         }
     }
 
@@ -269,7 +270,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         generation: Int,
         size: IntSize,
     ) {
-        if (acceptsRecordedFrame(windowSize, generation, size, fullPlayerBounds)) {
+        if (!fullBackgroundFrameReady && acceptsRecordedFrame(windowSize, generation, size, fullPlayerBounds)) {
             fullBackgroundFrameReady = true
         }
     }
@@ -279,7 +280,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         generation: Int,
         size: IntSize,
     ) {
-        if (acceptsRecordedFrame(windowSize, generation, size, fullPlayerBounds)) {
+        if (!fullContentFrameReady && acceptsRecordedFrame(windowSize, generation, size, fullPlayerBounds)) {
             fullContentFrameReady = true
         }
     }
@@ -320,7 +321,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
     val sharedLayersReady: Boolean
         get() = hasContainerBounds &&
             (layoutWindowSize == IntSize.Zero ||
-                (miniFrameReady && fullBackgroundFrameReady && fullContentFrameReady))
+                (miniContentFrameReady && fullBackgroundFrameReady && fullContentFrameReady))
 
     val fullPlayerFramesNeedRecording: Boolean
         get() = layoutWindowSize != IntSize.Zero &&
@@ -350,7 +351,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
             (isDragging || if (targetOpen) progress < 1f else progress > 0f)
 
     val sharedArtworkEnabled: Boolean
-        get() = fullPlayerArtworkPageSelected
+        get() = sharedArtworkAvailable && fullPlayerArtworkPageSelected
 
     val inputOwner: PlayerInputOwner
         get() = playerSheetInputOwner(
@@ -518,7 +519,6 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
     fun updateMiniPlayerBounds(bounds: Rect, windowSize: IntSize = layoutWindowSize) {
         if (windowSize != layoutWindowSize) return
         if (bounds.isUsable()) {
-            if (miniPlayerBounds.size != bounds.size) miniFrameReady = false
             miniPlayerBounds = bounds
             updateDragProgress()
         }
@@ -526,7 +526,10 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
 
     fun updateMiniPlayerContentBounds(bounds: Rect, windowSize: IntSize = layoutWindowSize) {
         if (windowSize != layoutWindowSize) return
-        if (bounds.isUsable()) miniPlayerContentBounds = bounds
+        if (bounds.isUsable()) {
+            if (miniPlayerContentBounds.size != bounds.size) miniContentFrameReady = false
+            miniPlayerContentBounds = bounds
+        }
     }
 
     fun updateMiniPlayerControlsBounds(bounds: Rect, windowSize: IntSize = layoutWindowSize) {
@@ -570,12 +573,21 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         fullPlayerArtworkPageSelected = selected
     }
 
+    fun updateSharedArtworkAvailable(available: Boolean) {
+        if (sharedArtworkAvailable == available) return
+        sharedArtworkAvailable = available
+        if (!available) fullArtworkBounds = Rect.Zero
+        frozenArtworkBounds = null
+        requestFreshFrameRecording()
+    }
+
     internal suspend fun animateToTarget() {
         freezeArtworkBounds()
         progressAnimation.snapTo(renderedProgress)
         val visibilityThreshold = 0.5f / fullPlayerBounds.height.coerceAtLeast(1f)
+        val destination = if (targetOpen) 1f else 0f
         progressAnimation.animateTo(
-            targetValue = if (targetOpen) 1f else 0f,
+            targetValue = destination,
             animationSpec = if (settleAfterDrag) {
                 folmeSpring(damping = 1f, response = 0.2f, visibilityThreshold = visibilityThreshold)
             } else {
@@ -589,6 +601,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         ) {
             if (!isDragging) renderedProgress = value
         }
+        if (!isDragging) renderedProgress = destination
     }
 
     private fun updateDragProgress() {
@@ -596,14 +609,9 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         renderedProgress = playerSheetDragProgress(
             startProgress = dragStartProgress,
             dragDistanceY = dragDistanceY,
-            travelDistance = playerSheetVerticalTravel(
-                source = miniPlayerBounds,
-                target = fullPlayerBounds,
-            ),
+            travelDistance = playerSheetVerticalTravel(source = miniPlayerBounds, target = fullPlayerBounds),
         )
-        if (dragStartedFromMiniPlayer && renderedProgress > 0f) {
-            miniPlayerExpansionStarted = true
-        }
+        if (dragStartedFromMiniPlayer && renderedProgress > 0f) miniPlayerExpansionStarted = true
     }
 
     private fun releaseDragForProgrammaticSettle() {
@@ -632,7 +640,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
     }
 
     private fun requestFreshFrameRecording() {
-        miniFrameReady = false
+        miniContentFrameReady = false
         fullBackgroundFrameReady = false
         fullContentFrameReady = false
         frameRecordingGeneration += 1

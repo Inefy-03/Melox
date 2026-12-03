@@ -9,6 +9,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
@@ -75,13 +77,22 @@ internal const val DYNAMIC_FLOW_BACKGROUND_DARKEN_AMOUNT = 0.25f
 private val DynamicFlowFallbackColor = Color(0xFF242424)
 private val DynamicFlowLightFallbackColor = Color(0xFFF2F2F2)
 
+internal data class DynamicFlowForeground(val color: Color, val lightFraction: Float) {
+    fun interpolateTo(target: DynamicFlowForeground, fraction: Float): DynamicFlowForeground = when {
+        this == target || fraction <= 0f -> this
+        fraction >= 1f -> target
+        else -> DynamicFlowForeground(
+            color = if (color == target.color) color else lerp(color, target.color, fraction),
+            lightFraction = lerp(lightFraction, target.lightFraction, fraction),
+        )
+    }
+}
+
 @Stable
 internal class DynamicFlowBackgroundState {
-    internal var displayedFrame: Bitmap? = null
-        private set
-    private var currentPaint: Paint? = null
-    private var previousPaint: Paint? = null
-    private var previousFrame: Bitmap? = null
+    internal val displayedFrame: Bitmap? get() = currentLayer?.frame
+    private var currentLayer: FrameLayer? = null
+    private var previousLayer: FrameLayer? = null
     private val shaderMatrix = Matrix()
     private var frameViewportSize = IntSize.Zero
     private var frameDensityDpi = 0
@@ -89,18 +100,20 @@ internal class DynamicFlowBackgroundState {
     internal var elapsedMillis: Long = 0L
     internal var frameRevision by mutableIntStateOf(0)
         private set
+    internal var foreground by mutableStateOf<DynamicFlowForeground?>(null)
+        private set
+    private var startForeground: DynamicFlowForeground? = null
+    private var targetForeground: DynamicFlowForeground? = null
 
     internal fun publishFrame(
         frame: Bitmap,
         viewportSize: IntSize = frameViewportSize,
         densityDpi: Int = frameDensityDpi,
     ) {
-        displayedFrame = frame
         frameViewportSize = viewportSize
         frameDensityDpi = densityDpi
-        currentPaint = shaderPaint(frame)
-        previousPaint = null
-        previousFrame = null
+        currentLayer = FrameLayer(frame)
+        previousLayer = null
         frameRevision += 1
     }
 
@@ -109,17 +122,18 @@ internal class DynamicFlowBackgroundState {
         fallbackColor: Color = DynamicFlowFallbackColor,
         viewportSize: IntSize = frameViewportSize,
         densityDpi: Int = frameDensityDpi,
+        foregroundTarget: DynamicFlowForeground? = null,
     ) {
         freezeTransition()
-        val previous = displayedFrame ?: Bitmap.createBitmap(
+        previousLayer = currentLayer ?: FrameLayer(Bitmap.createBitmap(
             1, 1, Bitmap.Config.ARGB_8888,
-        ).apply { eraseColor(fallbackColor.toArgb()) }
-        previousFrame = previous
-        previousPaint = currentPaint ?: shaderPaint(previous)
-        displayedFrame = frame
+        ).apply { eraseColor(fallbackColor.toArgb()) })
         frameViewportSize = viewportSize
         frameDensityDpi = densityDpi
-        currentPaint = shaderPaint(frame).apply { alpha = 0 }
+        currentLayer = FrameLayer(frame).also { it.paint.alpha = 0 }
+        targetForeground = foregroundTarget
+        startForeground = foregroundTarget?.let { foreground ?: it }
+        foreground = startForeground
         frameRevision += 1
     }
 
@@ -132,23 +146,29 @@ internal class DynamicFlowBackgroundState {
             size == frameViewportSize && densityDpi == frameDensityDpi
         ) return
         val renderer = viewportRenderer ?: return
-        val alpha = currentPaint?.alpha ?: 255
-        // Like SALT's onSizeChanged/onDraw path, replace size-dependent pixels
-        // before drawing. An asynchronous replacement would stretch the old frame.
-        displayedFrame = renderer(size, densityDpi)
-        currentPaint = shaderPaint(requireNotNull(displayedFrame)).apply { this.alpha = alpha }
+        val alpha = currentLayer?.paint?.alpha ?: 255
+        // Render at the new size before drawing to avoid stretching the previous frame.
+        currentLayer = FrameLayer(renderer(size, densityDpi)).also { it.paint.alpha = alpha }
         frameViewportSize = size
         frameDensityDpi = densityDpi
     }
 
     internal fun updateTransition(progress: Float) {
-        currentPaint?.alpha = (progress.coerceIn(0f, 1f) * 255f).roundToInt()
+        val paint = currentLayer?.paint ?: return
+        val alpha = (progress.coerceIn(0f, 1f) * 255f).roundToInt()
+        if (paint.alpha == alpha) return
+        paint.alpha = alpha
+        val start = startForeground
+        val target = targetForeground
+        if (start != null && target != null && start != target) {
+            foreground = start.interpolateTo(target, alpha / 255f)
+        }
         frameRevision += 1
     }
 
     // A cancelled fade is flattened once, before its source buffers can be reused.
     internal fun freezeTransition() {
-        if (previousFrame == null) return
+        if (previousLayer == null) return
         val current = displayedFrame ?: return
         val snapshot = Bitmap.createBitmap(
             current.width,
@@ -163,14 +183,13 @@ internal class DynamicFlowBackgroundState {
     }
 
     internal fun drawTo(canvas: Canvas, width: Float, height: Float) {
-        fun draw(frame: Bitmap?, paint: Paint?) {
-            if (frame == null || paint == null) return
-            fitShaderMatrix(frame, width, height)
-            paint.shader.setLocalMatrix(shaderMatrix)
-            canvas.drawRect(0f, 0f, width, height, paint)
+        fun draw(layer: FrameLayer?) {
+            if (layer == null) return
+            layer.fit(shaderMatrix, width, height)
+            canvas.drawRect(0f, 0f, width, height, layer.paint)
         }
-        draw(previousFrame, previousPaint)
-        draw(displayedFrame, currentPaint)
+        draw(previousLayer)
+        draw(currentLayer)
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -179,37 +198,50 @@ internal class DynamicFlowBackgroundState {
         width: Float,
         height: Float,
         painter: DynamicFlowDitherPainter,
-        dark: Boolean = true,
+        lightFraction: Float = 0f,
     ): Boolean {
-        val current = displayedFrame ?: return false
-        val currentShader = currentPaint?.shader as? BitmapShader ?: return false
-        // RuntimeShader inputs do not inherit Paint's bitmap filtering flag.
-        currentShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
-        fitShaderMatrix(current, width, height)
-        currentShader.setLocalMatrix(shaderMatrix)
-        val previous = previousFrame
-        val previousShader = previousPaint?.shader as? BitmapShader
-        if (previous != null && previousShader != null) {
-            previousShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
-            fitShaderMatrix(previous, width, height)
-            previousShader.setLocalMatrix(shaderMatrix)
-        }
+        val current = currentLayer ?: return false
+        val progress = current.paint.alpha / 255f
+        val currentShader = current.fit(shaderMatrix, width, height, linear = true)
+        val previousShader = if (progress < 1f) {
+            previousLayer?.fit(shaderMatrix, width, height, linear = true)
+        } else null
         painter.draw(
-            canvas, width, height, currentShader, previousShader ?: currentShader,
-            (currentPaint?.alpha ?: 255) / 255f,
-            dark = dark,
+            canvas, width, height, currentShader, previousShader, progress,
+            lightFraction = lightFraction,
         )
         return true
     }
 
-    private fun shaderPaint(frame: Bitmap) = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-        shader = BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-    }
+    private class FrameLayer(val frame: Bitmap) {
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private var fittedShader: BitmapShader? = null
+        private var fittedWidth = Float.NaN
+        private var fittedHeight = Float.NaN
+        private var linearFiltering = false
 
-    private fun fitShaderMatrix(frame: Bitmap, width: Float, height: Float) {
-        val scale = max(width / frame.width, height / frame.height)
-        shaderMatrix.setScale(scale, scale)
-        shaderMatrix.postTranslate((width - frame.width * scale) / 2f, (height - frame.height * scale) / 2f)
+        fun fit(matrix: Matrix, width: Float, height: Float, linear: Boolean = false): BitmapShader {
+            val filter = linearFiltering || linear
+            val existing = fittedShader
+            if (existing != null && fittedWidth == width && fittedHeight == height && filter == linearFiltering) {
+                return existing
+            }
+            // A bound RuntimeShader input retains its native shader and matrix.
+            val shader = BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            if (filter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                shader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+            }
+            val scale = max(width / frame.width, height / frame.height)
+            matrix.setScale(scale, scale)
+            matrix.postTranslate((width - frame.width * scale) / 2f, (height - frame.height * scale) / 2f)
+            shader.setLocalMatrix(matrix)
+            fittedWidth = width
+            fittedHeight = height
+            linearFiltering = filter
+            fittedShader = shader
+            paint.shader = shader
+            return shader
+        }
     }
 }
 
@@ -228,6 +260,7 @@ internal fun DynamicFlowBackground(
     backgroundColor: Color? = null,
     dark: Boolean = true,
     onFrameReady: () -> Unit = {},
+    foregroundTarget: DynamicFlowForeground? = null,
 ) {
     val fallbackColor = if (dark) DynamicFlowFallbackColor else DynamicFlowLightFallbackColor
     val densityDpi = LocalContext.current.resources.displayMetrics.densityDpi
@@ -241,18 +274,10 @@ internal fun DynamicFlowBackground(
     val ditherPainter = remember {
         if (isRuntimeShaderSupported()) DynamicFlowDitherPainter() else null
     }
-    val scrim = remember(dark) {
-        val color = if (dark) Color.Black else Color.White
-        Brush.verticalGradient(
-            colors = listOf(
-                color.copy(alpha = 0.18f),
-                color.copy(alpha = 0f),
-                color.copy(alpha = 0.30f),
-            ),
-        )
-    }
+    val targetLight = if (dark) 0f else 1f
+    val scrim = remember(targetLight) { dynamicFlowScrim(targetLight) }
 
-    LaunchedEffect(artwork, artworkLoading, backgroundColor, dark) {
+    LaunchedEffect(artwork, artworkLoading, backgroundColor, dark, foregroundTarget) {
         if (artworkLoading) return@LaunchedEffect
         state.freezeTransition()
         frameBufferPool.resetHistory()
@@ -304,7 +329,7 @@ internal fun DynamicFlowBackground(
 
         val target = renderFrame()
         state.beginTransition(target, fallbackColor = fallbackColor,
-            viewportSize = renderedSize, densityDpi = renderedDensity)
+            viewportSize = renderedSize, densityDpi = renderedDensity, foregroundTarget = foregroundTarget)
         state.setViewportRenderer { size, density -> renderAt(size, density, state.displayedFrame) }
         Animatable(0f).animateTo(
             targetValue = 1f,
@@ -371,14 +396,22 @@ internal fun DynamicFlowBackground(
             state.frameRevision
             state.prepareViewport(IntSize(size.width.roundToInt(), size.height.roundToInt()), densityDpi)
             val canvas = drawContext.canvas.nativeCanvas
+            val light = if (foregroundTarget != null) state.foreground?.lightFraction ?: targetLight else targetLight
             val dithered = isRuntimeShaderSupported() && ditherPainter != null && canvas.isHardwareAccelerated &&
-                state.drawDitheredTo(canvas, size.width, size.height, ditherPainter, dark = dark)
+                state.drawDitheredTo(canvas, size.width, size.height, ditherPainter, lightFraction = light)
             if (!dithered) {
                 state.drawTo(canvas, size.width, size.height)
-                drawRect(scrim)
+                drawRect(if (light == targetLight) scrim else dynamicFlowScrim(light))
             }
         }
     }
+}
+
+private fun dynamicFlowScrim(lightFraction: Float): Brush {
+    val color = Color(lightFraction, lightFraction, lightFraction)
+    return Brush.verticalGradient(
+        colors = listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0f), color.copy(alpha = 0.30f)),
+    )
 }
 
 internal fun scaledDynamicFlowTimeMs(elapsedMillis: Long, speedTenths: Int): Long =
@@ -454,7 +487,11 @@ private fun createDynamicFlowFrameBitmap(
 }
 
 internal class DynamicFlowFrameBufferPool {
-    private val buffers = List(DYNAMIC_FLOW_FRAME_BUFFER_COUNT) { DynamicFlowFrameBuffer() }
+    // render() is serialized. Only the finished frames need separate history buffers.
+    private val sourceBuffer = DynamicFlowSourceBuffer()
+    private val warpBuffer = DynamicFlowWarpBuffer()
+    private val buffers = List(DYNAMIC_FLOW_FRAME_BUFFER_COUNT) { DynamicFlowFrameBuffer(warpBuffer) }
+    private var mesh: DynamicFlowMesh? = null
     private var nextBufferIndex = 0
     private var previousCompleteFrame: Bitmap? = null
 
@@ -488,9 +525,11 @@ internal class DynamicFlowFrameBufferPool {
         nextBufferIndex = (bufferIndex + 1) % buffers.size
         val previousFrame = previousCompleteFrame
             ?.takeIf { it !== buffers[bufferIndex].outputBitmap }
+        val currentMesh = mesh?.takeIf { it.seed == meshSeed } ?: DynamicFlowMesh(meshSeed).also { mesh = it }
         return buffers[bufferIndex].render(
+            sourceBuffer = sourceBuffer,
             cover = cover,
-            meshSeed = meshSeed,
+            mesh = currentMesh,
             previousFrame = previousFrame,
             width = width,
             height = height,
@@ -503,20 +542,24 @@ internal class DynamicFlowFrameBufferPool {
     }
 }
 
-private class DynamicFlowFrameBuffer {
-    private var sourceBitmap: Bitmap? = null
-    private var warpedBitmap: Bitmap? = null
-    private var blurredBitmap: Bitmap? = null
+private class DynamicFlowSourceBuffer {
+    val canvas = Canvas()
+    private var bitmap: Bitmap? = null
+
+    fun prepare(width: Int, height: Int, backgroundArgb: Int): Bitmap {
+        val source = bitmap?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                canvas.setBitmap(it)
+                bitmap = it
+            }
+        canvas.drawColor(backgroundArgb, PorterDuff.Mode.SRC)
+        return source
+    }
+}
+
+private class DynamicFlowFrameBuffer(private val warpBuffer: DynamicFlowWarpBuffer) {
     var outputBitmap: Bitmap? = null
         private set
-    private var pixels = IntArray(0)
-    private var highPrecisionPixels = LongArray(0)
-    private var highPrecisionTemporaryPixels = LongArray(0)
-    private var meshVertices = FloatArray(0)
-    private var blurBoxRadius = -1
-    private var blurBoxSizes = IntArray(0)
-    private val sourceCanvas = Canvas()
-    private val warpedCanvas = Canvas()
     private val outputCanvas = Canvas()
     private val artworkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         isFilterBitmap = true
@@ -524,7 +567,6 @@ private class DynamicFlowFrameBuffer {
             ColorMatrix().apply { setSaturation(DYNAMIC_FLOW_ARTWORK_SATURATION) },
         )
     }
-    private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
     private val previousFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         alpha = DYNAMIC_FLOW_PREVIOUS_FRAME_ALPHA
         isFilterBitmap = true
@@ -534,8 +576,9 @@ private class DynamicFlowFrameBuffer {
     private val thirdLayerMatrix = Matrix()
 
     fun render(
+        sourceBuffer: DynamicFlowSourceBuffer,
         cover: Bitmap,
-        meshSeed: Int,
+        mesh: DynamicFlowMesh,
         previousFrame: Bitmap?,
         width: Int,
         height: Int,
@@ -546,11 +589,9 @@ private class DynamicFlowFrameBuffer {
         backgroundArgb: Int,
     ): Bitmap {
         ensureCapacity(width, height)
-        val source = requireNotNull(sourceBitmap)
-        val warped = requireNotNull(warpedBitmap)
-        val blurred = requireNotNull(blurredBitmap)
+        val source = sourceBuffer.prepare(width, height, backgroundArgb)
+        val sourceCanvas = sourceBuffer.canvas
         val output = requireNotNull(outputBitmap)
-        sourceCanvas.drawColor(backgroundArgb)
 
         val diagonal = (max(width, height) * 1.3f).roundToInt().coerceAtLeast(1).toFloat()
         val coverScale = diagonal / max(cover.height, 1)
@@ -604,33 +645,7 @@ private class DynamicFlowFrameBuffer {
             extraRotation = (timeMillis % 70_000L) / 70_000f * 360f,
         )
 
-        fillDynamicFlowMeshVertices(meshVertices, width, height, timeMillis, meshSeed)
-        // Keep mesh edges opaque so history blending cannot change their coverage.
-        warped.eraseColor(backgroundArgb or 0xff000000.toInt())
-        warpedCanvas.drawBitmapMesh(
-            source,
-            DYNAMIC_FLOW_MESH_COLUMNS,
-            DYNAMIC_FLOW_MESH_ROWS,
-            meshVertices,
-            0,
-            null,
-            0,
-            meshPaint,
-        )
-        warpedCanvas.drawColor(washPrimaryArgb)
-        warpedCanvas.drawColor(washSecondaryArgb)
-        if (blurBoxRadius != blurRadius) {
-            blurBoxRadius = blurRadius
-            blurBoxSizes = dynamicFlowGaussianBoxSizes(blurRadius)
-        }
-        blurDynamicFlowBitmap(
-            source = warped,
-            target = blurred,
-            pixels = pixels,
-            highPrecisionPixels = highPrecisionPixels,
-            highPrecisionTemporaryPixels = highPrecisionTemporaryPixels,
-            boxSizes = blurBoxSizes,
-        )
+        val blurred = warpBuffer.render(source, mesh, timeMillis, blurRadius, washPrimaryArgb, washSecondaryArgb, backgroundArgb)
         outputCanvas.drawBitmap(
             blurred,
             -((blurred.width - output.width) / 2).toFloat(),
@@ -646,20 +661,56 @@ private class DynamicFlowFrameBuffer {
     private fun ensureCapacity(width: Int, height: Int) {
         val cropWidth = (width / 1.3f).roundToInt().coerceIn(1, width)
         val cropHeight = (height / 1.3f).roundToInt().coerceIn(1, height)
-        if (sourceBitmap?.width == width && sourceBitmap?.height == height &&
-            outputBitmap?.width == cropWidth && outputBitmap?.height == cropHeight
-        ) return
-        sourceBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        warpedBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        blurredBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        if (outputBitmap?.width == cropWidth && outputBitmap?.height == cropHeight) return
         outputBitmap = Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
-        pixels = IntArray(width * height)
-        highPrecisionPixels = LongArray(width * height)
-        highPrecisionTemporaryPixels = LongArray(width * height)
-        meshVertices = FloatArray((DYNAMIC_FLOW_MESH_COLUMNS + 1) * (DYNAMIC_FLOW_MESH_ROWS + 1) * 2)
-        sourceCanvas.setBitmap(sourceBitmap)
-        warpedCanvas.setBitmap(warpedBitmap)
         outputCanvas.setBitmap(outputBitmap)
+    }
+}
+
+private class DynamicFlowWarpBuffer {
+    private var bitmap: Bitmap? = null
+    private val canvas = Canvas()
+    private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
+    private val vertices = FloatArray((DYNAMIC_FLOW_MESH_COLUMNS + 1) * (DYNAMIC_FLOW_MESH_ROWS + 1) * 2)
+    private var pixels = IntArray(0)
+    private var highPrecision = LongArray(0)
+    private var temporary = LongArray(0)
+    private var cachedRadius = -1
+    private var boxSizes = IntArray(0)
+
+    fun render(
+        source: Bitmap,
+        mesh: DynamicFlowMesh,
+        timeMillis: Long,
+        radius: Int,
+        washPrimaryArgb: Int,
+        washSecondaryArgb: Int,
+        backgroundArgb: Int,
+    ): Bitmap {
+        val width = source.width
+        val height = source.height
+        val warped = bitmap?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                canvas.setBitmap(it)
+                bitmap = it
+            }
+        if (pixels.size != width * height) {
+            pixels = IntArray(width * height)
+            highPrecision = LongArray(pixels.size)
+            temporary = LongArray(pixels.size)
+        }
+        if (cachedRadius != radius) {
+            boxSizes = dynamicFlowGaussianBoxSizes(radius)
+            cachedRadius = radius
+        }
+        mesh.fillVertices(vertices, width, height, timeMillis)
+        // Reset the entire buffer, including pixels outside the mesh.
+        warped.eraseColor(backgroundArgb or 0xff000000.toInt())
+        canvas.drawBitmapMesh(source, DYNAMIC_FLOW_MESH_COLUMNS, DYNAMIC_FLOW_MESH_ROWS, vertices, 0, null, 0, meshPaint)
+        canvas.drawColor(washPrimaryArgb)
+        canvas.drawColor(washSecondaryArgb)
+        blurDynamicFlowBitmap(warped, pixels, highPrecision, temporary, boxSizes)
+        return warped
     }
 }
 
@@ -700,67 +751,66 @@ internal fun dynamicFlowLayerMotion(timeMillis: Long, layer: Int, axis: Int): Fl
         sin(seconds * 2.0 * PI / (period * 1.61) + phase * 0.73) * 0.35).toFloat()
 }
 
-internal fun fillDynamicFlowMeshVertices(
-    output: FloatArray,
-    width: Int,
-    height: Int,
-    timeMillis: Long,
-    seed: Int,
-) {
-    require(output.size == (DYNAMIC_FLOW_MESH_COLUMNS + 1) * (DYNAMIC_FLOW_MESH_ROWS + 1) * 2)
-    // Keep artwork identity while redistributing the same displacement budget to motion.
-    val phase = timeMillis.toDouble() / 30_000.0 * (PI * 2.0)
-    val templateIndex =
-        ((seed.toLong() and 0x7fffffffL) % DYNAMIC_FLOW_MESH_TEMPLATE_COUNT).toInt()
-    val templateSeed = DYNAMIC_FLOW_MESH_TEMPLATE_SEEDS[templateIndex]
-    val segment = timeMillis.coerceAtLeast(0L) / 24_000L
-    val fraction = (timeMillis.coerceAtLeast(0L) % 24_000L) / 24_000f
-    val blend = fraction * fraction * (3f - 2f * fraction)
-    val fromSeed = DYNAMIC_FLOW_MESH_TEMPLATE_SEEDS[
-        ((templateIndex + segment) % DYNAMIC_FLOW_MESH_TEMPLATE_COUNT).toInt()
-    ]
-    val toSeed = DYNAMIC_FLOW_MESH_TEMPLATE_SEEDS[
-        ((templateIndex + segment + 1) % DYNAMIC_FLOW_MESH_TEMPLATE_COUNT).toInt()
-    ]
-    fun shapeNoise(column: Int, row: Int, axis: Int): Float {
-        val from = dynamicFlowMeshUnitNoise(seed, fromSeed, column, row, axis)
-        val to = dynamicFlowMeshUnitNoise(seed, toSeed, column, row, axis)
-        return from + (to - from) * blend
+internal class DynamicFlowMesh(val seed: Int) {
+    private val templateIndex = ((seed.toLong() and 0x7fffffffL) % DYNAMIC_FLOW_MESH_TEMPLATE_COUNT).toInt()
+    private val vertices = Array((DYNAMIC_FLOW_MESH_COLUMNS + 1) * (DYNAMIC_FLOW_MESH_ROWS + 1)) { index ->
+        Vertex(index % (DYNAMIC_FLOW_MESH_COLUMNS + 1), index / (DYNAMIC_FLOW_MESH_COLUMNS + 1), seed,
+            DYNAMIC_FLOW_MESH_TEMPLATE_SEEDS[templateIndex])
     }
-    var index = 0
-    for (row in 0..DYNAMIC_FLOW_MESH_ROWS) {
-        for (column in 0..DYNAMIC_FLOW_MESH_COLUMNS) {
-            val x = width * column.toFloat() / DYNAMIC_FLOW_MESH_COLUMNS
-            val y = height * row.toFloat() / DYNAMIC_FLOW_MESH_ROWS
-            val isEdge = column == 0 || column == DYNAMIC_FLOW_MESH_COLUMNS ||
-                row == 0 || row == DYNAMIC_FLOW_MESH_ROWS
-            val isCorner = isEdge &&
-                (column == 0 || column == DYNAMIC_FLOW_MESH_COLUMNS) &&
-                (row == 0 || row == DYNAMIC_FLOW_MESH_ROWS)
-            val maxOffset = when {
-                isCorner -> DYNAMIC_FLOW_MESH_CORNER_OFFSET
-                isEdge -> DYNAMIC_FLOW_MESH_EDGE_OFFSET
+
+    private class Vertex(val column: Int, val row: Int, seed: Int, templateSeed: Int) {
+        val horizontalPhase = dynamicFlowMeshPhase(seed, templateSeed, column, row, axis = 4)
+        val verticalPhase = dynamicFlowMeshPhase(seed, templateSeed, column, row, axis = 5)
+        val horizontalSpeed = dynamicFlowMeshSpeed(seed, templateSeed, column, row, axis = 6)
+        val verticalSpeed = dynamicFlowMeshSpeed(seed, templateSeed, column, row, axis = 7)
+        val maxOffset: Float
+        init {
+            val edgeX = column == 0 || column == DYNAMIC_FLOW_MESH_COLUMNS
+            val edgeY = row == 0 || row == DYNAMIC_FLOW_MESH_ROWS
+            maxOffset = when {
+                edgeX && edgeY -> DYNAMIC_FLOW_MESH_CORNER_OFFSET
+                edgeX || edgeY -> DYNAMIC_FLOW_MESH_EDGE_OFFSET
                 else -> DYNAMIC_FLOW_MESH_INTERIOR_OFFSET
             }
+        }
+    }
 
-            val localHorizontal = shapeNoise(column, row, axis = 0)
-            val coarseHorizontal = shapeNoise(column / 2, row / 2, axis = 2)
-            val localVertical = shapeNoise(column, row, axis = 1)
-            val coarseVertical = shapeNoise(column / 2, row / 2, axis = 3)
-            val staticHorizontal = localHorizontal * 0.68f + coarseHorizontal * 0.32f
-            val staticVertical = localVertical * 0.68f + coarseVertical * 0.32f
+    private class ShapeNoise(seed: Int, templateSeed: Int, vertex: Vertex) {
+        val localX = dynamicFlowMeshUnitNoise(seed, templateSeed, vertex.column, vertex.row, 0)
+        val localY = dynamicFlowMeshUnitNoise(seed, templateSeed, vertex.column, vertex.row, 1)
+        val coarseX = dynamicFlowMeshUnitNoise(seed, templateSeed, vertex.column / 2, vertex.row / 2, 2)
+        val coarseY = dynamicFlowMeshUnitNoise(seed, templateSeed, vertex.column / 2, vertex.row / 2, 3)
+    }
 
-            val horizontalPhase = dynamicFlowMeshPhase(seed, templateSeed, column, row, axis = 4)
-            val verticalPhase = dynamicFlowMeshPhase(seed, templateSeed, column, row, axis = 5)
-            val horizontalSpeed = dynamicFlowMeshSpeed(seed, templateSeed, column, row, axis = 6)
-            val verticalSpeed = dynamicFlowMeshSpeed(seed, templateSeed, column, row, axis = 7)
-            val horizontalDrift = sin(phase * horizontalSpeed + horizontalPhase).toFloat()
-            val verticalDrift = cos(phase * verticalSpeed + verticalPhase).toFloat()
+    // Prepare each template only when playback reaches it. All coordinates remain time-dependent.
+    private val templates = arrayOfNulls<Array<ShapeNoise>>(DYNAMIC_FLOW_MESH_TEMPLATE_COUNT)
+    private fun template(index: Int): Array<ShapeNoise> = templates[index] ?: Array(vertices.size) {
+        ShapeNoise(seed, DYNAMIC_FLOW_MESH_TEMPLATE_SEEDS[index], vertices[it])
+    }.also { templates[index] = it }
 
-            output[index++] = x +
-                (staticHorizontal * 0.55f + horizontalDrift * DYNAMIC_FLOW_MESH_DRIFT) * width * maxOffset
-            output[index++] = y +
-                (staticVertical * 0.55f + verticalDrift * DYNAMIC_FLOW_MESH_DRIFT) * height * maxOffset
+    fun fillVertices(output: FloatArray, width: Int, height: Int, timeMillis: Long) {
+        require(output.size == vertices.size * 2)
+        val phase = timeMillis.toDouble() / 30_000.0 * (PI * 2.0)
+        val segment = timeMillis.coerceAtLeast(0L) / 24_000L
+        val fraction = (timeMillis.coerceAtLeast(0L) % 24_000L) / 24_000f
+        val blend = fraction * fraction * (3f - 2f * fraction)
+        val from = template(((templateIndex + segment) % templates.size).toInt())
+        val to = template(((templateIndex + segment + 1) % templates.size).toInt())
+        fun interpolate(a: Float, b: Float) = a + (b - a) * blend
+        for (index in vertices.indices) {
+            val vertex = vertices[index]
+            val first = from[index]
+            val next = to[index]
+            val staticHorizontal = interpolate(first.localX, next.localX) * 0.68f +
+                interpolate(first.coarseX, next.coarseX) * 0.32f
+            val staticVertical = interpolate(first.localY, next.localY) * 0.68f +
+                interpolate(first.coarseY, next.coarseY) * 0.32f
+            val horizontalDrift = sin(phase * vertex.horizontalSpeed + vertex.horizontalPhase).toFloat()
+            val verticalDrift = cos(phase * vertex.verticalSpeed + vertex.verticalPhase).toFloat()
+            val x = width * vertex.column.toFloat() / DYNAMIC_FLOW_MESH_COLUMNS
+            val y = height * vertex.row.toFloat() / DYNAMIC_FLOW_MESH_ROWS
+            output[index * 2] = x + (staticHorizontal * 0.55f + horizontalDrift * DYNAMIC_FLOW_MESH_DRIFT) * width * vertex.maxOffset
+            output[index * 2 + 1] = y + (staticVertical * 0.55f + verticalDrift * DYNAMIC_FLOW_MESH_DRIFT) * height * vertex.maxOffset
         }
     }
 }
@@ -838,29 +888,21 @@ private fun Bitmap.dynamicFlowMeshSeed(): Int {
 
 internal fun shouldRenderDynamicFlowFrame(previousFrameNanos: Long?, frameNanos: Long): Boolean =
     previousFrameNanos == null ||
-        // Allow display-clock rounding near the 60 fps boundary, not a catch-up queue.
+        // Allow display-clock rounding without scheduling extra frames after a stall.
         frameNanos - previousFrameNanos >= DYNAMIC_FLOW_FRAME_INTERVAL_NANOS - 1_000_000L
 
 private fun blurDynamicFlowBitmap(
-    source: Bitmap,
-    target: Bitmap,
+    bitmap: Bitmap,
     pixels: IntArray,
     highPrecisionPixels: LongArray,
     highPrecisionTemporaryPixels: LongArray,
     boxSizes: IntArray,
 ) {
-    if (boxSizes.isEmpty()) {
-        Canvas(target).drawBitmap(source, 0f, 0f, null)
-        return
-    }
-    val width = source.width
-    val height = source.height
-    if (width <= 1 || height <= 1) {
-        Canvas(target).drawBitmap(source, 0f, 0f, null)
-        return
-    }
+    val width = bitmap.width
+    val height = bitmap.height
+    if (boxSizes.isEmpty() || width <= 1 || height <= 1) return
 
-    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
     for (index in pixels.indices) {
         highPrecisionPixels[index] = highPrecisionDynamicFlowPixel(pixels[index])
     }
@@ -885,7 +927,7 @@ private fun blurDynamicFlowBitmap(
     for (index in pixels.indices) {
         pixels[index] = dynamicFlowArgbPixel(highPrecisionPixels[index])
     }
-    target.setPixels(pixels, 0, width, 0, 0, width, height)
+    bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
 }
 
 internal fun dynamicFlowGaussianBoxSizes(radius: Int): IntArray {
@@ -1046,7 +1088,7 @@ internal fun dynamicFlowPrimaryWashColor(backgroundColor: Color, dark: Boolean):
     if (dark) {
         blendDynamicFlowColors(backgroundColor, Color.Black, 0.24f).copy(alpha = 0.24f)
     } else {
-        Color.White.copy(alpha = 0.48f)
+        Color.White.copy(alpha = 0.44f)
     }
 
 internal fun dynamicFlowSecondaryWashColor(dark: Boolean): Color =

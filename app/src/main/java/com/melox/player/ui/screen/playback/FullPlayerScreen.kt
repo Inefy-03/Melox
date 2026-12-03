@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.updateTransition
@@ -20,6 +22,7 @@ import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,12 +53,16 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -71,8 +78,12 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -91,6 +102,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -98,6 +110,7 @@ import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.LyricsUiState
+import com.melox.player.model.CoverShape
 import com.melox.player.model.isDuetForMedia
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.PlaybackQueueItem
@@ -117,15 +130,16 @@ import com.melox.player.ui.component.playback.ArtworkTransitionState
 import com.melox.player.ui.component.playback.BlurredArtworkBackground
 import com.melox.player.ui.component.playback.DynamicFlowBackground
 import com.melox.player.ui.component.playback.DynamicFlowBackgroundState
+import com.melox.player.ui.component.playback.DynamicFlowForeground
 import com.melox.player.ui.component.playback.PLAYER_FULL_ARTWORK_CORNER_RADIUS
-import com.melox.player.ui.component.playback.PLAYER_FULL_ARTWORK_REQUEST_SIZE
+import com.melox.player.ui.component.playback.PlaybackArtworkResource
 import com.melox.player.ui.component.playback.PLAYER_TRACK_ARTWORK_CROSSFADE_DURATION_MILLIS
-import com.melox.player.ui.component.playback.rememberPlaybackArtworkResource
 import com.melox.player.ui.component.playback.recordPlayerLayer
 import com.melox.player.ui.component.playback.rememberPlayerSheetVerticalDragModifier
 import com.melox.player.ui.component.liquid.rememberCombinedBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -143,17 +157,24 @@ import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.melox.player.ui.component.overScrollVertical
 
+private data class ImmersiveArtworkSlot(val layout: PlayerLayout, val bounds: Rect, val viewportSize: IntSize)
+
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun FullPlayerScreen(
     playback: PlaybackUiState,
+    playbackState: State<PlaybackUiState>,
     artworkState: ArtworkTransitionState<Bitmap>,
     currentTrack: MusicTrack?,
     lyrics: LyricsUiState,
     playbackBackgroundStyle: PlaybackBackgroundStyle,
+    artworkResource: PlaybackArtworkResource?,
     dynamicFlowBackgroundState: DynamicFlowBackgroundState,
     playbackBackgroundDark: Boolean,
+    adaptiveFlow: Boolean,
+    immersiveBackdrops: ImmersiveArtworkBackdrops?,
     playbackContentColor: Color,
+    immersiveLightAccent: Color?,
     dynamicColorEnabled: Boolean,
     lyricFontScale: Float,
     lyricFontWeight: Int,
@@ -231,49 +252,155 @@ internal fun FullPlayerScreen(
     onArtworkBoundsChanged: (Rect) -> Unit,
     onArtworkDisplaySizeChanged: (Int) -> Unit,
     onArtworkPageSelectedChanged: (Boolean) -> Unit,
+    coverShape: CoverShape,
     modifier: Modifier = Modifier,
-    circularArtwork: Boolean = false,
-    squareArtwork: Boolean = false,
 ) {
+    val immersiveArtwork = immersiveBackdrops != null
+    val titleAnimationEnabled = !immersiveArtwork || playerActive
+    val circularArtwork = coverShape == CoverShape.CIRCLE
+    val squareArtwork = circularArtwork || coverShape == CoverShape.ROUNDED_RECT
+    val positionState = remember(playbackState) {
+        derivedStateOf(structuralEqualityPolicy()) { playbackState.value.positionMs }
+    }
+    val playbackPosition = remember(positionState) { { positionState.value } }
+    val playbackSampleTime = remember(playbackState) {
+        { playbackState.value.positionUpdateElapsedRealtimeMs }
+    }
     val item = playback.currentItem?.let { queueItem ->
         currentTrack?.let(queueItem::withTrackMetadata) ?: queueItem
     }
     val context = LocalContext.current
     val density = LocalDensity.current
-    val artworkResource = rememberPlaybackArtworkResource(
-        contentUri = item?.contentUri.orEmpty(),
-        dateModifiedEpochSeconds = item?.dateModifiedEpochSeconds ?: 0L,
-        fileSizeBytes = item?.fileSizeBytes ?: 0L,
-        requestSize = PLAYER_FULL_ARTWORK_REQUEST_SIZE,
-        prioritizeBlurredBackground =
-            playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK,
-    )
     val artworkBlend = artworkState.toArtworkBlend()
-    val emphasisControlColor = playbackContentColor
-    val primaryControlAlpha = if (
-        playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW &&
-        !playbackBackgroundDark && !dynamicColorEnabled
-    ) 0.9f else null
-    val activeLyricAlpha = if (primaryControlAlpha != null) 0.8f else 1f
+    val songLyricPalette = if (immersiveBackdrops != null && item != null) {
+        val artworkKey = artworkState.currentContentKey as? String
+        when {
+            artworkState.isPlaceholderArtwork && artworkKey?.substringBeforeLast("|placeholder-") == item.contentUri ->
+                immersiveBackdrops.fallback
+            artworkKey == item.contentUri && artworkBlend.currentBitmap == null ->
+                immersiveBackdrops.fallback
+            artworkKey == item.contentUri ->
+                artworkBlend.currentBitmap?.let { immersiveBackdrops.preparedPalette(it) }
+            else -> null
+        }
+    } else null
+    val lyricsReady = !immersiveArtwork || item == null || songLyricPalette != null
+    val artworkSynchronizedLyrics = if (lyricsReady) lyrics else LyricsUiState.Loading
+    val currentLightAccent = rememberUpdatedState(immersiveLightAccent)
+    val flowForegroundTarget = if (adaptiveFlow && item != null) {
+        DynamicFlowForeground(playbackContentColor, if (playbackBackgroundDark) 0f else 1f)
+    } else null
+    val flowForeground = flowForegroundTarget?.let { dynamicFlowBackgroundState.foreground ?: it }
+    val emphasisControlColor = if (immersiveBackdrops == null || item == null) {
+        flowForeground?.color ?: playbackContentColor
+    } else {
+        remember(artworkState, immersiveBackdrops) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                val fallback = immersiveBackdrops.fallback
+                immersiveForegroundColor(artworkState.frames, fallback, currentLightAccent.value) { artwork ->
+                    immersiveBackdrops[artwork]?.palette?.dark ?: fallback.dark
+                }
+            }
+        }.value
+    }
+    val immersiveLyricColor = if (immersiveArtwork) {
+        songLyricPalette?.foregroundColor(immersiveLightAccent) ?: playbackContentColor
+    } else null
     val controlColor = emphasisControlColor.copy(alpha = 0.6f)
-    val artistControlColor = emphasisControlColor.copy(
-        alpha = 0.6f,
-    )
+    val softForegroundWeight = if (!dynamicColorEnabled &&
+        !immersiveArtwork && playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW
+    ) flowForeground?.lightFraction ?: if (playbackBackgroundDark) 0f else 1f
+    else 0f
+    val primaryControlAlpha = (1f - 0.1f * softForegroundWeight).takeIf { softForegroundWeight > 0f }
+    val activeLyricAlpha = 1f - 0.2f * softForegroundWeight
     val artworkCornerRadius = PLAYER_FULL_ARTWORK_CORNER_RADIUS
+    var immersiveViewport by remember(immersiveArtwork) { mutableStateOf(Rect.Zero) }
+    var immersiveWindowOrigin by remember(immersiveArtwork) { mutableStateOf(Offset.Zero) }
+    var measuredImmersiveSlot by remember(immersiveArtwork) { mutableStateOf<ImmersiveArtworkSlot?>(null) }
+    var measuredPortraitCenter by remember(immersiveArtwork) { mutableStateOf<Pair<IntSize, Float>?>(null) }
+    val progressTrackInset = (PLAYER_PROGRESS_TOUCH_HEIGHT - PLAYER_PROGRESS_IDLE_HEIGHT) / 2f
+    val layoutDirection = LocalLayoutDirection.current
+    val playerSafeDrawingPadding = WindowInsets.systemBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+    val playerSafeStart = playerSafeDrawingPadding.calculateStartPadding(layoutDirection)
+    val playerSafeTop = playerSafeDrawingPadding.calculateTopPadding()
+    val playerSafeEnd = playerSafeDrawingPadding.calculateEndPadding(layoutDirection)
+    val playerSafeBottom = playerSafeDrawingPadding.calculateBottomPadding()
+    val immersivePlacement = remember(density, progressTrackInset) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val viewport = immersiveViewport
+            val viewportSize = IntSize(viewport.width.roundToInt(), viewport.height.roundToInt())
+            val slot = measuredImmersiveSlot?.takeIf { it.viewportSize == viewportSize }
+            val localSlot = slot?.bounds?.translate(-viewport.topLeft)
+            val frame = if (slot != null && localSlot != null) {
+                val center = measuredPortraitCenter?.takeIf { it.first == viewportSize }?.second
+                    ?.minus(viewport.top) ?: localSlot.center.y
+                val artwork = immersiveArtworkFrame(
+                    viewport = Rect(Offset.Zero, viewport.size),
+                    slot = localSlot,
+                    layout = slot.layout,
+                    portraitCenterY = center,
+                )
+                val left = artwork.left.roundToInt().toFloat()
+                val top = artwork.top.roundToInt().toFloat()
+                val edge = artwork.width.roundToInt()
+                Rect(left, top, left + edge, top + edge)
+            } else Rect.Zero
+            val backdropFrame = if (slot?.layout == PlayerLayout.PORTRAIT && localSlot != null) {
+                val neutralCenter = localSlot.center.y - with(density) { progressTrackInset.toPx() / 2 }
+                frame.translate(0f, neutralCenter - frame.center.y)
+            } else frame
+            ImmersiveArtworkPlacement(
+                viewportSize = viewportSize,
+                frame = frame,
+                backdropFrame = backdropFrame,
+                rasterGeometry = immersiveRasterGeometry(viewport.size, backdropFrame, with(density) { 44.dp.toPx() }),
+            )
+        }
+    }
+    val immersiveFrame = immersivePlacement.value.frame
+    val immersiveLayout = measuredImmersiveSlot?.takeIf {
+        it.viewportSize == immersivePlacement.value.viewportSize
+    }?.layout
+    val currentImmersiveLayout by rememberUpdatedState(immersiveLayout)
+    val currentFrame by rememberUpdatedState(immersiveFrame)
+    val currentFeather by rememberUpdatedState(
+        if (immersiveArtwork) immersiveArtworkFeather(immersiveFrame, immersiveViewport.size) else null,
+    )
+    if (immersiveArtwork && !immersiveFrame.isEmpty) {
+        SideEffect { onArtworkDisplaySizeChanged(immersiveFrame.width.roundToInt()) }
+    }
+    val reportForegroundArtworkSize: (Int) -> Unit =
+        if (immersiveArtwork) ({}) else onArtworkDisplaySizeChanged
     var artworkPreview by remember { mutableStateOf<ArtworkPreviewRequest?>(null) }
     var artworkPreviewPresented by remember { mutableStateOf(false) }
+    val latestItemUri by rememberUpdatedState(item?.contentUri)
     val openArtworkPreview: ((Bitmap, Rect) -> Unit)? =
         if (item != null && interactionEnabled && lyricsPagingEnabled &&
-            artworkState.currentContentKey == item.contentUri && artworkPreview == null
+            artworkState.currentContentKey == item.contentUri && artworkPreview == null &&
+            (!immersiveArtwork || !immersiveFrame.isEmpty)
         ) {
             { bitmap, bounds ->
                 artworkPreview = ArtworkPreviewRequest(
                     contentUri = item.contentUri,
                     title = item.title,
-                    sourceBounds = { bounds },
+                    sourceBounds = {
+                        if (immersiveArtwork) currentFrame.translate(immersiveWindowOrigin)
+                        else bounds
+                    },
                     thumbnail = bitmap,
-                    sourceCornerRadius = artworkCornerRadius,
+                    sourceCornerRadius = if (immersiveArtwork) 0.dp else artworkCornerRadius,
                     circularSource = circularArtwork,
+                    sourceMask = if (immersiveArtwork) { progress ->
+                        currentFeather?.previewMask(1f - progress) ?: Modifier
+                    } else null,
+                    drawsPreviewArtwork = if (immersiveArtwork) ({ artworkPreviewPresented }) else null,
+                    returnThumbnail = if (immersiveArtwork) ({
+                        artworkState.currentValue.takeIf {
+                            artworkState.currentContentKey == item.contentUri && !artworkState.isPlaceholderArtwork
+                        }
+                    }) else null,
                 )
             }
         } else null
@@ -340,9 +467,13 @@ internal fun FullPlayerScreen(
     }
     var lyricsFollowRequestKey by remember { mutableIntStateOf(0) }
     var lyricsSeekRequestKey by remember { mutableIntStateOf(0) }
-    var lyricsSeekPositionMs by remember { mutableLongStateOf(playback.positionMs) }
+    var lyricsSeekPositionMs by remember { mutableLongStateOf(playbackPosition()) }
     var lyricsSeekPositionUpdateAnchorMs by remember { mutableLongStateOf(0L) }
     var lyricsPreviewPositionMs by remember { mutableStateOf<Long?>(null) }
+    val lyricPreview = remember { { lyricsPreviewPositionMs } }
+    val artworkLyricPreview = remember {
+        { lyricsPreviewPositionMs ?: lyricsSeekPositionMs.takeIf { lyricsSeekRequestKey != 0 } }
+    }
     val artworkPadding by animateDpAsState(
         targetValue = if (playback.playWhenReady) {
             PLAYER_ARTWORK_PLAYING_PADDING
@@ -364,14 +495,6 @@ internal fun FullPlayerScreen(
     val playerHeaderContentHeight = playerHeaderTitleSlotHeight +
         1.dp +
         playerHeaderArtistSlotHeight
-    val layoutDirection = LocalLayoutDirection.current
-    val playerSafeDrawingPadding = WindowInsets.systemBarsIgnoringVisibility
-        .union(WindowInsets.displayCutout)
-        .asPaddingValues()
-    val playerSafeStart = playerSafeDrawingPadding.calculateStartPadding(layoutDirection)
-    val playerSafeTop = playerSafeDrawingPadding.calculateTopPadding()
-    val playerSafeEnd = playerSafeDrawingPadding.calculateEndPadding(layoutDirection)
-    val playerSafeBottom = playerSafeDrawingPadding.calculateBottomPadding()
     val playerControlsBottomPadding = playerControlsBottomPadding(playerSafeBottom)
     val onTogglePlayPauseFromPlayer = {
         if (!playback.playWhenReady) lyricsFollowRequestKey += 1
@@ -379,7 +502,7 @@ internal fun FullPlayerScreen(
     }
     val onSeekFromPlayer: (Long) -> Unit = { targetPositionMs ->
         lyricsSeekPositionMs = targetPositionMs
-        lyricsSeekPositionUpdateAnchorMs = playback.positionUpdateElapsedRealtimeMs
+        lyricsSeekPositionUpdateAnchorMs = playbackSampleTime()
         lyricsSeekRequestKey += 1
         lyricsPreviewPositionMs = null
         onSeek(targetPositionMs)
@@ -390,26 +513,29 @@ internal fun FullPlayerScreen(
     LaunchedEffect(item?.contentUri, playback.playbackIteration) {
         lyricsPreviewPositionMs = null
         lyricsSeekRequestKey = 0
-        lyricsSeekPositionMs = playback.positionMs
+        lyricsSeekPositionMs = playbackPosition()
         lyricsSeekPositionUpdateAnchorMs = 0L
     }
-    LaunchedEffect(
-        lyricsSeekRequestKey,
-        lyricsSeekPositionMs,
-        lyricsSeekPositionUpdateAnchorMs,
-        playback.positionMs,
-        playback.positionUpdateElapsedRealtimeMs,
-    ) {
-        if (
-            lyricSeekRequestIsAcknowledged(
-                requestKey = lyricsSeekRequestKey,
-                positionUpdateAnchorElapsedRealtimeMs = lyricsSeekPositionUpdateAnchorMs,
-                positionUpdateElapsedRealtimeMs = playback.positionUpdateElapsedRealtimeMs,
-                currentPositionMs = playback.positionMs,
-                seekPositionMs = lyricsSeekPositionMs,
-            )
-        ) {
-            lyricsSeekRequestKey = 0
+    val pendingSeek = lyricsSeekRequestKey
+    if (pendingSeek != 0) {
+        val target = lyricsSeekPositionMs
+        val anchor = lyricsSeekPositionUpdateAnchorMs
+        LaunchedEffect(pendingSeek, target, anchor, playbackState) {
+            snapshotFlow {
+                val sample = playbackState.value
+                lyricSeekRequestIsAcknowledged(
+                    requestKey = pendingSeek,
+                    positionUpdateAnchorElapsedRealtimeMs = anchor,
+                    positionUpdateElapsedRealtimeMs = sample.positionUpdateElapsedRealtimeMs,
+                    currentPositionMs = sample.positionMs,
+                    seekPositionMs = target,
+                )
+            }.first { it }
+            if (lyricsSeekRequestKey == pendingSeek && lyricsSeekPositionMs == target &&
+                lyricsSeekPositionUpdateAnchorMs == anchor
+            ) {
+                lyricsSeekRequestKey = 0
+            }
         }
     }
     val pagerState = rememberPagerState(
@@ -449,6 +575,35 @@ internal fun FullPlayerScreen(
     LaunchedEffect(showLyricsRomanization) {
         displayedShowLyricsRomanization = showLyricsRomanization
     }
+    val previewBitmap = if (immersiveArtwork && !artworkBlend.isPlaceholder) artworkBlend.currentBitmap else null
+    val previewVisible = immersiveLayout != PlayerLayout.PORTRAIT ||
+        (pagerState.settledPage == 0 && !pagerState.isScrollInProgress)
+    val immersivePreview = if (previewBitmap != null && openArtworkPreview != null && previewVisible) {
+        { openArtworkPreview(previewBitmap, currentFrame.translate(immersiveWindowOrigin)) }
+    } else null
+    val currentPreview by rememberUpdatedState(immersivePreview)
+    val immersivePreviewGesture = if (immersiveArtwork && interactionEnabled) {
+        val haptics = LocalHapticFeedback.current
+        Modifier.pointerInput(haptics, item?.contentUri, immersiveMode) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (currentPreview == null || !currentFrame.contains(down.position)) return@awaitEachGesture
+                // The compact artwork button also handles taps while the chrome is hidden.
+                if (down.isConsumed && !(immersiveMode && currentImmersiveLayout == PlayerLayout.COMPACT_LANDSCAPE)) {
+                    return@awaitEachGesture
+                }
+                val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                val open = currentPreview ?: return@awaitEachGesture
+                press.consume()
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                open()
+                do {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    } else Modifier
     val dismissGestureModifier = rememberPlayerSheetVerticalDragModifier(
         enabled = interactionEnabled,
         hasItem = true,
@@ -489,21 +644,58 @@ internal fun FullPlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(dismissGestureModifier),
+                .then(dismissGestureModifier)
+                .then(immersivePreviewGesture),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (immersiveArtwork) Modifier.onGloballyPositioned { coordinates ->
+                            if (measuredPortraitCenter?.first != coordinates.size) measuredPortraitCenter = null
+                            immersiveViewport = coordinates.findRootCoordinates()
+                                .localBoundingBoxOf(coordinates, clipBounds = false)
+                            immersiveWindowOrigin = coordinates.localToWindow(Offset.Zero)
+                        } else Modifier,
+                    )
                     .recordPlayerLayer(
                         layer = backgroundLayer,
                         drawInPlace = drawInPlace,
                         recordingGeneration = frameRecordingGeneration,
                         recordInPlace = recordInPlace,
                         backdrop = lyricActionsBackground,
+                        active = playerActive,
+                        // A drawn fallback is ready for the sheet while the detailed raster is pending.
                         onRecorded = onBackgroundLayerRecorded,
                     ),
             ) {
-                if (item == null) {
+                if (immersiveBackdrops != null) {
+                    ImmersivePlayerArtwork(
+                        placement = immersivePlacement,
+                        artwork = artworkBlend,
+                        backdrops = immersiveBackdrops,
+                        active = playerActive,
+                        lyricsVisibility = {
+                            if (measuredImmersiveSlot?.layout == PlayerLayout.PORTRAIT) {
+                                pagerState.currentPage + pagerState.currentPageOffsetFraction
+                            } else 0f
+                        },
+                        showBackdrop = item != null,
+                        showArtwork = {
+                            latestItemUri != null && !(artworkPreviewPresented &&
+                                artworkPreview?.contentUri == latestItemUri)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (immersivePreview != null) {
+                        val previewLabel = stringResource(R.string.artwork_preview)
+                        Spacer(Modifier.absoluteOffset {
+                            IntOffset(immersiveFrame.left.roundToInt(), immersiveFrame.top.roundToInt())
+                        }.size(with(density) { immersiveFrame.width.toDp() }).semantics {
+                            onLongClick(label = previewLabel) { immersivePreview(); true }
+                        })
+                    }
+                } else if (item == null || artworkResource == null) {
                     val emptyBackground = if (playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK) {
                         if (playbackBackgroundDark) MiuixTheme.colorScheme.surface
                         else MiuixTheme.colorScheme.background
@@ -531,6 +723,7 @@ internal fun FullPlayerScreen(
                         artworkLoading = artworkResource.isLoading,
                         backgroundColor = artworkResource.backgroundColor,
                         animate = drawInPlace && playback.isPlaying,
+                        foregroundTarget = flowForegroundTarget,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -543,6 +736,7 @@ internal fun FullPlayerScreen(
                         drawInPlace = drawInPlace,
                         recordingGeneration = frameRecordingGeneration,
                         recordInPlace = recordInPlace,
+                        active = playerActive,
                         onRecorded = onContentLayerRecorded,
                     ),
             ) {
@@ -557,6 +751,17 @@ internal fun FullPlayerScreen(
                         windowWidth = safeContentWidth,
                         windowHeight = safeContentHeight,
                     )
+                    val measuredViewportSize = IntSize(constraints.maxWidth, constraints.maxHeight)
+                    val artworkSlotModifier = if (immersiveArtwork) {
+                        Modifier.onGloballyPositioned { coordinates ->
+                            measuredImmersiveSlot = ImmersiveArtworkSlot(
+                                layout = playerLayout,
+                                bounds = coordinates.findRootCoordinates()
+                                    .localBoundingBoxOf(coordinates, clipBounds = false),
+                                viewportSize = measuredViewportSize,
+                            )
+                        }
+                    } else null
                     val headerTopPadding = playerHeaderTopPadding(playerLayout, playerSafeTop)
                     val lyricsActive = playerActive && playerLyricsAreActive(
                         layout = playerLayout,
@@ -589,7 +794,7 @@ internal fun FullPlayerScreen(
                     }
                     val reportArtworkBounds: (Rect) -> Unit = { bounds ->
                         lyricArtworkCenterY.value = bounds.center.y
-                        onArtworkBoundsChanged(bounds)
+                        if (!immersiveArtwork) onArtworkBoundsChanged(bounds)
                     }
                     Box(
                         modifier = Modifier
@@ -607,6 +812,7 @@ internal fun FullPlayerScreen(
                         if (playerLayout == PlayerLayout.WIDE_TWO_PANE) {
                             val playbackPaneWidth = landscapePlayerPlaybackPaneWidth(maxWidth)
                             val lyricsPaneWidth = landscapePlayerLyricsPaneWidth(maxWidth)
+                            val lyricsContentWidth = landscapePlayerLyricsContentWidth(lyricsPaneWidth)
                             val paneSpacing = landscapePlayerPaneSpacing(maxWidth)
                             val artworkSize = landscapePlayerArtworkSize(
                                 availableWidth = playbackPaneWidth,
@@ -621,29 +827,36 @@ internal fun FullPlayerScreen(
                                 paneSpacing = paneSpacing,
                                 playbackContent = {
                                     val spacing = landscapePlayerSpacing()
-                                    PlayerHeader(
-                                        item = item,
-                                        trackChangeDirection = playback.trackChangeDirection,
-                                        titleColor = emphasisControlColor,
-                                        artistColor = artistControlColor,
-                                        leftAligned = displayedLeftAlignPlayerTitle,
-                                        titleSlotHeight = playerHeaderTitleSlotHeight,
-                                        artistSlotHeight = playerHeaderArtistSlotHeight,
-                                        onOpenArtists = openArtists,
-                                        modifier = Modifier
-                                            .width(artworkContentWidth)
-                                            .playerChromeVisibility(!immersiveMode),
-                                    )
+                                    if (immersiveArtwork) {
+                                        // Keep the measured artwork slot stable when the header moves to Lyrics.
+                                        Spacer(Modifier.height(playerHeaderContentHeight))
+                                    } else {
+                                        PlayerHeader(
+                                            item = item,
+                                            trackChangeDirection = playback.trackChangeDirection,
+                                            titleAnimationEnabled = titleAnimationEnabled,
+                                            titleColor = emphasisControlColor,
+                                            artistColor = controlColor,
+                                            leftAligned = displayedLeftAlignPlayerTitle,
+                                            titleSlotHeight = playerHeaderTitleSlotHeight,
+                                            artistSlotHeight = playerHeaderArtistSlotHeight,
+                                            onOpenArtists = openArtists,
+                                            modifier = Modifier
+                                                .width(artworkContentWidth)
+                                                .playerChromeVisibility(!immersiveMode),
+                                        )
+                                    }
                                     Spacer(Modifier.height(LANDSCAPE_PLAYER_TITLE_TO_ARTWORK_SPACING))
                                     BoxWithConstraints(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .weight(1f),
+                                            .weight(1f)
+                                            .then(artworkSlotModifier ?: Modifier),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         PlayerArtwork(
                                             circularArtwork = circularArtwork, squareArtwork = squareArtwork,
-                                            showArtwork = item != null,
+                                            showArtwork = item != null && !immersiveArtwork,
                                             size = fitPlayerArtworkSize(
                                                 preferredSize = artworkSize,
                                                 availableHeight = maxHeight,
@@ -653,10 +866,10 @@ internal fun FullPlayerScreen(
                                             cornerRadius = artworkCornerRadius,
                                             sharedArtworkVisible = sharedArtworkVisible,
                                             hideArtworkForPreview = hideArtworkForPreview,
-                                            onPreview = openArtworkPreview,
+                                            onPreview = openArtworkPreview.takeUnless { immersiveArtwork },
                                             onArtworkBoundsChanged = reportArtworkBounds,
                                             onArtworkDisplaySizeChanged =
-                                                onArtworkDisplaySizeChanged,
+                                                reportForegroundArtworkSize,
                                         )
                                     }
                                     Spacer(Modifier.height(LANDSCAPE_PLAYER_ARTWORK_TO_PROGRESS_SPACING))
@@ -670,6 +883,7 @@ internal fun FullPlayerScreen(
                                         contentWidth = artworkContentWidth,
                                         spacing = spacing,
                                         playback = playback,
+                                        positionMs = playbackPosition,
                                         emphasisControlColor = emphasisControlColor,
                                         onTogglePlayPause = onTogglePlayPauseFromPlayer,
                                         onPrevious = onPrevious,
@@ -698,11 +912,11 @@ internal fun FullPlayerScreen(
                                     Box(Modifier.fillMaxSize()) {
                                         SyncedLyrics(
                                             activeLyricAlpha = activeLyricAlpha,
-                                            lyrics = lyrics,
+                                            lyrics = artworkSynchronizedLyrics,
+                                            immersiveLyricColor = immersiveLyricColor,
                                             currentMediaId = playback.currentItem?.mediaId,
-                                            positionMs = playback.positionMs,
-                                            positionUpdateElapsedRealtimeMs =
-                                                playback.positionUpdateElapsedRealtimeMs,
+                                            positionMs = playbackPosition,
+                                            positionUpdateElapsedRealtimeMs = playbackSampleTime,
                                             playbackIteration = playback.playbackIteration,
                                             playbackSpeed = playback.playbackSpeed,
                                             previewPositionMs = lyricsPreviewPositionMs,
@@ -711,7 +925,7 @@ internal fun FullPlayerScreen(
                                             playerActive = playerActive,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
                                             onSeek = onSeekFromPlayer,
-                                            contentWidth = landscapePlayerLyricsContentWidth(lyricsPaneWidth),
+                                            contentWidth = lyricsContentWidth,
                                             controlColor = controlColor,
                                             emphasisControlColor = emphasisControlColor,
                                             lyricFontScale = displayedLyricFontScale,
@@ -733,6 +947,23 @@ internal fun FullPlayerScreen(
                                                 else Modifier,
                                             ),
                                         )
+                                        if (immersiveArtwork) {
+                                            PlayerHeader(
+                                                item = item,
+                                                trackChangeDirection = playback.trackChangeDirection,
+                                                titleAnimationEnabled = titleAnimationEnabled,
+                                                titleColor = emphasisControlColor,
+                                                artistColor = controlColor,
+                                                leftAligned = displayedLeftAlignPlayerTitle,
+                                                titleSlotHeight = playerHeaderTitleSlotHeight,
+                                                artistSlotHeight = playerHeaderArtistSlotHeight,
+                                                onOpenArtists = openArtists,
+                                                modifier = Modifier.align(Alignment.TopCenter)
+                                                    .padding(top = playerHeaderTopPadding(PlayerLayout.PORTRAIT, playerSafeTop))
+                                                    .width(lyricsContentWidth)
+                                                    .playerChromeVisibility(!immersiveMode),
+                                            )
+                                        }
                                         PlayerLyricActionsRow(
                                             showLyricsTranslation = displayedShowLyricsTranslation,
                                             emphasisControlColor = emphasisControlColor,
@@ -742,6 +973,7 @@ internal fun FullPlayerScreen(
                                             enabled = !immersiveMode,
                                             blurBackdrop = actionBackdrop,
                                             modifier = Modifier.align(Alignment.BottomCenter)
+                                                .padding(bottom = playerControlsBottomPadding)
                                                 .fillMaxWidth().playerChromeVisibility(!immersiveMode),
                                         )
                                     }
@@ -753,32 +985,36 @@ internal fun FullPlayerScreen(
                                 lyricsPagingEnabled = lyricsPagingEnabled && item != null,
                                 immersiveMode = immersiveMode,
                                 chromeVerticalInset = playerSafeTop,
+                                artworkSlotModifier = artworkSlotModifier ?: Modifier,
                                 artworkContent = { artworkSize ->
                                     PlayerArtwork(
                                         circularArtwork = circularArtwork, squareArtwork = squareArtwork,
-                                        showArtwork = item != null,
+                                        showArtwork = item != null && !immersiveArtwork,
                                         size = artworkSize,
                                         artworkPadding = artworkPadding,
                                         artworkBlend = artworkBlend,
                                         cornerRadius = artworkCornerRadius,
                                         sharedArtworkVisible = sharedArtworkVisible,
                                         hideArtworkForPreview = hideArtworkForPreview,
-                                        onPreview = openArtworkPreview,
-                                        onArtworkBoundsChanged = onArtworkBoundsChanged,
+                                        onPreview = openArtworkPreview.takeUnless { immersiveArtwork },
+                                        onArtworkBoundsChanged =
+                                            if (immersiveArtwork) ({}) else onArtworkBoundsChanged,
                                         onArtworkDisplaySizeChanged =
-                                            onArtworkDisplaySizeChanged,
+                                            reportForegroundArtworkSize,
                                     )
                                 },
-                                headerContent = { contentWidth ->
+                                headerContent = { contentWidth, headerCenterOffsetPx ->
                                     PlayerHeader(
                                         item = item,
                                         trackChangeDirection = playback.trackChangeDirection,
+                                        titleAnimationEnabled = titleAnimationEnabled,
                                         titleColor = emphasisControlColor,
-                                        artistColor = artistControlColor,
+                                        artistColor = controlColor,
                                         leftAligned = displayedLeftAlignPlayerTitle,
                                         titleSlotHeight = playerHeaderTitleSlotHeight,
                                         artistSlotHeight = playerHeaderArtistSlotHeight,
                                         onOpenArtists = openArtists,
+                                        headerCenterOffsetPx = headerCenterOffsetPx,
                                         modifier = Modifier
                                             .width(contentWidth)
                                             .playerChromeVisibility(!immersiveMode),
@@ -811,17 +1047,17 @@ internal fun FullPlayerScreen(
                                     ) {
                                         SyncedLyrics(
                                             activeLyricAlpha = activeLyricAlpha,
-                                            lyrics = lyrics,
+                                            lyrics = artworkSynchronizedLyrics,
+                                            immersiveLyricColor = immersiveLyricColor,
                                             currentMediaId = playback.currentItem?.mediaId,
-                                            positionMs = playback.positionMs,
-                                            positionUpdateElapsedRealtimeMs =
-                                                playback.positionUpdateElapsedRealtimeMs,
+                                            positionMs = playbackPosition,
+                                            positionUpdateElapsedRealtimeMs = playbackSampleTime,
                                             playbackIteration = playback.playbackIteration,
                                             playbackSpeed = playback.playbackSpeed,
                                             previewPositionMs = lyricsPreviewPositionMs,
                                             isPlaying = playback.isPlaying,
                                             active = playerActive && lyricsVisible,
-                                            playerActive = playerActive,
+                                            playerActive = playerActive && lyricsVisible,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
                                             onSeek = onSeekFromPlayer,
                                             contentWidth = contentWidth,
@@ -875,6 +1111,7 @@ internal fun FullPlayerScreen(
                                             contentWidth = contentWidth,
                                             spacing = compactLandscapePlayerSpacing(),
                                             playback = playback,
+                                            positionMs = playbackPosition,
                                             emphasisControlColor = emphasisControlColor,
                                             onTogglePlayPause = onTogglePlayPauseFromPlayer,
                                             onPrevious = onPrevious,
@@ -922,8 +1159,6 @@ internal fun FullPlayerScreen(
                                 animationSpec = PlayerPaneSlideSpec,
                                 label = "portraitLyricsControlsHiddenProgress",
                             )
-                            val progressTrackInset =
-                                (PLAYER_PROGRESS_TOUCH_HEIGHT - PLAYER_PROGRESS_IDLE_HEIGHT) / 2f
                             val lyricBackdrop = if (lyricActionsBackground != null) {
                                 rememberLayerBackdrop()
                             } else null
@@ -934,6 +1169,7 @@ internal fun FullPlayerScreen(
                                 spacing = spacing.copy(artworkToProgress = 0.dp),
                                 artworkBottomOverlap = progressTrackInset,
                                 artworkTopPadding = portraitHeaderHeight,
+                                artworkSlotModifier = artworkSlotModifier,
                                 overlayDetails = true,
                                 controlsHiddenProgress = controlsHiddenProgress,
                                 detailsModifier = if (!immersiveMode) dismissGestureModifier else Modifier,
@@ -945,14 +1181,14 @@ internal fun FullPlayerScreen(
                                     PlayerContentPager(
                                         activeLyricAlpha = activeLyricAlpha,
                                         pagerState = pagerState,
-                                        lyrics = lyrics,
+                                        lyrics = artworkSynchronizedLyrics,
+                                        immersiveLyricColor = immersiveLyricColor,
                                         currentMediaId = playback.currentItem?.mediaId,
-                                        positionMs = playback.positionMs,
-                                        positionUpdateElapsedRealtimeMs =
-                                            playback.positionUpdateElapsedRealtimeMs,
+                                        positionMs = playbackPosition,
+                                        positionUpdateElapsedRealtimeMs = playbackSampleTime,
                                         playbackIteration = playback.playbackIteration,
                                         playbackSpeed = playback.playbackSpeed,
-                                        previewPositionMs = lyricsPreviewPositionMs,
+                                        previewPositionMs = lyricPreview,
                                         isPlaying = playback.isPlaying,
                                         lyricsActive = lyricsActive,
                                         playerActive = playerActive,
@@ -968,7 +1204,13 @@ internal fun FullPlayerScreen(
                                         lyricBlurEnabled = displayedLyricBlurEnabled,
                                         centerLyrics = displayedCenterLyrics,
                                         lyricCenterOffsetY = 0.dp,
-                                        artworkCenterInRootY = lyricArtworkCenterY,
+                                        artworkCenterInRootY = if (immersiveArtwork) {
+                                            rememberUpdatedState(
+                                                immersiveFrame.takeUnless { it.isEmpty }?.let {
+                                                    it.center.y + immersiveViewport.top
+                                                },
+                                            )
+                                        } else lyricArtworkCenterY,
                                         showLyricsTranslation =
                                             displayedShowLyricsTranslation,
                                         showLyricsRomanization = displayedShowLyricsRomanization,
@@ -982,6 +1224,7 @@ internal fun FullPlayerScreen(
                                         lyricsBackdrop = lyricBackdrop,
                                         lyricsViewportTopInset = portraitHeaderHeight,
                                         lyricsViewportBottomInset = lyricsBottomInset,
+                                        allowPagingOutsideLyricViewport = immersiveArtwork,
                                         controlsHiddenProgress = controlsHiddenProgress,
                                         immersiveMode = immersiveMode,
                                         artworkAlignment = Alignment.TopCenter,
@@ -1008,7 +1251,10 @@ internal fun FullPlayerScreen(
                                             PortraitArtworkWithLyrics(
                                                 activeLyricAlpha = activeLyricAlpha,
                                                 lyrics = lyrics,
+                                                lyricsReady = lyricsReady,
+                                                immersiveLyricColor = immersiveLyricColor,
                                                 playback = playback,
+                                                playbackSample = { playbackState.value },
                                                 enabled = showArtworkLyrics,
                                                 lyricsVisible = !immersiveMode,
                                                 active = playerActive &&
@@ -1024,8 +1270,7 @@ internal fun FullPlayerScreen(
                                                     PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
                                                 contentWidth = artworkContentWidth,
                                                 color = emphasisControlColor,
-                                                previewPositionMs = lyricsPreviewPositionMs
-                                                    ?: lyricsSeekPositionMs.takeIf { lyricsSeekRequestKey != 0 },
+                                                previewPositionMs = artworkLyricPreview,
                                                 modifier = Modifier
                                                     .padding(top = portraitHeaderHeight)
                                                     .fillMaxWidth().height(artworkHeight)
@@ -1034,7 +1279,7 @@ internal fun FullPlayerScreen(
                                                 artworkContent = { captionArtworkHeight ->
                                                     PlayerArtwork(
                                                         circularArtwork = circularArtwork, squareArtwork = squareArtwork,
-                                                        showArtwork = item != null,
+                                                        showArtwork = item != null && !immersiveArtwork,
                                                         size = fitPlayerArtworkSize(
                                                             artworkSize,
                                                             captionArtworkHeight,
@@ -1044,10 +1289,12 @@ internal fun FullPlayerScreen(
                                                         cornerRadius = artworkCornerRadius,
                                                         sharedArtworkVisible = sharedArtworkVisible,
                                                         hideArtworkForPreview = hideArtworkForPreview,
-                                                        onPreview = openArtworkPreview,
-                                                        onArtworkBoundsChanged = reportArtworkBounds,
+                                                        onPreview = openArtworkPreview.takeUnless { immersiveArtwork },
+                                                        onArtworkBoundsChanged = if (immersiveArtwork) { bounds ->
+                                                            measuredPortraitCenter = measuredViewportSize to bounds.center.y
+                                                        } else reportArtworkBounds,
                                                         onArtworkDisplaySizeChanged =
-                                                            onArtworkDisplaySizeChanged,
+                                                            reportForegroundArtworkSize,
                                                     )
                                                 },
                                             )
@@ -1071,6 +1318,7 @@ internal fun FullPlayerScreen(
                                         secondaryControlsWidth = maxWidth,
                                         spacing = spacing,
                                         playback = playback,
+                                        positionMs = playbackPosition,
                                         emphasisControlColor = emphasisControlColor,
                                         onTogglePlayPause = onTogglePlayPauseFromPlayer,
                                         onPrevious = onPrevious,
@@ -1106,8 +1354,9 @@ internal fun FullPlayerScreen(
                             PlayerHeader(
                                 item = item,
                                 trackChangeDirection = playback.trackChangeDirection,
+                                titleAnimationEnabled = titleAnimationEnabled,
                                 titleColor = emphasisControlColor,
-                                artistColor = artistControlColor,
+                                artistColor = controlColor,
                                 leftAligned = displayedLeftAlignPlayerTitle,
                                 titleSlotHeight = playerHeaderTitleSlotHeight,
                                 artistSlotHeight = playerHeaderArtistSlotHeight,
@@ -1352,6 +1601,7 @@ private fun LyricsTranslationSheet(
         title = stringResource(R.string.lyrics_translation),
         enableWindowDim = true,
         onDismissRequest = onDismiss,
+        progressiveBlur = true,
         scrollOffset = { scrollState.value.toFloat() },
     ) { headerPadding ->
         Column(
@@ -1544,6 +1794,7 @@ internal fun playerHeaderArtistText(artist: String): AnnotatedString = buildAnno
 private fun PlayerHeader(
     item: PlaybackQueueItem?,
     trackChangeDirection: Int,
+    titleAnimationEnabled: Boolean,
     titleColor: Color,
     artistColor: Color,
     leftAligned: Boolean,
@@ -1552,6 +1803,7 @@ private fun PlayerHeader(
     modifier: Modifier = Modifier,
     onOpenArtists: (() -> Unit)? = null,
     onArtistDoubleTap: (() -> Unit)? = null,
+    headerCenterOffsetPx: Float = 0f,
 ) {
     val direction = remember(item?.contentUri) { trackChangeDirection }
     val header = PlayerHeaderContent(
@@ -1570,12 +1822,24 @@ private fun PlayerHeader(
     val titleFadeWidthPx = with(LocalDensity.current) {
         PLAYER_HEADER_TITLE_EDGE_FADE_WIDTH.roundToPx()
     }
-    val artistAlignment = remember(alignmentProgress) {
+    val artistAlignment = remember(alignmentProgress, headerCenterOffsetPx, titleFadeWidthPx) {
         Alignment { size, space, direction ->
             val start = Alignment.CenterStart.align(size, space, direction)
-            val center = Alignment.Center.align(size, space, direction)
+            val centerOffset = if (headerCenterOffsetPx == 0f) {
+                val center = Alignment.Center.align(size, space, direction)
+                (center.x - start.x) * alignmentProgress.value
+            } else {
+                playerTextAlignmentOffset(
+                    lineLeft = start.x.toFloat(),
+                    lineRight = (start.x + size.width).toFloat(),
+                    containerWidth = space.width.toFloat(),
+                    progress = alignmentProgress.value,
+                    centerOffsetPx = if (direction == LayoutDirection.Rtl) -headerCenterOffsetPx else headerCenterOffsetPx,
+                    edgeFadePx = titleFadeWidthPx.toFloat(),
+                )
+            }
             IntOffset(
-                x = (start.x + (center.x - start.x) * alignmentProgress.value).roundToInt(),
+                x = (start.x + centerOffset).roundToInt(),
                 y = start.y,
             )
         }
@@ -1591,11 +1855,15 @@ private fun PlayerHeader(
                 modifier = Modifier.fillMaxWidth(),
                 contentKey = { it.trackKey },
                 transitionSpec = {
-                    val slideDirection = targetState.direction
-                    slideInHorizontally(tween(PLAYER_TRACK_ARTWORK_CROSSFADE_DURATION_MILLIS)) { it * slideDirection }
-                        .togetherWith(
-                            slideOutHorizontally(tween(PLAYER_TRACK_ARTWORK_CROSSFADE_DURATION_MILLIS)) { -it * slideDirection },
-                        ).using(null)
+                    if (titleAnimationEnabled) {
+                        val slideDirection = targetState.direction
+                        slideInHorizontally(tween(PLAYER_TRACK_ARTWORK_CROSSFADE_DURATION_MILLIS)) { it * slideDirection }
+                            .togetherWith(
+                                slideOutHorizontally(tween(PLAYER_TRACK_ARTWORK_CROSSFADE_DURATION_MILLIS)) { -it * slideDirection },
+                            ).using(null)
+                    } else {
+                        (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                    }
                 },
                 contentAlignment = if (leftAligned) Alignment.CenterStart else Alignment.Center,
             ) { target ->
@@ -1617,9 +1885,10 @@ private fun PlayerHeader(
                                     layout = titleLayout,
                                     progress = alignmentProgress,
                                     viewportInsetPx = titleFadeWidthPx.toFloat(),
+                                    centerOffsetPx = headerCenterOffsetPx,
                                 )
                                 .basicMarquee(
-                                    iterations = if (headerTransition.isRunning) 0 else 1,
+                                    iterations = if (titleAnimationEnabled && !headerTransition.isRunning) 1 else 0,
                                     spacing = MarqueeSpacing.fractionOfContainer(
                                         PLAYER_HEADER_MARQUEE_SPACING_FRACTION,
                                     ),

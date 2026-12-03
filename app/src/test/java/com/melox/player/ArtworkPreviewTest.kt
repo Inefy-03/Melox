@@ -61,7 +61,7 @@ class ArtworkPreviewTest {
     fun resolutionBlendDoesNotExposeBlackBackgroundIncludingInterruptedChanges() {
         for (weights in listOf(listOf(0.5f, 0.5f), listOf(0.2f, 0.3f, 0.5f), listOf(0.01f, 0.99f))) {
             var white = 0f
-            sourceOverAlphas(weights).forEach { alpha -> white = alpha + white * (1f - alpha) }
+            sourceOverAlphas(weights) { it }.forEach { alpha -> white = alpha + white * (1f - alpha) }
             assertEquals(1f, white, 0.00001f)
         }
     }

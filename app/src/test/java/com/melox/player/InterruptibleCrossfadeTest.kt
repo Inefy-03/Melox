@@ -18,7 +18,7 @@ class InterruptibleCrossfadeTest {
             progress = 0.5f,
         )
         val weights = frames.map { it.alpha * if (it.isPlaceholder) 0.5f else 1f }
-        val alphas = sourceOverAlphas(weights)
+        val alphas = sourceOverAlphas(weights) { it }
         val contributions = alphas.indices.map { index ->
             alphas[index] * alphas.drop(index + 1).fold(1f) { total, alpha -> total * (1f - alpha) }
         }
@@ -29,7 +29,7 @@ class InterruptibleCrossfadeTest {
 
     @Test
     fun sourceOverAlphasKeepAnOpaqueTwoFrameBlend() {
-        val alphas = sourceOverAlphas(listOf(0.6f, 0.4f))
+        val alphas = sourceOverAlphas(listOf(0.6f, 0.4f)) { it }
 
         assertEquals(1f, alphas[0], 0.0001f)
         assertEquals(0.4f, alphas[1], 0.0001f)
@@ -38,7 +38,7 @@ class InterruptibleCrossfadeTest {
     @Test
     fun sourceOverAlphasPreserveAnInterruptedThreeFrameMixture() {
         val weights = listOf(0.4f, 0.3f, 0.3f)
-        val alphas = sourceOverAlphas(weights)
+        val alphas = sourceOverAlphas(weights) { it }
         val visibleWeights = alphas.indices.map { index ->
             alphas[index] * alphas.drop(index + 1).fold(1f) { value, alpha ->
                 value * (1f - alpha)
@@ -52,7 +52,7 @@ class InterruptibleCrossfadeTest {
 
     @Test
     fun sourceOverAlphasRetainFallbackWeightWhenTheTargetIsMissing() {
-        val alphas = sourceOverAlphas(listOf(0.6f))
+        val alphas = sourceOverAlphas(listOf(0.6f)) { it }
 
         assertEquals(0.6f, alphas.single(), 0.0001f)
     }

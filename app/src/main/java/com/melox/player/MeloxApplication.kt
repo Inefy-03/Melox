@@ -1,19 +1,45 @@
 package com.melox.player
 
 import android.app.Application
+import android.util.Log
+import com.melox.player.data.backup.BackupRepository
+import com.melox.player.data.backup.RESTORE_JOURNAL_DIRECTORY
 import com.melox.player.data.playback.ListeningStatisticsStore
+import com.melox.player.data.repository.PlaylistRepository
+import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.memory.FairMemoryManager
 import com.melox.player.ui.component.library.trimArtworkMemoryCache
 import com.melox.player.ui.component.playback.trimBlurredArtworkMemoryCache
+import com.melox.player.ui.locale.setAppLanguage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 class MeloxApplication : Application() {
     internal val listeningStatistics by lazy { ListeningStatisticsStore(this) }
+    internal val playlistRepository by lazy { PlaylistRepository(this) }
+    internal val settingsRepository by lazy { SettingsRepository(this) }
+    internal val backupRepository by lazy { BackupRepository(this, playlistRepository, settingsRepository) { listeningStatistics } }
+    internal var checkpointListening: (() -> Unit)? = null
+    internal var backupRecoveryFailed = false
+        private set
 
     internal lateinit var fairMemoryManager: FairMemoryManager
         private set
 
     override fun onCreate() {
         super.onCreate()
+        if (noBackupFilesDir.resolve(RESTORE_JOURNAL_DIRECTORY).isDirectory) {
+            try {
+                val language = runBlocking(Dispatchers.IO) { backupRepository.recoverInterruptedRestore() }
+                if (language != null) {
+                    setAppLanguage(this, language)
+                    runBlocking { backupRepository.finishRestoreLanguage() }
+                }
+            } catch (failure: Exception) {
+                backupRecoveryFailed = true
+                Log.e("MeloxBackup", "Could not recover interrupted restore", failure)
+            }
+        }
         fairMemoryManager = FairMemoryManager(::trimImageCaches)
         fairMemoryManager.register(this)
     }

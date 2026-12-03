@@ -38,7 +38,6 @@ import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
-import com.melox.player.model.AppSettings
 import com.melox.player.model.PlaybackSnapshot
 import com.melox.player.model.SleepTimerState
 import com.melox.player.model.ThemeMode
@@ -53,7 +52,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -101,7 +99,10 @@ internal const val EXTRA_EXTENSION_EXPECTED_INDEX = "extension_expected_index"
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private val listeningStore get() = (application as MeloxApplication).listeningStatistics
-    private val listeningRecorder by lazy { ListeningRecorder(listeningStore::record) }
+    private var listeningRecordingGeneration = -1L
+    private val listeningRecorder by lazy {
+        ListeningRecorder { deltas -> listeningStore.record(deltas, listeningRecordingGeneration) }
+    }
     private var listeningTransition = false
     private var listeningCheckpoint: Job? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -478,14 +479,17 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        (application as MeloxApplication).checkpointListening = { activePlayer?.let { updateListening(it) } }
         val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
             .build()
             .apply { setSmallIcon(R.drawable.ic_notification_melox) }
         setMediaNotificationProvider(notificationProvider)
         snapshotStore = PlaybackSnapshotStore(this)
         miniSnapshotStore = MiniPlaybackSnapshotStore(this)
-        settingsRepository = SettingsRepository(this)
-        val startupSettings = runBlocking(Dispatchers.IO) { settingsRepository.loadSettings() }
+        settingsRepository = (application as MeloxApplication).settingsRepository
+        val (startupSettings, startupHiddenTrackUris) = runBlocking(Dispatchers.IO) {
+            settingsRepository.loadSettings() to settingsRepository.loadPlaybackHiddenTrackUris()
+        }
         replayGainEnabled = startupSettings.replayGainEnabled
         equalizerGains = startupSettings.equalizerGains
         serviceScope.launch {
@@ -501,9 +505,9 @@ class PlaybackService : MediaSessionService() {
         showNotificationCloseButton = startupSettings.showNotificationCloseButton
         sleepTimer.autoExtend = startupSettings.autoExtendSleepTimer
         val startupSnapshot = miniSnapshotStore.load()
-            ?.withoutContentUris(startupSettings.hiddenTrackUris)
+            ?.withoutContentUris(startupHiddenTrackUris)
             ?.takeIf { it.queue.isNotEmpty() }
-        hiddenQueueContentUris = startupSettings.hiddenTrackUris
+        hiddenQueueContentUris = startupHiddenTrackUris
         snapshotRestoreSeed = startupSnapshot
         snapshotRestorePending = true
         PlaybackModeMemory.set(startupSnapshot?.playbackMode ?: PlaybackMode.ORDER)
@@ -559,8 +563,7 @@ class PlaybackService : MediaSessionService() {
         }
         restoreSnapshot(player, startupSnapshot)
         serviceScope.launch {
-            settingsRepository.settings
-                .playbackExclusionUpdates()
+            settingsRepository.playbackHiddenTrackUris
                 .collectLatest { uris ->
                     hiddenQueueContentUris = uris
                     if (!snapshotRestorePending) {
@@ -647,6 +650,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as MeloxApplication).checkpointListening = null
         trackTransitions.release()
         desktopLyrics.release()
         flushListening()
@@ -687,9 +691,9 @@ class PlaybackService : MediaSessionService() {
 
     private suspend fun visibleMediaItems(mediaItems: List<MediaItem>): List<MediaItem> {
         if (mediaItems.any { it.localConfiguration == null }) throw UnsupportedOperationException()
-        val settings = settingsRepository.loadSettings()
-        if (settings.hiddenTrackUris.isEmpty()) return mediaItems
-        return mediaItems.filterNot { it.toPlaybackQueueItem().contentUri in settings.hiddenTrackUris }
+        val hiddenTrackUris = settingsRepository.loadPlaybackHiddenTrackUris()
+        if (hiddenTrackUris.isEmpty()) return mediaItems
+        return mediaItems.filterNot { it.toPlaybackQueueItem().contentUri in hiddenTrackUris }
     }
 
     private fun createPlayer(highPrecision: Boolean): ExoPlayer {
@@ -907,9 +911,9 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             // A controller command issued while the disk read was running wins over restoration.
             val savedSnapshot = withContext(Dispatchers.IO) { snapshotStore.loadUnvalidated() }
-            val settings = settingsRepository.loadSettings()
+            val hiddenTrackUris = settingsRepository.loadPlaybackHiddenTrackUris()
             val snapshot = savedSnapshot?.withoutContentUris(
-                settings.hiddenTrackUris + hiddenQueueContentUris + deferredRemovedContentUris,
+                hiddenTrackUris + hiddenQueueContentUris + deferredRemovedContentUris,
             )
             if (isClosing) return@launch
             if (snapshotRestoreCancelledByQueueCommand || !player.isAwaitingSnapshotRestore(startupSnapshot)) {
@@ -922,7 +926,6 @@ class PlaybackService : MediaSessionService() {
             }
             if (snapshot == null || snapshot.queue.isEmpty()) {
                 PlaybackModeMemory.set(requestedMode ?: snapshot?.playbackMode ?: PlaybackMode.ORDER)
-                withContext(Dispatchers.IO) { miniSnapshotStore.clear() }
                 player.pause()
                 player.clearMediaItems()
                 completeSnapshotRestore(player)
@@ -1201,6 +1204,11 @@ class PlaybackService : MediaSessionService() {
             ?.toPlaybackQueueItem()
             ?.takeIf { it.contentUri.isNotEmpty() }
             ?.let { if (it.durationMs <= 0L && player.duration > 0L) it.copy(durationMs = player.duration) else it }
+        val boundary = listeningStore.recordingBoundary
+        if (listeningRecordingGeneration != boundary.generation) {
+            listeningRecorder.restartAt(boundary.elapsedMs, boundary.wallMs)
+            listeningRecordingGeneration = boundary.generation
+        }
         listeningRecorder.update(item, playing, SystemClock.elapsedRealtime(), System.currentTimeMillis(), newPlay)
     }
 
@@ -1372,9 +1380,6 @@ internal fun Bundle.toSleepTimerState(): SleepTimerState = SleepTimerState(
     extending = getBoolean("extending"),
     interruptionNotice = getInt("interruption_notice"),
 )
-
-internal fun Flow<AppSettings>.playbackExclusionUpdates(): Flow<Set<String>> =
-    map { it.hiddenTrackUris }.distinctUntilChanged()
 
 internal fun PlaybackSnapshot.withoutContentUris(contentUris: Set<String>): PlaybackSnapshot {
     val retainedIndices = queue.indices.filter { queue[it].contentUri !in contentUris }

@@ -3,8 +3,10 @@ package com.melox.player.data.repository
 import kotlin.math.roundToInt
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesFileSerializer
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -13,6 +15,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.melox.player.data.backup.BackupArchive
+import com.melox.player.data.backup.InvalidBackupException
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.resolveLyricAnimationMode
@@ -53,9 +57,15 @@ import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.normalizePlaybackSpeed
 import com.melox.player.model.DEFAULT_REPLAY_GAIN_ENABLED
 import com.melox.player.model.ThemeMode
+import java.io.File
 import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CancellationException
@@ -63,10 +73,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.melox.player.data.backup.BackupRollbackException
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "melox_settings",
 )
+
+internal fun Flow<AppSettings>.playbackExclusionUpdates(): Flow<Set<String>> =
+    map { it.hiddenTrackUris }.distinctUntilChanged()
 
 /**
  * Persists appearance choices for the whole application.
@@ -76,8 +90,13 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  */
 class SettingsRepository(context: Context) {
     private val dataStore = context.applicationContext.settingsDataStore
+    private val contentResolver = context.applicationContext.contentResolver
     private val customBackgroundRepository = CustomBackgroundRepository(context)
     private val backgroundImageMutex = Mutex()
+    private val playbackExclusionRestoreMutex = Mutex()
+    private val playbackExclusionSnapshot = MutableStateFlow(PlaybackExclusionSnapshot())
+
+    private class PlaybackExclusionSnapshot(val frozenUris: Set<String>? = null)
 
     val settings: Flow<AppSettings> = dataStore.data
         .catch { exception ->
@@ -88,186 +107,342 @@ class SettingsRepository(context: Context) {
                 throw exception
             }
         }
-        .map { preferences ->
-            AppSettings(
-                themeMode = preferences[Keys.ThemeMode]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, ThemeMode.SYSTEM)
-                    }
-                    ?: ThemeMode.SYSTEM,
-                dynamicColorEnabled = preferences[Keys.DynamicColorEnabled] ?: false,
-                customBackgroundId = preferences[Keys.CustomBackgroundId]?.takeIf(::isCustomBackgroundId),
-                customBackgroundEnabled = preferences[Keys.CustomBackgroundEnabled] ?: true,
-                customBackgroundBlurPercent = resolveCustomBackgroundBlurPercent(
-                    preferences[Keys.CustomBackgroundBlurPercent],
-                    preferences[Keys.LegacyCustomBackgroundBlurEnabled],
-                ),
-                customBackgroundDimPercent = preferences[Keys.CustomBackgroundDimPercent]
-                    ?.let(::normalizeCustomBackgroundDimPercent) ?: 0,
-                customBackgroundCardBlurPercent = preferences[Keys.CustomBackgroundCardBlurPercent]
-                    ?.let(::normalizeCustomBackgroundCardBlurPercent) ?: DEFAULT_CUSTOM_BACKGROUND_CARD_BLUR_PERCENT,
-                customBackgroundCardOpacityPercent = preferences[Keys.CustomBackgroundCardOpacityPercent]
-                    ?.let(::normalizeCustomBackgroundCardOpacityPercent) ?: DEFAULT_CUSTOM_BACKGROUND_CARD_OPACITY_PERCENT,
-                dynamicColorSource = preferences[Keys.DynamicColorSource]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, DynamicColorSource.PLAYBACK_ARTWORK)
-                    }
-                    ?: DynamicColorSource.PLAYBACK_ARTWORK,
-                playbackBackgroundStyle = preferences[Keys.PlaybackBackgroundStyle]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(
-                            storedValue,
-                            PlaybackBackgroundStyle.DYNAMIC_FLOW,
-                        )
-                    }
-                    ?: PlaybackBackgroundStyle.DYNAMIC_FLOW,
-                dynamicFlowStyle = preferences[Keys.DynamicFlowStyle]
-                    ?.let { enumValueOrDefault(it, DynamicFlowStyle.DARK) }
-                    ?: DynamicFlowStyle.DARK,
-                showSongListArtwork = preferences[Keys.ShowSongListArtwork] ?: true,
-                coverShape = preferences[Keys.CoverShape]
-                    ?.let { enumValueOrDefault(it, CoverShape.DEFAULT) }
-                    ?: if (preferences[Keys.CircularArtwork] == true) {
-                        CoverShape.CIRCLE
-                    } else {
-                        CoverShape.DEFAULT
-                    },
-                artworkFlipAnimation = preferences[Keys.ArtworkFlipAnimation] ?: true,
-                showSongListFileName = preferences[Keys.ShowSongListFileName] ?: false,
-                showSongListDuration = preferences[Keys.ShowSongListDuration] ?: true,
-                showListeningDuration = preferences[Keys.ShowListeningDuration] ?: false,
-                playbackSpeed = preferences[Keys.PlaybackSpeed]
-                    ?.let(::normalizePlaybackSpeed) ?: 1f,
-                highPrecisionOutput = preferences[Keys.HighPrecisionOutput] ?: true,
-                sleepTimerSeconds = preferences[Keys.SleepTimerSeconds]
-                    ?.coerceIn(0, 86_399) ?: 600,
-                autoExtendSleepTimer = preferences[Keys.AutoExtendSleepTimer] ?: false,
-                playbackPauseFade = preferences[Keys.PlaybackPauseFade] ?: true,
-                trackTransition = TrackTransitionSettings(
-                    mode = preferences[Keys.TrackTransitionMode]
-                        ?.let { enumValueOrDefault(it, TrackTransitionMode.DEFAULT) } ?: TrackTransitionMode.DEFAULT,
-                    crossfadeSeconds = (preferences[Keys.CrossfadeSeconds] ?: 4).coerceIn(3, 10),
-                ),
-                audioFocusEnabled = preferences[Keys.AudioFocusEnabled] ?: true,
-                transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
-                    ?.let { enumValueOrDefault(it, TransientAudioFocusBehavior.DUCK) }
-                    ?: TransientAudioFocusBehavior.DUCK,
-                equalizerGains = List(10) { band -> preferences[Keys.EqualizerBands[band]]?.let { (it * 2).roundToInt().coerceIn(-12, 12) / 2f } ?: 0f },
-                replayGainEnabled = preferences[Keys.ReplayGainEnabled] ?: DEFAULT_REPLAY_GAIN_ENABLED,
-                autoPlayOnStart = preferences[Keys.AutoPlayOnStart] ?: false,
-                terminateOnTaskRemoved = preferences[Keys.TerminateOnTaskRemoved] ?: false,
-                showNotificationPlaybackModeButton =
-                    preferences[Keys.ShowNotificationPlaybackModeButton] ?: true,
-                showNotificationCloseButton = preferences[Keys.ShowNotificationCloseButton] ?: true,
-                lyricFontScale = preferences[Keys.LyricFontScale]
-                    ?.coerceIn(MIN_LYRIC_FONT_SCALE, MAX_LYRIC_FONT_SCALE)
-                    ?: preferences[Keys.LegacyLyricFontScale]
-                        ?.let(::migrateLegacyLyricFontScale)
-                    ?: DEFAULT_LYRIC_FONT_SCALE,
-                lyricFontWeight = preferences[Keys.LyricFontWeight]
-                    ?.let(::normalizeLyricFontWeight)
-                    ?: DEFAULT_LYRIC_FONT_WEIGHT,
-                lyricAnimationMode = resolveLyricAnimationMode(
-                    preferences[Keys.LyricAnimationMode],
-                    preferences[Keys.LegacyForceWordByWordLyrics],
-                ),
-                lyricBlurEnabled = preferences[Keys.LyricBlurEnabled] ?: false,
-                centerLyrics = preferences[Keys.CenterLyrics] ?: false,
-                leftAlignPlayerTitle = preferences[Keys.LeftAlignPlayerTitle] ?: false,
-                hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
-                showLyricsTranslation = preferences[Keys.ShowLyricsTranslation] ?: true,
-                showLyricsRomanization = preferences[Keys.ShowLyricsRomanization] ?: true,
-                lyricsTranslationLanguage = preferences[Keys.LyricsTranslationLanguage]
-                    ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
-                    ?: LyricsTranslationLanguage.AUTO,
-                showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
-                showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
-                showDesktopLyrics = preferences[Keys.ShowDesktopLyrics] ?: false,
-                desktopLyricsLocked = preferences[Keys.DesktopLyricsLocked] ?: false,
-                desktopLyricsTextArgb = preferences[Keys.DesktopLyricsTextArgb] ?: -1,
-                desktopLyricsTextSizeSp = (preferences[Keys.DesktopLyricsTextSizeSp] ?: 18).coerceIn(12, 24),
-                desktopLyricsTopOffsetDp = preferences[Keys.DesktopLyricsTopOffsetDp],
-                showMusicTagEditor = preferences[Keys.ShowMusicTagEditor] ?: true,
-                showLyricoEditor = preferences[Keys.ShowLyricoEditor] ?: true,
-                showLunaBeatEditor = preferences[Keys.ShowLunaBeatEditor] ?: true,
-                showSaltAudioEditor = preferences[Keys.ShowSaltAudioEditor] ?: true,
-                showSaltAudioAnalyzer = preferences[Keys.ShowSaltAudioAnalyzer] ?: true,
-                lyricsSourcePriority = preferences[Keys.LyricsSourcePriority]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, LyricsSourcePriority.EMBEDDED)
-                    }
-                    ?: LyricsSourcePriority.EMBEDDED,
-                lyricsFormatPriority = preferences[Keys.LyricsFormatPriority]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, LyricsFormatPriority.LRC)
-                    }
-                    ?: LyricsFormatPriority.LRC,
-                selectedBottomBarStyle = resolveStoredNavigationStyle(
-                    stored = preferences[Keys.NavigationBarStyle],
-                    legacyStyle = preferences[Keys.BottomBarStyle],
-                    floating = preferences[Keys.FloatingBottomBar],
-                ).let { availableBottomBarStyle(it, Build.VERSION.SDK_INT >= 33) },
-                blurEnabled = preferences[Keys.BlurEnabled] ?: true,
-                smallPlayerBar = preferences[Keys.SmallPlayerBar] ?: false,
-                immersiveMode = preferences[Keys.ImmersiveMode] ?: false,
-                hideStatusBar = preferences[Keys.HideStatusBar] ?: false,
-                navigationRailExpanded = preferences[Keys.NavigationRailExpanded] ?: true,
-                predictiveBackEnabled = preferences[Keys.PredictiveBackEnabled] ?: true,
-                navigationTransitionStyle = preferences[Keys.NavigationTransitionStyle]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, NavigationTransitionStyle.MIUIX)
-                    }
-                    ?: NavigationTransitionStyle.MIUIX,
-                hapticFeedbackEnabled = preferences[Keys.TabSwitchHapticsEnabled] ?: false,
-                songListPullToRefresh = preferences[Keys.SongListPullToRefresh] ?: true,
-                refreshLibraryOnStart = preferences[Keys.RefreshLibraryOnStart] ?: false,
-                skipShortAudio = preferences[Keys.SkipShortAudio] ?: false,
-                customFolderUris = preferences[Keys.CustomFolderUris]
-                    ?.toList()
-                    ?.sorted()
-                    ?: emptyList(),
-                blockedFolderPaths = preferences[Keys.BlockedFolderPaths]
-                    ?.toList()
-                    ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-                    ?.distinctBy { it.lowercase() }
-                    ?.sorted()
-                    ?: emptyList(),
-                hiddenTrackUris = preferences[Keys.HiddenTrackUris].orEmpty(),
-                musicSortFieldOrdinal = preferences[Keys.MusicSortField]
-                    ?.coerceIn(MusicSortField.entries.indices)
-                    ?: MusicSortField.TITLE.ordinal,
-                musicSortDescending = preferences[Keys.MusicSortDescending] ?: false,
-                albumSortFieldOrdinal = preferences[Keys.AlbumSortField]
-                    ?.coerceIn(AlbumSortField.entries.indices)
-                    ?: AlbumSortField.ALBUM.ordinal,
-                albumSortDescending = preferences[Keys.AlbumSortDescending] ?: false,
-                albumGridStyleOrdinal = resolveAlbumGridStyleOrdinal(
-                    storedStyleOrdinal = preferences[Keys.AlbumGridStyle],
-                    legacyColumns = preferences[Keys.AlbumGridColumns],
-                ),
-                artistSortFieldOrdinal = preferences[Keys.ArtistSortField]
-                    ?.coerceIn(ArtistSortField.entries.indices)
-                    ?: ArtistSortField.NAME.ordinal,
-                artistSortDescending = preferences[Keys.ArtistSortDescending] ?: false,
-                folderSortFieldOrdinal = preferences[Keys.FolderSortField]
-                    ?.coerceIn(FolderSortField.entries.indices)
-                    ?: FolderSortField.NAME.ordinal,
-                folderSortDescending = preferences[Keys.FolderSortDescending] ?: false,
-                folderTrackSortConfigs = decodeFolderTrackSortConfigs(
-                    preferences[Keys.FolderTrackSortConfigs].orEmpty(),
-                ),
-                playlistSortConfigs = decodePlaylistSortConfigs(
-                    preferences[Keys.PlaylistSortConfigs].orEmpty(),
-                ),
-                defaultHomePage = preferences[Keys.DefaultHomePage]
-                    ?.let { storedValue ->
-                        enumValueOrDefault(storedValue, DefaultHomePage.HOME)
-                    }
-                    ?: DefaultHomePage.HOME,
-            )
+        .map(::decodeSettings)
+
+    internal val playbackHiddenTrackUris: Flow<Set<String>> = combine(
+        settings.playbackExclusionUpdates(),
+        playbackExclusionSnapshot,
+    ) { _, _ -> loadPlaybackHiddenTrackUris() }.distinctUntilChanged()
+
+    internal suspend fun loadPlaybackHiddenTrackUris(): Set<String> {
+        // A DataStore read may span a restore. Retry if the committed view changed.
+        while (true) {
+            val snapshot = playbackExclusionSnapshot.value
+            val uris = snapshot.frozenUris ?: loadSettings().hiddenTrackUris
+            if (snapshot === playbackExclusionSnapshot.value) return uris
         }
+    }
+
+    internal suspend fun <T> withFrozenPlaybackExclusions(
+        restore: suspend () -> T,
+    ): T = playbackExclusionRestoreMutex.withLock {
+        val previous = playbackExclusionSnapshot.value.frozenUris
+        playbackExclusionSnapshot.value = PlaybackExclusionSnapshot(previous ?: loadSettings().hiddenTrackUris)
+        var rollbackFailed = false
+        try {
+            restore()
+        } catch (failure: BackupRollbackException) {
+            rollbackFailed = true
+            throw failure
+        } finally {
+            // An unresolved journal must not publish uncommitted exclusions in this process.
+            if (!rollbackFailed) playbackExclusionSnapshot.value = PlaybackExclusionSnapshot(previous)
+        }
+    }
+
+    private fun decodeSettings(preferences: Preferences): AppSettings =
+        AppSettings(
+            themeMode = preferences[Keys.ThemeMode]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, ThemeMode.SYSTEM)
+                }
+                ?: ThemeMode.SYSTEM,
+            dynamicColorEnabled = preferences[Keys.DynamicColorEnabled] ?: false,
+            customBackgroundId = preferences[Keys.CustomBackgroundId]?.takeIf(::isCustomBackgroundId),
+            customBackgroundEnabled = preferences[Keys.CustomBackgroundEnabled] ?: true,
+            customBackgroundBlurPercent = resolveCustomBackgroundBlurPercent(
+                preferences[Keys.CustomBackgroundBlurPercent],
+                preferences[Keys.LegacyCustomBackgroundBlurEnabled],
+            ),
+            customBackgroundDimPercent = preferences[Keys.CustomBackgroundDimPercent]
+                ?.let(::normalizeCustomBackgroundDimPercent) ?: 0,
+            customBackgroundCardBlurPercent = preferences[Keys.CustomBackgroundCardBlurPercent]
+                ?.let(::normalizeCustomBackgroundCardBlurPercent) ?: DEFAULT_CUSTOM_BACKGROUND_CARD_BLUR_PERCENT,
+            customBackgroundCardOpacityPercent = preferences[Keys.CustomBackgroundCardOpacityPercent]
+                ?.let(::normalizeCustomBackgroundCardOpacityPercent) ?: DEFAULT_CUSTOM_BACKGROUND_CARD_OPACITY_PERCENT,
+            dynamicColorSource = preferences[Keys.DynamicColorSource]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, DynamicColorSource.PLAYBACK_ARTWORK)
+                }
+                ?: DynamicColorSource.PLAYBACK_ARTWORK,
+            playbackBackgroundStyle = preferences[Keys.PlaybackBackgroundStyle]
+                ?.let { storedValue ->
+                    enumValueOrDefault(
+                        storedValue,
+                        PlaybackBackgroundStyle.DYNAMIC_FLOW,
+                    )
+                }
+                ?: PlaybackBackgroundStyle.DYNAMIC_FLOW,
+            dynamicFlowStyle = preferences[Keys.DynamicFlowStyle]
+                ?.let { enumValueOrDefault(it, DynamicFlowStyle.DARK) }
+                ?: DynamicFlowStyle.DARK,
+            showSongListArtwork = preferences[Keys.ShowSongListArtwork] ?: true,
+            coverShape = preferences[Keys.CoverShape]
+                ?.let { enumValueOrDefault(it, CoverShape.DEFAULT) }
+                ?: if (preferences[Keys.CircularArtwork] == true) {
+                    CoverShape.CIRCLE
+                } else {
+                    CoverShape.DEFAULT
+                },
+            artworkFlipAnimation = preferences[Keys.ArtworkFlipAnimation] ?: true,
+            showSongListFileName = preferences[Keys.ShowSongListFileName] ?: false,
+            showSongListDuration = preferences[Keys.ShowSongListDuration] ?: true,
+            showListeningDuration = preferences[Keys.ShowListeningDuration] ?: false,
+            playbackSpeed = preferences[Keys.PlaybackSpeed]
+                ?.let(::normalizePlaybackSpeed) ?: 1f,
+            highPrecisionOutput = preferences[Keys.HighPrecisionOutput] ?: true,
+            sleepTimerSeconds = preferences[Keys.SleepTimerSeconds]
+                ?.coerceIn(0, 86_399) ?: 600,
+            autoExtendSleepTimer = preferences[Keys.AutoExtendSleepTimer] ?: false,
+            playbackPauseFade = preferences[Keys.PlaybackPauseFade] ?: true,
+            trackTransition = TrackTransitionSettings(
+                mode = preferences[Keys.TrackTransitionMode]
+                    ?.let { enumValueOrDefault(it, TrackTransitionMode.DEFAULT) } ?: TrackTransitionMode.DEFAULT,
+                crossfadeSeconds = (preferences[Keys.CrossfadeSeconds] ?: 4).coerceIn(3, 10),
+            ),
+            audioFocusEnabled = preferences[Keys.AudioFocusEnabled] ?: true,
+            transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
+                ?.let { enumValueOrDefault(it, TransientAudioFocusBehavior.DUCK) }
+                ?: TransientAudioFocusBehavior.DUCK,
+            equalizerGains = List(10) { band -> preferences[Keys.EqualizerBands[band]]?.let { (it * 2).roundToInt().coerceIn(-12, 12) / 2f } ?: 0f },
+            replayGainEnabled = preferences[Keys.ReplayGainEnabled] ?: DEFAULT_REPLAY_GAIN_ENABLED,
+            autoPlayOnStart = preferences[Keys.AutoPlayOnStart] ?: false,
+            terminateOnTaskRemoved = preferences[Keys.TerminateOnTaskRemoved] ?: false,
+            showNotificationPlaybackModeButton =
+                preferences[Keys.ShowNotificationPlaybackModeButton] ?: true,
+            showNotificationCloseButton = preferences[Keys.ShowNotificationCloseButton] ?: true,
+            lyricFontScale = preferences[Keys.LyricFontScale]
+                ?.coerceIn(MIN_LYRIC_FONT_SCALE, MAX_LYRIC_FONT_SCALE)
+                ?: preferences[Keys.LegacyLyricFontScale]
+                    ?.let(::migrateLegacyLyricFontScale)
+                ?: DEFAULT_LYRIC_FONT_SCALE,
+            lyricFontWeight = preferences[Keys.LyricFontWeight]
+                ?.let(::normalizeLyricFontWeight)
+                ?: DEFAULT_LYRIC_FONT_WEIGHT,
+            lyricAnimationMode = resolveLyricAnimationMode(
+                preferences[Keys.LyricAnimationMode],
+                preferences[Keys.LegacyForceWordByWordLyrics],
+            ),
+            lyricBlurEnabled = preferences[Keys.LyricBlurEnabled] ?: false,
+            centerLyrics = preferences[Keys.CenterLyrics] ?: false,
+            leftAlignPlayerTitle = preferences[Keys.LeftAlignPlayerTitle] ?: false,
+            hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
+            showLyricsTranslation = preferences[Keys.ShowLyricsTranslation] ?: true,
+            showLyricsRomanization = preferences[Keys.ShowLyricsRomanization] ?: true,
+            lyricsTranslationLanguage = preferences[Keys.LyricsTranslationLanguage]
+                ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
+                ?: LyricsTranslationLanguage.AUTO,
+            showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
+            showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
+            showDesktopLyrics = preferences[Keys.ShowDesktopLyrics] ?: false,
+            desktopLyricsLocked = preferences[Keys.DesktopLyricsLocked] ?: false,
+            desktopLyricsTextArgb = preferences[Keys.DesktopLyricsTextArgb] ?: -1,
+            desktopLyricsTextSizeSp = (preferences[Keys.DesktopLyricsTextSizeSp] ?: 18).coerceIn(12, 24),
+            desktopLyricsTopOffsetDp = preferences[Keys.DesktopLyricsTopOffsetDp],
+            showMusicTagEditor = preferences[Keys.ShowMusicTagEditor] ?: true,
+            showLyricoEditor = preferences[Keys.ShowLyricoEditor] ?: true,
+            showLunaBeatEditor = preferences[Keys.ShowLunaBeatEditor] ?: true,
+            showSaltAudioEditor = preferences[Keys.ShowSaltAudioEditor] ?: true,
+            showSaltAudioAnalyzer = preferences[Keys.ShowSaltAudioAnalyzer] ?: true,
+            lyricsSourcePriority = preferences[Keys.LyricsSourcePriority]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, LyricsSourcePriority.EMBEDDED)
+                }
+                ?: LyricsSourcePriority.EMBEDDED,
+            lyricsFormatPriority = preferences[Keys.LyricsFormatPriority]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, LyricsFormatPriority.LRC)
+                }
+                ?: LyricsFormatPriority.LRC,
+            selectedBottomBarStyle = resolveStoredNavigationStyle(
+                stored = preferences[Keys.NavigationBarStyle],
+                legacyStyle = preferences[Keys.BottomBarStyle],
+                floating = preferences[Keys.FloatingBottomBar],
+            ).let { availableBottomBarStyle(it, Build.VERSION.SDK_INT >= 33) },
+            blurEnabled = preferences[Keys.BlurEnabled] ?: true,
+            smallPlayerBar = preferences[Keys.SmallPlayerBar] ?: false,
+            immersiveMode = preferences[Keys.ImmersiveMode] ?: false,
+            hideStatusBar = preferences[Keys.HideStatusBar] ?: false,
+            navigationRailExpanded = preferences[Keys.NavigationRailExpanded] ?: true,
+            predictiveBackEnabled = preferences[Keys.PredictiveBackEnabled] ?: true,
+            navigationTransitionStyle = preferences[Keys.NavigationTransitionStyle]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, NavigationTransitionStyle.MIUIX)
+                }
+                ?: NavigationTransitionStyle.MIUIX,
+            hapticFeedbackEnabled = preferences[Keys.TabSwitchHapticsEnabled] ?: false,
+            songListPullToRefresh = preferences[Keys.SongListPullToRefresh] ?: true,
+            refreshLibraryOnStart = preferences[Keys.RefreshLibraryOnStart] ?: false,
+            skipShortAudio = preferences[Keys.SkipShortAudio] ?: false,
+            customFolderUris = preferences[Keys.CustomFolderUris]
+                ?.toList()
+                ?.sorted()
+                ?: emptyList(),
+            blockedFolderPaths = preferences[Keys.BlockedFolderPaths]
+                ?.toList()
+                ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
+                ?.distinctBy { it.lowercase() }
+                ?.sorted()
+                ?: emptyList(),
+            hiddenTrackUris = preferences[Keys.HiddenTrackUris].orEmpty(),
+            musicSortFieldOrdinal = preferences[Keys.MusicSortField]
+                ?.coerceIn(MusicSortField.entries.indices)
+                ?: MusicSortField.TITLE.ordinal,
+            musicSortDescending = preferences[Keys.MusicSortDescending] ?: false,
+            albumSortFieldOrdinal = preferences[Keys.AlbumSortField]
+                ?.coerceIn(AlbumSortField.entries.indices)
+                ?: AlbumSortField.ALBUM.ordinal,
+            albumSortDescending = preferences[Keys.AlbumSortDescending] ?: false,
+            albumGridStyleOrdinal = resolveAlbumGridStyleOrdinal(
+                storedStyleOrdinal = preferences[Keys.AlbumGridStyle],
+                legacyColumns = preferences[Keys.AlbumGridColumns],
+            ),
+            artistSortFieldOrdinal = preferences[Keys.ArtistSortField]
+                ?.coerceIn(ArtistSortField.entries.indices)
+                ?: ArtistSortField.NAME.ordinal,
+            artistSortDescending = preferences[Keys.ArtistSortDescending] ?: false,
+            folderSortFieldOrdinal = preferences[Keys.FolderSortField]
+                ?.coerceIn(FolderSortField.entries.indices)
+                ?: FolderSortField.NAME.ordinal,
+            folderSortDescending = preferences[Keys.FolderSortDescending] ?: false,
+            folderTrackSortConfigs = decodeFolderTrackSortConfigs(
+                preferences[Keys.FolderTrackSortConfigs].orEmpty(),
+            ),
+            playlistSortConfigs = decodePlaylistSortConfigs(
+                preferences[Keys.PlaylistSortConfigs].orEmpty(),
+            ),
+            defaultHomePage = preferences[Keys.DefaultHomePage]
+                ?.let { storedValue ->
+                    enumValueOrDefault(storedValue, DefaultHomePage.HOME)
+                }
+                ?: DefaultHomePage.HOME,
+        )
 
     suspend fun loadSettings(): AppSettings = settings.first()
+
+    internal suspend fun writeBackup(directory: File, portableUri: ((String) -> String)? = null) = backgroundImageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val preferences = dataStore.data.first().toMutablePreferences()
+            if (portableUri != null && preferences.contains(Keys.HiddenTrackUris)) {
+                preferences[Keys.HiddenTrackUris] = preferences[Keys.HiddenTrackUris].orEmpty().mapTo(HashSet(), portableUri)
+            }
+            val background = preferences[Keys.CustomBackgroundId]?.let(customBackgroundRepository::imageFile)
+            if (background?.isFile == true) {
+                background.copyTo(directory.resolve(BackupArchive.BACKGROUND))
+            } else {
+                preferences.remove(Keys.CustomBackgroundId)
+            }
+            directory.resolve(BackupArchive.SETTINGS).outputStream().use {
+                PreferencesFileSerializer.writeTo(preferences, it)
+            }
+        }
+    }
+
+    internal suspend fun readBackup(directory: File): Preferences {
+        val preferences = directory.resolve(BackupArchive.SETTINGS).inputStream().use { PreferencesFileSerializer.readFrom(it) }
+        if (preferences.asMap().values.any { it is Float && !it.isFinite() }) throw InvalidBackupException()
+        val settings = decodeSettings(preferences)
+        val background = directory.resolve(BackupArchive.BACKGROUND)
+        if (background.isFile != (settings.customBackgroundId != null)) throw InvalidBackupException()
+        if (background.isFile) validateBackupImage(background, CUSTOM_BACKGROUND_MAX_EDGE_PX)
+        return preferences
+    }
+
+    internal fun unavailableFolders(preferences: Preferences): Set<String> {
+        val folders = preferences[Keys.CustomFolderUris].orEmpty()
+        return folders - availableBackupFoldersOnIo(folders)
+    }
+
+    internal suspend fun availableBackupFolders(folders: Set<String>): Set<String> = withContext(Dispatchers.IO) {
+        availableBackupFoldersOnIo(folders)
+    }
+
+    internal fun prepareBackupSettings(
+        preferences: Preferences,
+        current: AppSettings,
+        replacements: Map<String, String>,
+        resolveSong: (String) -> String,
+        restorePlaylists: Boolean,
+        playlistSorts: Set<String>?,
+    ): Preferences = preferences.toMutablePreferences().apply {
+        val folders = preferences[Keys.CustomFolderUris].orEmpty()
+        val requestedFolders = folders.mapTo(HashSet()) { replacements[it] ?: it }
+        val granted = availableBackupFoldersOnIo(requestedFolders)
+        if (folders.isNotEmpty()) {
+            val restored = folders.mapNotNullTo(linkedSetOf()) { folder ->
+                (replacements[folder] ?: folder).takeIf(granted::contains)
+            }
+            // A missing grant must not turn a restricted scan into a whole-device scan.
+            this[Keys.CustomFolderUris] = restored.ifEmpty { current.customFolderUris.toSet() }
+        }
+        this[Keys.HiddenTrackUris] = preferences[Keys.HiddenTrackUris].orEmpty().mapTo(HashSet(), resolveSong)
+        if (!restorePlaylists) this[Keys.PlaylistSortConfigs] = encodePlaylistSortConfigs(current.playlistSortConfigs)
+        else if (playlistSorts != null) this[Keys.PlaylistSortConfigs] = playlistSorts
+    }
+
+    private fun availableBackupFoldersOnIo(folders: Set<String>): Set<String> {
+        if (folders.isEmpty()) return emptySet()
+        val grants = contentResolver.persistedUriPermissions.filter { it.isReadPermission }
+        return grants.asSequence().map { it.uri }.filter { uri ->
+            uri.toString() in folders && runCatching {
+                val document = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+                contentResolver.query(document, arrayOf(DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)
+                    ?.use { it.moveToFirst() && it.getString(0) == DocumentsContract.Document.MIME_TYPE_DIR } == true
+            }.getOrDefault(false)
+        }.mapTo(HashSet()) { it.toString() }
+    }
+
+    internal suspend fun writePlaylistSortBackup(directory: File, playlistIds: Set<String>) {
+        val configs = loadSettings().playlistSortConfigs.filterKeys(playlistIds::contains)
+        directory.resolve(BackupArchive.PLAYLIST_SORT).writeText(encodePlaylistSortConfigs(configs).joinToString("\n"))
+    }
+
+    internal suspend fun readPlaylistSortBackup(directory: File, playlistIds: Set<String>): Set<String>? {
+        val file = directory.resolve(BackupArchive.PLAYLIST_SORT)
+        val legacySettings = directory.resolve(BackupArchive.SETTINGS)
+        val stored = when {
+            file.isFile -> file.readLines().filter(String::isNotBlank).toSet()
+            legacySettings.isFile -> legacySettings.inputStream().use {
+                PreferencesFileSerializer.readFrom(it)[Keys.PlaylistSortConfigs].orEmpty()
+            }
+            else -> return null
+        }
+        val configs = decodePlaylistSortConfigs(stored)
+        return encodePlaylistSortConfigs(configs.filterKeys(playlistIds::contains))
+    }
+
+    internal suspend fun replacePlaylistSorts(config: Set<String>) {
+        dataStore.edit { it[Keys.PlaylistSortConfigs] = config }
+    }
+
+    internal suspend fun replaceFromBackup(directory: File, preferences: Preferences): AppSettings =
+        backgroundImageMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val restored = preferences.toMutablePreferences()
+                val image = directory.resolve(BackupArchive.BACKGROUND)
+                val id = if (image.isFile) UUID.randomUUID().toString() else null
+                val destination = id?.let(customBackgroundRepository::imageFile)
+                val previous = try {
+                    if (destination != null) {
+                        image.copyTo(destination)
+                        restored[Keys.CustomBackgroundId] = id
+                    } else {
+                        restored.remove(Keys.CustomBackgroundId)
+                    }
+                    var previousId: String? = null
+                    dataStore.updateData { current ->
+                        previousId = current[Keys.CustomBackgroundId]
+                        restored
+                    }
+                    previousId
+                } catch (failure: Exception) {
+                    destination?.delete()
+                    throw failure
+                }
+                previous?.let { customBackgroundRepository.imageFile(it)?.delete() }
+                decodeSettings(restored)
+            }
+        }
 
     suspend fun setCustomBackground(uri: Uri): Boolean = backgroundImageMutex.withLock {
         val id = customBackgroundRepository.importImage(uri) ?: return@withLock false

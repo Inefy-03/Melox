@@ -289,6 +289,13 @@ fun MeloxApp(
         }
     }
     val resources = LocalResources.current
+    LaunchedEffect(viewModel, context, resources) {
+        viewModel.backupToasts.collect { toast ->
+            val message = toast.count?.let { resources.getString(toast.message, it) }
+                ?: resources.getString(toast.message)
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
     val windowSize = adaptiveWindowSize()
     val playbackErrorText = stringResource(R.string.playback_error)
     val scanNoChangesText = stringResource(R.string.scan_no_changes)
@@ -480,6 +487,7 @@ fun MeloxApp(
     var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
+        if (currentRoute == AppRoute.BACKUP) currentRoute = AppRoute.ROOT
     }
     var standaloneLibraryParent by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
     var sidebarEntryRoute by rememberSaveable { mutableStateOf<AppRoute?>(null) }
@@ -1562,7 +1570,7 @@ fun MeloxApp(
         ) {
             val root = AppNavDestination(AppRoute.ROOT, depth = 0)
             when {
-                currentRoute == AppRoute.ROOT -> listOf(root)
+                currentRoute == AppRoute.ROOT || currentRoute == AppRoute.BACKUP -> listOf(root)
                 currentRoute == AppRoute.INTERNAL_STORAGE -> buildList {
                     add(root)
                     if (standaloneLibraryParent != AppRoute.ROOT) {
@@ -2401,6 +2409,8 @@ fun MeloxApp(
                                                             currentRoute = AppRoute.SPONSOR
                                                         },
                                                     )
+
+                                                    AppRoute.BACKUP -> Unit
 
                                                     AppRoute.SPONSOR -> SponsorScreen(
                                                         bottomContentPadding = routeBottomPadding,

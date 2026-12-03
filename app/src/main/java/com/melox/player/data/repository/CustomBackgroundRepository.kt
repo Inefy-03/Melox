@@ -160,17 +160,19 @@ class CustomBackgroundRepository(context: Context) {
         Unit
     }
 
-    private fun imageFile(id: String): File? =
+    internal fun imageFile(id: String): File? =
         id.takeIf(::isCustomBackgroundId)?.let { File(directory, "$it.png") }
 }
 
 internal fun isCustomBackgroundId(id: String): Boolean =
     id.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
 
+internal const val CUSTOM_BACKGROUND_MAX_EDGE_PX = 2048
+
 internal fun fitCustomBackgroundDimensions(
     width: Int,
     height: Int,
-    maxEdge: Int = 2048,
+    maxEdge: Int = CUSTOM_BACKGROUND_MAX_EDGE_PX,
 ): Pair<Int, Int> {
     require(width > 0 && height > 0 && maxEdge > 0)
     val scale = minOf(1.0, maxEdge.toDouble() / maxOf(width, height))

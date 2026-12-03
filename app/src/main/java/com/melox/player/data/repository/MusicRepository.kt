@@ -137,6 +137,26 @@ class MusicRepository(context: Context) {
             .sortedForLibrary()
     }
 
+    suspend fun backupSongCandidates(previousTracks: List<MusicTrack>, folders: List<String>): List<MusicTrack> =
+        withContext(Dispatchers.IO) {
+            val cached = previousTracks.associateBy(MusicTrack::contentUri)
+            val indexed = queryIndexedTracks(
+                collections = externalAudioCollections(),
+                previousTracksByUri = cached,
+                refreshAudioProperties = false,
+                onlyTrackId = null,
+                customFolderUrisPresent = false,
+                customFolderScopes = emptyList(),
+                skipShortAudio = false,
+            ).map(::enrichTrack)
+            val indexedKeys = indexed.mapTo(HashSet(), MusicTrack::audioFileIdentity)
+            val discovery = CustomFolderAudioDiscovery(contentResolver)
+            val directTracks = folders.flatMap(discovery::enumerate)
+                .filterNot { it.audioFileIdentity() in indexedKeys }
+                .map { createDocumentTrack(it, cached, refreshAudioProperties = false) }
+            (indexed + directTracks).distinctBy(MusicTrack::contentUri)
+        }
+
     private fun queryIndexedTracks(
         collections: List<MediaStoreCollection>,
         previousTracksByUri: Map<String, MusicTrack>,

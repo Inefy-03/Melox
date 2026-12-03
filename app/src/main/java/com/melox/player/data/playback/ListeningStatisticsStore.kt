@@ -5,7 +5,14 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
+import android.os.SystemClock
+import com.melox.player.data.backup.BackupSongTags
+import com.melox.player.data.backup.InvalidBackupException
 import com.melox.player.model.PlaybackQueueItem
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
@@ -128,6 +136,14 @@ internal data class ListeningDelta(
 
 /** Measures listening independently of position and counts each qualifying play once. */
 internal class ListeningRecorder(private val record: (List<ListeningDelta>) -> Unit) {
+    fun restartAt(elapsedMs: Long, wallMs: Long) {
+        pending.clear()
+        counted = false
+        listenedMs = 0L
+        startElapsedMs = elapsedMs
+        startWallMs = wallMs
+    }
+
     private var song: PlaybackQueueItem? = null
     private val pending = mutableListOf<ListeningDelta>()
     private var counted = false
@@ -188,42 +204,200 @@ internal fun playCountThresholdMs(trackDurationMs: Long): Long {
     }
 }
 
+internal data class ListeningRecordingBoundary(val generation: Long, val elapsedMs: Long, val wallMs: Long)
+
 internal class ListeningStatisticsStore(context: Context) :
     SQLiteOpenHelper(context, "listening_statistics.db", null, 2) {
 
-    private sealed interface Command {
-        data class Write(val deltas: List<ListeningDelta>) : Command
-        data class Flush(val done: CompletableDeferred<Unit>) : Command
-    }
-
-    private val commands = Channel<Command>(Channel.UNLIMITED)
+    private val commands = Channel<() -> Unit>(Channel.UNLIMITED)
     private val revision = MutableStateFlow(0L)
+    @Volatile var recordingBoundary = ListeningRecordingBoundary(0, 0, 0)
+        private set
+
+    private fun advanceRecordingBoundary() {
+        recordingBoundary = ListeningRecordingBoundary(
+            recordingBoundary.generation + 1, SystemClock.elapsedRealtime(), System.currentTimeMillis(),
+        )
+    }
 
     init {
         setWriteAheadLoggingEnabled(true)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            for (command in commands) {
-                when (command) {
-                    is Command.Write -> try {
-                        write(command.deltas)
-                        revision.value++
-                    } catch (exception: SQLiteException) {
-                        Log.e("ListeningStatistics", "Could not write listening history", exception)
-                    }
-                    is Command.Flush -> command.done.complete(Unit)
+            for (command in commands) command()
+        }
+    }
+
+    fun record(deltas: List<ListeningDelta>, generation: Long = recordingBoundary.generation) {
+        commands.trySend {
+            if (generation == recordingBoundary.generation) {
+                try {
+                    write(deltas)
+                    revision.update { it + 1 }
+                } catch (exception: SQLiteException) {
+                    Log.e("ListeningStatistics", "Could not write listening history", exception)
                 }
             }
         }
     }
 
-    fun record(deltas: List<ListeningDelta>) {
-        commands.trySend(Command.Write(deltas))
+    private suspend fun <T> ordered(action: () -> T): T {
+        val done = CompletableDeferred<T>()
+        commands.send {
+            try {
+                done.complete(action())
+            } catch (failure: Exception) {
+                done.completeExceptionally(failure)
+            }
+        }
+        return done.await()
     }
 
-    suspend fun flush() {
-        val done = CompletableDeferred<Unit>()
-        commands.send(Command.Flush(done))
-        done.await()
+    suspend fun flush() = ordered {}
+
+    suspend fun songReferences(): Map<String, List<BackupSongTags>> = ordered {
+        readableDatabase.rawQuery("SELECT DISTINCT uri, title, artist, album FROM listening", null).use { cursor ->
+            val references = mutableMapOf<String, MutableList<BackupSongTags>>()
+            while (cursor.moveToNext()) {
+                references.getOrPut(cursor.getString(0)) { mutableListOf() }
+                    .add(BackupSongTags(cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+            }
+            references
+        }
+    }
+
+    suspend fun removeSongs(uris: Set<String>, beforeReplace: File) = ordered {
+        captureBeforeMutation(beforeReplace)
+        val database = writableDatabase
+        database.beginTransactionNonExclusive()
+        try {
+            for (uri in uris) database.delete("listening", "uri = ?", arrayOf(uri))
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+        revision.update { it + 1 }
+    }
+
+    suspend fun writeBackup(file: File, portableUri: ((String, String, String?, String?) -> String)? = null) =
+        ordered { writeBackupSnapshot(file, portableUri) }
+
+    private fun writeBackupSnapshot(file: File, portableUri: ((String, String, String?, String?) -> String)? = null) {
+        val database = readableDatabase
+        database.beginTransactionNonExclusive()
+        try {
+            DataOutputStream(file.outputStream().buffered()).use { output ->
+                database.rawQuery(
+                    "SELECT bucket, uri, title, artist, album, plays, duration_seconds, qualified_duration_seconds FROM listening ORDER BY bucket, uri",
+                    null,
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        output.writeByte(1)
+                        output.writeLong(cursor.getLong(0))
+                        val uri = cursor.getString(1)
+                        output.writeBackupString(portableUri?.invoke(uri, cursor.getString(2), cursor.getString(3), cursor.getString(4)) ?: uri)
+                        for (index in 2..4) output.writeBackupString(cursor.getString(index))
+                        output.writeLong(cursor.getLong(5))
+                        output.writeDouble(cursor.getDouble(6))
+                        output.writeDouble(cursor.getDouble(7))
+                    }
+                }
+                output.writeByte(0)
+            }
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    fun validateBackup(file: File) = readBackup(file) {}
+
+    suspend fun replaceFromBackup(
+        file: File,
+        beforeReplace: File? = null,
+        portableUri: ((String, String, String?, String?) -> String)? = null,
+    ) = ordered {
+        if (beforeReplace != null) captureBeforeMutation(beforeReplace)
+        replaceBackupSnapshot(file, portableUri)
+        advanceRecordingBoundary()
+        revision.update { it + 1 }
+    }
+
+    private fun captureBeforeMutation(destination: File) {
+        val staging = destination.resolveSibling("listening-staging.bin")
+        writeBackupSnapshot(staging)
+        if (!staging.renameTo(destination)) throw IOException("Could not stage listening history")
+    }
+
+    private fun replaceBackupSnapshot(file: File, portableUri: ((String, String, String?, String?) -> String)?) {
+        val database = writableDatabase
+        database.beginTransactionNonExclusive()
+        try {
+            database.delete("listening", null, null)
+            database.compileStatement(
+                "INSERT OR IGNORE INTO listening (bucket, uri, title, artist, album, plays, duration_seconds, qualified_duration_seconds) VALUES (?, ?, ?, ?, ?, 0, 0, 0)",
+            ).use { insert ->
+                database.compileStatement(
+                    "UPDATE listening SET plays = plays + ?, duration_seconds = duration_seconds + ?, qualified_duration_seconds = qualified_duration_seconds + ? WHERE bucket = ? AND uri = ?",
+                ).use { update ->
+                    readBackup(file) { row ->
+                        val uri = portableUri?.invoke(row.uri, row.title, row.artist, row.album) ?: row.uri
+                        insert.bindLong(1, row.bucket)
+                        insert.bindString(2, uri)
+                        insert.bindString(3, row.title)
+                        if (row.artist == null) insert.bindNull(4) else insert.bindString(4, row.artist)
+                        if (row.album == null) insert.bindNull(5) else insert.bindString(5, row.album)
+                        insert.executeInsert()
+                        update.bindLong(1, row.plays)
+                        update.bindDouble(2, row.duration)
+                        update.bindDouble(3, row.qualifiedDuration)
+                        update.bindLong(4, row.bucket)
+                        update.bindString(5, uri)
+                        update.executeUpdateDelete()
+                    }
+                }
+            }
+            database.setTransactionSuccessful()
+        } catch (failure: android.database.sqlite.SQLiteConstraintException) {
+            throw InvalidBackupException(failure)
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    private fun readBackup(file: File, consume: (ListeningBackupRow) -> Unit) {
+        DataInputStream(file.inputStream().buffered()).use { input ->
+            try {
+                var bucket = Long.MIN_VALUE
+                val uris = HashSet<String>()
+                while (true) {
+                    val marker = input.readUnsignedByte()
+                    if (marker == 0) break
+                    if (marker != 1) throw InvalidBackupException()
+                    val row = ListeningBackupRow(
+                        input.readLong(),
+                        input.readBackupString() ?: throw InvalidBackupException(),
+                        input.readBackupString() ?: throw InvalidBackupException(),
+                        input.readBackupString(), input.readBackupString(), input.readLong(),
+                        input.readDouble(), input.readDouble(),
+                    )
+                    if (row.bucket < bucket) throw InvalidBackupException()
+                    if (row.bucket != bucket) {
+                        bucket = row.bucket
+                        uris.clear()
+                    }
+                    if (row.uri.isBlank() || row.plays < 0 || !row.duration.isFinite() || row.duration < 0 ||
+                        !row.qualifiedDuration.isFinite() || row.qualifiedDuration < 0 ||
+                        !uris.add(row.uri)
+                    ) throw InvalidBackupException()
+                    consume(row)
+                }
+                if (input.read() != -1) throw InvalidBackupException()
+            } catch (failure: java.io.EOFException) {
+                throw InvalidBackupException(failure)
+            } catch (failure: java.nio.charset.CharacterCodingException) {
+                throw InvalidBackupException(failure)
+            }
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -320,6 +494,37 @@ internal class ListeningStatisticsStore(context: Context) :
         return applyMinimumListeningDuration(buckets, songs.values, firstDurationBucket)
     }
 }
+
+private const val MAX_BACKUP_STRING_BYTES = 1_048_576
+
+private fun DataOutputStream.writeBackupString(value: String?) {
+    val bytes = value?.encodeToByteArray()
+    if (bytes == null) {
+        writeInt(-1)
+        return
+    }
+    if (bytes.size > MAX_BACKUP_STRING_BYTES) throw IOException("Listening metadata is too large")
+    writeInt(bytes.size)
+    write(bytes)
+}
+
+private fun DataInputStream.readBackupString(): String? {
+    val size = readInt()
+    if (size == -1) return null
+    if (size !in 0..MAX_BACKUP_STRING_BYTES) throw InvalidBackupException()
+    return ByteArray(size).also(::readFully).decodeToString(throwOnInvalidSequence = true)
+}
+
+private data class ListeningBackupRow(
+    val bucket: Long,
+    val uri: String,
+    val title: String,
+    val artist: String?,
+    val album: String?,
+    val plays: Long,
+    val duration: Double,
+    val qualifiedDuration: Double,
+)
 
 /** Applies the minimum to chart totals once per song while keeping each song's actual duration. */
 internal fun applyMinimumListeningDuration(

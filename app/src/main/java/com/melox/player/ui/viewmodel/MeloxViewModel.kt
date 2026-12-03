@@ -6,6 +6,8 @@ import com.melox.player.R
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,8 +32,15 @@ import com.melox.player.data.repository.MusicRepository
 import com.melox.player.data.repository.CustomBackgroundRepository
 import com.melox.player.data.repository.LyricsRepository
 import com.melox.player.data.repository.LyricsRequest
-import com.melox.player.data.repository.PlaylistRepository
-import com.melox.player.data.repository.SettingsRepository
+import com.melox.player.MeloxApplication
+import com.melox.player.data.backup.BackupLocation
+import com.melox.player.data.backup.BackupLocationUnavailableException
+import com.melox.player.data.backup.BackupRollbackException
+import com.melox.player.data.backup.BackupScope
+import com.melox.player.data.backup.InvalidBackupException
+import com.melox.player.data.backup.MissingBackupDataException
+import com.melox.player.data.backup.MissingSongs
+import com.melox.player.data.backup.RestorePreview
 import com.melox.player.data.library.MusicLibraryUpdates
 import com.melox.player.data.library.MusicLibrarySaveQueue
 import com.melox.player.data.playlist.addTracksToPlaylist
@@ -60,10 +69,13 @@ import com.melox.player.model.ThemeMode
 import com.melox.player.model.withTrackMetadata
 import com.melox.player.model.PlaybackMetadataProjection
 import com.melox.player.playback.PlaybackController
+import com.melox.player.ui.locale.currentAppLanguage
+import com.melox.player.ui.locale.setAppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -74,6 +86,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -110,9 +123,22 @@ private data class LoadedSettings(
     val loaded: Boolean = false,
 )
 
+internal data class BackupUiState(
+    val location: BackupLocation,
+    val busy: Boolean = false,
+    val locationUnavailable: Boolean = false,
+    val restoreUri: Uri? = null,
+    val restorePreview: RestorePreview? = null,
+    val folderReplacements: Map<String, String> = emptyMap(),
+    val missingSongs: MissingSongs? = null,
+)
+
+internal data class BackupToast(@StringRes val message: Int, val count: Int? = null)
+
 /** Coordinates appearance persistence, runtime-permission state, and local music scans. */
 class MeloxViewModel(application: Application) : AndroidViewModel(application) {
-    private val settingsRepository = SettingsRepository(application)
+    private val meloxApplication = application as MeloxApplication
+    private val settingsRepository = meloxApplication.settingsRepository
     // Resolve persisted chrome before Compose can draw an intermediate normal bottom bar.
     private val initialSettings = runBlocking(Dispatchers.IO) {
         settingsRepository.loadSettings()
@@ -122,7 +148,13 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         .observeImages(settingsRepository.settings.onStart { emit(initialSettings) })
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val musicRepository = MusicRepository(application)
-    private val playlistRepository = PlaylistRepository(application)
+    private val playlistRepository = meloxApplication.playlistRepository
+    private val backupRepository = meloxApplication.backupRepository
+    private val mutableBackupState = MutableStateFlow(BackupUiState(backupRepository.location()))
+    internal val backupState = mutableBackupState.asStateFlow()
+    private val mutableBackupToasts = MutableSharedFlow<BackupToast>(extraBufferCapacity = 1)
+    internal val backupToasts = mutableBackupToasts.asSharedFlow()
+    private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
     private val lyricsRepository = LyricsRepository(application)
     private val playbackController = PlaybackController(application)
     private val mutableSleepTimerSelectionSeconds = MutableStateFlow(initialSettings.sleepTimerSeconds)
@@ -194,6 +226,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val mutablePlaylistSaveFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val playlistSaveFailures = mutablePlaylistSaveFailures.asSharedFlow()
     private val deletedPlaylistCoverIds = mutableSetOf<String>()
+    private val playlistCoverEditMutex = Mutex()
+    private var restoringPlaylists = false
+    private val canEditPlaylists: Boolean get() = playlistsLoaded.value && !restoringPlaylists
     private val playlistSaveQueue = PlaylistSaveQueue(
         scope = viewModelScope,
         save = { snapshot ->
@@ -380,7 +415,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             playlistsLoaded.value = true
         }
         viewModelScope.launch {
-            combine(
+            val candidateUris = combine(
                 playlists,
                 allLibraryTracks.map { tracks ->
                     tracks.mapTo(HashSet(), MusicTrack::contentUri)
@@ -391,11 +426,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                     .map { entry -> entry.trackSnapshot.contentUri }
                     .filter { contentUri -> contentUri in libraryContentUris }
                     .toSet()
-            }
-                .distinctUntilChanged()
+            }.distinctUntilChanged()
+            combine(
+                candidateUris,
+                scanGeneration,
+                scanStatus.map { it is ScanStatus.PermissionRequired }.distinctUntilChanged(),
+            ) { candidates, _, _ -> candidates }
                 .collectLatest { candidates ->
-                    playlistReadableContentUris.value =
-                        playlistRepository.readableContentUris(candidates)
+                    playlistReadableContentUris.value = playlistRepository.readableContentUris(candidates)
                 }
         }
         // Startup scanning never triggers a permission dialog; the Activity owns that UI flow.
@@ -848,7 +886,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         name: String,
         initialTracks: List<MusicTrack> = emptyList(),
     ): String? {
-        if (!playlistsLoaded.value) return null
+        if (!canEditPlaylists) return null
         val normalizedName = name.trim()
         if (normalizedName.isEmpty()) return null
         val now = System.currentTimeMillis().coerceAtLeast(0L)
@@ -870,7 +908,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun renamePlaylist(playlistId: String, name: String): Boolean {
-        if (!playlistsLoaded.value) return false
+        if (!canEditPlaylists) return false
         val normalizedName = name.trim()
         if (normalizedName.isEmpty()) return false
         val currentPlaylists = playlists.value
@@ -888,16 +926,18 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun setPlaylistCustomCover(playlistId: String, uri: Uri): Boolean = viewModelScope.async {
-        if (playlists.value.none { it.id == playlistId }) return@async false
-        if (!playlistRepository.setCustomCover(playlistId, uri)) return@async false
-        playlists.value = playlists.value.map { playlist ->
-            if (playlist.id == playlistId) {
-                playlist.copy(customCoverRevision = playlist.customCoverRevision + 1)
-            } else {
-                playlist
+        playlistCoverEditMutex.withLock {
+            if (!canEditPlaylists || playlists.value.none { it.id == playlistId }) return@withLock false
+            if (!playlistRepository.setCustomCover(playlistId, uri)) return@withLock false
+            playlists.value = playlists.value.map { playlist ->
+                if (playlist.id == playlistId) {
+                    playlist.copy(customCoverRevision = playlist.customCoverRevision + 1)
+                } else {
+                    playlist
+                }
             }
+            true
         }
-        true
     }.await()
 
     fun setFolderTrackSortConfig(folderKey: String, config: MusicSortConfig) {
@@ -913,7 +953,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deletePlaylist(playlistId: String): Boolean {
-        if (!playlistsLoaded.value) return false
+        if (!canEditPlaylists) return false
         val currentPlaylists = playlists.value
         val updated = currentPlaylists.filterNot { it.id == playlistId }
         if (updated.size == currentPlaylists.size) return false
@@ -928,7 +968,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playlistId: String,
         tracks: List<MusicTrack>,
     ): Boolean {
-        if (!playlistsLoaded.value || tracks.isEmpty()) return false
+        if (!canEditPlaylists || tracks.isEmpty()) return false
         val currentPlaylists = playlists.value
         val index = currentPlaylists.indexOfFirst { it.id == playlistId }
         if (index < 0) return false
@@ -949,7 +989,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playlistId: String,
         entryIds: Set<String>,
     ): Boolean {
-        if (!playlistsLoaded.value) return false
+        if (!canEditPlaylists) return false
         val currentPlaylists = playlists.value
         val index = currentPlaylists.indexOfFirst { it.id == playlistId }
         if (index < 0) return false
@@ -969,7 +1009,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playlistId: String,
         orderedEntryIds: List<String>,
     ): Boolean {
-        if (!playlistsLoaded.value) return false
+        if (!canEditPlaylists) return false
         val currentPlaylists = playlists.value
         val index = currentPlaylists.indexOfFirst { it.id == playlistId }
         if (index < 0) return false
@@ -986,7 +1026,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun movePlaylists(orderedPlaylistIds: List<String>): Boolean {
-        if (!playlistsLoaded.value) return false
+        if (!canEditPlaylists) return false
         val current = playlists.value
         val updated = reorderPlaylists(current, orderedPlaylistIds) ?: return false
         if (updated === current) return true
@@ -997,6 +1037,255 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun persistPlaylists() {
         playlistSaveQueue.enqueue(playlists.value)
+    }
+
+    internal fun setBackupLocation(tree: Uri?) = runBackupOperation(R.string.backup_location_error) { state ->
+        state.copy(location = backupRepository.setLocation(tree), locationUnavailable = false)
+    }
+
+    internal fun refreshBackupLocation() {
+        if (showBackupRecoveryError) {
+            showBackupRecoveryError = false
+            showBackupToast(R.string.backup_rollback_error)
+        }
+        val location = mutableBackupState.value.location
+        if (location.tree == null) return
+        viewModelScope.launch {
+            val available = backupRepository.isLocationAvailable(location)
+            val state = mutableBackupState.value
+            if (!state.busy && state.location == location) {
+                mutableBackupState.value = state.copy(locationUnavailable = !available)
+            }
+        }
+    }
+
+    internal fun backup() = runBackupOperation(R.string.backup_save_error) { state ->
+        backupRepository.checkLocation(state.location)
+        playlistsLoaded.first { it }
+        val tracks = backupMatchingTracks()
+        meloxApplication.checkpointListening?.invoke()
+        backupRepository.save(playlists.value, tracks, currentAppLanguage(meloxApplication), state.location)
+        showBackupToast(R.string.backup_saved)
+        state
+    }
+
+    internal fun previewRestore(uri: Uri) = runBackupOperation(R.string.backup_restore_error) { state ->
+        state.copy(
+            restoreUri = uri,
+            restorePreview = backupRepository.preview(uri),
+            folderReplacements = emptyMap(),
+        )
+    }
+
+    internal fun dismissBackupDialog() {
+        val state = mutableBackupState.value
+        if (!state.busy) mutableBackupState.value = state.copy(
+            restoreUri = null, restorePreview = null, folderReplacements = emptyMap(), missingSongs = null,
+        )
+    }
+
+    internal fun grantBackupScanFolder(original: String, replacement: Uri) {
+        val state = mutableBackupState.value
+        if (state.busy || state.restorePreview?.folders?.contains(original) != true) return
+        try {
+            backupRepository.grantFolder(replacement)
+            mutableBackupState.value = state.copy(
+                folderReplacements = state.folderReplacements + (original to replacement.toString()),
+            )
+        } catch (failure: Exception) {
+            Log.w("MeloxBackup", "Could not grant restored scan folder", failure)
+            showBackupToast(R.string.backup_scan_folder_error)
+        }
+    }
+
+    internal fun restoreBackup(scope: BackupScope) {
+        val choice = mutableBackupState.value
+        val uri = choice.restoreUri ?: return
+        if (choice.busy || choice.restorePreview?.scopes?.contains(scope) != true) return
+        dismissBackupDialog()
+        runBackupOperation(R.string.backup_restore_error) { state ->
+            val reauthorized = choice.folderReplacements
+            val tracks = backupMatchingTracks(if (scope.includes(BackupScope.SETTINGS)) reauthorized.values else emptyList())
+            val previous = settingsRepository.loadSettings()
+            val restore = suspend {
+                if (scope.includes(BackupScope.PLAYLISTS)) {
+                    withExclusivePlaylists {
+                        val result = backupRepository.restore(scope, uri, playlists.value, tracks, reauthorized)
+                        result.playlists?.let(::publishRestoredPlaylists)
+                        result
+                    }
+                } else {
+                    backupRepository.restore(scope, uri, emptyList(), tracks, reauthorized)
+                }
+            }
+            val result = if (scope.includes(BackupScope.SETTINGS)) {
+                hiddenFolderSaveMutex.withLock {
+                    hiddenTrackSaveMutex.withLock {
+                        try {
+                            restore().also { restored -> restored.settings?.let { applyRestoredSettings(it, previous) } }
+                        } catch (failure: BackupRollbackException) {
+                            applyRestoredSettings(settingsRepository.loadSettings(), previous)
+                            throw failure
+                        }
+                    }
+                }
+            } else restore()
+            result.language?.let { language ->
+                setAppLanguage(meloxApplication, language)
+                backupRepository.finishRestoreLanguage()
+            }
+            if (result.unmatchedSongs > 0) {
+                showBackupToast(R.string.backup_restored_unmatched, result.unmatchedSongs)
+            } else {
+                showBackupToast(R.string.backup_restored)
+            }
+            state
+        }
+    }
+
+    internal fun previewMissingSongs() = runBackupOperation(R.string.backup_cleanup_error) { state ->
+        if (!hasAudioPermission()) {
+            showBackupToast(R.string.backup_cleanup_permission)
+            return@runBackupOperation state
+        }
+        playlistsLoaded.first { it }
+        val tracks = backupMatchingTracks(requireComplete = true)
+        val missing = backupRepository.findMissingSongs(playlists.value, tracks, completeScan = hasAudioPermission())
+        if (missing.isEmpty) {
+            showBackupToast(R.string.backup_cleanup_empty)
+            state
+        } else state.copy(missingSongs = missing)
+    }
+
+    internal fun clearMissingSongs() {
+        val choice = mutableBackupState.value
+        val confirmed = choice.missingSongs ?: return
+        if (choice.busy) return
+        dismissBackupDialog()
+        runBackupOperation(R.string.backup_cleanup_error) { state ->
+            if (!hasAudioPermission()) {
+                showBackupToast(R.string.backup_cleanup_permission)
+                return@runBackupOperation state
+            }
+            val tracks = backupMatchingTracks(requireComplete = true)
+            withExclusivePlaylists {
+                val verified = backupRepository.findMissingSongs(playlists.value, tracks, completeScan = hasAudioPermission())
+                val missing = MissingSongs(
+                    confirmed.playlistEntries intersect verified.playlistEntries,
+                    confirmed.history intersect verified.history,
+                )
+                if (missing.isEmpty) {
+                    showBackupToast(R.string.backup_cleanup_empty)
+                    return@withExclusivePlaylists state
+                }
+                val updated = backupRepository.clearMissingSongs(playlists.value, missing)
+                if (updated != playlists.value) publishRestoredPlaylists(updated)
+                showBackupToast(R.string.backup_cleanup_done)
+                state
+            }
+        }
+    }
+
+    private suspend fun <T> withExclusivePlaylists(action: suspend () -> T): T {
+        restoringPlaylists = true
+        try {
+            playlistsLoaded.first { it }
+            return playlistCoverEditMutex.withLock {
+                playlistSaveQueue.discardPendingWrites()
+                try {
+                    action().also { persistPlaylists() }
+                } catch (failure: Exception) {
+                    if (failure is BackupRollbackException) publishRestoredPlaylists(playlistRepository.load())
+                    else persistPlaylists()
+                    throw failure
+                }
+            }
+        } finally {
+            restoringPlaylists = false
+        }
+    }
+
+    private suspend fun backupMatchingTracks(
+        additionalFolders: Collection<String> = emptyList(),
+        requireComplete: Boolean = false,
+    ): List<MusicTrack> {
+        if (!hasAudioPermission()) return emptyList()
+        return try {
+            val folders = (settingsRepository.loadSettings().customFolderUris + additionalFolders).toSet()
+            val availableFolders = settingsRepository.availableBackupFolders(folders)
+            musicRepository.backupSongCandidates(allLibraryTracks.value, availableFolders.toList())
+        } catch (failure: Exception) {
+            if (requireComplete || (failure !is IOException && failure !is SecurityException)) throw failure
+            Log.w("MeloxBackup", "Could not verify song identities against the current music library", failure)
+            emptyList()
+        }
+    }
+
+    private fun publishRestoredPlaylists(restored: List<LocalPlaylist>) {
+        val revision = System.nanoTime()
+        playlists.value = restored.map { it.copy(customCoverRevision = revision) }
+    }
+
+    private fun applyRestoredSettings(restored: AppSettings, previous: AppSettings) {
+        persistedHiddenFolderPaths = restored.blockedFolderPaths
+        mutableHiddenFolderPaths.value = persistedHiddenFolderPaths
+        persistedHiddenTrackUris = restored.hiddenTrackUris
+        mutableHiddenTrackUris.value = persistedHiddenTrackUris
+        mutableSleepTimerSelectionSeconds.value = restored.sleepTimerSeconds
+        if (restored.highPrecisionOutput != previous.highPrecisionOutput) {
+            playbackController.setHighPrecisionOutput(restored.highPrecisionOutput)
+        }
+        if (restored.playbackSpeed != previous.playbackSpeed) playbackController.setPlaybackSpeed(restored.playbackSpeed)
+        if (restored.autoExtendSleepTimer != previous.autoExtendSleepTimer) {
+            playbackController.setAutoExtendSleepTimer(restored.autoExtendSleepTimer)
+        }
+        if (restored.playbackPauseFade != previous.playbackPauseFade) {
+            playbackController.setPlaybackPauseFade(restored.playbackPauseFade)
+        }
+        if (restored.customFolderUris != previous.customFolderUris || restored.skipShortAudio != previous.skipShortAudio) {
+            viewModelScope.launch {
+                val previousScan = scanJob
+                if (previousScan != null) {
+                    previousScan.cancelAndJoin()
+                }
+                librarySaveQueue.clear()
+                if (hasAudioPermission()) {
+                    startMusicScan(restoreCachedTracks = false, refreshAfterRestore = true, settingsOverride = restored)
+                }
+            }
+        }
+    }
+
+    private fun showBackupToast(@StringRes message: Int, count: Int? = null) {
+        mutableBackupToasts.tryEmit(BackupToast(message, count))
+    }
+
+    private fun runBackupOperation(@StringRes error: Int, action: suspend (BackupUiState) -> BackupUiState) {
+        if (mutableBackupState.value.busy) return
+        val state = mutableBackupState.value.copy(busy = true)
+        mutableBackupState.value = state
+        viewModelScope.launch {
+            mutableBackupState.value = try {
+                action(state).copy(busy = false)
+            } catch (cancellation: CancellationException) {
+                mutableBackupState.value = state.copy(busy = false)
+                throw cancellation
+            } catch (failure: Exception) {
+                Log.w("MeloxBackup", "Backup operation failed", failure)
+                val message = when (failure) {
+                    is InvalidBackupException -> if (error == R.string.backup_restore_error) R.string.backup_invalid else error
+                    is MissingBackupDataException -> R.string.backup_missing_selection
+                    is BackupRollbackException -> R.string.backup_rollback_error
+                    is BackupLocationUnavailableException -> R.string.backup_location_unavailable
+                    else -> error
+                }
+                showBackupToast(message)
+                state.copy(
+                    busy = false,
+                    locationUnavailable = state.locationUnavailable || failure is BackupLocationUnavailableException,
+                )
+            }
+        }
     }
 
     fun playTracks(
@@ -1207,6 +1496,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         restoreCachedTracks: Boolean,
         refreshAfterRestore: Boolean,
         notifyUser: Boolean = false,
+        settingsOverride: AppSettings? = null,
     ) {
         // The UI invokes commands on the main thread, so this debounces repeated scan taps.
         if (scanJob?.isActive == true) return
@@ -1215,7 +1505,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         scanStatus.value = ScanStatus.Scanning
         scanJob = viewModelScope.launch {
             val scanRevision = libraryUpdates.revision
-            val settings = loadedSettings.value.value
+            val settings = settingsOverride ?: loadedSettings.value.value
             val cachedTracks = if (restoreCachedTracks) {
                 try {
                     musicRepository.loadCachedMusic()

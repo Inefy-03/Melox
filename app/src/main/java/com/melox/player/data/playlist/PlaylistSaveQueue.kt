@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -21,6 +22,11 @@ internal class PlaylistSaveQueue(
     private var pending: List<LocalPlaylist>? = null
     private var revision = 0L
     private var job: Job? = null
+
+    suspend fun discardPendingWrites() {
+        job?.cancelAndJoin()
+        pending = null
+    }
 
     fun enqueue(playlists: List<LocalPlaylist>) {
         pending = playlists

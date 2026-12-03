@@ -10,7 +10,7 @@ import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackSnapshot
 import com.melox.player.model.AppSettings
-import com.melox.player.playback.playbackExclusionUpdates
+import com.melox.player.data.repository.playbackExclusionUpdates
 import com.melox.player.playback.removePlaybackContentUris
 import com.melox.player.playback.withoutContentUris
 import com.melox.player.playback.visibleQueueStart

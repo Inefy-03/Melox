@@ -66,6 +66,22 @@ class ListeningStatisticsTest {
     }
 
     @Test
+    fun restoreDropsPreRestoreDurationWhileKeepingTheCurrentSongPlaying() {
+        val song = song(30_000)
+        val deltas = mutableListOf<ListeningDelta>()
+        val recorder = ListeningRecorder { deltas.addAll(it) }
+        recorder.update(song, true, 0, 0)
+        recorder.update(song, true, 20_000, 20_000)
+        recorder.restartAt(21_000, 21_000)
+        recorder.update(song, true, 44_999, 44_999)
+        assertTrue(deltas.isEmpty())
+        recorder.update(song, false, 45_000, 45_000)
+        assertEquals(1L, deltas.sumOf { it.amount.count })
+        assertEquals(24_000L, deltas.sumOf { it.amount.durationMs })
+        assertEquals(21_000L, deltas.first().wallTimeMs)
+    }
+
+    @Test
     fun rawDurationCrossesMidnightAndUsesLocalCalendarBuckets() {
         val midnight = Instant.parse("2026-11-26T16:00:00Z").toEpochMilli()
         val segments = ListeningDelta(song(200_000L), midnight - 1_500L, ListeningAmount(0, 4_000)).split()

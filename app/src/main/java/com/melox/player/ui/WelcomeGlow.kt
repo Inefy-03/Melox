@@ -1,8 +1,8 @@
 package com.melox.player.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,9 +29,8 @@ internal fun BoxScope.WelcomeGlow(
     centerY: () -> Float?,
     alpha: () -> Float,
 ) {
-    val shader = remember {
-        if (!isRuntimeShaderSupported()) null else runCatching { RuntimeShader(WelcomeLightShader) }.getOrNull()
-    } ?: return
+    if (!isRuntimeShaderSupported()) return
+    val shader = remember { runCatching { RuntimeShader(WelcomeLightShader) }.getOrNull() } ?: return
     val brush = remember(shader) { shader.asBrush() }
     var seconds by remember { mutableFloatStateOf(if (animate) 0f else 1.2f) }
     LaunchedEffect(dark, animate) {
@@ -47,22 +47,24 @@ internal fun BoxScope.WelcomeGlow(
         if (width <= 0f || height <= 0f) return@BoxWithConstraints
 
         // Like the reference glow, rasterize the soft field at one fifth of each dimension.
-        Canvas(
+        Spacer(
             Modifier.align(Alignment.Center).fillMaxSize(0.2f).graphicsLayer {
                 scaleX = width / size.width.coerceAtLeast(1f)
                 scaleY = height / size.height.coerceAtLeast(1f)
                 this.alpha = alpha() * if (dark) 0.6f else 0.9f
                 compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithCache {
+                shader.setFloatUniform("viewport", size.width, size.height)
+                shader.setFloatUniform("darkMode", if (dark) 1f else 0f)
+                onDrawBehind {
+                    if (size.isEmpty() || (dark && seconds >= 1f / 0.9f)) return@onDrawBehind
+                    shader.setFloatUniform("elapsed", seconds)
+                    shader.setFloatUniform("originY", centerY()?.div(height) ?: 0.5f)
+                    drawRect(brush)
+                    if (!dark) drawRect(Color.White, alpha = 0.15f)
+                }
             },
-        ) {
-            if (size.isEmpty() || (dark && seconds >= 1f / 0.9f)) return@Canvas
-            shader.setFloatUniform("viewport", size.width, size.height)
-            shader.setFloatUniform("elapsed", seconds)
-            shader.setFloatUniform("originY", centerY()?.div(height) ?: 0.5f)
-            shader.setFloatUniform("darkMode", if (dark) 1f else 0f)
-            drawRect(brush)
-            if (!dark) drawRect(Color.White, alpha = 0.15f)
-        }
+        )
     }
 }
 

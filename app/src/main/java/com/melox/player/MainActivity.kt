@@ -15,11 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -42,10 +45,9 @@ import com.melox.player.ui.MeloxApp
 import com.melox.player.ui.WelcomeScreen
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.isInDarkTheme
+import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.viewmodel.MeloxViewModel
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -69,10 +71,10 @@ class MainActivity : AppCompatActivity() {
         setContent {
             var showWelcome by remember { mutableStateOf(!welcomePreferences.getBoolean("completed", false)) }
             val startupFrame = if (showWelcome) rememberGraphicsLayer() else null
-            val settingsReadiness = remember(appViewModel) {
-                appViewModel.uiState.map { it.settingsLoaded }.distinctUntilChanged()
+            val appState = appViewModel.uiState.collectAsStateWithLifecycle()
+            val settingsReady by remember(appState) {
+                derivedStateOf(structuralEqualityPolicy()) { appState.value.settingsLoaded }
             }
-            val settingsReady by settingsReadiness.collectAsStateWithLifecycle(appViewModel.uiState.value.settingsLoaded)
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val size = IntSize(constraints.maxWidth, constraints.maxHeight)
                 CompositionLocalProvider(LocalAdaptiveWindowSize provides size) {
@@ -102,10 +104,10 @@ class MainActivity : AppCompatActivity() {
                     }
                     Box(Modifier.fillMaxSize().then(homeModifier)) {
                         // PagerState takes its initial tab from the first settings value it sees.
-                        if (settingsReady) MeloxApp(viewModel = appViewModel)
+                        if (settingsReady) MeloxApp(viewModel = appViewModel, appState = appState)
                     }
                     if (startupFrame != null) {
-                        WelcomeNavigation(appViewModel, startupFrame, preparedFrame) {
+                        WelcomeNavigation(appState, startupFrame, preparedFrame) {
                             welcomePreferences.edit().putBoolean("completed", true).apply()
                             showWelcome = false
                         }
@@ -166,7 +168,7 @@ private sealed interface LaunchRoute : NavKey {
 
 @Composable
 private fun WelcomeNavigation(
-    viewModel: MeloxViewModel,
+    appState: State<AppUiState>,
     startupFrame: GraphicsLayer,
     preparedFrame: Result<ImageBitmap>?,
     onComplete: () -> Unit,
@@ -180,8 +182,9 @@ private fun WelcomeNavigation(
     DisposableEffect(launchBackOwner) {
         onDispose { launchBackOwner.navigationEventDispatcher.dispose() }
     }
-    val settingsFlow = remember(viewModel) { viewModel.uiState.map { it.settings }.distinctUntilChanged() }
-    val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.settings)
+    val settings by remember(appState) {
+        derivedStateOf(structuralEqualityPolicy()) { appState.value.settings }
+    }
 
     MeloxTheme(settings = settings) {
         // The temporary host owns only the forward expansion, not the app back stack.

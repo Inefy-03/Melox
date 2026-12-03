@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.State
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -216,6 +217,7 @@ import com.melox.player.ui.screen.settings.LyricsSettingsScreen
 import com.melox.player.ui.screen.settings.LyricsInterfaceSettingsScreen
 import com.melox.player.ui.screen.settings.BlockedFoldersScreen
 import com.melox.player.ui.viewmodel.MeloxViewModel
+import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.rememberPlaybackContentColor
 import com.melox.player.ui.theme.isInDarkTheme
@@ -260,8 +262,9 @@ private data class PlaylistCreateRequest(
 @OptIn(ExperimentalLayoutApi::class)
 fun MeloxApp(
     viewModel: MeloxViewModel = viewModel(),
+    appState: State<AppUiState> = viewModel.uiState.collectAsStateWithLifecycle(),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by appState
     val loadedCustomBackground by viewModel.customBackground.collectAsStateWithLifecycle()
     val compactPlayback by viewModel.compactPlaybackState.collectAsStateWithLifecycle()
     val currentTrackId by viewModel.currentTrackId.collectAsStateWithLifecycle()

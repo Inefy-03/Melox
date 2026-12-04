@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,17 +22,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -41,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.drawToBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,8 +65,12 @@ import com.melox.player.ui.screen.playback.LyricsView
 import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playback.ImmersiveArtworkPlacement
 import com.melox.player.ui.screen.playback.ImmersivePlayerArtwork
+import com.melox.player.ui.screen.playback.PlayerArtwork
+import com.melox.player.ui.screen.playback.drawPortraitLyricsCover
+import com.melox.player.ui.screen.playback.portraitLyricsPageProgress
 import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.playerChromeAlpha
+import com.melox.player.ui.screen.playback.playerHeaderMarquee
 import com.melox.player.ui.screen.playback.portraitLyricViewport
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.PLAYER_PROGRESS_IDLE_HEIGHT
@@ -78,6 +91,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,6 +102,48 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @RunWith(AndroidJUnit4::class)
 class ImmersivePlayerLayoutTest {
+    @Test
+    fun longMarqueeTitleDoesNotPaintOverTheAdjacentTrack() {
+        val row = AtomicReference(Rect.Zero)
+        val ready = CountDownLatch(1)
+        lateinit var view: ComposeView
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        Box(
+                            modifier = Modifier.size(160.dp, 24.dp).onGloballyPositioned {
+                                row.set(it.boundsInRoot())
+                                ready.countDown()
+                            },
+                            contentAlignment = AbsoluteAlignment.TopLeft,
+                        ) {
+                            Box(Modifier.absoluteOffset(x = 80.dp).size(80.dp, 24.dp).background(Color.Green))
+                            Box(Modifier.size(80.dp, 24.dp).playerHeaderMarquee(false) { _, _ -> 0f }) {
+                                Box(Modifier.size(160.dp, 24.dp).background(Color.Red))
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            scenario.onActivity {
+                val bounds = row.get()
+                val bitmap = view.drawToBitmap()
+                try {
+                    val y = bounds.center.y.toInt()
+                    val outgoingX = (bounds.left + bounds.width / 4).toInt()
+                    val incomingX = (bounds.right - bounds.width / 4).toInt()
+                    assertEquals(android.graphics.Color.RED, bitmap.getPixel(outgoingX, y))
+                    assertEquals(android.graphics.Color.GREEN, bitmap.getPixel(incomingX, y))
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+
     @Test
     fun wideLyricsReachBothWindowEdgesWithPlaybackInsets() {
         val viewport = AtomicReference(Rect.Zero)
@@ -193,6 +249,204 @@ class ImmersivePlayerLayoutTest {
                 assertEquals(true to true, firstDraws.poll(5, TimeUnit.SECONDS))
                 scenario.onActivity { landscape.value = false }
                 assertEquals(false to true, firstDraws.poll(5, TimeUnit.SECONDS))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun portraitCoverDrawsAtBothEndpointsAndRetracesThePathWhenThePagerReverses() {
+        val progress = mutableFloatStateOf(0f)
+        val headerAlpha = mutableFloatStateOf(1f)
+        val placement = mutableStateOf(ImmersiveArtworkPlacement(IntSize.Zero, Rect.Zero, Rect.Zero, null))
+        val viewport = AtomicReference(Rect.Zero)
+        val ready = CountDownLatch(1)
+        val coverColor = android.graphics.Color.MAGENTA
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(coverColor) }
+        val frames = listOf(WeightedCrossfadeFrame(bitmap, 1f))
+        val artwork = ArtworkBlend(frames = { frames }, currentBitmap = bitmap)
+        val backdrops = ImmersiveArtworkBackdrops(mutableStateOf(false))
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var view: ComposeView
+                scenario.onActivity { activity ->
+                    view = ComposeView(activity).apply {
+                        setContent {
+                            ImmersivePlayerArtwork(
+                                placement = placement,
+                                artwork = artwork,
+                                backdrops = backdrops,
+                                lyricsVisibility = { progress.floatValue },
+                                lyricsHeaderAlpha = { headerAlpha.floatValue },
+                                showBackdrop = false,
+                                showArtwork = { true },
+                                modifier = Modifier.size(120.dp).onGloballyPositioned {
+                                    val edge = minOf(it.size.width, it.size.height).toFloat()
+                                    val source = Rect(0.1f * edge, 0.32f * edge, 0.7f * edge, 0.92f * edge)
+                                    val target = Rect(0.2f * edge, 0.06f * edge, 0.4f * edge, 0.26f * edge)
+                                    placement.value = ImmersiveArtworkPlacement(it.size, source, source, null, target)
+                                    viewport.set(it.boundsInRoot())
+                                    ready.countDown()
+                                },
+                            )
+                        }
+                    }
+                    activity.setContentView(view)
+                }
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+
+                fun drawSamples(page: Float, chrome: Float = 1f): List<Int> {
+                    scenario.onActivity {
+                        progress.floatValue = page
+                        headerAlpha.floatValue = chrome
+                    }
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                    var samples = emptyList<Int>()
+                    scenario.onActivity {
+                        val origin = viewport.get().topLeft
+                        val source = placement.value.frame.center + origin
+                        val target = placement.value.lyricsArtworkTarget.center + origin
+                        val image = view.drawToBitmap()
+                        try {
+                            samples = listOf(source, (source + target) / 2f, target).map {
+                                image.getPixel(it.x.toInt(), it.y.toInt())
+                            }
+                        } finally {
+                            image.recycle()
+                        }
+                    }
+                    return samples
+                }
+
+                val start = drawSamples(0f)
+                val halfway = drawSamples(0.5f)
+                val end = drawSamples(1f)
+                assertEquals(coverColor, start[0])
+                assertEquals(coverColor, halfway[1])
+                assertTrue(halfway[0] != coverColor)
+                assertEquals(coverColor, end[2])
+                assertTrue(drawSamples(1f, chrome = 0f)[2] != coverColor)
+                assertEquals(halfway, drawSamples(0.5f))
+                assertEquals(start, drawSamples(0f))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun ordinaryPortraitArtworkDrawsBetweenTheBackdropAndTextThroughoutTheSwipe() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val viewport = AtomicReference(Rect.Zero)
+        val target = mutableStateOf(Rect.Zero)
+        val source = mutableStateOf(Rect.Zero)
+        val ready = CountDownLatch(1)
+        val color = android.graphics.Color.MAGENTA
+        val bitmap = Bitmap.createBitmap(16, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+        val frames = listOf(WeightedCrossfadeFrame(bitmap, 1f))
+        val artwork = ArtworkBlend(frames = { frames }, currentBitmap = bitmap)
+        lateinit var pager: PagerState
+        lateinit var view: ComposeView
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    view = ComposeView(activity).apply {
+                        setContent {
+                            MiuixTheme {
+                                pager = rememberPagerState(pageCount = { 2 })
+                                val layer = rememberGraphicsLayer()
+                                val foreground = rememberGraphicsLayer()
+                                val progress = remember(pager) { derivedStateOf { portraitLyricsPageProgress(pager) } }
+                                Box(
+                                    modifier = Modifier.size(220.dp).background(Color.Green).onGloballyPositioned {
+                                        val bounds = it.boundsInRoot()
+                                        val unit = bounds.width / 220
+                                        val origin = bounds.topLeft
+                                        viewport.set(bounds)
+                                        target.value = Rect(origin + Offset(16 * unit, 16 * unit), Size(56 * unit, 56 * unit))
+                                        ready.countDown()
+                                    }.drawPortraitLyricsCover(
+                                        layer = layer,
+                                        foreground = foreground,
+                                        progress = progress,
+                                        sourceBounds = { source.value },
+                                        targetBounds = { target.value },
+                                        viewportOrigin = { viewport.get().topLeft },
+                                        headerAlpha = { 1f },
+                                    ),
+                                ) {
+                                    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+                                        if (page == 0) {
+                                            Box(
+                                                Modifier.fillMaxSize().padding(top = 84.dp).clipToBounds(),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                PlayerArtwork(
+                                                    size = 92.dp,
+                                                    artworkPadding = 6.dp,
+                                                    artworkBlend = artwork,
+                                                    cornerRadius = 12.dp,
+                                                    sharedArtworkVisible = true,
+                                                    onArtworkBoundsChanged = { source.value = it },
+                                                    lyricsProgress = progress,
+                                                    lyricsArtworkTarget = { target.value },
+                                                    lyricsCoverLayer = layer,
+                                                )
+                                            }
+                                        } else {
+                                            Box(Modifier.fillMaxSize()) {
+                                                Box(
+                                                    Modifier.absoluteOffset(y = 83.dp)
+                                                        .fillMaxWidth().height(5.dp).background(Color.Yellow),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Box(
+                                        Modifier.absoluteOffset(x = 78.dp)
+                                            .size(6.dp, 104.dp).background(Color.Blue),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    activity.setContentView(view)
+                }
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+
+                fun coverAt(point: Offset): Int {
+                    instrumentation.waitForIdleSync()
+                    var pixel = 0
+                    scenario.onActivity {
+                        val image = view.drawToBitmap()
+                        try {
+                            pixel = image.getPixel(point.x.toInt(), point.y.toInt())
+                        } finally {
+                            image.recycle()
+                        }
+                    }
+                    return pixel
+                }
+
+                instrumentation.waitForIdleSync()
+                val original = source.value.center
+                val header = target.value.center
+                val dp = viewport.get().width / 220f
+                assertEquals(color, coverAt(original))
+                runBlocking(Dispatchers.Main) { pager.scrollToPage(0, 0.45f) }
+                val underTitle = original + (header - original) * 0.45f - Offset(0f, 12 * dp)
+                assertEquals(color, coverAt(underTitle - Offset(15 * dp, 0f)))
+                assertEquals(android.graphics.Color.BLUE, coverAt(underTitle))
+                runBlocking(Dispatchers.Main) { pager.scrollToPage(1, -0.35f) }
+                val underLyrics = original + (header - original) * 0.65f + Offset(20 * dp, 0f)
+                assertEquals(color, coverAt(underLyrics - Offset(0f, 8 * dp)))
+                assertEquals(android.graphics.Color.YELLOW, coverAt(underLyrics + Offset(0f, 4 * dp)))
+                runBlocking(Dispatchers.Main) { pager.scrollToPage(1) }
+                assertEquals(color, coverAt(header))
+                assertEquals(android.graphics.Color.GREEN, coverAt(original))
+                runBlocking(Dispatchers.Main) { pager.scrollToPage(0) }
+                assertEquals(color, coverAt(original))
             }
         } finally {
             bitmap.recycle()
@@ -526,10 +780,10 @@ class ImmersivePlayerLayoutTest {
                                                     onDispose {}
                                                 }
                                                 LyricsView(
-                                                    document = document, positionMs = 35_000L,
-                                                    positionUpdateElapsedRealtimeMs = 0L,
+                                                    document = document, positionMs = { 35_000L },
+                                                    positionUpdateElapsedRealtimeMs = { 0L },
                                                     playbackIteration = 0L, playbackSpeed = 1f,
-                                                    previewPositionMs = null, isPlaying = false, onSeek = {},
+                                                    previewPositionMs = { null }, isPlaying = false, onSeek = {},
                                                     contentWidth = 280.dp, lyricFontScale = 1f, lyricFontWeight = 400,
                                                     lyricAnimationMode = LyricAnimationMode.NEVER, lyricBlurEnabled = false,
                                                     centerLyrics = false, centerOffsetY = focusOffset,

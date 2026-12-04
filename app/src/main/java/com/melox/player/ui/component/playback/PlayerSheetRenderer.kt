@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -51,11 +53,13 @@ import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.ui.NORMAL_BAR_STROKE_ALPHA
 import com.melox.player.ui.component.animation.InteractiveHighlight
 import com.melox.player.ui.component.library.PlaybackArtworkFrame
+import com.melox.player.ui.component.library.PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS
 import com.melox.player.ui.component.library.playbackArtworkShadow
 import com.melox.player.ui.component.library.playbackArtworkCornerRadius
 import com.melox.player.ui.component.library.playbackArtworkClip
 import com.melox.player.ui.component.liquid.miuixFloatingBarShadow
 import com.melox.player.ui.component.liquid.miniPlayerSurface
+import com.melox.player.ui.screen.playback.PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS
 import com.melox.player.ui.screen.playback.toArtworkBlend
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -580,10 +584,16 @@ internal fun PlayerSheetArtworkOverlay(
             rectangularReduction = MINI_PLAYER_RECTANGULAR_ARTWORK_CORNER_REDUCTION,
         )
     } ?: collapsedCornerRadius
-    val expandedArtworkCornerRadius = if (circularArtwork) {
-        with(density) { (target.width / 2f).toDp() }
-    } else {
-        PLAYER_FULL_ARTWORK_CORNER_RADIUS
+    val lyricsArtwork = transition.usesLyricsArtwork
+    val immersiveLyricsArtwork = transition.usesImmersiveLyricsArtwork
+    val lyricsArtworkScale = if (lyricsArtwork && !immersiveLyricsArtwork) {
+        (target.width / transition.fullArtworkBounds.width).coerceIn(0.001f, 1f)
+    } else 1f
+    val shadowBlurRadius = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS * lyricsArtworkScale
+    val expandedArtworkCornerRadius = when {
+        circularArtwork -> with(density) { (target.width / 2f).toDp() }
+        lyricsArtwork -> PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS
+        else -> PLAYER_FULL_ARTWORK_CORNER_RADIUS
     }
     val artworkCornerRadius = lerp(
         collapsedArtworkCornerRadius.value * transition.overlayMiniPlayerScale,
@@ -591,13 +601,44 @@ internal fun PlayerSheetArtworkOverlay(
         progress,
     )
 
-    if (bitmap == null) {
-        val renderedBounds = sharedArtworkRect(sourceBounds, target, progress, trackContainerEdges)
-        val scaleX = renderedBounds.width / source.width.coerceAtLeast(1f)
-        val localCornerRadius = (artworkCornerRadius / scaleX.coerceAtLeast(1f)).dp
+    fun artworkFrame(frameProgress: Float): Rect = if (lyricsArtwork) {
+        sharedContainerRect(sourceBounds, target, frameProgress)
+    } else {
+        sharedArtworkRect(sourceBounds, target, frameProgress, trackContainerEdges)
+    }
+
+    if (immersiveLyricsArtwork && bitmap != null) {
+        // The lyric thumbnail crops to a square, while the mini player may fit a rectangular cover.
+        // Interpolate both measured edges and crop into that frame without stretching the image.
+        val frame = artworkFrame(progress)
+        val frames = artworkBlend.frames().filterNot { it.isPlaceholder }
+        val alphas = sourceOverAlphas(frames) { it.alpha }
         Box(
             modifier = modifier
-                .offset {
+                .absoluteOffset { IntOffset(frame.left.roundToInt(), frame.top.roundToInt()) }
+                .size(with(density) { frame.width.toDp() }, with(density) { frame.height.toDp() })
+                .playbackArtworkClip(artworkCornerRadius.dp, circular = false),
+        ) {
+            frames.forEachIndexed { index, entry ->
+                Image(
+                    bitmap = remember(entry.value) { entry.value.asImageBitmap() },
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = alphas[index] },
+                    contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.High,
+                )
+            }
+        }
+        return
+    }
+
+    if (bitmap == null) {
+        val renderedBounds = artworkFrame(progress)
+        val scaleX = renderedBounds.width / source.width.coerceAtLeast(1f)
+        val localCornerRadius = (artworkCornerRadius / scaleX.coerceAtLeast(if (lyricsArtwork) 0.001f else 1f)).dp
+        Box(
+            modifier = modifier
+                .absoluteOffset {
                     IntOffset(
                         source.left.roundToInt(),
                         source.top.roundToInt(),
@@ -607,13 +648,7 @@ internal fun PlayerSheetArtworkOverlay(
                     with(density) { source.width.coerceAtLeast(1f).toDp() },
                 )
                 .graphicsLayer {
-                    val frameProgress = transition.progress
-                    val frameBounds = sharedArtworkRect(
-                        source = sourceBounds,
-                        target = target,
-                        progress = frameProgress,
-                        trackContainerEdges = trackContainerEdges,
-                    )
+                    val frameBounds = artworkFrame(transition.progress)
                     transformOrigin = TransformOrigin(0f, 0f)
                     this.scaleX = frameBounds.width / source.width.coerceAtLeast(1f)
                     this.scaleY = frameBounds.height / source.height.coerceAtLeast(1f)
@@ -631,6 +666,9 @@ internal fun PlayerSheetArtworkOverlay(
                 drawArtworkShadow = true,
                 artworkAlpha = if (artworkBlend.isPlaceholder) placeholderArtworkAlpha else 1f,
                 artworkShadowAlpha = progress,
+                artworkShadowBlurRadius = if (lyricsArtwork) {
+                    shadowBlurRadius * (source.width / target.width)
+                } else shadowBlurRadius,
                 circular = circularArtwork,
             )
         }
@@ -638,12 +676,12 @@ internal fun PlayerSheetArtworkOverlay(
         val targetBounds = target
         val targetArtworkWidth = targetBounds.width.coerceAtLeast(1f)
         val targetArtworkHeight = targetBounds.height.coerceAtLeast(1f)
-        val renderedBounds = sharedArtworkRect(sourceBounds, target, progress, trackContainerEdges)
+        val renderedBounds = artworkFrame(progress)
         val scaleX = renderedBounds.width / targetArtworkWidth
         val localCornerRadius = (artworkCornerRadius / scaleX.coerceAtLeast(0.001f)).dp
         Box(
             modifier = modifier
-                .offset {
+                .absoluteOffset {
                     IntOffset(
                         targetBounds.left.roundToInt(),
                         targetBounds.top.roundToInt(),
@@ -654,13 +692,7 @@ internal fun PlayerSheetArtworkOverlay(
                     height = with(density) { targetArtworkHeight.toDp() },
                 )
                 .graphicsLayer {
-                    val frameProgress = transition.progress
-                    val frameBounds = sharedArtworkRect(
-                        source = sourceBounds,
-                        target = target,
-                        progress = frameProgress,
-                        trackContainerEdges = trackContainerEdges,
-                    )
+                    val frameBounds = artworkFrame(transition.progress)
                     transformOrigin = TransformOrigin(0f, 0f)
                     this.scaleX = frameBounds.width / targetArtworkWidth
                     this.scaleY = frameBounds.height / targetArtworkHeight
@@ -675,7 +707,12 @@ internal fun PlayerSheetArtworkOverlay(
                         bitmap = remember(face) { face.asImageBitmap() },
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize()
-                            .playbackArtworkShadow(localCornerRadius, progress, circular = circularArtwork)
+                            .playbackArtworkShadow(
+                                localCornerRadius,
+                                progress,
+                                circular = circularArtwork,
+                                blurRadius = shadowBlurRadius,
+                            )
                             .playbackArtworkClip(localCornerRadius, circularArtwork)
                             .graphicsLayer {
                                 alpha = if (artworkBlend.flipState.visibleIsPlaceholder) {
@@ -706,8 +743,9 @@ internal fun PlayerSheetArtworkOverlay(
                                     progress * placeholderArtworkAlpha
                                 } else {
                                     progress
-                                },
+                                } * if (lyricsArtwork) frame.alpha else 1f,
                                 circular = circularArtwork,
+                                blurRadius = shadowBlurRadius,
                             )
                             .playbackArtworkClip(localCornerRadius, circularArtwork)
                             .graphicsLayer {

@@ -293,6 +293,7 @@ internal fun PlaybackArtworkFrame(
     rectangularCornerRadiusReduction: Dp = 0.dp,
     circular: Boolean = false,
     artworkEffect: Modifier = Modifier,
+    artworkShadowBlurRadius: Dp = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS,
 ) {
     val resolvedContentScale = if (circular) ContentScale.Crop else contentScale
     if (bitmap != null) {
@@ -321,6 +322,7 @@ internal fun PlaybackArtworkFrame(
                             cornerRadius = resolvedCornerRadius,
                             alpha = artworkShadowAlpha,
                             circular = circular,
+                            blurRadius = artworkShadowBlurRadius,
                         )
                     } else {
                         baseModifier
@@ -355,6 +357,7 @@ internal fun PlaybackArtworkFrame(
                     cornerRadius = cornerRadius,
                     alpha = artworkShadowAlpha,
                     circular = circular,
+                    blurRadius = artworkShadowBlurRadius,
                 )
         } else {
             modifier.size(size)
@@ -379,6 +382,7 @@ internal fun Modifier.playbackArtworkShadow(
     cornerRadius: Dp,
     alpha: Float,
     circular: Boolean = false,
+    blurRadius: Dp = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS,
 ): Modifier {
     val resolvedAlpha = alpha.coerceIn(0f, 1f)
     if (resolvedAlpha == 0f) return this
@@ -402,7 +406,7 @@ internal fun Modifier.playbackArtworkShadow(
             color = Color.Black.copy(alpha = PLAYBACK_ARTWORK_SHADOW_ALPHA * resolvedAlpha)
             blendMode = BlendMode.Overlay
             nativePaint.maskFilter = BlurMaskFilter(
-                PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS.toPx(),
+                blurRadius.toPx(),
                 BlurMaskFilter.Blur.NORMAL,
             )
         }

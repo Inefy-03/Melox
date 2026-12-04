@@ -211,6 +211,7 @@ internal fun PlayerContentPager(
     allowPagingOutsideLyricViewport: Boolean = false,
     artworkCenterInRootY: State<Float?>? = null,
     immersiveLyricColor: Color? = null,
+    retainArtworkPage: Boolean = false,
 ) {
     // Keep both pages once the lyrics have been reached. The first artwork opening
     // can prepare its transition frame without also laying out the offscreen list.
@@ -232,7 +233,7 @@ internal fun PlayerContentPager(
         userScrollEnabled = lyricsPagingEnabled,
         overscrollEffect = eventOverscrollEffect,
         modifier = modifier.clipToBounds(),
-        beyondViewportPageCount = if (keepAdjacentPage) 1 else 0,
+        beyondViewportPageCount = if (keepAdjacentPage || retainArtworkPage && pagerState.currentPage == 1) 1 else 0,
         verticalAlignment = Alignment.CenterVertically,
         key = { it },
     ) { page ->
@@ -266,7 +267,7 @@ internal fun PlayerContentPager(
                     positionUpdateElapsedRealtimeMs = positionUpdateElapsedRealtimeMs,
                     playbackIteration = playbackIteration,
                     playbackSpeed = playbackSpeed,
-                    previewPositionMs = if (lyricsActive) previewPositionMs() else null,
+                    previewPositionMs = if (lyricsActive) previewPositionMs else NoLyricPreview,
                     isPlaying = isPlaying,
                     active = lyricsActive && playerActive,
                     playerActive = playerActive && pageVisible,
@@ -313,6 +314,9 @@ internal fun PlayerContentPager(
         }
     }
 }
+
+internal fun portraitLyricsPageProgress(pagerState: PagerState): Float =
+    (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
 
 internal fun Modifier.portraitLyricViewport(
     topInset: Dp,
@@ -449,6 +453,9 @@ internal fun rememberLyricFrameColor(
     return immersiveColor
 }
 
+private val NoLyricPreview: () -> Long? = { null }
+private val NoLyricSampleTime: () -> Long = { 0L }
+
 @Composable
 internal fun SyncedLyrics(
     lyrics: LyricsUiState,
@@ -456,7 +463,7 @@ internal fun SyncedLyrics(
     positionUpdateElapsedRealtimeMs: () -> Long,
     playbackIteration: Long,
     playbackSpeed: Float,
-    previewPositionMs: Long?,
+    previewPositionMs: () -> Long?,
     isPlaying: Boolean,
     active: Boolean,
     onSeek: (Long) -> Unit,
@@ -536,9 +543,12 @@ internal fun SyncedLyrics(
         if (document != null) {
             var retainedPosition by remember(frame) { mutableLongStateOf(positionMs()) }
             val followsPlayback = current && playerActive
-            val renderPosition = if (followsPlayback) {
-                positionMs().also { sample -> SideEffect { retainedPosition = sample } }
-            } else retainedPosition
+            LaunchedEffect(frame, followsPlayback, positionMs) {
+                if (followsPlayback) snapshotFlow { positionMs() }.collect { retainedPosition = it }
+            }
+            val renderPosition = remember(frame, followsPlayback, positionMs) {
+                { if (followsPlayback) positionMs() else retainedPosition }
+            }
             document.let { document ->
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -551,7 +561,7 @@ internal fun SyncedLyrics(
                         initialBrowseAnchor = initialBrowseAnchor,
                         onBrowseAnchorChange = { if (target) browseAnchor = it },
                         positionMs = renderPosition,
-                        positionUpdateElapsedRealtimeMs = if (followsPlayback) positionUpdateElapsedRealtimeMs() else 0L,
+                        positionUpdateElapsedRealtimeMs = if (followsPlayback) positionUpdateElapsedRealtimeMs else NoLyricSampleTime,
                         playbackIteration = playbackIteration,
                         playbackSpeed = playbackSpeed,
                         previewPositionMs = previewPositionMs,

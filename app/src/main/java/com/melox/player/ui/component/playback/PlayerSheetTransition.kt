@@ -165,6 +165,9 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
     var fullArtworkBounds by mutableStateOf(Rect.Zero)
         private set
 
+    private var fullLyricsArtworkBounds by mutableStateOf(Rect.Zero)
+    private var shareLyricsArtwork by mutableStateOf(false)
+
     var fullPlayerArtworkPageSelected by mutableStateOf(true)
         private set
 
@@ -228,7 +231,13 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
             frozenArtworkBounds?.first ?: miniArtworkBounds,
         )
     val overlayFullArtworkBounds: Rect
-        get() = frozenArtworkBounds?.second ?: fullArtworkBounds
+        get() {
+            val artwork = frozenArtworkBounds?.second ?: fullArtworkBounds
+            if (!usesLyricsArtwork) return artwork
+            val header = fullLyricsArtworkBounds.translate(fullPlayerBounds.topLeft)
+            return if (sharedArtworkAvailable) portraitLyricsArtworkFrame(artwork, header, 1f)
+            else header
+        }
 
     fun updateWindowSize(size: IntSize) {
         if (size == layoutWindowSize || size.width <= 0 || size.height <= 0) return
@@ -245,6 +254,8 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         fullPlayerBounds = Rect.Zero
         miniArtworkBounds = Rect.Zero
         fullArtworkBounds = Rect.Zero
+        fullLyricsArtworkBounds = Rect.Zero
+        shareLyricsArtwork = false
         miniContentFrameReady = false
         fullBackgroundFrameReady = false
         fullContentFrameReady = false
@@ -304,7 +315,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         abs(height - bounds.height.roundToInt()) <= 1
 
     private fun freezeArtworkBounds() {
-        if (frozenArtworkBounds == null && hasArtworkBounds) {
+        if (frozenArtworkBounds == null && miniArtworkBounds.isUsable() && fullArtworkBounds.isUsable()) {
             frozenArtworkBounds = miniArtworkBounds to fullArtworkBounds
         }
     }
@@ -313,7 +324,7 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         get() = renderedProgress.coerceIn(0f, 1f)
 
     val hasArtworkBounds: Boolean
-        get() = miniArtworkBounds.isUsable() && fullArtworkBounds.isUsable()
+        get() = miniArtworkBounds.isUsable() && overlayFullArtworkBounds.isUsable()
 
     val hasContainerBounds: Boolean
         get() = miniPlayerBounds.isUsable() && fullPlayerBounds.isUsable()
@@ -351,7 +362,17 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
             (isDragging || if (targetOpen) progress < 1f else progress > 0f)
 
     val sharedArtworkEnabled: Boolean
-        get() = sharedArtworkAvailable && fullPlayerArtworkPageSelected
+        get() = sharedArtworkAvailable && fullPlayerArtworkPageSelected || usesLyricsArtwork
+
+    private val hasLyricsArtwork: Boolean
+        get() = !fullPlayerArtworkPageSelected && fullLyricsArtworkBounds.isUsable() &&
+            (!sharedArtworkAvailable || fullArtworkBounds.isUsable())
+
+    val usesLyricsArtwork: Boolean
+        get() = shareLyricsArtwork && hasLyricsArtwork
+
+    val usesImmersiveLyricsArtwork: Boolean
+        get() = usesLyricsArtwork && !sharedArtworkAvailable
 
     val inputOwner: PlayerInputOwner
         get() = playerSheetInputOwner(
@@ -450,7 +471,10 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         // A first upward drag is also the first presentation of the full player.
         // Keep its host mounted after the pointer is released, just like click-open.
         hasBeenShown = true
-        if (!isTransitionActive) frozenArtworkBounds = null
+        if (!isTransitionActive) {
+            frozenArtworkBounds = null
+            shareLyricsArtwork = hasLyricsArtwork
+        }
         freezeArtworkBounds()
         val currentProgress = progress
         dragStartProgress = currentProgress
@@ -573,10 +597,15 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
         fullPlayerArtworkPageSelected = selected
     }
 
+    fun updateFullLyricsArtworkBounds(boundsInPlayer: Rect, windowSize: IntSize = layoutWindowSize) {
+        if (windowSize == layoutWindowSize) fullLyricsArtworkBounds = boundsInPlayer
+    }
+
     fun updateSharedArtworkAvailable(available: Boolean) {
         if (sharedArtworkAvailable == available) return
         sharedArtworkAvailable = available
         if (!available) fullArtworkBounds = Rect.Zero
+        shareLyricsArtwork = false
         frozenArtworkBounds = null
         requestFreshFrameRecording()
     }
@@ -631,7 +660,10 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
             openingMiniPlayerOffsetX = overlayMiniPlayerOffsetX
         }
         if (!open) closingStartProgress = progress
-        if (!isTransitionActive) frozenArtworkBounds = null
+        if (!isTransitionActive) {
+            frozenArtworkBounds = null
+            shareLyricsArtwork = hasLyricsArtwork
+        }
         freezeArtworkBounds()
         targetOpen = open
         requestedInitialVelocity = initialVelocity

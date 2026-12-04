@@ -478,8 +478,7 @@ fun MeloxApp(
     }
     val keepFullPlayerPrepared = playerTransition.fullPlayerHostMounted
     var playerContentBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val sharedPlayerArtworkEnabled = !immersiveArtwork && compactPlayback.currentItem != null &&
-        playerTransition.fullPlayerArtworkPageSelected
+    val sharedPlayerArtworkEnabled = compactPlayback.currentItem != null && playerTransition.sharedArtworkEnabled
     val miniPlayerContentLayer = rememberGraphicsLayer()
     val miniPlayerHighlightScope = rememberCoroutineScope()
     val miniPlayerInteractiveHighlight = remember(miniPlayerHighlightScope) {
@@ -2952,7 +2951,8 @@ fun MeloxApp(
                             sharedArtworkVisible =
                                 !playerTransition.separateArtworkOverlayReady ||
                                     !playerTransition.isTransitionActive ||
-                                    !sharedPlayerArtworkEnabled,
+                                    !sharedPlayerArtworkEnabled ||
+                                    playerSheetArtworkIsOffscreen(playerTransition),
                             initialArtworkPageSelected =
                                 playerTransition.fullPlayerArtworkPageSelected,
                             onPlayerDragStart = playerTransition::beginFullPlayerDrag,
@@ -2997,6 +2997,9 @@ fun MeloxApp(
                             },
                             onArtworkPageSelectedChanged =
                                 playerTransition::updateFullPlayerArtworkPageSelected,
+                            onLyricsArtworkBoundsChanged = { bounds ->
+                                playerTransition.updateFullLyricsArtworkBounds(bounds, windowSize)
+                            },
                             modifier = Modifier
                                 .zIndex(
                                     if (playerTransition.fullPlayerDrawsInPlace) 1f else -1f,
@@ -3139,7 +3142,7 @@ private fun playerSheetArtworkIsOffscreen(
     transition: com.melox.player.ui.component.playback.PlayerSheetTransitionState,
 ): Boolean = transition.separateArtworkOverlayReady &&
     !sharedArtworkTargetIsOnscreen(
-        artworkBounds = transition.fullArtworkBounds,
+        artworkBounds = transition.overlayFullArtworkBounds,
         viewportBounds = transition.fullPlayerBounds,
     )
 

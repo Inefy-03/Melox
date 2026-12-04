@@ -101,6 +101,23 @@ internal fun sharedContainerRect(
     )
 }
 
+internal fun portraitLyricsArtworkFrame(artwork: Rect, target: Rect, progress: Float): Rect {
+    if (artwork.isEmpty || target.isEmpty || progress <= 0f) return artwork
+    val scale = minOf(target.width / artwork.width, target.height / artwork.height, 1f)
+    val halfWidth = artwork.width * scale / 2f
+    val halfHeight = artwork.height * scale / 2f
+    return sharedContainerRect(
+        artwork,
+        Rect(
+            target.center.x - halfWidth,
+            target.center.y - halfHeight,
+            target.center.x + halfWidth,
+            target.center.y + halfHeight,
+        ),
+        progress,
+    )
+}
+
 internal fun playbackArtworkBounds(
     bounds: Rect,
     bitmapWidth: Int,

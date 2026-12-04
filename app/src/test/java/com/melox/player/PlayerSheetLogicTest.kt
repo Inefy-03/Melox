@@ -422,6 +422,82 @@ class PlayerSheetLogicTest {
     }
 
     @Test
+    fun lyricsCoverSharesItsMeasuredBoundsDuringCloseAndDragCancellation() {
+        val miniCover = Rect(16f, 732f, 64f, 764f)
+        val player = Rect(0f, 4f, 360f, 804f)
+        val lyricsCover = Rect(20f, 36f, 76f, 92f)
+        val fullCover = Rect(32f, 152f, 328f, 300f)
+        for ((immersive, drag) in listOf(false to false, false to true, true to false, true to true)) {
+            val state = PlayerSheetTransitionState(initialProgress = 1f)
+            state.updateMiniPlayerBounds(Rect(6f, 720f, 354f, 788f))
+            state.updateFullPlayerBounds(player)
+            state.updateMiniArtworkBounds(miniCover)
+            state.updateSharedArtworkAvailable(!immersive)
+            if (!immersive) state.updateFullArtworkBounds(fullCover)
+            state.updateFullPlayerArtworkPageSelected(false)
+            state.updateFullLyricsArtworkBounds(lyricsCover)
+            assertFalse(state.sharedArtworkEnabled)
+
+            if (drag) {
+                state.beginFullPlayerDrag()
+                state.dragBy(200f)
+                state.cancelDrag()
+                assertTrue(state.targetOpen)
+            } else {
+                state.close()
+                assertFalse(state.targetOpen)
+            }
+            assertTrue(state.separateArtworkOverlayReady)
+            assertEquals(immersive, state.usesImmersiveLyricsArtwork)
+            val target = state.overlayFullArtworkBounds
+            if (immersive) {
+                assertEquals(lyricsCover.translate(player.topLeft), target)
+                assertEquals(Rect(18f, 386f, 70f, 430f), sharedContainerRect(miniCover, target, 0.5f))
+            } else {
+                assertEquals(Rect(20f, 54f, 76f, 82f), target)
+                assertEquals(Rect(18f, 393f, 70f, 423f), sharedContainerRect(miniCover, target, 0.5f))
+            }
+
+            state.updateFullLyricsArtworkBounds(Rect.Zero)
+            assertFalse(state.separateArtworkOverlayReady)
+        }
+    }
+
+    @Test
+    fun lyricsCoverReturnsToTheRetainedHeaderWhenOpeningFromTheMiniPlayer() {
+        val miniCover = Rect(16f, 732f, 64f, 764f)
+        val player = Rect(0f, 4f, 360f, 804f)
+        val lyricsCover = Rect(20f, 36f, 76f, 92f)
+        val fullCover = Rect(32f, 152f, 328f, 300f)
+        for ((immersive, drag) in listOf(false to false, false to true, true to false, true to true)) {
+            val state = PlayerSheetTransitionState()
+            state.updateMiniPlayerBounds(Rect(6f, 720f, 354f, 788f))
+            state.updateFullPlayerBounds(player)
+            state.updateMiniArtworkBounds(miniCover)
+            state.updateSharedArtworkAvailable(!immersive)
+            if (!immersive) state.updateFullArtworkBounds(fullCover)
+            state.updateFullPlayerArtworkPageSelected(false)
+            state.updateFullLyricsArtworkBounds(lyricsCover)
+            assertFalse(state.isTransitionActive)
+
+            if (drag) {
+                state.beginMiniPlayerDrag()
+                assertFalse(state.isTransitionActive)
+                state.dragMiniPlayerBy(-200f, miniPlayerScale = 1f)
+            } else {
+                state.open()
+            }
+
+            assertTrue(state.isTransitionActive)
+            assertTrue(state.separateArtworkOverlayReady)
+            assertEquals(miniCover, state.overlayMiniArtworkBounds)
+            val expected = if (immersive) lyricsCover.translate(player.topLeft) else Rect(20f, 54f, 76f, 82f)
+            assertEquals(expected, state.overlayFullArtworkBounds)
+            assertFalse(state.fullPlayerArtworkPageSelected)
+        }
+    }
+
+    @Test
     fun sharedArtworkTargetMatchesVisiblePlaybackInsets() {
         val expandedContainerBounds = Rect(22f, 114f, 378f, 470f)
 

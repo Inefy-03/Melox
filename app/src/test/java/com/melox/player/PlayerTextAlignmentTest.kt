@@ -2,6 +2,8 @@ package com.melox.player
 
 import com.melox.player.ui.screen.playback.playerTextAlignmentOffset
 import com.melox.player.ui.screen.playback.playerMarqueeAlignmentWidth
+import com.melox.player.ui.screen.playback.playerLyricsHeaderTextOffset
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,6 +53,32 @@ class PlayerTextAlignmentTest {
                 playerMarqueeAlignmentWidth(viewportWidth, longTitleWidth), 1f,
             ),
         )
+    }
+
+    @Test
+    fun lyricsHeaderMovesBetweenTheSameEndpointsAsItsViewportNarrows() {
+        val fullWidth = 308f
+        val coverInset = 68
+        for ((textWidth, centerPreference, playbackStart) in listOf(
+            Triple(160f, 1f, 74f),
+            Triple(228f, 1f, 40f),
+            Triple(285f, 1f, 11.5f),
+            Triple(325f, 1f, 0f),
+            Triple(160f, 0f, 0f),
+        )) {
+            for (step in 0..100) {
+                val progress = step / 100f
+                val actualInset = (coverInset * progress).roundToInt()
+                val offset = playerLyricsHeaderTextOffset(
+                    fullWidth - actualInset, textWidth, coverInset, progress, centerPreference,
+                )
+                assertEquals(
+                    playbackStart + (coverInset - playbackStart) * progress,
+                    actualInset + offset,
+                    0.001f,
+                )
+            }
+        }
     }
 
     @Test

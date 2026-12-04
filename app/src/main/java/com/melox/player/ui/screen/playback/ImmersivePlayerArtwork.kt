@@ -3,12 +3,13 @@ package com.melox.player.ui.screen.playback
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.BitmapShader
 import android.graphics.Matrix
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -32,6 +33,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.unit.IntRect
@@ -44,14 +47,19 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
+import com.melox.player.ui.component.playback.easeInCubic
+import com.melox.player.ui.component.playback.easeOutCubic
 import com.melox.player.ui.component.playback.playbackArtworkBackgroundIsDark
 import com.melox.player.ui.component.playback.samplePlaybackArtworkColors
+import com.melox.player.ui.component.playback.sharedArtworkRect
 import com.melox.player.ui.component.playback.sourceOverAlphas
 import com.melox.player.ui.component.playback.withPlaybackArtworkSample
 import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import kotlin.coroutines.coroutineContext
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -128,7 +136,9 @@ internal fun immersiveArtworkFrame(
     layout: PlayerLayout,
     portraitCenterY: Float = slot.center.y,
 ): Rect {
-    if (viewport.isEmpty || slot.isEmpty) return Rect.Zero
+    if (viewport.isEmpty || slot.width <= 0f || (layout != PlayerLayout.PORTRAIT && slot.isEmpty)) {
+        return Rect.Zero
+    }
     val preferredEdge = when (layout) {
         PlayerLayout.PORTRAIT, PlayerLayout.COMPACT_LANDSCAPE -> viewport.width
         PlayerLayout.WIDE_TWO_PANE -> minOf(slot.width, slot.height) * 1.26f
@@ -205,7 +215,14 @@ internal data class ImmersiveArtworkPlacement(
     val frame: Rect,
     val backdropFrame: Rect,
     val rasterGeometry: ImmersiveRasterGeometry?,
+    val lyricsArtworkTarget: Rect = Rect.Zero,
 )
+
+internal fun immersiveLyricsArtworkFrame(artwork: Rect, header: Rect, progress: Float): Rect {
+    if (artwork.isEmpty || header.isEmpty || progress <= 0f) return artwork
+    // The landscape sheet helper grows a thumbnail. Run its top-left path in reverse.
+    return sharedArtworkRect(header, artwork, 1f - progress, trackContainerEdges = true)
+}
 
 internal fun immersiveRasterGeometry(
     viewport: Size,
@@ -235,8 +252,10 @@ internal fun ImmersivePlayerArtwork(
     showBackdrop: Boolean,
     showArtwork: () -> Boolean,
     modifier: Modifier = Modifier,
+    lyricsHeaderAlpha: () -> Float = { 1f },
 ) {
     val currentArtwork = rememberUpdatedState(artwork)
+    val squircleEnabled = isSquircleEnabled()
     val geometry = placement.value.rasterGeometry
     SideEffect { backdrops.geometry = geometry }
     LaunchedEffect(active, geometry, artwork.frames, backdrops) {
@@ -263,7 +282,17 @@ internal fun ImmersivePlayerArtwork(
         val feather = immersiveArtworkFeather(bounds, size)
         val mask = if (bounds.isEmpty) null else feather.mask(bounds, 1f)
         val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val coverPaint = android.graphics.Paint(
+            android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG,
+        )
+        val coverPath = Path()
         val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        val maskPaint = mask?.let {
+            android.graphics.Paint().apply {
+                shader = it
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            }
+        }
         val coverShaders = covers.value.associateWith { image ->
             val scale = bounds.width / minOf(image.width, image.height)
             val shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -271,7 +300,7 @@ internal fun ImmersivePlayerArtwork(
                 setScale(scale, scale)
                 postTranslate(bounds.center.x - image.width * scale / 2, bounds.center.y - image.height * scale / 2)
             })
-            if (mask == null) shader else ComposeShader(shader, mask, PorterDuff.Mode.DST_IN)
+            shader to mask?.let { ComposeShader(shader, it, PorterDuff.Mode.DST_IN) }
         }
         val viewportOffset = if (drawPlacement != null && drawGeometry != null) {
             Offset(
@@ -279,11 +308,26 @@ internal fun ImmersivePlayerArtwork(
                 (bounds.top - drawPlacement.backdropFrame.top) / size.height,
             )
         } else Offset.Zero
+        val artworkMatrix = Matrix()
         val backdropMatrix = Matrix()
+        val thumbnailCornerRadius = PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS.toPx()
         val destination = android.graphics.RectF(0f, 0f, size.width, size.height)
         onDrawBehind {
             val frames = artwork.frames()
-            val lyrics = lyricsVisibility().coerceIn(0f, 1f)
+            val target = drawPlacement?.lyricsArtworkTarget ?: Rect.Zero
+            val lyrics = if (!target.isEmpty) lyricsVisibility().coerceIn(0f, 1f) else 0f
+            val backdropFade = easeOutCubic(lyrics)
+            val frame = immersiveLyricsArtworkFrame(bounds, target, lyrics)
+            val movesArtwork = frame != bounds
+            val artworkScale = if (movesArtwork) frame.width / bounds.width else 1f
+            val artworkShiftY = if (movesArtwork) frame.top - bounds.top * artworkScale else 0f
+            if (movesArtwork) {
+                artworkMatrix.setScale(artworkScale, artworkScale)
+                artworkMatrix.postTranslate(
+                    frame.left - bounds.left * artworkScale,
+                    artworkShiftY,
+                )
+            }
             drawRect(backdrops.fallback.background)
             if (showBackdrop) {
                 val alphas = sourceOverAlphas(frames) { it.alpha }
@@ -294,8 +338,9 @@ internal fun ImmersivePlayerArtwork(
                     val detail = backdrop?.rasterFor(drawGeometry)
                     val detailAlpha = if (detail != null) backdrop.detailAlpha else 0f
                     val texture = if (detailAlpha == 1f) detail else backdrop?.previewFor(drawGeometry)
+                    val background = backdrop?.palette?.background ?: backdrops.fallback.background
                     if (texture == null) {
-                        drawRect(backdrop?.palette?.background ?: backdrops.fallback.background, alpha = alpha)
+                        drawRect(background, alpha = alpha)
                     } else drawIntoCanvas {
                         val canvas = it.nativeCanvas
                         fun drawBackdrop(shader: BitmapShader, opacity: Float) {
@@ -312,19 +357,25 @@ internal fun ImmersivePlayerArtwork(
                         fun drawRaster(raster: ImmersiveRaster, opacity: Float) {
                             val scaleX = size.width / raster.size.width
                             val scaleY = size.height / raster.size.height
-                            val revealed = raster.revealed?.takeIf { lyrics > 0f }
-                            val layer = if (revealed != null && lyrics < 1f && opacity < 1f) saveLayer(opacity) else -1
-                            if (revealed == null || lyrics < 1f) {
+                            val revealed = raster.revealed
+                            val blend = backdropFade
+                            val layer = if (blend > 0f && blend < 1f && opacity < 1f) saveLayer(opacity) else -1
+                            val rasterOpacity = if (layer >= 0) 1f else opacity
+                            if (blend > 0f) {
+                                if (revealed != null) {
+                                    backdropMatrix.setScale(scaleX, scaleY)
+                                    drawBackdrop(revealed, rasterOpacity)
+                                } else {
+                                    drawRect(background, alpha = rasterOpacity)
+                                }
+                            }
+                            if (blend < 1f) {
                                 backdropMatrix.setScale(scaleX, scaleY)
                                 backdropMatrix.postTranslate(
                                     viewportOffset.x * size.width,
                                     viewportOffset.y * size.height,
                                 )
-                                drawBackdrop(raster.original, if (layer >= 0) 1f else opacity)
-                            }
-                            if (revealed != null) {
-                                backdropMatrix.setScale(scaleX, scaleY)
-                                drawBackdrop(revealed, if (lyrics == 1f) opacity else lyrics)
+                                drawBackdrop(raster.original, rasterOpacity * (1f - blend))
                             }
                             if (layer >= 0) canvas.restoreToCount(layer)
                         }
@@ -336,28 +387,51 @@ internal fun ImmersivePlayerArtwork(
                     }
                 }
             }
-            if (!bounds.isEmpty && showArtwork() && lyrics < 1f) drawIntoCanvas {
+            val coverOpacity = if (lyrics > 0f) 1f - lyrics * (1f - lyricsHeaderAlpha()) else 1f
+            if (!bounds.isEmpty && coverShaders.isNotEmpty() && coverOpacity > 0f && showArtwork()) drawIntoCanvas {
                 val canvas = it.nativeCanvas
+                val reveal = (easeInCubic(lyrics) * 255f).roundToInt()
+                val radius = thumbnailCornerRadius * lyrics / artworkScale
+                if (radius > 0f) {
+                    coverPath.rewind()
+                    coverPath.addSquircleRect(bounds.width, bounds.height, radius, squircleEnabled = squircleEnabled)
+                    coverPath.asAndroidPath().offset(bounds.left, bounds.top)
+                }
+                val fadingMask = maskPaint?.takeIf { reveal in 1..254 }
+                val transform = if (movesArtwork) canvas.save() else -1
+                if (movesArtwork) canvas.concat(artworkMatrix)
                 val multiple = coverShaders.size > 1
-                val layer = if (multiple) canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null) else -1
-                if (multiple) paint.xfermode = add
+                val layer = if (multiple || fadingMask != null) {
+                    canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null)
+                } else -1
+                coverPaint.xfermode = if (multiple) add else null
                 for (entry in frames) {
                     if (entry.isPlaceholder) continue
-                    paint.shader = coverShaders[entry.value] ?: continue
-                    paint.alpha = (255 * entry.alpha * (1f - lyrics)).roundToInt()
-                    canvas.drawRect(bounds.left, bounds.top, bounds.right, bounds.bottom, paint)
+                    val (sharp, feathered) = coverShaders[entry.value] ?: continue
+                    coverPaint.shader = if (reveal == 0) feathered ?: sharp else sharp
+                    coverPaint.alpha = (255 * entry.alpha * coverOpacity).roundToInt()
+                    if (radius > 0f) {
+                        canvas.drawPath(coverPath.asAndroidPath(), coverPaint)
+                    } else {
+                        canvas.drawRect(bounds.left, bounds.top, bounds.right, bounds.bottom, coverPaint)
+                    }
                 }
-                paint.shader = null
-                paint.xfermode = null
-                if (multiple) canvas.restoreToCount(layer)
+                coverPaint.shader = null
+                if (fadingMask != null) {
+                    // Raise mask coverage toward 1 without fading the artwork itself.
+                    fadingMask.colorFilter = PorterDuffColorFilter(reveal shl 24, PorterDuff.Mode.SRC_OVER)
+                    canvas.drawRect(bounds.left, bounds.top, bounds.right, bounds.bottom, fadingMask)
+                }
+                if (layer >= 0) canvas.restoreToCount(layer)
+                if (transform >= 0) canvas.restoreToCount(transform)
             }
         }
     })
 }
 
-internal class ImmersiveRaster(original: Bitmap, revealed: Bitmap?) {
-    val size = IntSize(original.width, original.height)
-    val original = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+internal class ImmersiveRaster(bitmap: Bitmap, revealed: Bitmap?) {
+    val size = IntSize(bitmap.width, bitmap.height)
+    val original = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     val revealed = revealed?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
 }
 

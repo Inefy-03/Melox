@@ -39,6 +39,8 @@ import com.melox.player.ui.screen.playback.playerUnboundedContentWidth
 import com.melox.player.ui.screen.playback.playerVerticalSpacing
 import com.melox.player.ui.screen.playback.fitPlayerArtworkSize
 import com.melox.player.ui.screen.playback.immersiveArtworkFrame
+import com.melox.player.ui.screen.playback.immersiveLyricsArtworkFrame
+import com.melox.player.ui.component.playback.portraitLyricsArtworkFrame
 import com.melox.player.ui.screen.playback.immersiveArtworkPalette
 import com.melox.player.ui.screen.playback.immersiveBackdropTone
 import com.melox.player.ui.screen.playback.immersiveBackdropColorGrid
@@ -67,6 +69,30 @@ class PlayerResponsiveLayoutTest {
     }
 
     @Test
+    fun portraitLyricsArtworkInterpolatesTheTopLeftAndSizeToTheHeader() {
+        val artwork = Rect(0f, 60f, 400f, 460f)
+        val thumbnail = Rect(48f, 40f, 96f, 88f)
+
+        assertEquals(artwork, immersiveLyricsArtworkFrame(artwork, thumbnail, 0f))
+        assertEquals(Rect(12f, 55f, 324f, 367f), immersiveLyricsArtworkFrame(artwork, thumbnail, 0.25f))
+        assertEquals(Rect(24f, 50f, 248f, 274f), immersiveLyricsArtworkFrame(artwork, thumbnail, 0.5f))
+        assertEquals(thumbnail, immersiveLyricsArtworkFrame(artwork, thumbnail, 1f))
+        assertEquals(artwork, immersiveLyricsArtworkFrame(artwork, Rect.Zero, 1f))
+    }
+
+    @Test
+    fun ordinaryPortraitLyricsArtworkFitsTheHeaderWithoutStretching() {
+        val artwork = Rect(60f, 160f, 260f, 260f)
+        val anchor = Rect(28f, 32f, 84f, 88f)
+
+        assertEquals(artwork, portraitLyricsArtworkFrame(artwork, anchor, 0f))
+        assertEquals(Rect(44f, 103f, 172f, 167f), portraitLyricsArtworkFrame(artwork, anchor, 0.5f))
+        assertEquals(Rect(28f, 46f, 84f, 74f), portraitLyricsArtworkFrame(artwork, anchor, 1f))
+        assertEquals(anchor, portraitLyricsArtworkFrame(Rect(60f, 160f, 260f, 360f), anchor, 1f))
+        assertEquals(Rect(36f, 50f, 76f, 70f), portraitLyricsArtworkFrame(Rect(0f, 0f, 40f, 20f), anchor, 1f))
+    }
+
+    @Test
     fun immersivePortraitRetainsTheCommonArtworkCenterWhenItsLargerCoverOverlapsLyrics() {
         val slotTop = 120f
         for (height in listOf(300, 600)) {
@@ -83,6 +109,16 @@ class PlayerResponsiveLayoutTest {
             assertEquals(400f, artwork.height, 0.001f)
             assertEquals(height == 300, artwork.bottom > slotTop + shared.lyricsTop.value)
         }
+    }
+
+    @Test
+    fun immersivePortraitUsesTheOrdinaryCoverCenterEvenWhenTheSlotHasNoHeight() {
+        val viewport = Rect(0f, 0f, 400f, 440f)
+        val slot = Rect(0f, 138f, 400f, 138f)
+        val artwork = immersiveArtworkFrame(viewport, slot, PlayerLayout.PORTRAIT, portraitCenterY = 142f)
+
+        assertEquals(Rect(0f, -58f, 400f, 342f), artwork)
+        assertEquals(Rect.Zero, immersiveArtworkFrame(viewport, slot, PlayerLayout.WIDE_TWO_PANE))
     }
 
     @Test

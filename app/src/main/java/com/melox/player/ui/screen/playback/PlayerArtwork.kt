@@ -47,6 +47,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -98,7 +102,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.displayArtistName
@@ -137,6 +143,8 @@ import com.melox.player.ui.component.playback.rememberPlayerSheetVerticalDragMod
 import com.melox.player.ui.component.playback.playerSheetPlaceholderArtworkAlpha
 import com.melox.player.ui.component.playback.artworkInsetRect
 import com.melox.player.ui.component.playback.fittedArtworkRect
+import com.melox.player.ui.component.playback.lerp
+import com.melox.player.ui.component.playback.portraitLyricsArtworkFrame
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.math.roundToInt
@@ -225,12 +233,16 @@ internal fun PlayerArtwork(
     cornerRadius: Dp,
     sharedArtworkVisible: Boolean,
     onArtworkBoundsChanged: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
     onArtworkDisplaySizeChanged: (Int) -> Unit = {},
     circularArtwork: Boolean = false,
     squareArtwork: Boolean = false,
     showArtwork: Boolean = true,
     hideArtworkForPreview: Boolean = false,
     onPreview: ((Bitmap, Rect) -> Unit)? = null,
+    lyricsProgress: State<Float>? = null,
+    lyricsArtworkTarget: () -> Rect = { Rect.Zero },
+    lyricsCoverLayer: GraphicsLayer? = null,
 ) {
     // 方形裁剪：圆形或"圆角矩形"都裁成正方形；默认形状保留等比边长条。
     val squareClip = circularArtwork || squareArtwork
@@ -288,35 +300,61 @@ internal fun PlayerArtwork(
     } else Modifier
     val artworkWindowSize = LocalWindowInfo.current.containerSize
     var boundsWindowSize by remember { mutableStateOf(artworkWindowSize) }
-    fun reportArtworkBounds(bounds: Rect) {
-        if (bounds.width > 0f && bounds.height > 0f) {
-            val insetArtworkBounds = artworkInsetRect(
-                bounds = bounds,
-                inset = with(density) { artworkPadding.toPx() },
-            )
-            val visibleArtworkBounds = artworkBlend.currentBitmap?.let { bitmap ->
-                playbackArtworkBounds(
-                    bounds = insetArtworkBounds,
-                    bitmapWidth = bitmap.width,
-                    bitmapHeight = bitmap.height,
-                    circular = squareClip,
-                )
-            } ?: insetArtworkBounds
-            onArtworkBoundsChanged(visibleArtworkBounds)
+    fun visibleArtworkBounds(bounds: Rect): Rect {
+        val inset = artworkInsetRect(bounds, with(density) { artworkPadding.toPx() })
+        return artworkBlend.currentBitmap?.let {
+            playbackArtworkBounds(inset, it.width, it.height, circular = squareClip)
+        } ?: inset
+    }
+    val canRecordCover = lyricsCoverLayer != null && showArtwork &&
+        boundsWindowSize == artworkWindowSize && !artworkLayoutBounds.isEmpty
+    val frameCornerRadius = if (canRecordCover && !circularArtwork) {
+        val progress = lyricsProgress?.value ?: 0f
+        val target = if (progress > 0f) lyricsArtworkTarget() else Rect.Zero
+        val source = visibleArtworkBounds(artworkLayoutBounds)
+        if (target.isEmpty || source.isEmpty) cornerRadius else {
+            val frame = portraitLyricsArtworkFrame(source, target, progress)
+            val scale = frame.width / source.width
+            val visibleRadius = lerp(cornerRadius.value, PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS.value, progress)
+            (visibleRadius / scale).dp
         }
+    } else cornerRadius
+    val coverRecordingModifier = if (canRecordCover) Modifier.drawWithContent {
+        if ((lyricsProgress?.value ?: 0f) <= 0f || lyricsArtworkTarget().isEmpty) {
+            drawContent()
+        } else {
+            // Record before the pager and its overscroll clip. Include the artwork's shadow.
+            val inset = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS.roundToPx() * 2
+            val captureSize = IntSize(
+                this.size.width.roundToInt() + inset * 2,
+                this.size.height.roundToInt() + inset * 2,
+            )
+            lyricsCoverLayer.record(size = captureSize) {
+                translate(inset.toFloat(), inset.toFloat()) { this@drawWithContent.drawContent() }
+            }
+        }
+    } else Modifier
+    fun reportArtworkBounds(bounds: Rect) {
+        if (!bounds.isEmpty) onArtworkBoundsChanged(visibleArtworkBounds(bounds))
     }
     SideEffect {
         if (boundsWindowSize == artworkWindowSize) reportArtworkBounds(artworkLayoutBounds)
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(artworkContainerSize)
             .onGloballyPositioned { coordinates ->
                 artworkWindowBounds = coordinates.boundsInWindow()
-                artworkLayoutBounds = coordinates.findRootCoordinates().localBoundingBoxOf(
-                    sourceCoordinates = coordinates,
-                    clipBounds = false,
-                )
+                val root = coordinates.findRootCoordinates()
+                artworkLayoutBounds = if (lyricsCoverLayer == null) {
+                    root.localBoundingBoxOf(coordinates, clipBounds = false)
+                } else {
+                    // Measure the stationary artwork slot without the pager's scrolling placement.
+                    Rect(
+                        root.localPositionOf(coordinates, includeMotionFrameOfReference = false),
+                        Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
+                    )
+                }
                 boundsWindowSize = artworkWindowSize
                 reportArtworkBounds(artworkLayoutBounds)
             }
@@ -324,6 +362,7 @@ internal fun PlayerArtwork(
                 alpha = if (sharedArtworkVisible) 1f else 0f
                 clip = false
             }
+            .then(coverRecordingModifier)
             .then(previewModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -336,7 +375,7 @@ internal fun PlayerArtwork(
                 PlaybackArtworkFrame(
                     bitmap = face,
                     size = artworkContentSize,
-                    cornerRadius = cornerRadius,
+                    cornerRadius = frameCornerRadius,
                     contentScale = resolvedContentScale,
                     useSquircleClip = true,
                     circular = circularArtwork,
@@ -351,7 +390,7 @@ internal fun PlayerArtwork(
             PlaybackArtworkFrame(
                 bitmap = null,
                 size = artworkContentSize,
-                cornerRadius = cornerRadius,
+                cornerRadius = frameCornerRadius,
                 modifier = Modifier,
                 contentScale = resolvedContentScale,
                 useSquircleClip = true,
@@ -366,7 +405,7 @@ internal fun PlayerArtwork(
                 PlaybackArtworkFrame(
                     bitmap = frame.value,
                     size = artworkContentSize,
-                    cornerRadius = cornerRadius,
+                    cornerRadius = frameCornerRadius,
                     modifier = Modifier,
                     contentScale = resolvedContentScale,
                     useSquircleClip = true,
@@ -378,4 +417,41 @@ internal fun PlayerArtwork(
             }
         }
     }
+}
+
+internal fun Modifier.drawPortraitLyricsCover(
+    layer: GraphicsLayer,
+    foreground: GraphicsLayer,
+    progress: State<Float>,
+    sourceBounds: () -> Rect,
+    targetBounds: () -> Rect,
+    viewportOrigin: () -> Offset,
+    headerAlpha: () -> Float,
+): Modifier = drawWithContent {
+    val fraction = progress.value
+    if (fraction <= 0f) {
+        drawContent()
+        return@drawWithContent
+    }
+    val source = sourceBounds()
+    val target = targetBounds()
+    if (source.isEmpty || target.isEmpty) {
+        drawContent()
+        return@drawWithContent
+    }
+    // Capture the cover from its original slot, then replay the transparent text above it.
+    foreground.record { this@drawWithContent.drawContent() }
+    val frame = portraitLyricsArtworkFrame(source, target, fraction)
+    val coverScale = frame.width / source.width
+    val center = frame.center - viewportOrigin()
+    layer.alpha = lerp(1f, headerAlpha(), fraction)
+    if (layer.size != IntSize.Zero) {
+        withTransform({
+            translate(center.x - layer.size.width * coverScale / 2f, center.y - layer.size.height * coverScale / 2f)
+            scale(coverScale, coverScale, pivot = Offset.Zero)
+        }) {
+            drawLayer(layer)
+        }
+    }
+    drawLayer(foreground)
 }

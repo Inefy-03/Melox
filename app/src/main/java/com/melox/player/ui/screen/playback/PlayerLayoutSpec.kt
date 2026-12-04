@@ -249,6 +249,9 @@ internal const val LYRICS_FONT_WEIGHT_STEP_COUNT = 7
 internal const val PLAYER_HEADER_MARQUEE_SPACING_FRACTION = 0.15f
 // 播放页标题跑马灯：标题两端的渐隐宽度。
 internal val PLAYER_HEADER_TITLE_EDGE_FADE_WIDTH = 12.dp
+internal val PORTRAIT_LYRICS_ARTWORK_SIZE = 56.dp
+internal val PORTRAIT_LYRICS_ARTWORK_GAP = 12.dp
+internal val PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS = 8.dp
 
 // 宽屏播放页：固定 24 dp 作为双栏组的首项，整个组在页面中居中。
 internal val PLAYER_WIDE_FIXED_START_INSET = 24.dp

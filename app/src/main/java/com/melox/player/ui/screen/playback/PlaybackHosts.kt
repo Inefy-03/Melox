@@ -99,6 +99,7 @@ internal fun FullPlayerHost(
     onContentLayerRecorded: (generation: Int, size: IntSize) -> Unit,
     onPlayerBoundsChanged: (Rect) -> Unit,
     onArtworkBoundsChanged: (Rect) -> Unit,
+    onLyricsArtworkBoundsChanged: (Rect) -> Unit,
     onArtworkPageSelectedChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -224,6 +225,7 @@ internal fun FullPlayerHost(
         onContentLayerRecorded = onContentLayerRecorded,
         onPlayerBoundsChanged = onPlayerBoundsChanged,
         onArtworkBoundsChanged = onArtworkBoundsChanged,
+        onLyricsArtworkBoundsChanged = onLyricsArtworkBoundsChanged,
         onArtworkPageSelectedChanged = onArtworkPageSelectedChanged,
         modifier = modifier,
     )

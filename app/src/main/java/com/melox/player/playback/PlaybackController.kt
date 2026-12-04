@@ -22,6 +22,7 @@ import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.SleepTimerState
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -71,6 +72,7 @@ class PlaybackController(context: Context) {
     private var speedRequestSerial = 0L
     private var homeRecommendationPlaybackRequest = 0L
     private var queueClearPending = false
+    private var queueInsertionAnchor: QueueInsertionAnchor? = null
     private val queueProjection = PlaybackQueueProjection()
     private var timerCommandSerial = 0L
     private var timerCommandPending = false
@@ -101,6 +103,7 @@ class PlaybackController(context: Context) {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) queueInsertionAnchor = null
             // Preserve playback identity even when collectors conflate a rapid A/B/A transition.
             playbackIteration += 1L
             val player = if (controllerFuture.isDone) runCatching(controllerFuture::get).getOrNull() else null
@@ -448,46 +451,27 @@ class PlaybackController(context: Context) {
         }
     }
 
-    fun playNext(track: MusicTrack, onAdded: () -> Unit) {
+    fun insertTracks(tracks: List<MusicTrack>, position: QueueInsertion, onAdded: () -> Unit) {
+        if (tracks.isEmpty()) return
         withController { controller ->
             if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) return@withController
             val queue = controller.currentPlaybackQueue()
             val playbackMode = controller.currentPlaybackMode()
-            val insertionIndex = nextQueueInsertionIndex(
-                currentIndex = controller.currentMediaItemIndex,
-                itemCount = controller.mediaItemCount,
-            )
-            val item = track.toPlaybackQueueItem(
-                context = applicationContext,
-                sourceOrder = sourceOrderForPlayNext(
-                    queue = queue,
-                    currentIndex = controller.currentMediaItemIndex,
+            val currentIndex = controller.currentMediaItemIndex
+            val index = queueInsertionIndex(queue, currentIndex, position, queueInsertionAnchor)
+            val sourceOrders = queueInsertionSourceOrders(queue, index, tracks.size, playbackMode)
+            val items = tracks.mapIndexed { offset, track ->
+                track.toPlaybackQueueItem(
+                    context = applicationContext,
+                    sourceOrder = sourceOrders[offset],
                     playbackMode = playbackMode,
-                ),
-                playbackMode = playbackMode,
-            ).toMediaItem()
-            controller.addMediaItem(insertionIndex, item)
-            if (controller.mediaItemCount == 1) {
-                controller.prepare()
+                )
             }
-            onAdded()
-        }
-    }
-
-    fun append(track: MusicTrack, onAdded: () -> Unit) {
-        withController { controller ->
-            if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) return@withController
-            val queue = controller.currentPlaybackQueue()
-            val playbackMode = controller.currentPlaybackMode()
-            val item = track.toPlaybackQueueItem(
-                context = applicationContext,
-                sourceOrder = queue.maxOfOrNull(PlaybackQueueItem::sourceOrder)
-                    ?.plus(1.0)
-                    ?: 0.0,
-                playbackMode = playbackMode,
-            ).toMediaItem()
-            controller.addMediaItem(item)
-            if (controller.mediaItemCount == 1) controller.prepare()
+            controller.addMediaItems(index, items.map(PlaybackQueueItem::toMediaItem))
+            if (position != QueueInsertion.END) {
+                queueInsertionAnchor = queue.getOrNull(currentIndex)?.let { QueueInsertionAnchor(it, items.last()) }
+            }
+            if (queue.isEmpty()) controller.prepare()
             onAdded()
         }
     }
@@ -531,6 +515,7 @@ class PlaybackController(context: Context) {
 
     fun clear() {
         cancelHomeRecommendationPlayback()
+        queueInsertionAnchor = null
         queueClearPending = true
         mutableState.value = PlaybackUiState(playbackMode = mutableState.value.playbackMode)
         withController { controller ->
@@ -795,23 +780,54 @@ internal fun displayedPlaybackMode(
     pendingMode: PlaybackMode?,
 ): PlaybackMode = pendingMode ?: playerMode
 
-internal fun sourceOrderForPlayNext(
+internal class QueueInsertionAnchor(
+    private val current: PlaybackQueueItem,
+    private val tail: PlaybackQueueItem,
+) {
+    fun insertionIndex(queue: List<PlaybackQueueItem>, currentIndex: Int): Int? {
+        if (queue.getOrNull(currentIndex)?.isSameQueueSlot(current) != true) return null
+        val index = queue.indexOfLast { it.isSameQueueSlot(tail) }
+        return if (index > currentIndex) index + 1 else null
+    }
+}
+
+internal fun queueInsertionIndex(
     queue: List<PlaybackQueueItem>,
     currentIndex: Int,
+    position: QueueInsertion,
+    anchor: QueueInsertionAnchor?,
+): Int = when (position) {
+    QueueInsertion.AFTER_CURRENT -> nextQueueInsertionIndex(currentIndex, queue.size)
+    QueueInsertion.AFTER_LAST_INSERTION ->
+        anchor?.insertionIndex(queue, currentIndex) ?: nextQueueInsertionIndex(currentIndex, queue.size)
+    QueueInsertion.END -> queue.size
+}
+
+internal fun queueInsertionSourceOrders(
+    queue: List<PlaybackQueueItem>,
+    index: Int,
+    count: Int,
     playbackMode: PlaybackMode,
-): Double {
-    if (queue.isEmpty()) return 0.0
-    if (playbackMode == PlaybackMode.RANDOM) {
-        return queue.maxOf(PlaybackQueueItem::sourceOrder) + 1.0
+): List<Double> {
+    if (count <= 0) return emptyList()
+    if (playbackMode != PlaybackMode.RANDOM) {
+        val before = queue.getOrNull(index - 1)?.sourceOrder
+        val after = queue.getOrNull(index)?.sourceOrder
+        if (before == null && after != null) {
+            val first = queue.minOf(PlaybackQueueItem::sourceOrder) - count
+            return List(count) { first + it }
+        }
+        if (before != null && after != null && after > before) {
+            val next = queue.minOf { item -> if (item.sourceOrder > before) item.sourceOrder else after }
+            val step = (next - before) / (count + 1.0)
+            val orders = List(count) { before + step * (it + 1) }
+            if (orders.first() > before && orders.last() < next &&
+                orders.asSequence().zipWithNext { left, right -> left < right }.all { it }
+            ) return orders
+        }
     }
-    val currentItem = queue.getOrNull(currentIndex)
-        ?: return queue.minOf(PlaybackQueueItem::sourceOrder) - 1.0
-    val nextItem = queue.getOrNull(currentIndex + 1)
-    return if (nextItem != null && nextItem.sourceOrder > currentItem.sourceOrder) {
-        currentItem.sourceOrder + (nextItem.sourceOrder - currentItem.sourceOrder) / 2.0
-    } else {
-        queue.maxOf(PlaybackQueueItem::sourceOrder) + 1.0
-    }
+    val first = queue.maxOfOrNull(PlaybackQueueItem::sourceOrder)?.plus(1.0) ?: 0.0
+    return List(count) { first + it }
 }
 
 internal fun Player.adjacentMediaItemIndex(offset: Int): Int? {

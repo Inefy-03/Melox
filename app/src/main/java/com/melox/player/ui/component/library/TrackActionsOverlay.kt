@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +19,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +46,7 @@ import com.melox.player.data.library.displayArtistName
 import com.melox.player.data.library.folderDisplayPath
 import com.melox.player.data.library.splitArtistNames
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.glass.GlassCard as Card
@@ -74,8 +72,7 @@ private val TrackActionSummaryArtworkCornerRadius = 8.dp
 fun TrackActionsOverlay(
     track: MusicTrack?,
     onDismiss: () -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onGoToAlbum: ((MusicTrack) -> Unit)? = null,
     artistGroups: List<ArtistGroup> = emptyList(),
@@ -185,6 +182,8 @@ fun TrackActionsOverlay(
     val navigationBarBottomPadding = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
+    val actionsScrollState = rememberScrollState()
+    val songInfoScrollState = rememberScrollState()
     LaunchedEffect(track?.id) {
         artworkPreview = null
         artworkPreviewPresented = false
@@ -206,12 +205,14 @@ fun TrackActionsOverlay(
         show = track != null,
         allowDismiss = artworkPreview == null,
         enableWindowDim = true,
-        startAction = {
+        progressiveBlur = true,
+        scrollOffset = { actionsScrollState.value.toFloat() },
+        headerBottomContent = {
             (track ?: retainedTrack)?.let { selectedTrack ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(y = (-6).dp),
+                        .padding(bottom = 6.dp),
                 ) {
                     MusicTrackSummary(
                         track = selectedTrack,
@@ -240,38 +241,39 @@ fun TrackActionsOverlay(
         },
         onDismissRequest = onDismiss,
         onDismissFinished = {
+            actionsScrollState.dispatchRawDelta(-actionsScrollState.value.toFloat())
             retainedTrack = null
             if (mutationTrack != null) showMutationConfirm = true
         },
     ) { headerPadding ->
         (track ?: retainedTrack)?.let { selectedTrack ->
             SheetScrollableContent(
+                scrollState = actionsScrollState,
                 headerPadding = headerPadding,
                 bottomPadding = navigationBarBottomPadding + 16.dp,
-                headerTopReduction = 12.dp,
             ) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
                 ) {
-                    TrackAction(
-                        icon = MiuixIcons.Symbol.Add.toImageVector(),
-                        text = stringResource(R.string.music_play_next),
-                        enabled = selectedTrack.contentUri !in mutations?.hiddenContentUris.orEmpty(),
-                        onClick = {
-                            onPlayNext(selectedTrack)
-                            onDismiss()
+                    OverlayDropdownMenu(
+                        title = stringResource(R.string.music_add_to_queue),
+                        modifier = Modifier.fillMaxWidth(),
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.AddCircle.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.size(TrackActionIconSize),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
                         },
-                    )
-                    TrackAction(
-                        icon = MiuixIcons.Symbol.AddCircle.toImageVector(),
-                        text = stringResource(R.string.music_add_to_queue),
-                        enabled = selectedTrack.contentUri !in mutations?.hiddenContentUris.orEmpty(),
-                        onClick = {
-                            onAppendToQueue(selectedTrack)
-                            onDismiss()
-                        },
+                        entry = DropdownEntry(
+                            items = queueInsertionMenuItems { position ->
+                                onAddToQueue(listOf(selectedTrack), position, onDismiss)
+                            },
+                            enabled = track != null && selectedTrack.contentUri !in mutations?.hiddenContentUris.orEmpty(),
+                        ),
                     )
                     TrackAction(
                         icon = MiuixIcons.Symbol.CopyEditPoint.toImageVector(),
@@ -474,11 +476,17 @@ fun TrackActionsOverlay(
             BottomSheetCloseButton(onClick = { songInfoTrack = null })
         },
         enableWindowDim = true,
+        progressiveBlur = true,
+        scrollOffset = { songInfoScrollState.value.toFloat() },
         onDismissRequest = { songInfoTrack = null },
-        onDismissFinished = { retainedSongInfoTrack = null },
+        onDismissFinished = {
+            songInfoScrollState.dispatchRawDelta(-songInfoScrollState.value.toFloat())
+            retainedSongInfoTrack = null
+        },
     ) { headerPadding ->
         (songInfoTrack ?: retainedSongInfoTrack)?.let { infoTrack ->
             SheetScrollableContent(
+                scrollState = songInfoScrollState,
                 headerPadding = headerPadding,
                 bottomPadding = navigationBarBottomPadding + 16.dp,
             ) {
@@ -561,15 +569,22 @@ internal fun TrackArtistsSheet(
         if (artists.isNotEmpty()) retainedArtists = artists
     }
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val scrollState = rememberScrollState()
     OverlayBottomSheet(
         show = artists.isNotEmpty(),
         title = stringResource(R.string.participating_artists),
         startAction = { BottomSheetCloseButton(onClick = onDismiss) },
         enableWindowDim = true,
+        progressiveBlur = true,
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
-        onDismissFinished = { if (artists.isEmpty()) retainedArtists = emptyList() },
+        onDismissFinished = {
+            scrollState.dispatchRawDelta(-scrollState.value.toFloat())
+            if (artists.isEmpty()) retainedArtists = emptyList()
+        },
     ) { headerPadding ->
         SheetScrollableContent(
+            scrollState = scrollState,
             headerPadding = headerPadding,
             bottomPadding = navigationBottom + 16.dp,
         ) {
@@ -595,19 +610,11 @@ internal fun TrackArtistsSheet(
 
 @Composable
 private fun SheetScrollableContent(
+    scrollState: ScrollState,
     headerPadding: PaddingValues,
     bottomPadding: Dp,
-    headerTopReduction: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-    val layoutDirection = LocalLayoutDirection.current
-    val adjustedPadding = PaddingValues(
-        start = headerPadding.calculateStartPadding(layoutDirection),
-        top = (headerPadding.calculateTopPadding() - headerTopReduction).coerceAtLeast(0.dp),
-        end = headerPadding.calculateEndPadding(layoutDirection),
-        bottom = headerPadding.calculateBottomPadding(),
-    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -615,7 +622,7 @@ private fun SheetScrollableContent(
                 isEnabled = { scrollState.maxValue > 0 },
             )
             .verticalScroll(scrollState, overscrollEffect = null)
-            .padding(adjustedPadding)
+            .padding(headerPadding)
             .padding(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
@@ -693,7 +700,7 @@ private fun TrackAction(
 
 @Composable
 private fun BottomSheetCloseButton(onClick: () -> Unit) {
-    BottomSheetHeaderButton(onClick = onClick) {
+    BottomSheetHeaderButton(onClick = onClick, progressiveHeader = true) {
         MiuixIcon(
             imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
             modifier = Modifier.size(28.dp),

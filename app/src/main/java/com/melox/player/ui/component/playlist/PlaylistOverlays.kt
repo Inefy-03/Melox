@@ -70,6 +70,7 @@ fun PlaylistPickerOverlay(
     }
     val displayedTracks = tracks ?: retainedTracks
     val displayedPlaylists = if (tracks != null) playlists else retainedPlaylists
+    val scrollState = rememberScrollState()
     val bottomPadding = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding() + 16.dp
@@ -78,7 +79,7 @@ fun PlaylistPickerOverlay(
         show = tracks != null,
         title = stringResource(R.string.playlist_picker_title),
         startAction = {
-            BottomSheetHeaderButton(onClick = onDismiss) {
+            BottomSheetHeaderButton(onClick = onDismiss, progressiveHeader = true) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     modifier = Modifier.size(28.dp),
@@ -93,6 +94,7 @@ fun PlaylistPickerOverlay(
                     pendingCreateTracks = displayedTracks
                     onCreateRequestDismiss()
                 },
+                progressiveHeader = true,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Add.toImageVector(),
@@ -103,8 +105,11 @@ fun PlaylistPickerOverlay(
             }
         },
         enableWindowDim = true,
+        progressiveBlur = true,
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
         onDismissFinished = {
+            scrollState.dispatchRawDelta(-scrollState.value.toFloat())
             val tracksForCreation = pendingCreateTracks
             pendingCreateTracks = null
             retainedTracks = emptyList()
@@ -115,7 +120,7 @@ fun PlaylistPickerOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(scrollState, overscrollEffect = null)
                 .overScrollVertical()
                 .padding(headerPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),

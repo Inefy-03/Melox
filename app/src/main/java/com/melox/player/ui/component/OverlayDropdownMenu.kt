@@ -10,7 +10,7 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 internal fun OverlayDropdownMenu(
     entry: DropdownEntry,
     title: String,
-    itemIcons: List<ImageVector>,
+    itemIcons: List<ImageVector> = emptyList(),
     modifier: Modifier = Modifier,
     startAction: (@Composable () -> Unit)? = null,
 ) {

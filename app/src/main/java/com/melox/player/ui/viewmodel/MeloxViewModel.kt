@@ -59,6 +59,7 @@ import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackMode
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
@@ -1451,19 +1452,21 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowNotificationCloseButton(enabled) }
     }
 
-    fun playNext(track: MusicTrack) {
-        if (visibleMusicTracks(listOf(track), hiddenFolderPaths.value, hiddenTrackUris.value).isNotEmpty()) {
-            playbackController.playNext(track) {
-                mutableQueueActionMessages.tryEmit(R.string.music_play_next_confirmation)
-            }
-        }
-    }
-
-    fun appendToQueue(track: MusicTrack) {
-        if (visibleMusicTracks(listOf(track), hiddenFolderPaths.value, hiddenTrackUris.value).isNotEmpty()) {
-            playbackController.append(track) {
-                mutableQueueActionMessages.tryEmit(R.string.music_add_to_queue_confirmation)
-            }
+    fun insertIntoQueue(
+        tracks: List<MusicTrack>,
+        position: QueueInsertion,
+        onAdded: () -> Unit,
+    ) {
+        val visibleTracks = visibleMusicTracks(tracks, hiddenFolderPaths.value, hiddenTrackUris.value)
+        playbackController.insertTracks(visibleTracks, position) {
+            mutableQueueActionMessages.tryEmit(
+                if (tracks.size == 1 && position == QueueInsertion.AFTER_CURRENT) {
+                    R.string.music_play_next_confirmation
+                } else {
+                    R.string.music_add_to_queue_confirmation
+                },
+            )
+            onAdded()
         }
     }
 

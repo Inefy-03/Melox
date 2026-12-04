@@ -9,6 +9,7 @@ import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackSnapshot
 import com.melox.player.model.PlaybackUiState
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.withTrackMetadata
 import com.melox.player.playback.displayedPlaybackMode
 import com.melox.player.playback.hasSameQueueSlots
@@ -19,7 +20,9 @@ import com.melox.player.playback.nextQueueInsertionIndex
 import com.melox.player.playback.playbackQueueReplacement
 import com.melox.player.playback.reconcileValidatedPlaybackSnapshot
 import com.melox.player.playback.reorderQueueForPlaybackMode
-import com.melox.player.playback.sourceOrderForPlayNext
+import com.melox.player.playback.QueueInsertionAnchor
+import com.melox.player.playback.queueInsertionIndex
+import com.melox.player.playback.queueInsertionSourceOrders
 import com.melox.player.playback.toInitialPlaybackState
 import com.melox.player.ui.screen.playback.indexOfSlot
 import com.melox.player.ui.screen.playback.moveQueueListItem
@@ -603,31 +606,40 @@ class PlaybackQueueLogicTest {
     }
 
     @Test
-    fun playNextPreservesOrderQueuePositionOutsideRandomMode() {
+    fun queueInsertionPreservesBatchOrderAcrossPlaybackModes() {
         val queue = listOf(
             playbackQueueItem("a").copy(sourceOrder = 0.0),
-            playbackQueueItem("b").copy(sourceOrder = 1.0),
-            playbackQueueItem("c").copy(sourceOrder = 2.0),
+            playbackQueueItem("b").copy(sourceOrder = 3.0),
+            playbackQueueItem("c").copy(sourceOrder = 6.0),
         )
 
-        assertEquals(
-            0.5,
-            sourceOrderForPlayNext(
-                queue,
-                currentIndex = 0,
-                playbackMode = PlaybackMode.ORDER,
-            ),
-            0.0,
-        )
-        assertEquals(
-            3.0,
-            sourceOrderForPlayNext(
-                queue,
-                currentIndex = 1,
-                playbackMode = PlaybackMode.RANDOM,
-            ),
-            0.0,
-        )
+        assertEquals(listOf(1.0, 2.0), queueInsertionSourceOrders(queue, 1, 2, PlaybackMode.ORDER))
+        assertEquals(listOf(7.0, 8.0), queueInsertionSourceOrders(queue, 1, 2, PlaybackMode.RANDOM))
+        assertEquals(listOf(7.0, 8.0), queueInsertionSourceOrders(queue, 3, 2, PlaybackMode.ORDER))
+        assertEquals(listOf(0.0, 1.0), queueInsertionSourceOrders(emptyList(), 0, 2, PlaybackMode.ORDER))
+        val reordered = listOf(queue[0], queue[2], queue[1])
+        assertEquals(listOf(1.0, 2.0), queueInsertionSourceOrders(reordered, 1, 2, PlaybackMode.ORDER))
+    }
+
+    @Test
+    fun insertionAnchorContinuesAfterTheBatchOnlyForTheCurrentSong() {
+        val current = playbackQueueItem("current").copy(sourceOrder = 0.0)
+        val duplicate = playbackQueueItem("inserted").copy(sourceOrder = 0.25)
+        val tail = duplicate.copy(sourceOrder = 0.5)
+        val next = playbackQueueItem("next").copy(sourceOrder = 1.0)
+        val queue = listOf(current, duplicate, tail, next)
+        val anchor = QueueInsertionAnchor(current, tail)
+
+        val afterLast = QueueInsertion.AFTER_LAST_INSERTION
+        assertEquals(1, queueInsertionIndex(queue, 0, QueueInsertion.AFTER_CURRENT, anchor))
+        assertEquals(1, queueInsertionIndex(queue, 0, afterLast, null))
+        assertEquals(3, queueInsertionIndex(queue, 0, afterLast, anchor))
+        assertEquals(4, queueInsertionIndex(queue, 0, QueueInsertion.END, anchor))
+        assertEquals(4, queueInsertionIndex(listOf(next) + queue, 1, afterLast, anchor))
+        assertEquals(2, queueInsertionIndex(queue, 1, afterLast, anchor))
+        assertEquals(1, queueInsertionIndex(queue - tail, 0, afterLast, anchor))
+        assertEquals(2, queueInsertionIndex(listOf(tail, current, next), 1, afterLast, anchor))
+        assertEquals(0, queueInsertionIndex(emptyList(), -1, afterLast, anchor))
     }
 }
 

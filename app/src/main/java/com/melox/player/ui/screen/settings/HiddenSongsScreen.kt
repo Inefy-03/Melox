@@ -28,6 +28,7 @@ import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.model.AppSettings
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageScaffold
@@ -60,8 +61,7 @@ internal fun HiddenSongsScreen(
     onBack: () -> Unit,
     onRestore: (Set<String>) -> Unit,
     onRestoreAll: () -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
     artistGroups: List<ArtistGroup>,
@@ -234,8 +234,7 @@ internal fun HiddenSongsScreen(
     TrackActionsOverlay(
         track = selectedTrack,
         onDismiss = { selectedTrack = null },
-        onPlayNext = onPlayNext,
-        onAppendToQueue = onAppendToQueue,
+        onAddToQueue = onAddToQueue,
         onAddToPlaylist = onAddToPlaylist,
         onGoToAlbum = onGoToAlbum,
         artistGroups = artistGroups,

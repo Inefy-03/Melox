@@ -114,6 +114,7 @@ import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.CoverShape
 import com.melox.player.model.isDuetForMedia
@@ -224,8 +225,7 @@ internal fun FullPlayerScreen(
     onCancelSleepTimer: () -> Unit,
     onAcknowledgeSleepTimerInterruption: () -> Unit,
     onOpenQueue: () -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
     artistGroups: List<ArtistGroup>,
@@ -1468,8 +1468,7 @@ internal fun FullPlayerScreen(
                 TrackActionsOverlay(
                     track = currentTrack.takeIf { showTrackActions },
                     onDismiss = { showTrackActions = false },
-                    onPlayNext = onPlayNext,
-                    onAppendToQueue = onAppendToQueue,
+                    onAddToQueue = onAddToQueue,
                     onAddToPlaylist = onAddToPlaylist,
                     onGoToAlbum = onGoToAlbum,
                     artistGroups = artistGroups,

@@ -22,12 +22,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
+import com.melox.player.ui.component.OverlayIconDropdownMenu
 import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.glass.GlassShadows
 import com.melox.player.ui.glass.popupShadowOutsets
 import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -116,14 +121,42 @@ private fun SelectionTopBarContent(
 }
 
 @Composable
-fun TrackSelectionActions(
+internal fun AddSelectedTracksActions(
+    tracks: List<MusicTrack>,
+    selectedUris: Set<String>,
+    onSelectionChange: (Set<String>) -> Unit,
+    onAddToPlaylist: (List<MusicTrack>, () -> Unit) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
+    onAdded: () -> Unit,
+) {
+    val displayedUris = remember(tracks) { tracks.map(MusicTrack::contentUri) }
+    fun selectedTracks() =
+        selectedItemsInDisplayedOrder(tracks, selectedUris, MusicTrack::contentUri)
+
+    TrackSelectionActions(
+        allSelected = displayedUris.isNotEmpty() && selectedUris.containsAll(displayedUris),
+        actionEnabled = selectedUris.isNotEmpty(),
+        onToggleAll = { onSelectionChange(toggleAllTrackSelection(selectedUris, displayedUris)) },
+        onAction = {
+            val selection = selectedTracks()
+            if (selection.isNotEmpty()) onAddToPlaylist(selection, onAdded)
+        },
+        onAddToQueue = { position ->
+            val selection = selectedTracks()
+            if (selection.isNotEmpty()) onAddToQueue(selection, position, onAdded)
+        },
+    )
+}
+
+@Composable
+internal fun TrackSelectionActions(
     modifier: Modifier = Modifier,
     allSelected: Boolean,
     actionEnabled: Boolean,
     enabled: Boolean = true,
-    removeAction: Boolean = false,
     onToggleAll: () -> Unit,
     onAction: () -> Unit,
+    onAddToQueue: ((QueueInsertion) -> Unit)? = null,
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton(
@@ -147,37 +180,55 @@ fun TrackSelectionActions(
                 },
             )
         }
-        IconButton(
-            onClick = onAction,
-            enabled = enabled && actionEnabled,
-        ) {
-            val contentDescription = stringResource(
-                if (removeAction) {
-                    R.string.selection_remove_from_playlist
-                } else {
-                    R.string.selection_add_to_playlist
-                },
-            )
-            if (removeAction) {
+        val canAct = enabled && actionEnabled
+        val actionTint = if (canAct) LocalContentColor.current else MiuixTheme.colorScheme.disabledOnSurface
+        if (onAddToQueue == null) {
+            IconButton(onClick = onAction, enabled = canAct) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
-                    contentDescription = contentDescription,
+                    contentDescription = stringResource(R.string.selection_remove_from_playlist),
                 modifier = Modifier.topBarIconSize(),
-                    tint = if (enabled && actionEnabled) LocalContentColor.current
-                    else MiuixTheme.colorScheme.disabledOnSurface,
+                    tint = actionTint,
                 )
-            } else {
+            }
+        } else {
+            OverlayIconDropdownMenu(
+                entry = DropdownEntry(
+                    items = listOf(
+                        DropdownItem(text = stringResource(R.string.playlist_add_to), onClick = onAction),
+                        DropdownItem(
+                            text = stringResource(R.string.music_add_to_queue),
+                            children = queueInsertionMenuItems(onAddToQueue),
+                        ),
+                    ),
+                ),
+                enabled = canAct,
+            ) {
                 Icon(
-                    imageVector = MiuixIcons.Symbol.CopyEditPoint.toImageVector(),
-                    contentDescription = contentDescription,
-                modifier = Modifier.topBarIconSize(),
-                    tint = if (enabled && actionEnabled) LocalContentColor.current
-                    else MiuixTheme.colorScheme.disabledOnSurface,
+                    imageVector = MiuixIcons.Symbol.AddCircle.toImageVector(),
+                    contentDescription = stringResource(R.string.selection_add),
+                    modifier = Modifier.topBarIconSize(),
+                    tint = actionTint,
                 )
             }
         }
     }
 }
+
+@Composable
+internal fun queueInsertionMenuItems(onSelect: (QueueInsertion) -> Unit): List<DropdownItem> =
+    QueueInsertion.entries.map { position ->
+        DropdownItem(
+            text = stringResource(
+                when (position) {
+                    QueueInsertion.AFTER_CURRENT -> R.string.selection_queue_after_current
+                    QueueInsertion.AFTER_LAST_INSERTION -> R.string.selection_queue_after_last_insertion
+                    QueueInsertion.END -> R.string.selection_queue_end
+                },
+            ),
+            onClick = { onSelect(position) },
+        )
+    }
 
 internal fun toggleTrackSelection(
     selectedKeys: Set<String>,

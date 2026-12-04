@@ -43,6 +43,7 @@ import com.melox.player.data.library.musicSectionKey
 import com.melox.player.data.library.filterMusicTracks
 import com.melox.player.data.library.sortMusicTracks
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.ScanStatus
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
@@ -54,9 +55,7 @@ import com.melox.player.ui.component.library.MusicSortButton
 import com.melox.player.ui.component.library.ShufflePlayButton
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
-import com.melox.player.ui.component.library.TrackSelectionActions
-import com.melox.player.ui.component.library.selectedItemsInDisplayedOrder
-import com.melox.player.ui.component.library.toggleAllTrackSelection
+import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.BreadcrumbBar
 import top.yukonga.miuix.kmp.basic.BreadcrumbBarDefaults
@@ -78,8 +77,7 @@ fun FolderDetailScreen(
     onSelectionModeChange: (Boolean) -> Unit,
     onTrackClick: (List<MusicTrack>, Int) -> Unit,
     onShufflePlay: (List<MusicTrack>) -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onAddTracksToPlaylist: (List<MusicTrack>, () -> Unit) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
@@ -222,31 +220,15 @@ fun FolderDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
-                                val displayedKeys = remember(sortedTracks) {
-                                    sortedTracks.map(MusicTrack::contentUri)
-                                }
-                                TrackSelectionActions(
-                                    allSelected = displayedKeys.isNotEmpty() &&
-                                        selectedTrackUris.containsAll(displayedKeys),
-                                    actionEnabled = selectedTrackUris.isNotEmpty(),
-                                    onToggleAll = {
-                                        selectedTrackUris = toggleAllTrackSelection(
-                                            selectedTrackUris,
-                                            displayedKeys,
-                                        )
-                                    },
-                                    onAction = {
-                                        val tracks = selectedItemsInDisplayedOrder(
-                                            sortedTracks,
-                                            selectedTrackUris,
-                                            MusicTrack::contentUri,
-                                        )
-                                        if (tracks.isNotEmpty()) {
-                                            onAddTracksToPlaylist(tracks) {
-                                                selectedTrackUris = emptySet()
-                                                selectionMode = false
-                                            }
-                                        }
+                                AddSelectedTracksActions(
+                                    tracks = sortedTracks,
+                                    selectedUris = selectedTrackUris,
+                                    onSelectionChange = { selectedTrackUris = it },
+                                    onAddToPlaylist = onAddTracksToPlaylist,
+                                    onAddToQueue = onAddToQueue,
+                                    onAdded = {
+                                        selectedTrackUris = emptySet()
+                                        selectionMode = false
                                     },
                                 )
                             },
@@ -339,8 +321,7 @@ fun FolderDetailScreen(
                     currentTrackId = currentTrackId,
                     query = searchQuery.orEmpty(),
                     sortConfig = sortConfig,
-                    onPlayNext = onPlayNext,
-                    onAppendToQueue = onAppendToQueue,
+                    onAddToQueue = onAddToQueue,
                     onAddToPlaylist = onAddToPlaylist,
                     onGoToAlbum = onGoToAlbum,
                     artistGroups = artistGroups,

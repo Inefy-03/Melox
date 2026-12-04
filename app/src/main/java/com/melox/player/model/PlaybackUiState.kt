@@ -8,6 +8,12 @@ enum class PlaybackMode {
     RANDOM,
 }
 
+enum class QueueInsertion {
+    AFTER_CURRENT,
+    AFTER_LAST_INSERTION,
+    END,
+}
+
 /** Metadata required to render and persist one item in the playback queue. */
 data class PlaybackQueueItem(
     val mediaId: String,

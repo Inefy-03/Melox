@@ -75,15 +75,16 @@ internal fun BottomSheetHeaderButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    progressiveHeader: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    if (enabled) {
+    if (enabled && progressiveHeader) {
         GlassIconButton(onClick = onClick, modifier = modifier, content = content)
     } else {
         IconButton(
             onClick = onClick,
             modifier = modifier,
-            enabled = false,
+            enabled = enabled,
             minWidth = GlassBottomSheetDefaults.ButtonSize,
             minHeight = GlassBottomSheetDefaults.ButtonSize,
             content = content,

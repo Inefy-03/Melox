@@ -46,6 +46,7 @@ import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.ScanStatus
 import com.melox.player.ui.component.library.AlphabetSections
 import com.melox.player.ui.component.library.AlphabetSideBar
@@ -76,8 +77,7 @@ fun MusicListScreen(
     currentTrackId: Long?,
     query: String,
     sortConfig: MusicSortConfig,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
     artistGroups: List<ArtistGroup>,
@@ -313,8 +313,7 @@ fun MusicListScreen(
     TrackActionsOverlay(
         track = selectedTrack,
         onDismiss = { selectedTrack = null },
-        onPlayNext = onPlayNext,
-        onAppendToQueue = onAppendToQueue,
+        onAddToQueue = onAddToQueue,
         onAddToPlaylist = onAddToPlaylist,
         onGoToAlbum = onGoToAlbum,
         artistGroups = artistGroups,

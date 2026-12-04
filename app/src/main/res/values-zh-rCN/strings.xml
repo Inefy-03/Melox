@@ -13,7 +13,10 @@
     <string name="selection_choose_songs">请选择歌曲</string>
     <string name="selection_select_all">全选</string>
     <string name="selection_deselect_all">取消全选</string>
-    <string name="selection_add_to_playlist">将所选歌曲添加到歌单</string>
+    <string name="selection_add">添加所选歌曲</string>
+    <string name="selection_queue_after_current">当前播放后</string>
+    <string name="selection_queue_after_last_insertion">上次插播后</string>
+    <string name="selection_queue_end">队列末尾</string>
     <string name="selection_remove_from_playlist">从歌单移出所选歌曲</string>
     <string name="playlist_remove_selected_title">从歌单移除</string>
     <string name="playlist_remove_selected_message">确定移除已选的%1$d首歌曲吗?</string>
@@ -90,7 +93,6 @@
     <string name="search_cancel">取消搜索</string>
     <string name="search_clear">清空搜索</string>
     <string name="music_no_search_results">没有匹配的歌曲</string>
-    <string name="music_play_next">下一首播放</string>
     <string name="music_add_to_queue">添加到队列</string>
     <string name="music_play_next_confirmation">已添加为下一首</string>
     <string name="music_add_to_queue_confirmation">已添加到队列</string>

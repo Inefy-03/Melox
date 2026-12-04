@@ -65,6 +65,7 @@ import com.melox.player.data.playlist.resolvePlaylistTracks
 import com.melox.player.data.playlist.sortPlaylistTracks
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.model.ResolvedPlaylistTrack
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
@@ -121,8 +122,7 @@ fun PlaylistDetailScreen(
     onSelectionModeChange: (Boolean) -> Unit,
     onTrackClick: (List<MusicTrack>, Int) -> Unit,
     onShufflePlay: (List<MusicTrack>) -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
     onGoToArtist: (ArtistGroup) -> Unit,
@@ -392,7 +392,6 @@ fun PlaylistDetailScreen(
                                         selectedEntryIds.containsAll(displayedEntryIds),
                                     actionEnabled = selectedEntryIds.isNotEmpty(),
                                     enabled = !isDragging,
-                                    removeAction = true,
                                     onToggleAll = {
                                         if (!isDragging) {
                                             selectedEntryIds = toggleAllTrackSelection(
@@ -636,8 +635,7 @@ fun PlaylistDetailScreen(
     TrackActionsOverlay(
         track = selectedTrack,
         onDismiss = { selectedTrack = null },
-        onPlayNext = onPlayNext,
-        onAppendToQueue = onAppendToQueue,
+        onAddToQueue = onAddToQueue,
         onAddToPlaylist = onAddToPlaylist,
         onGoToAlbum = onGoToAlbum,
         artistGroups = artistGroups,

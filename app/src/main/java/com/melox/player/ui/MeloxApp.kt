@@ -148,7 +148,7 @@ import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedCont
 import com.melox.player.ui.component.library.ShufflePlayButton
 import com.melox.player.ui.component.library.rememberSearchTopBarScrollBehavior
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
-import com.melox.player.ui.component.library.TrackSelectionActions
+import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.library.rememberArtworkBitmap
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
@@ -159,9 +159,7 @@ import com.melox.player.ui.component.playback.rememberPlaybackArtworkTransitions
 import com.melox.player.ui.component.library.AlbumSortButton
 import com.melox.player.ui.component.library.ArtistSortButton
 import com.melox.player.ui.component.library.FolderSortButton
-import com.melox.player.ui.component.library.selectedItemsInDisplayedOrder
 import com.melox.player.ui.component.library.handleSongListTrackClick
-import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.playlist.PlaylistNameDialog
 import com.melox.player.ui.component.playlist.PlaylistPickerOverlay
 import com.melox.player.ui.component.playback.playerNavigationOffset
@@ -1449,31 +1447,15 @@ fun MeloxApp(
                             SelectionActionsAnimatedContent(
                                 selectionMode = songsSelectionMode,
                                 selectionActions = {
-                                    val displayedKeys = musicPresentation.items.map(
-                                        MusicTrack::contentUri,
-                                    )
-                                    TrackSelectionActions(
-                                        allSelected = displayedKeys.isNotEmpty() &&
-                                            selectedSongUris.containsAll(displayedKeys),
-                                        actionEnabled = selectedSongUris.isNotEmpty(),
-                                        onToggleAll = {
-                                            selectedSongUris = toggleAllTrackSelection(
-                                                selectedSongUris,
-                                                displayedKeys,
-                                            )
-                                        },
-                                        onAction = {
-                                            val tracks = selectedItemsInDisplayedOrder(
-                                                musicPresentation.items,
-                                                selectedSongUris,
-                                                MusicTrack::contentUri,
-                                            )
-                                            if (tracks.isNotEmpty()) {
-                                                openPlaylistPickerForSelection(tracks) {
-                                                    selectedSongUris = emptySet()
-                                                    songsSelectionMode = false
-                                                }
-                                            }
+                                    AddSelectedTracksActions(
+                                        tracks = musicPresentation.items,
+                                        selectedUris = selectedSongUris,
+                                        onSelectionChange = { selectedSongUris = it },
+                                        onAddToPlaylist = openPlaylistPickerForSelection,
+                                        onAddToQueue = viewModel::insertIntoQueue,
+                                        onAdded = {
+                                            selectedSongUris = emptySet()
+                                            songsSelectionMode = false
                                         },
                                     )
                                 },
@@ -1529,8 +1511,7 @@ fun MeloxApp(
                             currentTrackId = currentTrackId,
                             query = searchQuery.orEmpty(),
                             sortConfig = musicPresentation.sortConfig,
-                            onPlayNext = viewModel::playNext,
-                            onAppendToQueue = viewModel::appendToQueue,
+                            onAddToQueue = viewModel::insertIntoQueue,
                             onAddToPlaylist = { track ->
                                 openPlaylistPicker(listOf(track))
                             },
@@ -2368,8 +2349,7 @@ fun MeloxApp(
                                                             onRestoreAll = {
                                                                 viewModel.restoreTracks(hiddenTrackUris)
                                                             },
-                                                            onPlayNext = viewModel::playNext,
-                                                            onAppendToQueue = viewModel::appendToQueue,
+                                                            onAddToQueue = viewModel::insertIntoQueue,
                                                             onAddToPlaylist = { track ->
                                                                 openPlaylistPicker(listOf(track))
                                                             },
@@ -2502,10 +2482,7 @@ fun MeloxApp(
                                                                 },
                                                                 onTrackClick =
                                                                     onSongListTrackClick,
-                                                                onPlayNext =
-                                                                    viewModel::playNext,
-                                                                onAppendToQueue =
-                                                                    viewModel::appendToQueue,
+                                                                onAddToQueue = viewModel::insertIntoQueue,
                                                                 onAddToPlaylist = { track ->
                                                                     openPlaylistPicker(listOf(track))
                                                                 },
@@ -2558,10 +2535,7 @@ fun MeloxApp(
                                                                 onAlbumClick = openAlbumFromArtist,
                                                                 onTrackClick =
                                                                     onSongListTrackClick,
-                                                                onPlayNext =
-                                                                    viewModel::playNext,
-                                                                onAppendToQueue =
-                                                                    viewModel::appendToQueue,
+                                                                onAddToQueue = viewModel::insertIntoQueue,
                                                                 onAddToPlaylist = { track ->
                                                                     openPlaylistPicker(listOf(track))
                                                                 },
@@ -2620,10 +2594,7 @@ fun MeloxApp(
                                                                 },
                                                                 onTrackClick =
                                                                     onSongListTrackClick,
-                                                                onPlayNext =
-                                                                    viewModel::playNext,
-                                                                onAppendToQueue =
-                                                                    viewModel::appendToQueue,
+                                                                onAddToQueue = viewModel::insertIntoQueue,
                                                                 onAddToPlaylist = { track ->
                                                                     openPlaylistPicker(listOf(track))
                                                                 },
@@ -2707,10 +2678,7 @@ fun MeloxApp(
                                                                 },
                                                                 onTrackClick =
                                                                     onSongListTrackClick,
-                                                                onPlayNext =
-                                                                    viewModel::playNext,
-                                                                onAppendToQueue =
-                                                                    viewModel::appendToQueue,
+                                                                onAddToQueue = viewModel::insertIntoQueue,
                                                                 onAddToPlaylist = { track ->
                                                                     openPlaylistPicker(listOf(track))
                                                                 },
@@ -2801,9 +2769,7 @@ fun MeloxApp(
                                                                     }
                                                                 },
                                                                 onTrackClick = onSongListTrackClick,
-                                                                onPlayNext = viewModel::playNext,
-                                                                onAppendToQueue =
-                                                                    viewModel::appendToQueue,
+                                                                onAddToQueue = viewModel::insertIntoQueue,
                                                                 onAddToPlaylist = { track ->
                                                                     openPlaylistPicker(listOf(track))
                                                                 },

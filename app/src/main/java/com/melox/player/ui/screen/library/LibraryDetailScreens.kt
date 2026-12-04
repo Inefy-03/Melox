@@ -51,6 +51,7 @@ import com.melox.player.data.library.buildAlbumDiscSections
 import com.melox.player.data.library.buildAlbumGroups
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.QueueInsertion
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.rememberBlurBackdrop
@@ -63,11 +64,9 @@ import com.melox.player.ui.component.library.TrackArtwork
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
 import com.melox.player.ui.component.library.TrackActionsOverlay
-import com.melox.player.ui.component.library.TrackSelectionActions
+import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.library.formatDuration
 import com.melox.player.ui.component.library.participatingArtistGroups
-import com.melox.player.ui.component.library.selectedItemsInDisplayedOrder
-import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.library.toggleTrackSelection
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
@@ -139,8 +138,7 @@ fun AlbumDetailScreen(
     selectionExitRequest: Int,
     onSelectionModeChange: (Boolean) -> Unit,
     onTrackClick: (List<MusicTrack>, Int) -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onAddAllToPlaylist: (List<MusicTrack>, () -> Unit) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
@@ -229,31 +227,15 @@ fun AlbumDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
-                                val displayedKeys = remember(trackSections) {
-                                    orderedTracks.map(MusicTrack::contentUri)
-                                }
-                                TrackSelectionActions(
-                                    allSelected = displayedKeys.isNotEmpty() &&
-                                        selectedTrackUris.containsAll(displayedKeys),
-                                    actionEnabled = selectedTrackUris.isNotEmpty(),
-                                    onToggleAll = {
-                                        selectedTrackUris = toggleAllTrackSelection(
-                                            selectedTrackUris,
-                                            displayedKeys,
-                                        )
-                                    },
-                                    onAction = {
-                                        val tracks = selectedItemsInDisplayedOrder(
-                                            orderedTracks,
-                                            selectedTrackUris,
-                                            MusicTrack::contentUri,
-                                        )
-                                        if (tracks.isNotEmpty()) {
-                                            onAddAllToPlaylist(tracks) {
-                                                selectedTrackUris = emptySet()
-                                                selectionMode = false
-                                            }
-                                        }
+                                AddSelectedTracksActions(
+                                    tracks = orderedTracks,
+                                    selectedUris = selectedTrackUris,
+                                    onSelectionChange = { selectedTrackUris = it },
+                                    onAddToPlaylist = onAddAllToPlaylist,
+                                    onAddToQueue = onAddToQueue,
+                                    onAdded = {
+                                        selectedTrackUris = emptySet()
+                                        selectionMode = false
                                     },
                                 )
                             },
@@ -388,8 +370,7 @@ fun AlbumDetailScreen(
         TrackActionsOverlay(
             track = selectedTrack,
             onDismiss = { selectedTrack = null },
-            onPlayNext = onPlayNext,
-            onAppendToQueue = onAppendToQueue,
+            onAddToQueue = onAddToQueue,
             onAddToPlaylist = onAddToPlaylist,
             onGoToAlbum = onGoToAlbum,
             artistGroups = artistGroups,
@@ -452,8 +433,7 @@ fun ArtistDetailScreen(
     onSelectionModeChange: (Boolean) -> Unit,
     onAlbumClick: (AlbumGroup) -> Unit,
     onTrackClick: (List<MusicTrack>, Int) -> Unit,
-    onPlayNext: (MusicTrack) -> Unit,
-    onAppendToQueue: (MusicTrack) -> Unit,
+    onAddToQueue: (List<MusicTrack>, QueueInsertion, () -> Unit) -> Unit,
     onAddToPlaylist: (MusicTrack) -> Unit,
     onAddAllToPlaylist: (List<MusicTrack>, () -> Unit) -> Unit,
     onGoToAlbum: (MusicTrack) -> Unit,
@@ -536,31 +516,15 @@ fun ArtistDetailScreen(
                         SelectionActionsAnimatedContent(
                             selectionMode = selectionMode,
                             selectionActions = {
-                                val displayedKeys = remember(artist.tracks) {
-                                    artist.tracks.map(MusicTrack::contentUri)
-                                }
-                                TrackSelectionActions(
-                                    allSelected = displayedKeys.isNotEmpty() &&
-                                        selectedTrackUris.containsAll(displayedKeys),
-                                    actionEnabled = selectedTrackUris.isNotEmpty(),
-                                    onToggleAll = {
-                                        selectedTrackUris = toggleAllTrackSelection(
-                                            selectedTrackUris,
-                                            displayedKeys,
-                                        )
-                                    },
-                                    onAction = {
-                                        val tracks = selectedItemsInDisplayedOrder(
-                                            artist.tracks,
-                                            selectedTrackUris,
-                                            MusicTrack::contentUri,
-                                        )
-                                        if (tracks.isNotEmpty()) {
-                                            onAddAllToPlaylist(tracks) {
-                                                selectedTrackUris = emptySet()
-                                                selectionMode = false
-                                            }
-                                        }
+                                AddSelectedTracksActions(
+                                    tracks = artist.tracks,
+                                    selectedUris = selectedTrackUris,
+                                    onSelectionChange = { selectedTrackUris = it },
+                                    onAddToPlaylist = onAddAllToPlaylist,
+                                    onAddToQueue = onAddToQueue,
+                                    onAdded = {
+                                        selectedTrackUris = emptySet()
+                                        selectionMode = false
                                     },
                                 )
                             },
@@ -671,8 +635,7 @@ fun ArtistDetailScreen(
         TrackActionsOverlay(
             track = selectedTrack,
             onDismiss = { selectedTrack = null },
-            onPlayNext = onPlayNext,
-            onAppendToQueue = onAppendToQueue,
+            onAddToQueue = onAddToQueue,
             onAddToPlaylist = onAddToPlaylist,
             onGoToAlbum = onGoToAlbum,
             artistGroups = artistGroups,

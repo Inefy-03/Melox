@@ -358,6 +358,7 @@ internal fun QueueSheet(
             BottomSheetHeaderButton(
                 onClick = onDismiss,
                 modifier = Modifier.padding(start = 12.dp),
+                progressiveHeader = true,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
@@ -386,6 +387,7 @@ internal fun QueueSheet(
                         }
                     },
                     enabled = currentTrackAvailable,
+                    progressiveHeader = true,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_locate_current_track),
@@ -398,6 +400,7 @@ internal fun QueueSheet(
                 BottomSheetHeaderButton(
                     onClick = { showClearConfirm = true },
                     enabled = queueNotEmpty,
+                    progressiveHeader = true,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Symbol.Delete.toImageVector(),

@@ -77,6 +77,7 @@ internal const val COMPACT_LYRIC_INACTIVE_ALPHA = 0.45f
 private val CompactLyricScrollEasing = Easing { 1f - (1f - it) * (1f - it) }
 private val CompactArtworkMotion = spring<Dp>(dampingRatio = 1f, stiffness = 350f)
 private val CompactLyricHorizontalEdgeFadeWidth = 6.dp
+private val ExpandedArtworkLyricsHeight = 64.dp
 
 internal fun compactLyricsDocument(lyrics: LyricsUiState, mediaId: String?): LyricsDocument? {
     val available = lyrics as? LyricsUiState.Available ?: return null
@@ -242,7 +243,10 @@ internal data class CompactArtworkLayout(
     val artworkHeight: Dp,
     val lyricsTop: Dp,
     val lyricsHeight: Dp,
-)
+) {
+    val hasSpaceForAuxiliaryLyrics: Boolean
+        get() = lyricsHeight >= ExpandedArtworkLyricsHeight
+}
 
 internal fun compactArtworkLayout(
     height: Dp,
@@ -259,7 +263,7 @@ internal fun compactArtworkLayout(
     val artworkSize = minOf(preferredArtworkSize, available - 44.dp).coerceAtLeast(0.dp)
     val artworkHeight = (artworkSize + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
         .coerceAtMost(available)
-    val captionHeight = (if (available - artworkSize > 86.dp) 64.dp else 24.dp)
+    val captionHeight = (if (available - artworkSize > 86.dp) ExpandedArtworkLyricsHeight else 24.dp)
         .coerceAtMost(available)
     // Anchor to playing artwork bounds so pause scaling cannot move the lyric region.
     val playingInset = (artworkHeight - artworkSize) / 2f
@@ -288,8 +292,8 @@ private fun rememberCompactLyricTime(
     ) {
         rememberSmoothLyricTimeProvider(
             document = document,
-            positionMs = playback.positionMs,
-            positionUpdateElapsedRealtimeMs = playback.positionUpdateElapsedRealtimeMs,
+            positionMs = { playback.positionMs },
+            positionUpdateElapsedRealtimeMs = { playback.positionUpdateElapsedRealtimeMs },
             playbackIteration = playback.playbackIteration,
             playbackSpeed = playback.playbackSpeed,
             isPlaying = playback.isPlaying,
@@ -485,9 +489,15 @@ internal fun PortraitArtworkWithLyrics(
                 }
                 CompactLyricsViewport(
                     lines, renderPlayback, renderTime, renderActive, previewing,
-                    primaryStyle, auxiliaryStyle, showTranslation, showRomanization, centerLyrics, animationMode, frameColor,
+                    primaryStyle, auxiliaryStyle,
+                    showTranslation = showTranslation && geometry.hasSpaceForAuxiliaryLyrics,
+                    showRomanization = showRomanization && geometry.hasSpaceForAuxiliaryLyrics,
+                    centered = centerLyrics,
+                    animationMode = animationMode,
+                    color = frameColor,
                     translationLanguage = translationLanguage,
                     activeLyricAlpha = activeLyricAlpha,
+                    verticalFadeHeight = if (geometry.hasSpaceForAuxiliaryLyrics) 12.dp else 6.dp,
                     modifier = Modifier.fillMaxWidth().height(geometry.lyricsHeight),
                 )
             }
@@ -509,6 +519,7 @@ private fun CompactLyricsViewport(
     centered: Boolean,
     animationMode: LyricAnimationMode,
     color: Color,
+    verticalFadeHeight: Dp,
     modifier: Modifier = Modifier,
     activeLyricAlpha: Float = 1f,
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
@@ -575,7 +586,7 @@ private fun CompactLyricsViewport(
     BoxWithConstraints(
         modifier = modifier.clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val edge = (6.dp.toPx() / size.height.coerceAtLeast(1f)).coerceAtMost(0.5f)
+                val edge = (verticalFadeHeight.toPx() / size.height.coerceAtLeast(1f)).coerceAtMost(0.5f)
                 val verticalMask = Brush.verticalGradient(0f to Color.Transparent, edge to Color.Black,
                     1f - edge to Color.Black, 1f to Color.Transparent)
                 val horizontalEdge = (CompactLyricHorizontalEdgeFadeWidth.toPx() / size.width.coerceAtLeast(1f))

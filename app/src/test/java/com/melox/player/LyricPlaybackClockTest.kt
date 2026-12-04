@@ -477,8 +477,12 @@ class LyricPlaybackClockTest {
         assertEquals(fitPlayerArtworkSize(330.dp, 600.dp),
             withoutLyrics.artworkHeight - PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
 
-        assertEquals(24.dp, compactArtworkLayout(416.dp, 330.dp, 28.dp).lyricsHeight)
-        assertEquals(64.dp, compactArtworkLayout(417.dp, 330.dp, 28.dp).lyricsHeight)
+        val compact = compactArtworkLayout(416.dp, 330.dp, 28.dp)
+        assertEquals(24.dp, compact.lyricsHeight)
+        assertFalse(compact.hasSpaceForAuxiliaryLyrics)
+        val expanded = compactArtworkLayout(417.dp, 330.dp, 28.dp)
+        assertEquals(64.dp, expanded.lyricsHeight)
+        assertTrue(expanded.hasSpaceForAuxiliaryLyrics)
 
         val small = compactArtworkLayout(300.dp, 330.dp, 28.dp)
         assertEquals(24.dp, small.lyricsHeight)

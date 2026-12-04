@@ -58,19 +58,24 @@ class CustomBackgroundStorageTest {
             val firstId = requireNotNull(repository.importImage(Uri.fromFile(sourceFile)))
             val secondId = requireNotNull(repository.importImage(Uri.fromFile(sourceFile)))
             val requests = MutableStateFlow(AppSettings(customBackgroundId = firstId))
-            val images = repository.observeImages(requests).stateIn(scope, SharingStarted.Eagerly, null)
+            val images = repository.observeImages(requests, prepareBlurredImage = true)
+                .stateIn(scope, SharingStarted.Eagerly, null)
             val clear = withTimeout(5_000) { requireNotNull(images.first { it?.id == firstId }) }
             assertSame(clear.source, clear.rendered)
             assertEquals(Color.GREEN, clear.rendered.getPixel(0, 0))
 
             requests.value = requests.value.copy(customBackgroundDimPercent = 50)
             assertNull(withTimeoutOrNull(150) { images.first { it !== clear } })
+            val sourceImages = repository.observeImages(requests, prepareBlurredImage = false)
+                .stateIn(scope, SharingStarted.Eagerly, null)
+            val sourceImage = withTimeout(5_000) { requireNotNull(sourceImages.first { it?.id == firstId }) }
             requests.value = requests.value.copy(customBackgroundBlurPercent = 50)
             val blurred = withTimeout(5_000) {
                 requireNotNull(images.first { it?.id == firstId && it.blurPercent == 50 })
             }
             assertSame(clear.source, blurred.source)
             assertNotSame(clear.rendered, blurred.rendered)
+            assertNull(withTimeoutOrNull(150) { sourceImages.first { it !== sourceImage } })
             requests.value = requests.value.copy(customBackgroundBlurPercent = 0)
             val unblurred = withTimeout(5_000) {
                 requireNotNull(images.first { it?.id == firstId && it.blurPercent == 0 })

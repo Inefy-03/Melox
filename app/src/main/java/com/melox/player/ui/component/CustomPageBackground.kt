@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -72,6 +73,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val LocalAlphabetIndexBottomPadding = compositionLocalOf { 0.dp }
@@ -80,6 +82,7 @@ internal val LocalPageAlphabetIndexPadding = compositionLocalOf<PaddingValues> {
 
 internal val LocalCustomPageBackground = compositionLocalOf<ImageBitmap?> { null }
 internal val LocalCustomBackgroundDimAlpha = compositionLocalOf { 0f }
+internal val LocalCustomBackgroundBlurRadius = compositionLocalOf { 0f }
 internal val LocalTopBarWallpaperVisible = compositionLocalOf { false }
 internal val LocalRootPageWallpaperFixed = compositionLocalOf { false }
 internal val LocalFixedPageBackground = compositionLocalOf<FixedPageBackground?> { null }
@@ -110,7 +113,6 @@ internal fun FixedPageBackgroundHost(
 ) {
     val parentBackground = LocalFixedPageBackground.current
     val image = LocalCustomPageBackground.current
-    val surfaceColor = MiuixTheme.colorScheme.surface
     val dimAlpha = LocalCustomBackgroundDimAlpha.current
     val currentRefreshSignal by rememberUpdatedState(refreshSignal)
     val fixedBackground = if (image != null) {
@@ -126,19 +128,7 @@ internal fun FixedPageBackgroundHost(
         if (parentBackground == null) {
             // Match GlassPage's Wallpaper: capture the image separately from page controls.
             val capture = fixedBackground?.let { Modifier.layerBackdrop(it.backdrop) } ?: Modifier
-            Box(Modifier.matchParentSize().then(capture).background(surfaceColor)) {
-                if (image != null) {
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                    if (dimAlpha > 0f) {
-                        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = dimAlpha.coerceIn(0f, 1f))))
-                    }
-                }
-            }
+            PageWallpaper(image, dimAlpha, fixedWallpaper = null, modifier = Modifier.matchParentSize().then(capture))
         }
         if (image != null && parentBackground != null) {
             // Fill exposed pager edges even when an intervening navigation host is opaque.
@@ -182,7 +172,9 @@ internal fun rememberCustomPageBackground(
 ): ImageBitmap? {
     if (!settings.customBackgroundEnabled) return null
     val id = settings.customBackgroundId ?: return null
-    val percent = normalizeCustomBackgroundBlurPercent(blurPercentOverride ?: settings.customBackgroundBlurPercent)
+    val percent = if (isRuntimeShaderSupported()) 0 else {
+        normalizeCustomBackgroundBlurPercent(blurPercentOverride ?: settings.customBackgroundBlurPercent)
+    }
     val preparedImage = remember(prepared?.rendered) { prepared?.rendered?.asImageBitmap() }
     // A prepared startup image is usable immediately, without another composition cycle.
     if (prepared?.id == id && prepared.blurPercent == percent) return preparedImage
@@ -199,6 +191,12 @@ internal fun rememberCustomPageBackground(
             }
         }
     }.value
+}
+
+internal fun customWallpaperBlurRadius(percent: Int): Float {
+    val strength = normalizeCustomBackgroundBlurPercent(percent) / 100f
+    // Preserve the old slider's gradual low end and stronger upper range.
+    return 100f * strength * (1f + 7f * strength * strength) / 8f
 }
 
 @Composable
@@ -222,11 +220,30 @@ private fun PageWallpaper(
     fixedWallpaper: FixedPageBackground?,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.background(MiuixTheme.colorScheme.surface)
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    Box(modifier.background(surfaceColor)
         .then(fixedWallpaper?.let { Modifier.fixedWallpaperRegion(it) } ?: Modifier)) {
         if (image != null && fixedWallpaper == null) {
-            Image(bitmap = image, contentDescription = null,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val blurRadius = LocalCustomBackgroundBlurRadius.current
+            val source = if (blurRadius > 0f && isRuntimeShaderSupported()) {
+                rememberLayerBackdrop(backgroundColor = surfaceColor)
+            } else null
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().then(source?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                contentScale = ContentScale.Crop,
+            )
+            if (source != null) {
+                Box(
+                    Modifier.matchParentSize().textureBlur(
+                        backdrop = source,
+                        shape = RectangleShape,
+                        blurRadius = blurRadius,
+                        noiseCoefficient = 0f,
+                    ),
+                )
+            }
             if (dimAlpha > 0f) Box(Modifier.matchParentSize()
                 .background(Color.Black.copy(alpha = dimAlpha.coerceIn(0f, 1f))))
         }

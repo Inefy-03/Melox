@@ -15,6 +15,7 @@ import com.melox.player.model.normalizeCustomBackgroundCardBlurPercent
 import com.melox.player.model.normalizeCustomBackgroundCardOpacityPercent
 import com.melox.player.model.resolveCustomBackgroundBlurPercent
 import com.melox.player.ui.component.pageSurfaceBlurEnabled
+import com.melox.player.ui.component.customWallpaperBlurRadius
 import com.melox.player.ui.component.topBarContainerColor
 import com.melox.player.ui.component.pageCardBlurRadius
 import com.melox.player.ui.component.pageCardSurfaceAlpha
@@ -298,7 +299,7 @@ class CustomBackgroundTest {
     }
 
     @Test
-    fun blurStrengthIsMonotonicAndWithinToolkitBounds() {
+    fun legacyBlurStrengthIsMonotonic() {
         val radii = (1..100).map(::customBackgroundBlurRadius)
         assertTrue(radii.all { it in 1..25 })
         assertTrue(radii.zipWithNext().all { (first, next) -> first <= next })
@@ -306,6 +307,15 @@ class CustomBackgroundTest {
         assertEquals(25, customBackgroundBlurRadius(100))
         assertEquals(0, customBackgroundBlurRadius(0))
         assertEquals(0, customBackgroundBlurRadius(Int.MIN_VALUE))
+    }
+
+    @Test
+    fun wallpaperBlurRadiusTracksTheSliderWithinMiuixBounds() {
+        val radii = (0..100).map(::customWallpaperBlurRadius)
+        assertTrue(radii.zipWithNext().all { (first, next) -> first < next })
+        assertEquals(0f, customWallpaperBlurRadius(Int.MIN_VALUE), 0f)
+        assertEquals(17.1875f, customWallpaperBlurRadius(50), 0f)
+        assertEquals(100f, customWallpaperBlurRadius(Int.MAX_VALUE), 0f)
     }
 
 }

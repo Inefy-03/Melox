@@ -6,9 +6,9 @@ import android.graphics.ImageDecoder
 import android.graphics.ColorSpace
 import android.net.Uri
 import androidx.core.graphics.scale
-import com.google.android.renderscript.Toolkit
 import com.melox.player.model.AppSettings
 import com.melox.player.model.normalizeCustomBackgroundBlurPercent
+import com.melox.player.util.blurBitmapWithBoxPasses
 import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -38,11 +38,19 @@ class CustomBackgroundRepository(context: Context) {
     private val directory = File(appContext.filesDir, "custom_backgrounds")
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observeImages(settings: Flow<AppSettings>): Flow<LoadedCustomBackground?> = flow {
+    fun observeImages(
+        settings: Flow<AppSettings>,
+        prepareBlurredImage: Boolean,
+    ): Flow<LoadedCustomBackground?> = flow {
         var sourceId: String? = null
         var source: Bitmap? = null
         emitAll(
-            settings.map { it.customBackgroundId to normalizeCustomBackgroundBlurPercent(it.customBackgroundBlurPercent) }
+            settings.map {
+                val percent = if (prepareBlurredImage) {
+                    normalizeCustomBackgroundBlurPercent(it.customBackgroundBlurPercent)
+                } else 0
+                it.customBackgroundId to percent
+            }
                 .distinctUntilChanged()
                 .mapLatest { (id, percent) ->
                     if (id == null) {
@@ -142,8 +150,8 @@ class CustomBackgroundRepository(context: Context) {
             } else {
                 source.scale(dimensions.first, dimensions.second, filter = true).also { scaled = it }
             }
-            ensureActive()
-            Toolkit.blur(input, customBackgroundBlurRadius(percent)).also { ensureActive() }
+            val context = currentCoroutineContext()
+            blurBitmapWithBoxPasses(input, customBackgroundBlurRadius(percent), context::ensureActive)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

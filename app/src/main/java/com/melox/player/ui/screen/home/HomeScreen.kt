@@ -13,8 +13,7 @@ import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import com.melox.player.ui.component.Icon
@@ -55,7 +54,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -105,6 +107,12 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlurEffect
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.melox.player.ui.screen.library.MusicLibraryPlaceholder
@@ -112,6 +120,7 @@ import com.melox.player.ui.screen.library.toMusicLibraryPlaceholder
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 data class HomeRecommendations(
@@ -499,11 +508,12 @@ internal fun rememberHomeRecommendations(
     val context = LocalContext.current.applicationContext
     val placeholderPalette = currentPlaceholderArtworkPalette()
     val placeholderSizePx = with(LocalDensity.current) { HomeRecommendationArtworkSize.roundToPx() }
+    val needsCachedReflection = blurEnabled && !isRuntimeShaderSupported()
     return rememberHomeRecommendationSelection(
         tracks = tracks,
         active = active,
         initialRecommendationCount = initialRecommendationCount,
-        preparationKey = Triple(blurEnabled, placeholderPalette, placeholderSizePx),
+        preparationKey = Triple(needsCachedReflection, placeholderPalette, placeholderSizePx),
         probeArtwork = { track ->
             val bitmap = loadArtworkBitmap(
                 context = context,
@@ -537,7 +547,7 @@ internal fun rememberHomeRecommendations(
                     targetSizePx = placeholderSizePx,
                 )
             }
-            if (blurEnabled && bitmap != null) {
+            if (needsCachedReflection && bitmap != null) {
                 loadHomeRecommendationReflection(
                     context = context,
                     contentUri = if (hasArtwork) {
@@ -681,12 +691,13 @@ private fun HomeRecommendationCard(
         targetSizePx = HOME_RECOMMENDATION_ARTWORK_SIZE_PX,
     ) else rememberPlaceholderArtworkBitmap(artworkSize)
     val placeholderPalette = currentPlaceholderArtworkPalette()
-    val reflection = rememberHomeRecommendationReflection(
+    val useProgressiveBlur = blurEnabled && isRuntimeShaderSupported()
+    val blurredArtwork = rememberHomeRecommendationReflection(
         contentUri = if (hasArtwork) track.contentUri else placeholderPalette.cacheKey,
         dateModifiedEpochSeconds = if (hasArtwork) track.dateModifiedEpochSeconds else 0L,
         fileSizeBytes = if (hasArtwork) track.fileSizeBytes else 0L,
         sourceBitmap = artwork,
-        enabled = blurEnabled,
+        enabled = blurEnabled && !useProgressiveBlur,
     )
     val informationColor = remember(artwork) {
         artwork
@@ -695,7 +706,7 @@ private fun HomeRecommendationCard(
             ?: Color.Black
     }
     val artworkAvailable = artwork != null
-    val reflectionAvailable = reflection != null
+    val reflectionAvailable = useProgressiveBlur || blurredArtwork != null
     if (
         !homeRecommendationCardReady(
             blurEnabled = blurEnabled,
@@ -735,10 +746,11 @@ private fun HomeRecommendationCard(
                     reflectionAvailable = reflectionAvailable,
                 )
             ) {
-                HomeRecommendationReflectionArtwork(
+                HomeRecommendationExtendedArtwork(
                     clearArtwork = checkNotNull(artwork),
-                    reflectedArtwork = checkNotNull(reflection),
+                    blurredArtwork = blurredArtwork,
                     clearArtworkHeight = artworkSize,
+                    backgroundColor = informationColor,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -791,53 +803,104 @@ private fun HomeRecommendationMetadata(
 }
 
 @Composable
-private fun HomeRecommendationReflectionArtwork(
+private fun HomeRecommendationExtendedArtwork(
     clearArtwork: Bitmap,
-    reflectedArtwork: Bitmap,
+    blurredArtwork: Bitmap?,
     clearArtworkHeight: Dp,
+    backgroundColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Spacer(modifier.drawWithCache {
+    val backdrop = if (blurredArtwork == null) rememberLayerBackdrop(backgroundColor = backgroundColor) else null
+    val artwork = Modifier.drawWithCache {
         val clearHeight = clearArtworkHeight.toPx()
-        val reflectionTop = clearHeight / 2f
         val clearRect = homeRecommendationCropPlacement(
             sourceWidth = clearArtwork.width,
             sourceHeight = clearArtwork.height,
             destinationWidth = size.width,
             destinationHeight = clearHeight,
         ).toRectF()
-        val reflectionRect = homeRecommendationCropPlacement(
-            sourceWidth = reflectedArtwork.width,
-            sourceHeight = reflectedArtwork.height,
-            destinationWidth = size.width,
-            destinationHeight = size.height - reflectionTop,
-            verticalOffset = reflectionTop / 2f,
-        ).toRectF()
-        val pivotY = homeRecommendationReflectionPivotY(size.height, clearHeight)
-        val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val gradientMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, clearHeight * 2f / 3f, 0f, clearHeight,
-                HomeRecommendationReflectionGradientColors, null, Shader.TileMode.CLAMP,
-            )
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        val extensionArtwork = blurredArtwork ?: clearArtwork
+        val extensionCrop = if (blurredArtwork == null) clearRect else {
+            homeRecommendationCropPlacement(
+                sourceWidth = extensionArtwork.width,
+                sourceHeight = extensionArtwork.height,
+                destinationWidth = size.width,
+                destinationHeight = clearHeight,
+            ).toRectF()
         }
+        val seam = clearHeight.toInt().toFloat()
+        val bottomRow = homeRecommendationBottomEdgeRow(
+            sourceHeight = extensionArtwork.height,
+            cropTop = extensionCrop.top,
+            cropHeight = extensionCrop.height(),
+            visibleBottom = seam,
+        )
+        val extensionSource = Rect(0, bottomRow, extensionArtwork.width, bottomRow + 1)
+        val extensionDestination = RectF(extensionCrop.left, seam, extensionCrop.right, size.height)
+        val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val extensionShade = if (backdrop != null && size.height > seam) Paint().apply {
+            shader = LinearGradient(0f, seam, 0f, size.height, 0x00000000, 0x7A000000, Shader.TileMode.CLAMP)
+        } else null
         onDrawBehind {
             drawIntoCanvas { composeCanvas ->
                 val canvas = composeCanvas.nativeCanvas
+                val coverSave = canvas.save()
+                canvas.clipRect(0f, 0f, size.width, seam)
                 canvas.drawBitmap(clearArtwork, null, clearRect, bitmapPaint)
-                val layerSave = canvas.saveLayer(0f, reflectionTop, size.width, size.height, layerPaint)
-                val transformSave = canvas.save()
-                canvas.scale(1f, -1f, size.width / 2f, pivotY)
-                canvas.drawBitmap(reflectedArtwork, null, reflectionRect, bitmapPaint)
-                canvas.restoreToCount(transformSave)
-                canvas.drawRect(0f, 0f, size.width, size.height, gradientMaskPaint)
-                canvas.restoreToCount(layerSave)
+                canvas.restoreToCount(coverSave)
+                canvas.drawBitmap(extensionArtwork, extensionSource, extensionDestination, bitmapPaint)
+                if (extensionShade != null) {
+                    canvas.drawRect(0f, seam, size.width, size.height, extensionShade)
+                }
             }
         }
-    })
+    }
+    if (backdrop == null) {
+        Spacer(modifier.then(artwork))
+    } else {
+        val cardHeight = clearArtworkHeight + HomeRecommendationInfoHeight
+        val gradient = remember(cardHeight) {
+            val progressiveHeight = HomeRecommendationInfoHeight + 16.dp
+            val endFraction = 1f - progressiveHeight / cardHeight
+            ProgressiveBlur.Top.copy(
+                startFraction = 1f,
+                endFraction = (endFraction * 100f).roundToInt() / 100f,
+            )
+        }
+        val clearEdgeMask = remember(cardHeight, gradient) {
+            val start = gradient.endFraction
+            val span = 16.dp / cardHeight
+            Brush.verticalGradient(
+                start to Color.Transparent,
+                (start + span * 0.25f) to Color.Black.copy(alpha = 0.15625f),
+                (start + span * 0.5f) to Color.Black.copy(alpha = 0.5f),
+                (start + span * 0.75f) to Color.Black.copy(alpha = 0.84375f),
+                (start + span) to Color.Black,
+            )
+        }
+        Box(modifier) {
+            Spacer(Modifier.matchParentSize().layerBackdrop(backdrop).then(artwork))
+            Spacer(
+                Modifier.matchParentSize().drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { RectangleShape },
+                    effects = { progressiveTextureBlurEffect(blurRadiusX = 50f, gradient = gradient) },
+                    progressiveGradient = gradient,
+                    // Let the original artwork show through near the clear end of the blur.
+                    onDrawFront = { drawRect(clearEdgeMask, blendMode = BlendMode.DstIn) },
+                ),
+            )
+        }
+    }
 }
+
+internal fun homeRecommendationBottomEdgeRow(
+    sourceHeight: Int,
+    cropTop: Float,
+    cropHeight: Float,
+    visibleBottom: Float,
+): Int = (ceil((visibleBottom - cropTop) / cropHeight.coerceAtLeast(1f) * sourceHeight).toInt() - 1)
+    .coerceIn(0, sourceHeight - 1)
 
 internal data class HomeRecommendationCropPlacement(
     val left: Float,
@@ -858,7 +921,6 @@ internal fun homeRecommendationCropPlacement(
     sourceHeight: Int,
     destinationWidth: Float,
     destinationHeight: Float,
-    verticalOffset: Float = 0f,
 ): HomeRecommendationCropPlacement {
     val scale = max(
         destinationWidth / sourceWidth.coerceAtLeast(1),
@@ -868,18 +930,10 @@ internal fun homeRecommendationCropPlacement(
     val scaledHeight = sourceHeight * scale
     return HomeRecommendationCropPlacement(
         left = (destinationWidth - scaledWidth) / 2f,
-        top = (destinationHeight - scaledHeight) / 2f + verticalOffset,
+        top = (destinationHeight - scaledHeight) / 2f,
         width = scaledWidth,
         height = scaledHeight,
     )
-}
-
-internal fun homeRecommendationReflectionPivotY(
-    cardHeight: Float,
-    clearArtworkHeight: Float,
-): Float {
-    val reflectionTop = clearArtworkHeight / 2f
-    return (cardHeight - reflectionTop) / 2f + reflectionTop
 }
 
 internal fun homeRecommendationUsesReflection(
@@ -893,13 +947,6 @@ internal fun homeRecommendationCardReady(
     artworkAvailable: Boolean,
     reflectionAvailable: Boolean,
 ): Boolean = artworkAvailable && (!blurEnabled || reflectionAvailable)
-
-private val HomeRecommendationReflectionGradientColors = intArrayOf(
-    0x00000000,
-    0x4D000000,
-    0xCC000000.toInt(),
-    0xFF000000.toInt(),
-)
 
 private const val HomePriorityRecommendationCount = 2
 private const val HomeRecommendationLimit = 30

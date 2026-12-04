@@ -123,6 +123,7 @@ import com.melox.player.ui.component.LocalRootOverlayBackdropConsumers
 import com.melox.player.ui.component.captureRootOverlayBackdrop
 import com.melox.player.ui.component.LocalTopBarBlurSettings
 import com.melox.player.ui.component.LocalCustomPageBackground
+import com.melox.player.ui.component.LocalCustomBackgroundBlurRadius
 import com.melox.player.ui.component.LocalCustomBackgroundDimAlpha
 import com.melox.player.ui.component.LocalPageCardBlurRadius
 import com.melox.player.ui.component.pageCardBlurRadius
@@ -132,6 +133,7 @@ import com.melox.player.ui.component.LocalRootPageWallpaperFixed
 import com.melox.player.ui.component.FixedPageBackgroundHost
 import com.melox.player.ui.component.trackFixedWallpaperMotion
 import com.melox.player.ui.component.rememberCustomPageBackground
+import com.melox.player.ui.component.customWallpaperBlurRadius
 import com.melox.player.ui.component.customPageBackground
 import com.melox.player.ui.component.rootPageContainerColor
 import com.melox.player.ui.component.TopBarBlurSettings
@@ -1846,6 +1848,9 @@ fun MeloxApp(
                 onDelete = deleteTrackSource,
             ),
             LocalCustomPageBackground provides customPageBackground,
+            LocalCustomBackgroundBlurRadius provides customWallpaperBlurRadius(
+                customBackgroundBlurPreview ?: settings.customBackgroundBlurPercent,
+            ),
             LocalSongListArtworkVisible provides settings.showSongListArtwork,
             LocalSongListFileNameVisible provides settings.showSongListFileName,
             LocalSongListDurationVisible provides settings.showSongListDuration,

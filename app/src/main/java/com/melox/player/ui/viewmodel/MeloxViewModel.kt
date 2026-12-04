@@ -98,6 +98,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import java.util.UUID
 import java.io.IOException
 
@@ -146,7 +147,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
     // Decode alongside feature initialization, before the first page composition.
     val customBackground = CustomBackgroundRepository(application)
-        .observeImages(settingsRepository.settings.onStart { emit(initialSettings) })
+        .observeImages(
+            settingsRepository.settings.onStart { emit(initialSettings) },
+            prepareBlurredImage = !isRuntimeShaderSupported(),
+        )
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val musicRepository = MusicRepository(application)
     private val playlistRepository = meloxApplication.playlistRepository

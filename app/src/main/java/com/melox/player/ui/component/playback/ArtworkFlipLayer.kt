@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.google.android.renderscript.Toolkit
+import com.melox.player.util.blurBitmapWithBoxPasses
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -95,7 +95,7 @@ private fun rememberLegacyFlipBlur(bitmap: Bitmap?): ImageBitmap? {
             )
             val source = if (sampled.config == Bitmap.Config.ARGB_8888) sampled
                 else sampled.copy(Bitmap.Config.ARGB_8888, false)
-            val result = Toolkit.blur(source, (minOf(source.width, source.height) * 0.08f)
+            val result = blurBitmapWithBoxPasses(source, (minOf(source.width, source.height) * 0.08f)
                 .roundToInt().coerceIn(1, 25))
             if (source !== sampled) source.recycle()
             if (sampled !== bitmap) sampled.recycle()

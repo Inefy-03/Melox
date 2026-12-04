@@ -11,7 +11,7 @@ import com.melox.player.ui.component.playback.DYNAMIC_FLOW_BACKGROUND_DARKEN_AMO
 import com.melox.player.ui.component.playback.KenBurnsFrame
 import com.melox.player.ui.component.playback.advanceDynamicFlowClockMillis
 import com.melox.player.ui.component.playback.artworkCrossfadeDurationMillis
-import com.melox.player.ui.component.playback.createRenderScriptBlurBoxSizes
+import com.melox.player.util.createRenderScriptBlurBoxSizes
 import com.melox.player.ui.component.playback.dynamicFlowDownsampleFactor
 import com.melox.player.ui.component.playback.interpolateKenBurnsFrame
 import com.melox.player.ui.component.playback.scaledDynamicFlowTimeMs

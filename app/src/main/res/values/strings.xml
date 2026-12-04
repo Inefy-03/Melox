@@ -270,6 +270,7 @@
     <string name="language_follow_system">Follow system</string>
     <string name="language_simplified_chinese">Simplified Chinese</string>
     <string name="language_english">English</string>
+    <string name="language_vietnamese">Vietnamese</string>
     <string name="settings_default_home_title">Default home page</string>
     <string name="settings_theme_settings_title">Theme settings</string>
     <string name="settings_theme_settings_summary">Customize appearance</string>

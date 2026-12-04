@@ -164,6 +164,7 @@ private fun LanguagePreference() {
         AppLanguage.FOLLOW_SYSTEM to stringResource(R.string.language_follow_system),
         AppLanguage.SIMPLIFIED_CHINESE to stringResource(R.string.language_simplified_chinese),
         AppLanguage.ENGLISH to stringResource(R.string.language_english),
+        AppLanguage.VIETNAMESE to stringResource(R.string.language_vietnamese),
     )
     var selectedLanguage by remember {
         mutableStateOf(currentAppLanguage(context))

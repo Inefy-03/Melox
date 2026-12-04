@@ -71,7 +71,7 @@ import com.melox.player.ui.screen.playback.portraitLyricsPageProgress
 import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.playerChromeAlpha
 import com.melox.player.ui.screen.playback.playerHeaderMarquee
-import com.melox.player.ui.screen.playback.portraitLyricViewport
+import com.melox.player.ui.screen.playback.playerLyricViewport
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.PLAYER_PROGRESS_IDLE_HEIGHT
 import com.melox.player.ui.screen.playback.PLAYER_PROGRESS_TOUCH_HEIGHT
@@ -606,7 +606,7 @@ class ImmersivePlayerLayoutTest {
                                     detailsModifier = dismiss,
                                     modifier = Modifier.fillMaxSize(),
                                     artworkContent = { artworkHeight ->
-                                        Box(Modifier.fillMaxSize().portraitLyricViewport(
+                                        Box(Modifier.fillMaxSize().playerLyricViewport(
                                             topInset = 80.dp,
                                             bottomInset = 600.dp - 80.dp - artworkHeight,
                                             showBottomFade = true, immersiveMode = false,
@@ -676,7 +676,7 @@ class ImmersivePlayerLayoutTest {
                             SideEffect { if (settledPage == 0) returned.countDown() }
                             HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { page ->
                                 if (page == 1) {
-                                    Box(Modifier.fillMaxSize().portraitLyricViewport(
+                                    Box(Modifier.fillMaxSize().playerLyricViewport(
                                         topInset = 80.dp,
                                         bottomInset = 120.dp,
                                         showBottomFade = true,
@@ -762,7 +762,7 @@ class ImmersivePlayerLayoutTest {
                                             val alpha = playerChromeAlpha(immersive.value)
                                             Box(Modifier.fillMaxSize()
                                                 .onGloballyPositioned { lyrics.set(it.boundsInRoot()) }
-                                                .portraitLyricViewport(
+                                                .playerLyricViewport(
                                                     topInset = headerHeight,
                                                     bottomInset = (pageHeight - headerHeight - artworkHeight).coerceAtLeast(0.dp),
                                                     showBottomFade = true,

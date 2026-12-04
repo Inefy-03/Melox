@@ -297,7 +297,7 @@ internal fun PlayerContentPager(
                         else Modifier,
                     ).then(
                         if (lyricsViewportTopInset > 0.dp || lyricsViewportBottomInset > 0.dp) {
-                            Modifier.portraitLyricViewport(
+                            Modifier.playerLyricViewport(
                                 topInset = lyricsViewportTopInset,
                                 bottomInset = lyricsViewportBottomInset,
                                 showBottomFade = showBottomFade,
@@ -318,7 +318,7 @@ internal fun PlayerContentPager(
 internal fun portraitLyricsPageProgress(pagerState: PagerState): Float =
     (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
 
-internal fun Modifier.portraitLyricViewport(
+internal fun Modifier.playerLyricViewport(
     topInset: Dp,
     bottomInset: Dp,
     showBottomFade: Boolean,

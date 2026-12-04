@@ -78,6 +78,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -560,7 +561,7 @@ internal fun FullPlayerScreen(
     val portraitLyricsProgress = remember(pagerState) {
         derivedStateOf { portraitLyricsPageProgress(pagerState) }
     }
-    val portraitChromeAlpha = playerChromeAlpha(!immersiveMode)
+    val chromeAlpha = playerChromeAlpha(!immersiveMode)
     val lyricsArtworkBounds = if (!immersiveMode && item != null &&
         pagerState.settledPage == 1 && !pagerState.isScrollInProgress
     ) {
@@ -709,7 +710,7 @@ internal fun FullPlayerScreen(
                         backdrops = immersiveBackdrops,
                         active = playerActive,
                         lyricsVisibility = { portraitLyricsProgress.value },
-                        lyricsHeaderAlpha = { portraitChromeAlpha.value },
+                        lyricsHeaderAlpha = { chromeAlpha.value },
                         showBackdrop = item != null,
                         showArtwork = {
                             sharedArtworkVisible && latestItemUri != null && !(artworkPreviewPresented &&
@@ -781,6 +782,7 @@ internal fun FullPlayerScreen(
                         windowWidth = safeContentWidth,
                         windowHeight = safeContentHeight,
                     )
+                    val isLandscape = maxWidth > maxHeight
                     val measuredViewportSize = IntSize(constraints.maxWidth, constraints.maxHeight)
                     val artworkSlotModifier = if (immersiveArtwork) {
                         Modifier.onGloballyPositioned { coordinates ->
@@ -853,7 +855,7 @@ internal fun FullPlayerScreen(
                                         sourceBounds = { lyricsCoverSource },
                                         targetBounds = lyricsCoverTarget,
                                         viewportOrigin = { playerViewport.topLeft },
-                                        headerAlpha = { portraitChromeAlpha.value },
+                                        headerAlpha = { chromeAlpha.value },
                                     )
                                 } else Modifier,
                             )
@@ -877,6 +879,19 @@ internal fun FullPlayerScreen(
                                 availableHeight = maxHeight,
                             )
                             val artworkContentWidth = playerUnboundedContentWidth(playbackPaneWidth)
+                            val controlsAlignment = if (immersiveArtwork) {
+                                Modifier.absoluteOffset {
+                                    val placement = immersivePlacement.value
+                                    val slot = measuredImmersiveSlot
+                                    val offsetX = if (placement.viewportSize == measuredViewportSize &&
+                                        slot?.layout == PlayerLayout.WIDE_TWO_PANE && !placement.frame.isEmpty
+                                    ) {
+                                        val coverCenterX = playerViewport.left + placement.frame.center.x
+                                        (coverCenterX - slot.bounds.center.x).roundToInt()
+                                    } else 0
+                                    IntOffset(offsetX, 0)
+                                }
+                            } else Modifier
                             WidePlayerContent(
                                 topPadding = headerTopPadding,
                                 bottomPadding = playerControlsBottomPadding,
@@ -937,7 +952,8 @@ internal fun FullPlayerScreen(
                                         onToggleImmersiveMode = onToggleImmersiveMode,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .wrapContentHeight(),
+                                            .wrapContentHeight()
+                                            .then(controlsAlignment),
                                         contentWidth = artworkContentWidth,
                                         spacing = spacing,
                                         playback = playback,
@@ -961,6 +977,21 @@ internal fun FullPlayerScreen(
                                     Spacer(Modifier.height(spacing.panelBottom))
                                 },
                                 lyricsContent = {
+                                    val maskLyricsBelowHeader = immersiveArtwork && isLandscape
+                                    val lyricsHeaderTopPadding = playerHeaderTopPadding(PlayerLayout.PORTRAIT, playerSafeTop)
+                                    val defaultLyricsHeaderHeight = lyricsHeaderTopPadding + playerHeaderContentHeight
+                                    var lyricsHeaderHeight by remember(defaultLyricsHeaderHeight, density) {
+                                        mutableStateOf(defaultLyricsHeaderHeight)
+                                    }
+                                    val lyricsViewport = if (maskLyricsBelowHeader) {
+                                        Modifier.playerLyricViewport(
+                                            topInset = lyricsHeaderHeight + headerSpacing,
+                                            bottomInset = 0.dp,
+                                            showBottomFade = true,
+                                            immersiveMode = immersiveMode,
+                                            immersiveAlpha = playerChromeAlpha(immersiveMode),
+                                        )
+                                    } else Modifier
                                     val lyricBackdrop = if (lyricActionsBackground != null) {
                                         rememberLayerBackdrop()
                                     } else null
@@ -997,13 +1028,16 @@ internal fun FullPlayerScreen(
                                             showLyricsRomanization = displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                             showBottomFade = true,
+                                            applyEdgeFade = !maskLyricsBelowHeader,
                                             resumeFollowRequestKey = lyricsFollowRequestKey,
                                             seekRequestKey = lyricsSeekRequestKey,
                                             seekPositionMs = lyricsSeekPositionMs,
-                                            modifier = Modifier.fillMaxSize().then(
-                                                if (lyricBackdrop != null) Modifier.layerBackdrop(lyricBackdrop)
-                                                else Modifier,
-                                            ),
+                                            modifier = Modifier.fillMaxSize()
+                                                .then(
+                                                    if (lyricBackdrop != null) Modifier.layerBackdrop(lyricBackdrop)
+                                                    else Modifier,
+                                                )
+                                                .then(lyricsViewport),
                                         )
                                         if (immersiveArtwork) {
                                             PlayerHeader(
@@ -1017,9 +1051,14 @@ internal fun FullPlayerScreen(
                                                 artistSlotHeight = playerHeaderArtistSlotHeight,
                                                 onOpenArtists = openArtists,
                                                 modifier = Modifier.align(Alignment.TopCenter)
-                                                    .padding(top = playerHeaderTopPadding(PlayerLayout.PORTRAIT, playerSafeTop))
+                                                    .then(
+                                                        if (maskLyricsBelowHeader) Modifier.onSizeChanged {
+                                                            lyricsHeaderHeight = with(density) { it.height.toDp() }
+                                                        } else Modifier,
+                                                    )
+                                                    .padding(top = lyricsHeaderTopPadding)
                                                     .width(lyricsContentWidth)
-                                                    .playerChromeVisibility(!immersiveMode),
+                                                    .playerChromeVisibility(!immersiveMode, contentAlpha = chromeAlpha),
                                             )
                                         }
                                         PlayerLyricActionsRow(
@@ -1372,7 +1411,7 @@ internal fun FullPlayerScreen(
                                         primaryControlAlpha = primaryControlAlpha,
                                         primaryControlsBackdrop = controlsBackdrop,
                                         primaryControlsBackdropAlpha = {
-                                            if (immersiveMode || portraitChromeAlpha.value < 1f) {
+                                            if (immersiveMode || chromeAlpha.value < 1f) {
                                                 (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                                                     .coerceIn(0f, 1f)
                                             } else 0f

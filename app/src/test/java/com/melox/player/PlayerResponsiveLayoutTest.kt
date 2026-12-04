@@ -46,7 +46,7 @@ import com.melox.player.ui.screen.playback.immersiveBackdropTone
 import com.melox.player.ui.screen.playback.immersiveBackdropColorGrid
 import com.melox.player.ui.screen.playback.ImmersiveColorField
 import com.melox.player.ui.screen.playback.immersiveArtworkFeather
-import com.melox.player.ui.screen.playback.revealImmersiveArtwork
+import com.melox.player.ui.screen.playback.immersiveLyricsGradient
 import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.immersiveForegroundColor
 import com.melox.player.ui.component.playback.playbackArtworkLightCoverage
@@ -151,19 +151,31 @@ class PlayerResponsiveLayoutTest {
         val colors = IntArray(width * height) { Color.Red.toArgb() }
         val other = IntArray(width * height) { Color.Yellow.toArgb() }
         val mean = Color(0xFF808080)
-        for (pixels in listOf(colors, other)) {
+        val gradients = listOf(colors, other).map { pixels ->
             pixels.fill(Color.Green.toArgb(), 0, width)
             pixels.fill(Color.Blue.toArgb(), (height - 1) * width)
-            revealImmersiveArtwork(pixels, width, mean)
-            assertEquals(Color.Green.toArgb(), pixels.first())
-            assertEquals(Color.Blue.toArgb(), pixels.last())
-            assertEquals(mean.toArgb(), pixels[4 * width])
-            for (column in 0 until width) {
-                assertEquals(Color(0xFF40C040).toArgb(), pixels[2 * width + column])
-                assertEquals(Color(0xFF4040C0).toArgb(), pixels[6 * width + column])
-            }
+            immersiveLyricsGradient(pixels, width, mean)
         }
-        assertTrue(colors.contentEquals(other))
+        val gradient = gradients.first()
+        assertEquals(gradient, gradients.last())
+        assertEquals(height, gradient.size)
+        assertEquals(Color.Green.toArgb(), gradient.first().toArgb())
+        assertEquals(Color.Blue.toArgb(), gradient.last().toArgb())
+        assertEquals(mean.toArgb(), gradient[4].toArgb())
+        assertEquals((1f + mean.green) / 2, gradient[2].green, 0.00025f)
+        assertEquals((1f + mean.blue) / 2, gradient[6].blue, 0.00025f)
+    }
+
+    @Test
+    fun revealedPortraitBackdropKeepsShadesBetweenAdjacentEightBitColors() {
+        val edge = Color(0xFF202020)
+        val mean = Color(0xFF212121)
+        val gradient = immersiveLyricsGradient(IntArray(9) { edge.toArgb() }, width = 1, mean)
+
+        assertTrue(gradient[1].red > gradient[0].red)
+        assertEquals(gradient[0].toArgb(), gradient[1].toArgb())
+        assertTrue(gradient[3].red < gradient[4].red)
+        assertEquals(mean.toArgb(), gradient[4].toArgb())
     }
 
     @Test

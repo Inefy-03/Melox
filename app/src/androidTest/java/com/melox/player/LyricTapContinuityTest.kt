@@ -150,10 +150,10 @@ class LyricTapContinuityTest {
                             SideEffect { firstLineHeights = lineHeights }
                             Box(Modifier.fillMaxSize().background(Color.Black)) {
                                 val state = playback.value
-                                LyricsView(document = document, positionMs = state.position,
-                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                LyricsView(document = document, positionMs = state.position.let { sample -> { sample } },
+                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                     playbackIteration = state.iteration, playbackSpeed = 1f,
-                                    previewPositionMs = null, isPlaying = state.playing,
+                                    previewPositionMs = { null }, isPlaying = state.playing,
                                     onSeek = { position -> playback.value = state.copy(position = position, revision = state.revision + 1) },
                                     contentWidth = 240.dp, lyricFontScale = 1f, lyricFontWeight = 400,
                                     lyricAnimationMode = mode, lyricBlurEnabled = false,

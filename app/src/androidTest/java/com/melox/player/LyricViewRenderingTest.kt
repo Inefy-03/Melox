@@ -97,10 +97,10 @@ class LyricViewRenderingTest {
                             Row(Modifier.fillMaxSize().background(Color.Black)) {
                                 for (mode in listOf(LyricAnimationMode.NEVER, LyricAnimationMode.ALWAYS)) {
                                     LyricsView(
-                                        document = document, positionMs = 0,
-                                        positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                        document = document, positionMs = { 0 },
+                                        positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                         playbackIteration = 0, playbackSpeed = 1f,
-                                        previewPositionMs = null, isPlaying = false, onSeek = {},
+                                        previewPositionMs = { null }, isPlaying = false, onSeek = {},
                                         contentWidth = 160.dp, lyricFontScale = 1f, lyricFontWeight = 400,
                                         lyricAnimationMode = mode, lyricBlurEnabled = false,
                                         centerLyrics = false,
@@ -200,10 +200,10 @@ class LyricViewRenderingTest {
                                     ), LyricsFormat.TTML, LyricsSource.SIDECAR)
                                     Box(Modifier.weight(1f)) {
                                         LyricsView(
-                                            document = document, positionMs = position.value,
-                                            positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                            document = document, positionMs = position.value.let { sample -> { sample } },
+                                            positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                             playbackIteration = 0L, playbackSpeed = 1f,
-                                            previewPositionMs = null, isPlaying = false, onSeek = {},
+                                            previewPositionMs = { null }, isPlaying = false, onSeek = {},
                                             contentWidth = 160.dp, lyricFontScale = 1f, lyricFontWeight = 400,
                                             lyricAnimationMode = LyricAnimationMode.ALWAYS,
                                             lyricBlurEnabled = false, centerLyrics = false,
@@ -282,10 +282,10 @@ class LyricViewRenderingTest {
                                 for (mode in listOf(LyricAnimationMode.NEVER, LyricAnimationMode.ALWAYS)) {
                                     Box(Modifier.weight(1f)) {
                                         LyricsView(
-                                            document = document, positionMs = position.value,
-                                            positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                            document = document, positionMs = position.value.let { sample -> { sample } },
+                                            positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                             playbackIteration = 0L, playbackSpeed = 1f,
-                                            previewPositionMs = null, isPlaying = false, onSeek = {},
+                                            previewPositionMs = { null }, isPlaying = false, onSeek = {},
                                             contentWidth = 160.dp, lyricFontScale = fontScale.value,
                                             lyricFontWeight = 400, lyricAnimationMode = mode,
                                             lyricBlurEnabled = false, centerLyrics = false,
@@ -425,11 +425,11 @@ class LyricViewRenderingTest {
                             Box(Modifier.fillMaxSize().background(Color(0xFF16161A))) {
                                 LyricsView(
                                     document = documents[generation.value],
-                                    positionMs = state.position,
-                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                    positionMs = state.position.let { sample -> { sample } },
+                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                     playbackIteration = 0,
                                     playbackSpeed = 1f,
-                                    previewPositionMs = null,
+                                    previewPositionMs = { null },
                                     isPlaying = true,
                                     onSeek = {},
                                     contentWidth = 260.dp,
@@ -505,11 +505,11 @@ class LyricViewRenderingTest {
                                 val state = fixture.value
                                 LyricsView(
                                     document = document,
-                                    positionMs = state.position,
-                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                    positionMs = state.position.let { sample -> { sample } },
+                                    positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime().let { sample -> { sample } },
                                     playbackIteration = 0,
                                     playbackSpeed = 1f,
-                                    previewPositionMs = null,
+                                    previewPositionMs = { null },
                                     isPlaying = false,
                                     onSeek = {},
                                     contentWidth = 260.dp,

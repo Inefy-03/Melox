@@ -429,8 +429,8 @@ internal fun lyricLineVerticalPaddingDp(
 @Composable
 internal fun rememberSmoothLyricTimeProvider(
     document: LyricsDocument,
-    positionMs: Long,
-    positionUpdateElapsedRealtimeMs: Long,
+    positionMs: () -> Long,
+    positionUpdateElapsedRealtimeMs: () -> Long,
     playbackIteration: Long,
     playbackSpeed: Float,
     isPlaying: Boolean,
@@ -448,15 +448,18 @@ internal fun rememberSmoothLyricTimeProvider(
     val latestSeekRequestKey by rememberUpdatedState(seekRequestKey)
     val latestSeekPositionMs by rememberUpdatedState(seekPositionMs)
     val clock = remember(document) {
-        LyricPlaybackClock(positionMs, playbackIteration, positionDiscontinuityRevision)
+        LyricPlaybackClock(positionMs(), playbackIteration, positionDiscontinuityRevision)
     }
     val smoothPositionMs = clock.positionMs
     val latestPlaybackIteration by rememberUpdatedState(playbackIteration)
     val latestDiscontinuityRevision by rememberUpdatedState(positionDiscontinuityRevision)
 
-    fun currentPlaybackPositionMs(): Long = lyricPlaybackPositionMs(
-        positionMs = latestPositionMs,
-        positionUpdateElapsedRealtimeMs = latestPositionUpdateElapsedRealtimeMs,
+    fun currentPlaybackPositionMs(
+        position: Long = latestPositionMs(),
+        timestamp: Long = latestPositionUpdateElapsedRealtimeMs(),
+    ): Long = lyricPlaybackPositionMs(
+        positionMs = position,
+        positionUpdateElapsedRealtimeMs = timestamp,
         nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
         isPlaying = isPlaying,
         playbackSpeed = latestPlaybackSpeed,
@@ -467,20 +470,22 @@ internal fun rememberSmoothLyricTimeProvider(
         seekRequestKey,
         seekPositionMs,
         playbackIteration,
-        positionMs,
-        positionUpdateElapsedRealtimeMs,
         playbackSpeed,
         isPlaying,
         active,
         positionDiscontinuityRevision,
     ) {
-        clock.updateFromPlayback(
-            playbackIteration, currentPlaybackPositionMs(),
-            active && (isPlaying || miniFrameDemand == null), positionDiscontinuityRevision,
-        )
-        if (seekRequestKey != 0) {
-            smoothPositionMs.doubleValue = seekPositionMs.coerceAtLeast(0L).toDouble()
-        }
+        // Collect transport samples without rebuilding the layout on each controller tick.
+        snapshotFlow { latestPositionMs() to latestPositionUpdateElapsedRealtimeMs() }
+            .collect { (position, timestamp) ->
+                clock.updateFromPlayback(
+                    playbackIteration, currentPlaybackPositionMs(position, timestamp),
+                    active && (isPlaying || miniFrameDemand == null), positionDiscontinuityRevision,
+                )
+                if (seekRequestKey != 0) {
+                    smoothPositionMs.doubleValue = seekPositionMs.coerceAtLeast(0L).toDouble()
+                }
+            }
     }
     LaunchedEffect(document, isPlaying, active, miniFrameDemand) {
         if (!isPlaying || !active) return@LaunchedEffect
@@ -516,7 +521,7 @@ internal fun rememberSmoothLyricTimeProvider(
             snapshotFlow {
                 val deadline = miniFrameDemand.nextDeadline { smoothPositionMs.doubleValue.roundToLong() }
                 if (deadline in 1L until Long.MAX_VALUE) {
-                    Triple(deadline, latestPositionMs, latestPositionUpdateElapsedRealtimeMs)
+                    Triple(deadline, latestPositionMs(), latestPositionUpdateElapsedRealtimeMs())
                 } else Triple(deadline, 0L, 0L)
             }.collectLatest { (deadline) ->
                 if (deadline == Long.MAX_VALUE) return@collectLatest
@@ -542,11 +547,11 @@ internal data class LyricBrowseAnchor(val index: Int, val offset: Int)
 @Composable
 internal fun LyricsView(
     document: LyricsDocument,
-    positionMs: Long,
-    positionUpdateElapsedRealtimeMs: Long,
+    positionMs: () -> Long,
+    positionUpdateElapsedRealtimeMs: () -> Long,
     playbackIteration: Long,
     playbackSpeed: Float,
-    previewPositionMs: Long?,
+    previewPositionMs: () -> Long?,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     contentWidth: Dp,
@@ -603,7 +608,7 @@ internal fun LyricsView(
     val lyricTimeProvider = remember(currentTimeProvider) {
         {
             lyricDisplayedPositionMs(
-                previewPositionMs = latestPreviewPositionMs.value,
+                previewPositionMs = latestPreviewPositionMs.value(),
                 seekRequestPending = latestSeekRequestKey.value != 0,
                 seekPositionMs = latestSeekPositionMs.value,
                 smoothPositionMs = currentTimeProvider(),
@@ -611,12 +616,17 @@ internal fun LyricsView(
         }
     }
     // Offscreen rows need ready geometry, but do not need per-frame glyph rendering.
-    val offscreenRenderPositionMs = lyricDisplayedPositionMs(
-        previewPositionMs = previewPositionMs,
-        seekRequestPending = seekRequestKey != 0,
-        seekPositionMs = seekPositionMs,
-        smoothPositionMs = positionMs,
-    )
+    val latestSample = rememberUpdatedState(positionMs)
+    val offscreenRenderPositionMs = remember {
+        {
+            lyricDisplayedPositionMs(
+                previewPositionMs = latestPreviewPositionMs.value(),
+                seekRequestPending = latestSeekRequestKey.value != 0,
+                seekPositionMs = latestSeekPositionMs.value,
+                smoothPositionMs = latestSample.value(),
+            )
+        }
+    }
     val density = LocalDensity.current
     val alignmentProgress = animateFloatAsState(
         targetValue = if (centerLyrics && !document.isDuet) 1f else 0f,
@@ -642,7 +652,9 @@ internal fun LyricsView(
     var outgoingSeekPositions by remember(document) { mutableStateOf(emptyMap<Int, Long>()) }
     var pendingSeekCenteringTargetIndex by remember(document) { mutableIntStateOf(-1) }
     var pendingSeekCenteringDeltaPx by remember(document) { mutableStateOf<Float?>(null) }
-    val isPreviewing = previewPositionMs != null
+    val isPreviewing by remember {
+        derivedStateOf { latestPreviewPositionMs.value() != null }
+    }
     val rowMotion = remember(document) { LyricRowMotion() }
     val retainedItems = remember(listState) {
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.associateBy { it.index } }
@@ -1248,7 +1260,7 @@ internal fun LyricsView(
                         val lineTimeProvider = {
                             lyricLineRenderPositionMs(
                                 lineIndex = index,
-                                displayedPositionMs = if (active) lyricTimeProvider() else offscreenRenderPositionMs,
+                                displayedPositionMs = if (active) lyricTimeProvider() else offscreenRenderPositionMs(),
                                 outgoingSeekLineIndex = if (preservesOutgoingSeekProgress) index else -1,
                                 outgoingSeekPositionMs = outgoingSeekPositions[index] ?: 0L,
                             )
@@ -2788,12 +2800,12 @@ private fun DrawScope.drawRowText(
     if (fade.endX <= row.firstGlyphStart && fade.startX < row.firstGlyphEnd &&
         (motionWindow == null || positionMs <= motionWindow.first)
     ) {
-        drawStaticLyricRow(layouts, color, alpha)
+        drawStaticLyricRow(layouts, color, alpha, visibleBounds = visibleBounds)
         return
     }
     val fullyRaisedOffset = Offset(0f, -LYRIC_FLOAT_MAX_OFFSET_PX * effectScale * motionStrength)
     if (fade.startX >= row.lastGlyphEnd && (motionWindow == null || positionMs >= motionWindow.last)) {
-        drawStaticLyricRow(layouts, color, alpha, fullyRaisedOffset)
+        drawStaticLyricRow(layouts, color, alpha, fullyRaisedOffset, visibleBounds)
         return
     }
     for (layout in layouts) {
@@ -2805,9 +2817,11 @@ private fun DrawScope.drawRowText(
         val untouched = fade.endX <= glyph.startDistance
         val revealed = fade.startX >= glyph.endDistance
         if (!effectsActive && (untouched || revealed)) {
-            drawLyricRasterOrText(layout.textLayoutResult, layout.raster, color,
-                layout.position - layout.sourceOrigin + if (revealed) fullyRaisedOffset else Offset.Zero,
-                layout.sourceBounds, alpha, layout.rasterSlice)
+            val origin = layout.position - layout.sourceOrigin + if (revealed) fullyRaisedOffset else Offset.Zero
+            if (visibleBounds == null || visibleBounds.overlaps(layout.sourceBounds.translate(origin))) {
+                drawLyricRasterOrText(layout.textLayoutResult, layout.raster, color,
+                    origin, layout.sourceBounds, alpha, layout.rasterSlice)
+            }
             continue
         }
         val pulse = layout.glyphPulse.takeUnless { untouched }
@@ -2821,9 +2835,7 @@ private fun DrawScope.drawRowText(
         val scaledGlyph = 1f + (glyphScale - 1f) * motionStrength
         val glowAlpha = (if (layout.effects.glow) pulse?.glowAlpha(pulseValue) ?: 0f else 0f) * motionStrength
         val position = layout.position + Offset(0f, lyricRevealFloatOffset(revealProgress) * effectScale * motionStrength)
-        withTransform({
-            scale(scaledGlyph, scaledGlyph, lyricCharacterPivot(position, layout.width, layout.height))
-        }) {
+        withLyricGlyphScale(scaledGlyph, { lyricCharacterPivot(position, layout.width, layout.height) }) {
             glyph.glow?.let { glow ->
                 if (glowAlpha > 0.001f) glow.draw(this, position, glowAlpha * alpha)
             }
@@ -2831,6 +2843,15 @@ private fun DrawScope.drawRowText(
                 position - layout.sourceOrigin, layout.sourceBounds, alpha, layout.rasterSlice)
         }
     }
+}
+
+private inline fun DrawScope.withLyricGlyphScale(
+    scale: Float,
+    pivot: () -> Offset,
+    draw: DrawScope.() -> Unit,
+) {
+    if (scale == 1f) draw()
+    else withTransform({ scale(scale, scale, pivot()) }, draw)
 }
 
 internal data class WordMotion(

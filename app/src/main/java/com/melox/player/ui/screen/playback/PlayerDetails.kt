@@ -15,6 +15,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -30,6 +31,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,7 +43,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.BlendMode
@@ -72,6 +81,7 @@ import com.melox.player.ui.component.playback.PlayerTrackSkipButton
 import com.melox.player.ui.component.playback.rememberPlayerControlPressFeedback
 import com.melox.player.ui.component.playback.PlayerControlIconButton
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
@@ -79,8 +89,6 @@ import top.yukonga.miuix.kmp.blur.drawBackdrop
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.IconButtonDefaults
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
@@ -368,6 +376,14 @@ private fun PlaybackModeButton(
 }
 
 private val PlayerProgressPressedHeight = 12.dp
+private val PlayerProgressStartCap = RoundedCornerShape(
+    topStart = CornerSize(50), topEnd = CornerSize(0),
+    bottomStart = CornerSize(50), bottomEnd = CornerSize(0),
+)
+private val PlayerProgressEndCap = RoundedCornerShape(
+    topStart = CornerSize(0), topEnd = CornerSize(50),
+    bottomStart = CornerSize(0), bottomEnd = CornerSize(50),
+)
 private val PlayerProgressGlowOutsets = LayerOutsets(left = 52.dp, top = 44.dp, right = 52.dp, bottom = 44.dp)
 private val PlayerProgressHeightSpring = spring<Dp>(dampingRatio = 0.85f, stiffness = 550f)
 private val PlayerProgressGlowDurationMillis = (
@@ -425,8 +441,14 @@ private fun PlayerProgress(
     val progress = remember(displayedPosition, safeDuration) {
         { (displayedPosition() / safeDuration.toFloat()).coerceIn(0f, 1f) }
     }
-    val displayedSecond by remember(displayedPosition) {
-        derivedStateOf(structuralEqualityPolicy()) { displayedPosition() / 1_000L }
+    val semanticProgress = remember(displayedPosition, safeDuration) {
+        val step = (safeDuration / 100).coerceIn(1L, 1_000L)
+        derivedStateOf(structuralEqualityPolicy()) {
+            val position = displayedPosition()
+            // Avoid invalidating accessibility for slider movements too small to announce.
+            val reportedPosition = if (position >= safeDuration) safeDuration else position / step * step
+            reportedPosition / safeDuration.toFloat()
+        }
     }
     val unavailableTime = stringResource(R.string.player_time_unavailable)
     val indicatorHeight = animateDpAsState(
@@ -434,11 +456,9 @@ private fun PlayerProgress(
         animationSpec = PlayerProgressHeightSpring,
         label = "playerProgressPressedHeight",
     )
-    val indicatorWidthExpansion = animateDpAsState(
-        targetValue = if (isSeeking) 8.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 550f),
-        label = "playerProgressPressedWidth",
-    )
+    val useIdleTrack by remember(indicatorHeight, isSeeking) {
+        derivedStateOf { !isSeeking && indicatorHeight.value == PLAYER_PROGRESS_IDLE_HEIGHT }
+    }
     Box(
         modifier = modifier
             .playerChromeVisibility(
@@ -451,12 +471,12 @@ private fun PlayerProgress(
             .fillMaxWidth()
             .height(playerProgressLayoutHeight(primaryControlSpacing)),
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(PLAYER_PROGRESS_TOUCH_HEIGHT)
                 .semantics {
-                    progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f)
+                    progressBarRangeInfo = ProgressBarRangeInfo(semanticProgress.value, 0f..1f)
                     if (interactionEnabled) {
                         setProgress { targetProgress ->
                             hiddenGlowId = currentSmartTransitionId
@@ -525,38 +545,59 @@ private fun PlayerProgress(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            LinearProgressIndicator(
-                progress = progress,
-                colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                    foregroundColor = if (enabled) {
-                        indicatorColor
-                    } else {
-                        indicatorColor.copy(alpha = indicatorColor.alpha * 0.6f)
-                    },
-                    disabledForegroundColor =
-                        indicatorColor.copy(alpha = indicatorColor.alpha * 0.5f),
-                    backgroundColor = indicatorColor.copy(alpha = 0.3f),
-                ),
-                height = indicatorHeight.value,
-                modifier = Modifier
-                    .width(maxWidth + indicatorWidthExpansion.value)
-                    .then(if (rtl) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && glow != null) {
+            val foreground = if (enabled) indicatorColor else indicatorColor.copy(alpha = indicatorColor.alpha * 0.6f)
+            val background = indicatorColor.copy(alpha = 0.3f)
+            if (useIdleTrack) {
+                // The start cap is fixed by the clip. Only move the recorded end cap on playback ticks.
                 Box(
-                    Modifier.width(maxWidth + indicatorWidthExpansion.value)
-                        .height(PLAYER_PROGRESS_TOUCH_HEIGHT)
-                        .drawWithCache {
-                            onDrawBehind {
-                                glow.draw(
-                                    scope = this,
-                                    progress = progress(),
-                                    trackHeight = indicatorHeight.value.roundToPx().toFloat(),
-                                    alpha = glowAlpha.value,
-                                    tint = indicatorColor,
-                                    rtl = rtl,
-                                )
+                    Modifier.fillMaxWidth()
+                        .height(PLAYER_PROGRESS_IDLE_HEIGHT)
+                        .background(background, CircleShape)
+                        .clip(PlayerProgressStartCap),
+                ) {
+                    Spacer(
+                        Modifier.matchParentSize()
+                            .graphicsLayer {
+                                val travel = (size.width - size.height).coerceAtLeast(0f)
+                                translationX = (if (rtl) 1f else -1f) * travel * (1f - progress())
                             }
+                            .background(foreground, PlayerProgressEndCap),
+                    )
+                }
+            } else {
+                Spacer(
+                    Modifier.matchParentSize()
+                        .graphicsLayer()
+                        .drawBehind {
+                            if (size.isEmpty()) return@drawBehind
+                            val height = indicatorHeight.value.roundToPx().toFloat()
+                            val top = ((size.height - height) / 2f).roundToInt().toFloat()
+                            val corner = CornerRadius(height / 2f)
+                            val cap = height.coerceAtMost(size.width)
+                            val filled = cap + (size.width - cap) * progress()
+                            drawRoundRect(background, Offset(0f, top), Size(size.width, height), corner)
+                            drawRoundRect(
+                                foreground,
+                                Offset(if (rtl) size.width - filled else 0f, top),
+                                Size(filled, height),
+                                corner,
+                            )
+                        },
+                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && glow != null) {
+                Spacer(
+                    Modifier.matchParentSize()
+                        .graphicsLayer { outsets = PlayerProgressGlowOutsets }
+                        .drawBehind {
+                            glow.draw(
+                                scope = this,
+                                progress = progress(),
+                                trackHeight = indicatorHeight.value.roundToPx().toFloat(),
+                                alpha = glowAlpha.value,
+                                tint = indicatorColor,
+                                rtl = rtl,
+                            )
                         },
                 )
             }
@@ -567,14 +608,11 @@ private fun PlayerProgress(
                 .offset(y = PLAYER_PROGRESS_LABEL_OFFSET),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = if (enabled) {
-                    val second = displayedSecond
-                    remember(second) { formatPlayerProgressTime(second * 1_000L) }
-                } else unavailableTime,
-                style = MiuixTheme.textStyles.footnote1,
-                color = labelColor,
-            )
+            if (enabled) {
+                PlayerElapsedTime(displayedPosition, labelColor)
+            } else {
+                Text(unavailableTime, style = MiuixTheme.textStyles.footnote1, color = labelColor)
+            }
             Text(
                 text = if (enabled) remember(durationMs) { formatPlayerProgressTime(durationMs) } else unavailableTime,
                 style = MiuixTheme.textStyles.footnote1,
@@ -582,6 +620,18 @@ private fun PlayerProgress(
             )
         }
     }
+}
+
+@Composable
+private fun PlayerElapsedTime(positionMs: () -> Long, color: Color) {
+    val second by remember(positionMs) {
+        derivedStateOf(structuralEqualityPolicy()) { positionMs() / 1_000L }
+    }
+    Text(
+        text = remember(second) { formatPlayerProgressTime(second * 1_000L) },
+        style = MiuixTheme.textStyles.footnote1,
+        color = color,
+    )
 }
 
 internal fun playerProgressSeekPosition(

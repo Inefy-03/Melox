@@ -224,6 +224,7 @@ class SettingsRepository(context: Context) {
                 preferences[Keys.LegacyForceWordByWordLyrics],
             ),
             lyricBlurEnabled = preferences[Keys.LyricBlurEnabled] ?: false,
+            lyricAdvanceEnabled = preferences[Keys.LyricAdvanceEnabled] ?: false,
             centerLyrics = preferences[Keys.CenterLyrics] ?: false,
             leftAlignPlayerTitle = preferences[Keys.LeftAlignPlayerTitle] ?: false,
             hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
@@ -663,6 +664,10 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setLyricAdvanceEnabled(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[Keys.LyricAdvanceEnabled] = enabled }
+    }
+
     suspend fun setCenterLyrics(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.CenterLyrics] = enabled
@@ -963,6 +968,7 @@ class SettingsRepository(context: Context) {
         val LyricAnimationMode = stringPreferencesKey("lyric_animation_mode")
         val LegacyForceWordByWordLyrics = booleanPreferencesKey("force_word_by_word_lyrics")
         val LyricBlurEnabled = booleanPreferencesKey("lyric_blur_enabled")
+        val LyricAdvanceEnabled = booleanPreferencesKey("lyric_advance_enabled")
         val CenterLyrics = booleanPreferencesKey("center_lyrics")
         val LeftAlignPlayerTitle = booleanPreferencesKey("left_align_player_title")
         val HideControlsOnLyrics = booleanPreferencesKey("hide_controls_on_lyrics")

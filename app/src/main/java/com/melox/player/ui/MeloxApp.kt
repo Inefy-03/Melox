@@ -1987,6 +1987,7 @@ fun MeloxApp(
                                     squareArtwork = squarePlayerArtwork,
                                     showMiniPlayerLyrics = settings.showMiniPlayerLyrics,
                                     lyricAnimationMode = settings.lyricAnimationMode,
+                                    lyricAdvanceEnabled = settings.lyricAdvanceEnabled,
                                     chrome = chrome,
                                     onChromeChanged = { miniPlayerChrome = it },
                                     interactiveHighlight = miniPlayerInteractiveHighlight,
@@ -2288,6 +2289,8 @@ fun MeloxApp(
                                                                 viewModel::setLyricFontWeight,
                                                             onLyricBlurEnabledChange =
                                                                 viewModel::setLyricBlurEnabled,
+                                                            onLyricAdvanceEnabledChange =
+                                                                viewModel::setLyricAdvanceEnabled,
                                                             onLyricAnimationModeChange =
                                                                 viewModel::setLyricAnimationMode,
                                                             onHideControlsOnLyricsChange =
@@ -2879,6 +2882,7 @@ fun MeloxApp(
                             lyricFontWeight = settings.lyricFontWeight,
                             lyricAnimationMode = settings.lyricAnimationMode,
                             lyricBlurEnabled = settings.lyricBlurEnabled,
+                            lyricAdvanceEnabled = settings.lyricAdvanceEnabled,
                             centerLyrics = settings.centerLyrics,
                             leftAlignPlayerTitle = settings.leftAlignPlayerTitle,
                             hideControlsOnLyrics = settings.hideControlsOnLyrics,

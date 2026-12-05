@@ -243,6 +243,7 @@ data class AppSettings(
     val lyricFontWeight: Int = 400,
     val lyricAnimationMode: LyricAnimationMode = LyricAnimationMode.CURRENT_LINE,
     val lyricBlurEnabled: Boolean = false,
+    val lyricAdvanceEnabled: Boolean = false,
     val centerLyrics: Boolean = false,
     val leftAlignPlayerTitle: Boolean = false,
     val hideControlsOnLyrics: Boolean = false,

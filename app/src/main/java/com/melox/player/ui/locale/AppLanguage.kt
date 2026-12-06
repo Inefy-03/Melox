@@ -11,6 +11,7 @@ enum class AppLanguage(val languageTag: String) {
     FOLLOW_SYSTEM(""),
     SIMPLIFIED_CHINESE("zh-CN"),
     ENGLISH("en"),
+    VIETNAMESE("vi"),
 }
 
 fun currentAppLanguage(context: Context): AppLanguage {
@@ -29,6 +30,7 @@ fun currentAppLanguage(context: Context): AppLanguage {
     return when (language) {
         "zh" -> AppLanguage.SIMPLIFIED_CHINESE
         "en" -> AppLanguage.ENGLISH
+        "vi" -> AppLanguage.VIETNAMESE
         else -> AppLanguage.FOLLOW_SYSTEM
     }
 }

@@ -187,6 +187,7 @@ internal fun FullPlayerScreen(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     leftAlignPlayerTitle: Boolean,
     hideControlsOnLyrics: Boolean,
@@ -200,6 +201,7 @@ internal fun FullPlayerScreen(
     onLyricFontWeightChange: (Int) -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onCenterLyricsChange: (Boolean) -> Unit,
     onLeftAlignPlayerTitleChange: (Boolean) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
@@ -448,6 +450,7 @@ internal fun FullPlayerScreen(
         mutableStateOf(lyricAnimationMode)
     }
     var displayedLyricBlurEnabled by remember { mutableStateOf(lyricBlurEnabled) }
+    var displayedLyricAdvanceEnabled by remember { mutableStateOf(lyricAdvanceEnabled) }
     var displayedCenterLyrics by remember { mutableStateOf(centerLyrics) }
     val centerLyricsEnabled = !lyrics.isDuetForMedia(playback.currentItem?.mediaId)
     var displayedLeftAlignPlayerTitle by remember {
@@ -587,6 +590,9 @@ internal fun FullPlayerScreen(
     }
     LaunchedEffect(lyricBlurEnabled) {
         displayedLyricBlurEnabled = lyricBlurEnabled
+    }
+    LaunchedEffect(lyricAdvanceEnabled) {
+        displayedLyricAdvanceEnabled = lyricAdvanceEnabled
     }
     LaunchedEffect(centerLyrics) {
         displayedCenterLyrics = centerLyrics
@@ -1021,6 +1027,7 @@ internal fun FullPlayerScreen(
                                             lyricFontWeight = displayedLyricFontWeight,
                                             lyricAnimationMode = displayedLyricAnimationMode,
                                             lyricBlurEnabled = displayedLyricBlurEnabled,
+                                            lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                             centerLyrics = displayedCenterLyrics,
                                             lyricCenterOffsetY = 0.dp,
                                             artworkCenterInRootY = lyricArtworkCenterY,
@@ -1164,6 +1171,7 @@ internal fun FullPlayerScreen(
                                             lyricFontWeight = displayedLyricFontWeight,
                                             lyricAnimationMode = displayedLyricAnimationMode,
                                             lyricBlurEnabled = displayedLyricBlurEnabled,
+                                            lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                             centerLyrics = displayedCenterLyrics,
                                             lyricCenterOffsetY = centerOffsetY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
@@ -1299,6 +1307,7 @@ internal fun FullPlayerScreen(
                                         lyricFontWeight = displayedLyricFontWeight,
                                         lyricAnimationMode = displayedLyricAnimationMode,
                                         lyricBlurEnabled = displayedLyricBlurEnabled,
+                                        lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                         centerLyrics = displayedCenterLyrics,
                                         lyricCenterOffsetY = 0.dp,
                                         artworkCenterInRootY = if (immersiveArtwork) {
@@ -1362,6 +1371,7 @@ internal fun FullPlayerScreen(
                                                 translationLanguage = displayedLyricsTranslationLanguage,
                                                 centerLyrics = displayedCenterLyrics,
                                                 animationMode = displayedLyricAnimationMode,
+                                                lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                                 lyricFontWeight = displayedLyricFontWeight,
                                                 preferredArtworkSize = artworkSize,
                                                 progressGap = spacing.artworkToProgress +
@@ -1538,6 +1548,7 @@ internal fun FullPlayerScreen(
                     lyricFontWeight = displayedLyricFontWeight,
                     lyricAnimationMode = displayedLyricAnimationMode,
                     lyricBlurEnabled = displayedLyricBlurEnabled,
+                    lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                     centerLyrics = displayedCenterLyrics,
                     centerLyricsEnabled = centerLyricsEnabled,
                     hideControlsOnLyrics = displayedHideControlsOnLyrics,
@@ -1561,6 +1572,10 @@ internal fun FullPlayerScreen(
                     onLyricBlurEnabledChange = {
                         displayedLyricBlurEnabled = it
                         onLyricBlurEnabledChange(it)
+                    },
+                    onLyricAdvanceEnabledChange = {
+                        displayedLyricAdvanceEnabled = it
+                        onLyricAdvanceEnabledChange(it)
                     },
                     onCenterLyricsChange = {
                         displayedCenterLyrics = it
@@ -1649,6 +1664,7 @@ private fun PlayerSettingsSheet(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     centerLyricsEnabled: Boolean,
     hideControlsOnLyrics: Boolean,
@@ -1660,6 +1676,7 @@ private fun PlayerSettingsSheet(
     onLyricFontWeightCommit: () -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onCenterLyricsChange: (Boolean) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
 ) {
@@ -1684,6 +1701,7 @@ private fun PlayerSettingsSheet(
             lyricFontScale = lyricFontScale,
             lyricFontWeight = lyricFontWeight,
             lyricBlurEnabled = lyricBlurEnabled,
+            lyricAdvanceEnabled = lyricAdvanceEnabled,
             lyricAnimationMode = lyricAnimationMode,
             hideControlsOnLyrics = hideControlsOnLyrics,
             onLeftAlignPlayerTitleChange = onLeftAlignPlayerTitleChange,
@@ -1693,6 +1711,7 @@ private fun PlayerSettingsSheet(
             onLyricFontWeightPreview = onLyricFontWeightPreview,
             onLyricFontWeightCommit = onLyricFontWeightCommit,
             onLyricBlurEnabledChange = onLyricBlurEnabledChange,
+            onLyricAdvanceEnabledChange = onLyricAdvanceEnabledChange,
             onLyricAnimationModeChange = onLyricAnimationModeChange,
             onHideControlsOnLyricsChange = onHideControlsOnLyricsChange,
             modifier = Modifier

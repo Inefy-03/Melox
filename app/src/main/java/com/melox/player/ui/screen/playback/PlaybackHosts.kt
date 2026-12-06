@@ -61,6 +61,7 @@ internal fun FullPlayerHost(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     leftAlignPlayerTitle: Boolean,
     hideControlsOnLyrics: Boolean,
@@ -148,6 +149,7 @@ internal fun FullPlayerHost(
         lyricFontWeight = lyricFontWeight,
         lyricAnimationMode = lyricAnimationMode,
         lyricBlurEnabled = lyricBlurEnabled,
+        lyricAdvanceEnabled = lyricAdvanceEnabled,
         centerLyrics = centerLyrics,
         leftAlignPlayerTitle = leftAlignPlayerTitle,
         hideControlsOnLyrics = hideControlsOnLyrics,
@@ -161,6 +163,7 @@ internal fun FullPlayerHost(
         onLyricFontWeightChange = viewModel::setLyricFontWeight,
         onLyricAnimationModeChange = viewModel::setLyricAnimationMode,
         onLyricBlurEnabledChange = viewModel::setLyricBlurEnabled,
+        onLyricAdvanceEnabledChange = viewModel::setLyricAdvanceEnabled,
         onCenterLyricsChange = viewModel::setCenterLyrics,
         onLeftAlignPlayerTitleChange = viewModel::setLeftAlignPlayerTitle,
         onHideControlsOnLyricsChange = viewModel::setHideControlsOnLyrics,
@@ -238,6 +241,7 @@ internal fun MiniPlayerHost(
     squareArtwork: Boolean,
     showMiniPlayerLyrics: Boolean,
     lyricAnimationMode: LyricAnimationMode,
+    lyricAdvanceEnabled: Boolean = false,
     chrome: MiniPlayerChrome,
     onChromeChanged: (MiniPlayerChrome) -> Unit,
     interactiveHighlight: InteractiveHighlight,
@@ -312,6 +316,7 @@ internal fun MiniPlayerHost(
                 enabled = showMiniPlayerLyrics,
                 active = drawInPlace && surfaceVisible && !recordForTransition,
                 animationMode = lyricAnimationMode,
+                lyricAdvanceEnabled = lyricAdvanceEnabled,
             )
         },
     )
@@ -329,6 +334,7 @@ private fun MiniPlayerSubtitleHost(
     enabled: Boolean,
     active: Boolean,
     animationMode: LyricAnimationMode,
+    lyricAdvanceEnabled: Boolean,
 ) {
     val document = if (enabled) {
         val lyrics by viewModel.lyricsState.collectAsStateWithLifecycle()
@@ -347,6 +353,7 @@ private fun MiniPlayerSubtitleHost(
             color = color,
             active = active,
             animationMode = animationMode,
+            lyricAdvanceEnabled = lyricAdvanceEnabled,
             modifier = Modifier.fillMaxWidth(),
             textStartPadding = textStartPadding,
         )

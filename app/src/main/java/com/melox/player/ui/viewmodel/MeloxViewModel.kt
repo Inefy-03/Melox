@@ -545,6 +545,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLyricAdvanceEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setLyricAdvanceEnabled(enabled) }
+    }
+
     fun setCenterLyrics(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setCenterLyrics(enabled)

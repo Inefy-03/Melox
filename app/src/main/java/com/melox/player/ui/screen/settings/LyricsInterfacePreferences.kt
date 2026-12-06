@@ -34,6 +34,7 @@ internal fun LyricsInterfacePreferences(
     lyricFontScale: Float,
     lyricFontWeight: Int,
     lyricBlurEnabled: Boolean,
+    lyricAdvanceEnabled: Boolean = false,
     lyricAnimationMode: LyricAnimationMode,
     hideControlsOnLyrics: Boolean,
     onLeftAlignPlayerTitleChange: (Boolean) -> Unit,
@@ -43,6 +44,7 @@ internal fun LyricsInterfacePreferences(
     onLyricFontWeightPreview: (Int) -> Unit,
     onLyricFontWeightCommit: () -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -109,6 +111,12 @@ internal fun LyricsInterfacePreferences(
             colors = CardDefaults.defaultColors(color = cardColor),
             usePageMaterial = usePageMaterial,
         ) {
+            SwitchPreference(
+                title = stringResource(R.string.lyrics_advance),
+                summary = stringResource(R.string.lyrics_advance_summary),
+                checked = lyricAdvanceEnabled,
+                onCheckedChange = onLyricAdvanceEnabledChange,
+            )
             val modes = LyricAnimationMode.entries
             OverlayDropdownPreference(
                 items = modes.map { lyricAnimationModeLabel(it) },

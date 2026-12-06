@@ -559,6 +559,7 @@ internal fun LyricsView(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     centerOffsetY: Dp = 0.dp,
     showLyricsTranslation: Boolean,
@@ -643,8 +644,10 @@ internal fun LyricsView(
     fun firstLineBottom(index: Int): Float =
         firstLineBottoms[index]?.toFloat() ?: estimatedFirstLineBottom
     val keepAliveZone = 100.dp
-    val playbackFrame by remember(document, lyricTimeProvider) {
-        derivedStateOf(structuralEqualityPolicy()) { document.playbackFrame(lyricTimeProvider()) }
+    val playbackFrame by remember(document, lyricTimeProvider, lyricAdvanceEnabled) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            document.playbackFrame(lyricTimeProvider(), advance = lyricAdvanceEnabled)
+        }
     }
     val focusLineIndex = playbackFrame.anchorIndex
     val activeLineIndices = playbackFrame.activeLineIndices
@@ -822,7 +825,7 @@ internal fun LyricsView(
         geometry = centeringGeometry,
         active = active,
     )
-    LaunchedEffect(document, centeringEvent) {
+    LaunchedEffect(document, centeringEvent, lyricAdvanceEnabled) {
         if (viewportHeightPx == 0) return@LaunchedEffect
         if (visualFocusRenderIndex < 0) {
             hasPositionedInitialFocus = true
@@ -941,7 +944,7 @@ internal fun LyricsView(
                 // Capture and commit in one frame, after retention has finished remeasuring.
                 // A pre-wait snapshot may describe an obsolete native scroll anchor.
                 placementCommitted = withFrameNanos {
-                    val currentFrame = document.playbackFrame(lyricTimeProvider())
+                    val currentFrame = document.playbackFrame(lyricTimeProvider(), advance = lyricAdvanceEnabled)
                     if (currentFrame.anchorIndex != visualFocusRenderIndex) {
                         return@withFrameNanos false
                     }

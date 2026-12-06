@@ -189,6 +189,8 @@ data class LyricsDocument(
         }
     val isDuet: Boolean = format == LyricsFormat.TTML && singingAgents.size > 1
     private val playbackTimeline by lazy { LyricPlaybackTimeline(this) }
+    private val earlyLineStarts by lazy { earlyLyricLineStarts(this) }
+    private val earlyPlaybackTimeline by lazy { LyricPlaybackTimeline(this, earlyLineStarts) }
 
     fun lineAlignment(index: Int): LyricAlignment {
         val line = lines.getOrNull(index) ?: return LyricAlignment.START
@@ -201,7 +203,12 @@ data class LyricsDocument(
         }
     }
 
-    fun playbackFrame(positionMs: Long): LyricPlaybackFrame = playbackTimeline.frameAt(positionMs)
+    fun playbackFrame(positionMs: Long, advance: Boolean = false): LyricPlaybackFrame =
+        (if (advance) earlyPlaybackTimeline else playbackTimeline).frameAt(positionMs)
+
+    /** Presentation only: seeking, words and auxiliary tracks retain their parsed timestamps. */
+    fun displayStartTimeMs(index: Int, advance: Boolean = false): Long =
+        if (advance) earlyLineStarts[index] else lines[index].startTimeMs
 
     private fun isGroupAgent(id: String): Boolean =
         agentTypes[id].equals("group", ignoreCase = true) || id == "v1000" && id !in agentTypes
@@ -265,8 +272,45 @@ data class LyricsDocument(
     }
 }
 
+/** Advances line focus on a cached presentation timeline without changing word timing. */
+private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
+    val lines = document.lines
+    val starts = LongArray(lines.size) { lines[it].startTimeMs }
+    // Sequential line advancement cannot represent overlapping lead singers safely.
+    if (document.isDuet) return starts
+    val primaryIndices = lines.indices.filterNot { lines[it].isBackground }
+    for ((position, index) in primaryIndices.withIndex()) {
+        val line = lines[index]
+        val previousIndex = primaryIndices.getOrNull(position - 1) ?: continue
+        val next = primaryIndices.getOrNull(position + 1)?.let(lines::get)
+        if (next?.startTimeMs == line.startTimeMs) continue
+        val previous = lines.getOrNull(previousIndex)
+        val lastWord = previous?.words?.lastOrNull()
+        if (lastWord != null && line.words.isNotEmpty() &&
+            line.startTimeMs > previous.startTimeMs && line.endTimeMs > line.startTimeMs &&
+            lastWord.endTimeMs >= lastWord.startTimeMs
+        ) {
+            val start = line.startTimeMs
+            val gap = start - lastWord.endTimeMs
+            val adjusted = when {
+                gap > 2_000 -> start - 2_000
+                gap < 120 && start - starts[previousIndex] > 50 ->
+                    maxOf(start - 600, lastWord.startTimeMs + 50)
+                start > lastWord.endTimeMs -> lastWord.endTimeMs
+                else -> start
+            }
+            // Broken/overlapping word times must not delay a line or reverse visual ordering.
+            starts[index] = adjusted.coerceIn(starts[previousIndex], start)
+        }
+    }
+    return starts
+}
+
 /** Resolve all active vocals once per boundary; display frames only perform a binary search. */
-private class LyricPlaybackTimeline(document: LyricsDocument) {
+private class LyricPlaybackTimeline(
+    document: LyricsDocument,
+    displayStarts: LongArray = LongArray(document.lines.size) { document.lines[it].startTimeMs },
+) {
     private class Boundary {
         val starts = mutableListOf<Int>()
         val ends = mutableListOf<Int>()
@@ -281,12 +325,24 @@ private class LyricPlaybackTimeline(document: LyricsDocument) {
     private val frames: List<LyricPlaybackFrame>
 
     init {
+        val hasAdvance = document.lines.indices.any { displayStarts[it] < document.lines[it].startTimeMs }
+        val displayEnds = LongArray(document.lines.size) { document.lines[it].endTimeMs }
+        if (hasAdvance) {
+            document.lines.indices.filterNot { document.lines[it].isBackground }.zipWithNext { previous, next ->
+                val lastWord = document.lines[previous].words.lastOrNull()
+                if (lastWord != null && displayStarts[next] < document.lines[next].startTimeMs) {
+                    // End old emphasis at handoff, but never cut off a word that is still singing.
+                    displayEnds[previous] = minOf(displayEnds[previous],
+                        maxOf(displayStarts[next], lastWord.endTimeMs))
+                }
+            }
+        }
         val boundaries = java.util.TreeMap<Long, Boundary>()
         document.lines.forEachIndexed { index, line ->
             if (line.endTimeMs > line.startTimeMs || index == document.lines.lastIndex) {
-                boundaries.getOrPut(line.startTimeMs, ::Boundary).starts += index
+                boundaries.getOrPut(displayStarts[index], ::Boundary).starts += index
                 if (line.endTimeMs > line.startTimeMs) {
-                    boundaries.getOrPut(line.endTimeMs, ::Boundary).ends += index
+                    boundaries.getOrPut(displayEnds[index], ::Boundary).ends += index
                 }
             }
         }
@@ -298,12 +354,14 @@ private class LyricPlaybackTimeline(document: LyricsDocument) {
         frames = boundaries.map { (time, boundary) ->
             active.removeAll(boundary.ends.toSet())
             active.addAll(boundary.starts)
-            if (document.format == LyricsFormat.TTML) {
+            if (document.format == LyricsFormat.TTML || hasAdvance) {
                 // An ending short part must never pull scrolling back to an older long part.
                 boundary.starts.firstOrNull { !hasMainVocals || !document.lines[it].isBackground }
                     ?.let {
                         anchor = maxOf(anchor, it)
-                        anchorLines = active.filter { index -> !hasMainVocals || !document.lines[index].isBackground }
+                        // The next line owns early centering, while the previous words may still sing.
+                        anchorLines = if (displayStarts[it] < document.lines[it].startTimeMs) listOf(it)
+                        else active.filter { index -> !hasMainVocals || !document.lines[index].isBackground }
                     }
             } else {
                 anchor = document.focusLineIndex(time)

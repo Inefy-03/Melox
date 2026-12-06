@@ -506,9 +506,9 @@ class PlaybackController(context: Context) {
         }
     }
 
-    fun refreshDesktopLyrics(contentUri: String) = withController { controller ->
+    fun refreshPlaybackLyrics(contentUri: String) = withController { controller ->
         controller.sendCustomCommand(
-            SessionCommand(ACTION_REFRESH_DESKTOP_LYRICS, Bundle.EMPTY),
+            SessionCommand(ACTION_REFRESH_PLAYBACK_LYRICS, Bundle.EMPTY),
             Bundle().apply { putString(EXTRA_LYRICS_CONTENT_URI, contentUri) },
         )
     }

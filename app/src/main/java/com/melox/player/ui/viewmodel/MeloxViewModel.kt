@@ -1339,7 +1339,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 if (playbackState.value.currentItem?.trackId == trackId) {
                     lyricsRefreshRevision.value += 1L
                 }
-                playbackController.refreshDesktopLyrics(track.contentUri)
+                playbackController.refreshPlaybackLyrics(track.contentUri)
             }
         }
     }

@@ -1,0 +1,103 @@
+package com.melox.player.playback
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import com.melox.player.model.LyricLine
+import org.json.JSONObject
+
+private const val MAX_LRC_CHARS = 32_000
+private val lineBreaks = Regex("[\\r\\n]+")
+
+internal fun colorOsLineLrc(lines: List<LyricLine>): String? {
+    val lrc = StringBuilder()
+    for (line in lines) {
+        if (line.isBackground) continue
+        val text = line.displayText.trim()
+        if (text.isEmpty()) continue
+        val timeMs = line.startTimeMs.coerceAtLeast(0L)
+        val minutes = (timeMs / 60_000).toString().padStart(2, '0')
+        val seconds = (timeMs / 1_000 % 60).toString().padStart(2, '0')
+        val milliseconds = (timeMs % 1_000).toString().padStart(3, '0')
+        val timestamp = "[$minutes:$seconds.$milliseconds]"
+        // The framework session sends both the JSON and the LRC alongside artwork over Binder.
+        if (text.length > MAX_LRC_CHARS - lrc.length - timestamp.length - 1) break
+        lrc.append(timestamp).append(lineBreaks.replace(text, " ")).append('\n')
+    }
+    return lrc.takeIf { it.isNotEmpty() }?.toString()
+}
+
+@OptIn(UnstableApi::class)
+internal class ColorOsLyricsPlayer(player: Player, private val packageName: String) :
+    ForwardingSimpleBasePlayer(player) {
+    private var lyrics: TrackLyrics? = null
+    private var omitExtras = false
+
+    fun setPlaybackPlayer(player: Player) = setPlayer(player)
+
+    fun publishLyrics(item: MediaItem?, lineLrc: String?) {
+        val previous = lyrics
+        if (item == null && previous == null) return
+        if (previous != null && item != null && previous.matches(item) && previous.lineLrc == lineLrc) return
+        lyrics = item?.let { TrackLyrics(it.mediaId, it.localConfiguration?.uri, lineLrc) }
+
+        // Media3 1.11 compares the presence of extras but ignores their contents. Publish the
+        // standard metadata first so a lyric-only change also reaches the platform session.
+        omitExtras = true
+        invalidateState()
+        omitExtras = false
+        invalidateState()
+    }
+
+    override fun getState(): State {
+        val state = super.getState()
+        val base = state.currentMetadata
+        val item = getPlayer().currentMediaItem ?: return state
+        val currentLyrics = lyrics?.takeIf { it.matches(item) }
+        val metadata = when {
+            omitExtras -> base.buildUpon().setExtras(null).build()
+            currentLyrics != null -> currentLyrics.metadata(base, packageName)
+            else -> return state
+        }
+        return state.buildUpon().setPlaylist(state.timeline, state.currentTracks, metadata).build()
+    }
+
+    private class TrackLyrics(
+        private val mediaId: String,
+        private val uri: Uri?,
+        val lineLrc: String?,
+    ) {
+        private var baseMetadata: MediaMetadata? = null
+        private lateinit var lyricsMetadata: MediaMetadata
+
+        fun matches(item: MediaItem): Boolean =
+            mediaId == item.mediaId && uri == item.localConfiguration?.uri
+
+        fun metadata(base: MediaMetadata, packageName: String): MediaMetadata {
+            if (baseMetadata === base) return lyricsMetadata
+            val info = JSONObject().apply {
+                put("songName", base.title?.toString().orEmpty())
+                put("artist", base.artist?.toString().orEmpty())
+                put("songId", mediaId)
+                put("lyricType", 0)
+                if (lineLrc != null) put("lyric", lineLrc)
+                put("noLyric", lineLrc == null)
+                put("provider", packageName)
+            }
+            val extras = (base.extras?.let(::Bundle) ?: Bundle()).apply {
+                putString("lyricInfo", info.toString())
+                putString("oplus.media.config", "1")
+                putString("ucar.media.metadata.LYRICS_WHOLE", lineLrc.orEmpty())
+                putLong("ucar.media.metadata.LYRICS_STATUS", if (lineLrc == null) 102L else 101L)
+            }
+            lyricsMetadata = base.buildUpon().setExtras(extras).build()
+            baseMetadata = base
+            return lyricsMetadata
+        }
+    }
+}

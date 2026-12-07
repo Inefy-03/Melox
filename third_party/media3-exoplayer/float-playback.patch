@@ -1,11 +1,11 @@
 --- a/DefaultAudioSink.java
 +++ b/DefaultAudioSink.java
-@@ -760,2 +760,2 @@
+@@ -759,2 +759,2 @@
 -        pipelineProcessors.add(audioProcessorChain.getAudioProcessors());
 -      }
 +      }
 +      pipelineProcessors.add(audioProcessorChain.getAudioProcessors());
-@@ -1718,5 +1718,3 @@
+@@ -1899,5 +1899,3 @@
 -    //   would require decoding/re-encoding; and
 -    // - when outputting float PCM audio, because SonicAudioProcessor outputs 16-bit integer PCM.
 -    return !tunneling

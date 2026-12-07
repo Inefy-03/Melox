@@ -1,10 +1,12 @@
 # Media3 ExoPlayer float playback patch
 
-Base artifact: `androidx.media3:media3-exoplayer:1.11.0` from Google Maven.
-Local coordinate: `androidx.media3:media3-exoplayer:1.11.0.1-melox`.
-The common, session, decoder and all other Media3 libraries remain at 1.11.0.
+Base artifact: `androidx.media3:media3-exoplayer:1.12.0-rc01` from Google Maven.
+Local coordinate: `androidx.media3:media3-exoplayer:1.12.0-rc01-melox`.
+The other Media3 libraries use the matching upstream release.
+Gradle forces this coordinate so upstream Media3 version alignment cannot
+replace the patched AAR with the stock one.
 
-Media3 1.11.0's `SonicAudioProcessor` already accepts both 16-bit integer and
+Media3's `SonicAudioProcessor` accepts both 16-bit integer and
 32-bit float PCM. `DefaultAudioSink` still excludes its processor chain and
 software playback-parameter timing when float output is selected. This patch:
 
@@ -31,8 +33,8 @@ Rebuild with JDK 21, ASM and ASM Tree 9.9.1, supplying their local paths:
 
 ```sh
 python3 third_party/media3-exoplayer/rebuild.py \
-  --aar /path/to/media3-exoplayer-1.11.0.aar \
-  --pom /path/to/media3-exoplayer-1.11.0.pom \
+  --aar /path/to/media3-exoplayer-1.12.0-rc01.aar \
+  --pom /path/to/media3-exoplayer-1.12.0-rc01.pom \
   --asm /path/to/asm-9.9.1.jar \
   --asm-tree /path/to/asm-tree-9.9.1.jar \
   --java-home /path/to/jdk-21

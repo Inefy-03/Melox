@@ -190,6 +190,8 @@ tasks.matching { task -> task.name == "assembleRelease" }.configureEach {
 }
 
 configurations.configureEach {
+    // Media3's version alignment otherwise prefers the unpatched release over its local variant.
+    resolutionStrategy.force("androidx.media3:media3-exoplayer:${libs.versions.media3Exoplayer.get()}")
     resolutionStrategy.dependencySubstitution {
         substitute(module("androidx.compose.ui:ui-android"))
             .using(module("androidx.compose.ui:ui-android:${libs.versions.composeUiPatch.get()}"))
@@ -198,7 +200,7 @@ configurations.configureEach {
 }
 
 dependencies {
-    implementation(files("libs/media3-decoder-ffmpeg-1.11.0-ffmpeg9.0-arm64-v8a.aar"))
+    implementation(files("libs/media3-decoder-ffmpeg-1.12.0-rc01-ffmpeg9.1-arm64-v8a.aar"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)

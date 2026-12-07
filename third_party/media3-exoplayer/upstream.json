@@ -1,7 +1,7 @@
 {
-  "baseVersion": "1.11.0",
-  "patchVersion": "1.11.0.1-melox",
-  "aarSha256": "29d4827d9bcf5316b9c69821453a67ad83b7a3bd928ef17eaedc0c97e63df8e8",
-  "pomSha256": "512bbc61741043aa72b9c2d9309ba70eaff2e835102be39b02431e78ffe3c7e5",
-  "targetClassSha256": "30ae627c5f1eb99c65327b7af00a9f89a8a5866acc248cb97872bfeb132d1fed"
+  "baseVersion": "1.12.0-rc01",
+  "patchVersion": "1.12.0-rc01-melox",
+  "aarSha256": "10ce5f1ff85b85f4f59197bf1360e8567d83390841fd27c10825de18f54d2f6f",
+  "pomSha256": "22cdcbe0229ae6010b3611ff674f2fb33f206fe9d8c0e5a8b9e2782f14f6962f",
+  "targetClassSha256": "2df3a3967398ce8d2fabbb978cd66a1c552937952ca629b0079e81f49d43471a"
 }

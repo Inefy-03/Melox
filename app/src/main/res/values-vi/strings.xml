@@ -268,9 +268,6 @@
     <string name="settings_section_navigation">Điều hướng và hiệu ứng chuyển động</string>
     <string name="language_title">Ngôn ngữ</string>
     <string name="language_follow_system">Theo hệ thống</string>
-    <string name="language_simplified_chinese">Tiếng Trung giản thể</string>
-    <string name="language_english">Tiếng Anh</string>
-    <string name="language_vietnamese">Tiếng Việt</string>
     <string name="settings_default_home_title">Trang chủ mặc định</string>
     <string name="settings_theme_settings_title">Cài đặt giao diện</string>
     <string name="settings_theme_settings_summary">Tùy chỉnh giao diện</string>

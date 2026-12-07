@@ -259,9 +259,6 @@
     <string name="settings_section_navigation">导航与动画</string>
     <string name="language_title">语言</string>
     <string name="language_follow_system">跟随系统</string>
-    <string name="language_simplified_chinese">简体中文</string>
-    <string name="language_english">English</string>
-    <string name="language_vietnamese">越南语</string>
     <string name="settings_default_home_title">默认主页</string>
     <string name="settings_theme_settings_title">主题设置</string>
     <string name="settings_theme_settings_summary">自定义外观</string>

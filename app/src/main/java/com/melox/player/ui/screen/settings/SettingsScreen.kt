@@ -163,7 +163,9 @@ private fun LanguagePreference() {
     val languages = listOf(
         AppLanguage.FOLLOW_SYSTEM to stringResource(R.string.language_follow_system),
         AppLanguage.SIMPLIFIED_CHINESE to stringResource(R.string.language_simplified_chinese),
+        AppLanguage.TRADITIONAL_CHINESE to stringResource(R.string.language_traditional_chinese),
         AppLanguage.ENGLISH to stringResource(R.string.language_english),
+        AppLanguage.JAPANESE to stringResource(R.string.language_japanese),
         AppLanguage.VIETNAMESE to stringResource(R.string.language_vietnamese),
     )
     var selectedLanguage by remember {

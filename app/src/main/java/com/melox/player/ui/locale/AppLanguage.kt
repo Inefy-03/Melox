@@ -10,26 +10,34 @@ import androidx.core.os.LocaleListCompat
 enum class AppLanguage(val languageTag: String) {
     FOLLOW_SYSTEM(""),
     SIMPLIFIED_CHINESE("zh-CN"),
+    TRADITIONAL_CHINESE("zh-Hant"),
     ENGLISH("en"),
+    JAPANESE("ja"),
     VIETNAMESE("vi"),
 }
 
 fun currentAppLanguage(context: Context): AppLanguage {
-    val language = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val locale = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java)
             .applicationLocales
             .takeUnless(LocaleList::isEmpty)
             ?.get(0)
-            ?.language
     } else {
         AppCompatDelegate.getApplicationLocales()
             .takeUnless(LocaleListCompat::isEmpty)
             ?.get(0)
-            ?.language
-    }
-    return when (language) {
-        "zh" -> AppLanguage.SIMPLIFIED_CHINESE
+    }) ?: return AppLanguage.FOLLOW_SYSTEM
+    return when (locale.language) {
+        "zh" -> when (locale.script) {
+            "Hant" -> AppLanguage.TRADITIONAL_CHINESE
+            "" -> when (locale.country) {
+                "TW", "HK", "MO" -> AppLanguage.TRADITIONAL_CHINESE
+                else -> AppLanguage.SIMPLIFIED_CHINESE
+            }
+            else -> AppLanguage.SIMPLIFIED_CHINESE
+        }
         "en" -> AppLanguage.ENGLISH
+        "ja" -> AppLanguage.JAPANESE
         "vi" -> AppLanguage.VIETNAMESE
         else -> AppLanguage.FOLLOW_SYSTEM
     }

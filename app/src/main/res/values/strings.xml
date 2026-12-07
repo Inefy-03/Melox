@@ -581,5 +581,5 @@
     <string name="library_view_split">Tabbed view</string>
     <string name="welcome_continue">Continue</string>
     <string name="lyrics_advance">Early line switching</string>
-    <string name="lyrics_advance_summary">Show the next timed lyric line up to 2 seconds early. Word highlighting stays in sync. Excludes multi-singer lyrics.</string>
+    <string name="lyrics_advance_summary">Show the next line of word-timed lyrics up to 2 seconds early. Word animation keeps its original timing (multi-singer lyrics are unaffected).</string>
 </resources>

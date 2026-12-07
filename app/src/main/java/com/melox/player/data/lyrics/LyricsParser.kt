@@ -39,6 +39,7 @@ internal object LyricsParser {
         val key: String? = null,
         val songPart: String? = null,
         val language: String? = null,
+        val hasWordTiming: Boolean = words.isNotEmpty(),
     )
 
     private data class TtmlTimingContext(
@@ -551,6 +552,11 @@ internal object LyricsParser {
                 songPart = generateSequence(paragraph) { it.parentNode as? Element }
                     .firstNotNullOfOrNull { it.attributeValue("songPart") ?: it.attributeValue("song-part") },
                 language = content.language(),
+                hasWordTiming = words.isNotEmpty() && content.hasWordContent { child ->
+                    child.time("begin", timingContext) != null ||
+                        child.time("end", timingContext) != null ||
+                        child.time("dur", timingContext) != null
+                },
             )
         }
         return listOfNotNull(readLine(paragraph)) + backgrounds.mapIndexedNotNull { index, background ->
@@ -573,10 +579,8 @@ internal object LyricsParser {
         start: Long,
         end: Long?,
     ): List<RawWord> {
-        fun hasTiming(element: Element): Boolean = element.childElements().any { child ->
-            child.attributeValue("role") !in AUXILIARY_ROLES &&
-                (child.attributeValue("begin") != null ||
-                    child.attributeValue("ruby") == "container" || hasTiming(child))
+        fun hasTiming(element: Element): Boolean = element.hasWordContent { child ->
+            child.attributeValue("begin") != null || child.attributeValue("ruby") == "container"
         }
         if (!hasTiming(this)) return emptyList()
         val words = mutableListOf<RawWord>()
@@ -613,6 +617,12 @@ internal object LyricsParser {
         childNodesList().forEach { visit(it, start, end) }
         return words
     }
+
+    private fun Element.hasWordContent(matches: (Element) -> Boolean): Boolean =
+        childElements().any { child ->
+            child.attributeValue("role") !in AUXILIARY_ROLES &&
+                (matches(child) || child.hasWordContent(matches))
+        }
 
     private fun Element.time(name: String, context: TtmlTimingContext): Long? =
         attributeValue(name)?.let { parseTtmlTimeMs(it, context) }
@@ -744,6 +754,7 @@ internal object LyricsParser {
                 key = rawLine.key,
                 songPart = rawLine.songPart,
                 language = rawLine.language,
+                hasWordTiming = rawLine.hasWordTiming,
             )
         }.filter { line -> line.displayText.isNotBlank() }
         if (lines.isEmpty()) return null

@@ -1,5 +1,6 @@
 package com.melox.player.ui.screen.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,12 +112,6 @@ internal fun LyricsInterfacePreferences(
             colors = CardDefaults.defaultColors(color = cardColor),
             usePageMaterial = usePageMaterial,
         ) {
-            SwitchPreference(
-                title = stringResource(R.string.lyrics_advance),
-                summary = stringResource(R.string.lyrics_advance_summary),
-                checked = lyricAdvanceEnabled,
-                onCheckedChange = onLyricAdvanceEnabledChange,
-            )
             val modes = LyricAnimationMode.entries
             OverlayDropdownPreference(
                 items = modes.map { lyricAnimationModeLabel(it) },
@@ -126,6 +121,14 @@ internal fun LyricsInterfacePreferences(
                     modes.getOrNull(index)?.let(onLyricAnimationModeChange)
                 },
             )
+            AnimatedVisibility(visible = lyricAnimationMode != LyricAnimationMode.NEVER) {
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_advance),
+                    summary = stringResource(R.string.lyrics_advance_summary),
+                    checked = lyricAdvanceEnabled,
+                    onCheckedChange = onLyricAdvanceEnabledChange,
+                )
+            }
         }
         if (showHideControls) {
             Card(

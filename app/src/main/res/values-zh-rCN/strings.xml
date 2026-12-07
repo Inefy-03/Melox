@@ -565,5 +565,5 @@
     <string name="library_view_split">分栏视图</string>
     <string name="welcome_continue">继续</string>
     <string name="lyrics_advance">提前换行</string>
-    <string name="lyrics_advance_summary">有逐字时间的歌词最多提前 2 秒切换到下一行，逐字高亮保持原时序。多主唱歌词不受影响。</string>
+    <string name="lyrics_advance_summary">逐字歌词最多提前2秒切换至下一行，逐字动画保持原时序（多主唱歌词不受影响）</string>
 </resources>

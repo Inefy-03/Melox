@@ -1,5 +1,6 @@
 package com.melox.player
 
+import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -59,6 +60,53 @@ class LyricAdvanceTest {
             assertEquals(document.playbackFrame(time), document.playbackFrame(time, advance = true))
         }
         assertTrue(doc(line(1_000, 3_000)).playbackFrame(999, advance = true).activeLineIndices.isEmpty())
+    }
+
+    @Test fun plainAndUntimedRubyLinesDoNotAdvanceEitherAdjacentBoundary() {
+        val document = requireNotNull(LyricsParser.parse(
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+                <body><div>
+                    <p begin="1s" end="3s"><span begin="1s" end="3s">First</span></p>
+                    <p begin="8s" end="9s"><span tts:ruby="container"><span tts:ruby="base">空</span><span tts:ruby="text">そら</span></span></p>
+                    <p begin="13s" end="15s"><span begin="13s" end="15s">Second</span></p>
+                    <p begin="20s" end="21s">Plain</p>
+                    <p begin="25s" end="26s"><span begin="25s" end="26s">Third</span></p>
+                    <p begin="30s" end="31s"><span begin="30s" end="31s">Fourth</span></p>
+                </div></body>
+            </tt>
+            """.trimIndent(),
+            LyricsSource.SIDECAR,
+        ))
+        val rubyLine = document.lines[1]
+        val plainLine = document.lines[3]
+        assertTrue(rubyLine.words.isNotEmpty())
+        assertFalse(rubyLine.hasWordTiming)
+        assertTrue(LyricAnimationMode.ALWAYS.usesWordAnimation(plainLine.hasWordTiming, true))
+        assertTrue(plainLine.animationWords().isNotEmpty())
+        assertEquals(
+            listOf(1_000L, 8_000L, 13_000L, 20_000L, 25_000L, 28_000L),
+            document.lines.indices.map { document.displayStartTimeMs(it, advance = true) },
+        )
+    }
+
+    @Test fun enhancedLrcKeepsOrdinaryFocusBeyondTheAdvancedHandoff() {
+        val document = requireNotNull(LyricsParser.parse(
+            """
+            [00:01.000]<00:01.000>First
+            [00:05.000]<00:05.000>Second
+            [00:10.000]Plain
+            [00:11.000]
+            [00:15.000]<00:15.000>Third
+            """.trimIndent(),
+            LyricsSource.SIDECAR,
+        ))
+        assertEquals(4_400L, document.displayStartTimeMs(1, advance = true))
+        assertEquals(1, document.playbackFrame(4_500, advance = true).anchorIndex)
+        assertEquals(0, document.playbackFrame(4_500).anchorIndex)
+        assertEquals(10_000L, document.displayStartTimeMs(2, advance = true))
+        assertEquals(15_000L, document.displayStartTimeMs(3, advance = true))
+        assertEquals(document.playbackFrame(12_000), document.playbackFrame(12_000, advance = true))
     }
 
     @Test fun backgroundDoesNotBecomeThePrecedingPrimaryLine() {

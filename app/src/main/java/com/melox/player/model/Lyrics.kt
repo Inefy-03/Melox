@@ -63,6 +63,7 @@ data class LyricLine(
     val key: String? = null,
     val songPart: String? = null,
     val language: String? = null,
+    val hasWordTiming: Boolean = words.isNotEmpty(),
 ) {
     val displayText: String
         get() = text ?: words.joinToString(separator = "") { word ->
@@ -285,8 +286,8 @@ private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
         val next = primaryIndices.getOrNull(position + 1)?.let(lines::get)
         if (next?.startTimeMs == line.startTimeMs) continue
         val previous = lines.getOrNull(previousIndex)
-        val lastWord = previous?.words?.lastOrNull()
-        if (lastWord != null && line.words.isNotEmpty() &&
+        val lastWord = previous?.takeIf { it.hasWordTiming }?.words?.lastOrNull()
+        if (lastWord != null && line.hasWordTiming && line.words.isNotEmpty() &&
             line.startTimeMs > previous.startTimeMs && line.endTimeMs > line.startTimeMs &&
             lastWord.endTimeMs >= lastWord.startTimeMs
         ) {
@@ -354,7 +355,7 @@ private class LyricPlaybackTimeline(
         frames = boundaries.map { (time, boundary) ->
             active.removeAll(boundary.ends.toSet())
             active.addAll(boundary.starts)
-            if (document.format == LyricsFormat.TTML || hasAdvance) {
+            if (document.format == LyricsFormat.TTML) {
                 // An ending short part must never pull scrolling back to an older long part.
                 boundary.starts.firstOrNull { !hasMainVocals || !document.lines[it].isBackground }
                     ?.let {
@@ -365,6 +366,10 @@ private class LyricPlaybackTimeline(
                     }
             } else {
                 anchor = document.focusLineIndex(time)
+                if (hasAdvance) {
+                    val earlyAnchor = active.lastOrNull { displayStarts[it] < document.lines[it].startTimeMs }
+                    if (earlyAnchor != null) anchor = maxOf(anchor, earlyAnchor)
+                }
                 anchorLines = listOf(anchor)
             }
             LyricPlaybackFrame(active.toList(), anchor, anchorLines)

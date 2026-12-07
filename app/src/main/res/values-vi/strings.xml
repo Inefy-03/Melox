@@ -517,6 +517,7 @@
     <string name="lyrics_mini_player">Lời bài hát trên trình phát thu nhỏ</string>
     <string name="lyrics_priority_section">Ưu tiên lời bài hát</string>
     <string name="lyrics_display_section">Hiển thị lời bài hát</string>
+    <string name="lyrics_superlyric">API SuperLyric</string>
     <string name="lyrics_desktop">Lời bài hát nổi</string>
     <string name="lyrics_desktop_edit">Chỉnh sửa lời bài hát nổi</string>
     <string name="lyrics_desktop_lock">Khóa lời bài hát nổi</string>

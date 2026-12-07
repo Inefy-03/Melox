@@ -68,6 +68,7 @@ internal fun LyricsSettingsScreen(
     onOpenLyricsInterface: () -> Unit,
     onShowMiniPlayerLyricsChange: (Boolean) -> Unit,
     onShowArtworkLyricsChange: (Boolean) -> Unit,
+    onSuperLyricEnabledChange: (Boolean) -> Unit,
     onShowDesktopLyricsChange: (Boolean) -> Unit,
     onDesktopLyricsLockedChange: (Boolean) -> Unit,
     onShowMusicTagEditorChange: (Boolean) -> Unit,
@@ -229,6 +230,11 @@ internal fun LyricsSettingsScreen(
                         onCheckedChange = onDesktopLyricsLockedChange,
                     )
                 }
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_superlyric),
+                    checked = settings.superLyricEnabled,
+                    onCheckedChange = onSuperLyricEnabledChange,
+                )
             }
         }
         item(key = "lyrics_editor_menu_title") {

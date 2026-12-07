@@ -502,6 +502,7 @@
     <string name="lyrics_mini_player">播放栏歌词</string>
     <string name="lyrics_priority_section">歌词优先级</string>
     <string name="lyrics_display_section">歌词显示</string>
+    <string name="lyrics_superlyric">SuperLyric 歌词接口</string>
     <string name="lyrics_desktop">桌面歌词</string>
     <string name="lyrics_desktop_edit">编辑桌面歌词</string>
     <string name="lyrics_desktop_lock">锁定桌面歌词</string>

@@ -502,6 +502,7 @@
     <string name="lyrics_mini_player">播放欄歌詞</string>
     <string name="lyrics_priority_section">歌詞優先順序</string>
     <string name="lyrics_display_section">歌詞顯示</string>
+    <string name="lyrics_superlyric">SuperLyric 歌詞介面</string>
     <string name="lyrics_desktop">桌面歌詞</string>
     <string name="lyrics_desktop_edit">編輯桌面歌詞</string>
     <string name="lyrics_desktop_lock">鎖定桌面歌詞</string>

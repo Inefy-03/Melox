@@ -522,6 +522,7 @@
     <string name="lyrics_mini_player">Mini player lyrics</string>
     <string name="lyrics_priority_section">Lyrics priority</string>
     <string name="lyrics_display_section">Lyrics display</string>
+    <string name="lyrics_superlyric">SuperLyric API</string>
     <string name="lyrics_desktop">Desktop lyrics</string>
     <string name="lyrics_desktop_edit">Edit desktop lyrics</string>
     <string name="lyrics_desktop_lock">Lock desktop lyrics</string>

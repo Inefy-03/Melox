@@ -2249,6 +2249,7 @@ fun MeloxApp(
                                                                 viewModel::setShowMiniPlayerLyrics,
                                                             onShowArtworkLyricsChange =
                                                                 viewModel::setShowArtworkLyrics,
+                                                            onSuperLyricEnabledChange = viewModel::setSuperLyricEnabled,
                                                             onShowDesktopLyricsChange =
                                                                 viewModel::setShowDesktopLyrics,
                                                             onDesktopLyricsLockedChange =

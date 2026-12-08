@@ -15,6 +15,7 @@ media3 = "1.12.0-rc01"
 media3Exoplayer = "1.12.0-rc01-melox"
 miuix = "0.9.5-rc04"
 reorderable = "3.1.0"
+superLyric = "4.0"
 taglib = "1.0.6"
 tinypinyin = "2.0.3"
 
@@ -39,6 +40,7 @@ miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-a
 miuix-symbols = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+superlyric = { module = "com.github.HChenX:SuperLyricApi", version.ref = "superLyric" }
 taglib = { module = "io.github.kyant0:taglib", version.ref = "taglib" }
 tinypinyin = { group = "com.github.promeg", name = "tinypinyin", version.ref = "tinypinyin" }
 

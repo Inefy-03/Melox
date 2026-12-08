@@ -252,6 +252,7 @@ data class AppSettings(
     val lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     val showMiniPlayerLyrics: Boolean = true,
     val showArtworkLyrics: Boolean = false,
+    val superLyricEnabled: Boolean = true,
     val showDesktopLyrics: Boolean = false,
     val desktopLyricsLocked: Boolean = false,
     val desktopLyricsTextArgb: Int = -1,

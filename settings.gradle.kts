@@ -38,6 +38,10 @@ dependencyResolutionManagement {
                 )
             }
         }
+        exclusiveContent {
+            forRepository { maven { url = uri("https://jitpack.io") } }
+            filter { includeModule("com.github.HChenX", "SuperLyricApi") }
+        }
         google()
         maven {
             url = uri("https://repo1.maven.org/maven2")

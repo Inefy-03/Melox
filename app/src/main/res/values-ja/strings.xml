@@ -502,6 +502,7 @@
     <string name="lyrics_mini_player">ミニプレーヤーに歌詞を表示</string>
     <string name="lyrics_priority_section">歌詞の優先設定</string>
     <string name="lyrics_display_section">歌詞の表示</string>
+    <string name="lyrics_superlyric">SuperLyric API</string>
     <string name="lyrics_desktop">フローティング歌詞</string>
     <string name="lyrics_desktop_edit">フローティング歌詞をカスタマイズ</string>
     <string name="lyrics_desktop_lock">フローティング歌詞を固定</string>

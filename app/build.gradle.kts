@@ -218,6 +218,7 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.ui)
     implementation(libs.reorderable)
+    implementation(libs.superlyric)
     implementation(libs.taglib)
     implementation(libs.tinypinyin)
     testImplementation(libs.junit)

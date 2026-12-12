@@ -1,0 +1,172 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../miuix-ui/0.9.5-rc06/miuix-ui-0.9.5-rc06.module",
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-ui",
+    "version": "0.9.5-rc06",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-core",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-ui.aar",
+          "url": "miuix-ui-android-0.9.5-rc06.aar",
+          "size": 2183116,
+          "sha512": "f3ab1077e88ca425cbec05fa383f9428941389b3d98a3a720987af011cd8613c16f9c66d46878985f569f429312abaf6cfaf0c133f31cfd1a0a0f82cc8bd9711",
+          "sha256": "bcf3bcf26ed4dd8c6730b0463f08bbcb8cc67d2f950913e294edea65d9a5f2c4",
+          "sha1": "31db798b8c67438d200ee609958091ec3ad592bf",
+          "md5": "201f21cf4c26c0d963cd3e592cdc50e1"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-core",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-squircle",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-icons-symbol",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "androidx.navigationevent",
+          "module": "navigationevent-compose",
+          "version": {
+            "requires": "1.2.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.material3",
+          "module": "material3-window-size-class",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "com.materialkolor",
+          "module": "material-color-utilities",
+          "version": {
+            "requires": "6.1.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-ui.aar",
+          "url": "miuix-ui-android-0.9.5-rc06.aar",
+          "size": 2183116,
+          "sha512": "f3ab1077e88ca425cbec05fa383f9428941389b3d98a3a720987af011cd8613c16f9c66d46878985f569f429312abaf6cfaf0c133f31cfd1a0a0f82cc8bd9711",
+          "sha256": "bcf3bcf26ed4dd8c6730b0463f08bbcb8cc67d2f950913e294edea65d9a5f2c4",
+          "sha1": "31db798b8c67438d200ee609958091ec3ad592bf",
+          "md5": "201f21cf4c26c0d963cd3e592cdc50e1"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "miuix-ui-android-0.9.5-rc06-sources.jar",
+          "url": "miuix-ui-android-0.9.5-rc06-sources.jar",
+          "size": 279371,
+          "sha512": "bcbea76ea25ee32c62d4cf1519772f6e009cd5fef0994690a5077df92dddb604db231f9b880cb82e61ac70501be135cbd85c9384d124c5c414b15a994e6d5909",
+          "sha256": "46b5aa46d1e34261a36ddd588612530d745cdc4a4a89b52fded5656bc64ec273",
+          "sha1": "2a9659e43deac3d00b4cf9268d0bd7dbbe5d072d",
+          "md5": "754dcafa73e2d64170940ea2a760ecea"
+        }
+      ]
+    }
+  ]
+}

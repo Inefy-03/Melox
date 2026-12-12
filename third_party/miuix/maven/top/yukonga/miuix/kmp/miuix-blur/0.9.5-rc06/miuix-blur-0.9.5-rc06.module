@@ -1,0 +1,1060 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-blur",
+    "version": "0.9.5-rc06",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "iosArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iosarm64",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "iosArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iosarm64",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "iosArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iosarm64",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iossimulatorarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iossimulatorarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "iosSimulatorArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "ios_simulator_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-iossimulatorarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "jsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "jsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "jsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "jsResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresourcesjs",
+        "org.gradle.usage": "kotlin-multiplatformresourcesjs",
+        "org.jetbrains.kotlin.js.compiler": "ir",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-dom-api-compat",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64ApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-macosarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64SourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-macosarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "macosArm64ResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresources",
+        "org.gradle.usage": "kotlin-multiplatformresources",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.native.target": "macos_arm64",
+        "org.jetbrains.kotlin.platform.type": "native"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-macosarm64",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-wasm-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-wasm-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-wasm-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresourcesjs",
+        "org.gradle.usage": "kotlin-multiplatformresourcesjs",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur",
+          "version": "0.9.5-rc06"
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "name": "miuix-blur-wasm-js",
+          "version": "0.9.5-rc06"
+        }
+      ]
+    },
+    {
+      "name": "metadataApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-metadata",
+        "org.jetbrains.kotlin.kar.compression.method": "xz",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-blur.kar.xz",
+          "url": "miuix-blur-0.9.5-rc06.kar.xz",
+          "size": 2715100,
+          "sha512": "554e5da4cbcc81ac29632887973797b1bd74e520d25e399bdd53112a49a7d2db16ff4491786da10d03dff55a48e3207799aed6c7b6fa87bd011b511c52a700b6",
+          "sha256": "1db062272b7691a00c18075d5d449ba2f85115953169f793bd50a8fd2dd79215",
+          "sha1": "7aac7e77262c25a3a15c0af5796244cd9ed7ac52",
+          "md5": "e1b371f0deabc3be3e055a3a22c8a4b3"
+        }
+      ]
+    },
+    {
+      "name": "metadataSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "common"
+      },
+      "files": [
+        {
+          "name": "miuix-blur-kotlin-0.9.5-rc06-sources.jar",
+          "url": "miuix-blur-0.9.5-rc06-sources.jar",
+          "size": 63973,
+          "sha512": "4dca7432e6c3c083274e99b637109d7c88ccf5209d14ded9093e2828c7c9a36a9c87fe2d5c978c4a480b437d1151f6f4e3804c0bb361185e2495ffdfe5a73c5c",
+          "sha256": "aaa9d81cc91c63e15d031bc1b5ec6c70410dbc5738f3cbce5286ee2c01fbc102",
+          "sha1": "9dc54b40823b9900c2f9fd8f6d257205f2f6f8da",
+          "md5": "fff2c19738ea8e44f971b1450202674d"
+        }
+      ]
+    },
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-android/0.9.5-rc06/miuix-blur-android-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-android",
+        "version": "0.9.5-rc06"
+      }
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-android/0.9.5-rc06/miuix-blur-android-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-android",
+        "version": "0.9.5-rc06"
+      }
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-android/0.9.5-rc06/miuix-blur-android-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-android",
+        "version": "0.9.5-rc06"
+      }
+    },
+    {
+      "name": "desktopApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-desktop/0.9.5-rc06/miuix-blur-desktop-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-desktop",
+        "version": "0.9.5-rc06"
+      }
+    },
+    {
+      "name": "desktopRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-desktop/0.9.5-rc06/miuix-blur-desktop-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-desktop",
+        "version": "0.9.5-rc06"
+      }
+    },
+    {
+      "name": "desktopSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "available-at": {
+        "url": "../../miuix-blur-desktop/0.9.5-rc06/miuix-blur-desktop-0.9.5-rc06.module",
+        "group": "top.yukonga.miuix.kmp",
+        "module": "miuix-blur-desktop",
+        "version": "0.9.5-rc06"
+      }
+    }
+  ]
+}

@@ -381,7 +381,7 @@ internal fun PageScaffold(
                 CompositionLocalProvider(*backOwnerLocals) {
                     GlassSearchOverlay(
                         expanded = session.expanded.value,
-                        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding * 2,
+                        scrollMaterialThreshold = 0.dp,
                         onDismissRequest = session.onDismiss.value,
                         label = session.label.value,
                         horizontalInsetsModifier = Modifier.windowInsetsPadding(searchHorizontalInsets),

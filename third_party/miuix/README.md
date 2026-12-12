@@ -1,7 +1,8 @@
 # Miuix Android Integration
 
-Melox resolves the official Android artifacts for [Miuix `0.9.5-rc04`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc04)
-from the bundled `maven/` repository. It mirrors the nine Android AARs and their
+Melox resolves the official Android artifacts for [Miuix `0.9.5-rc06`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc06)
+from upstream commit `5c732e1181e5d7d1d19b36fcd1c93fdc6cc5014e` through the bundled
+`maven/` repository. It mirrors the nine Android AARs and their
 Gradle and Maven metadata byte for byte from Maven Central. Compose is aligned
 to `1.13.0` and Kotlin to `2.5.0`.
 The AndroidX UI artifact keeps the [detached-owner fix](../compose-ui/README.md)
@@ -11,7 +12,7 @@ App-specific Glass adapters use the published Blur and Material APIs and the
 RC04 clipped-texture coordinates. The root scaffold records a backdrop when a
 Melox overlay requests it and retains it through the public dismissal lifecycle.
 Sheets with a supplied scroll offset explicitly enable `progressiveBlur`, like
-the RC04 scrollable sheet example. The other sheets use the stock header layout.
+the upstream scrollable sheet example. The other sheets use the stock header layout.
 
 - License [Apache-2.0](LICENSE)
 - Historical RC02 source patches are retained for reference.
@@ -51,7 +52,7 @@ executable and `--offline` when dependencies are already cached.
 
 ## Compatibility
 
-Miuix RC04 requires Android compile SDK 37.2 and Compose 1.13.0.
+Miuix RC06 requires Android compile SDK 37.2 and Compose 1.13.0.
 Melox targets API 37 with minimum API 28. The AndroidX Compose UI AAR carries
 the [detached-owner fix](../compose-ui/README.md) on the matching version.
 `verify_binary_compat.py BASELINE_AAR CANDIDATE_AAR DEPENDENCY_AAR...`

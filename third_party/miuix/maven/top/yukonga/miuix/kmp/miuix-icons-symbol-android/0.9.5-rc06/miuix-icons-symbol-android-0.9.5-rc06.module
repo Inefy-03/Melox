@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../miuix-icons-symbol/0.9.5-rc06/miuix-icons-symbol-0.9.5-rc06.module",
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-icons-symbol",
+    "version": "0.9.5-rc06",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-core",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-icons-symbol.aar",
+          "url": "miuix-icons-symbol-android-0.9.5-rc06.aar",
+          "size": 1067435,
+          "sha512": "4fff201558c9163e2fa34a9b88d8d94c0eece91fb426d57d3ffe3e90672784087a42f37b077e0454aa96a132bd2d4511f70915dc3f3e9945bda5e2eaf8452d95",
+          "sha256": "c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708",
+          "sha1": "417a9c3f0e37efac6067821142d15243f53ac3a7",
+          "md5": "7bf985ea5de5bb67a0dfc0856257a1e1"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-core",
+          "version": {
+            "requires": "0.9.5-rc06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-icons-symbol.aar",
+          "url": "miuix-icons-symbol-android-0.9.5-rc06.aar",
+          "size": 1067435,
+          "sha512": "4fff201558c9163e2fa34a9b88d8d94c0eece91fb426d57d3ffe3e90672784087a42f37b077e0454aa96a132bd2d4511f70915dc3f3e9945bda5e2eaf8452d95",
+          "sha256": "c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708",
+          "sha1": "417a9c3f0e37efac6067821142d15243f53ac3a7",
+          "md5": "7bf985ea5de5bb67a0dfc0856257a1e1"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "miuix-icons-symbol-android-0.9.5-rc06-sources.jar",
+          "url": "miuix-icons-symbol-android-0.9.5-rc06-sources.jar",
+          "size": 658299,
+          "sha512": "0fb77e786424ed8c2ca30fd4274326ff86709a86301217634c9b121f0ebf7be136dc3609f9f57c78e830243a1c5391e00d25f08ac003411ea99234f7ee8958af",
+          "sha256": "7f3b611d63c881affed79d93c57e2adf5a6cc0691a1ef72897202bd62482d923",
+          "sha1": "5e22c492ff77966ba196f4bbde6a5d6bd877b8ba",
+          "md5": "b209d1d2f73f2ae919bd2861044941cc"
+        }
+      ]
+    }
+  ]
+}

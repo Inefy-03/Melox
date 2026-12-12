@@ -8,10 +8,12 @@ import com.melox.player.ui.LocalSecondaryTopBar
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar as MiuixGlassTopAppBar
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.*
@@ -44,37 +46,69 @@ internal fun SmallTopAppBar(
     }
     val indexTopBarHeight = LocalAlphabetIndexTopBarHeight.current
     val searchExpanded = LocalGlassSearchPage.current?.isExpanded == true
-    GlassTopAppBar(
-        title = title,
-        modifier = if (indexTopBarHeight != null && expandedContent == null) {
-            modifier.onSizeChanged { indexTopBarHeight.intValue = it.height }
-        } else modifier,
-        subtitle = subtitle,
-        compact = true,
-        expandable = false,
-        expandedContent = expandedContent,
-        showTitleWhileExpanded = showTitleWhileExpanded,
-        contentModifier = Modifier
-            .glassSearchBarTransition(searchExpanded, LocalTopBarBlurSettings.current.blurEnabled) { 1f }
-            .stableTopAppBarContentInsets(),
-        backgroundAlpha = glassBackgroundAlpha,
-        backdrop = backdrop, scrollBehavior = scrollBehavior,
-        isContentScrolled = topBarContentScrolled(scrollBehavior),
-        progressiveBlur = LocalTopBarBlurSettings.current.blurEnabled,
-        defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        compactTitleStartProgress = titleStartProgress,
-        compactTitleObstructionStart = landscapeNavigation?.centerObstructionStart?.takeIf { secondary },
-        titleAlpha = {
-            val navigationProgress = navigation?.titleAlpha?.invoke()
-            val navigationAlpha = if (inlineTitleEnabled) 1f else navigationProgress ?: 1f
-            val inlineTitle = shouldShowInlineTopBarTitle(title, titleColor.alpha, navigationProgress, inlineTitleEnabled)
-            (glassTitleAlpha?.invoke() ?: if (inlineTitle) 1f else titleColor.alpha) * navigationAlpha
-        },
-        navigationIcon = { TopBarButtonHaptics { navigationIcon() } },
-        actions = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { TopBarButtonHaptics { actions() } }
-        }, bottomContent = bottomContent,
-    )
+    val blurEnabled = LocalTopBarBlurSettings.current.blurEnabled
+    val contentModifier = Modifier
+        .glassSearchBarTransition(searchExpanded, blurEnabled) { 1f }
+        .stableTopAppBarContentInsets()
+    val isContentScrolled = topBarContentScrolled(scrollBehavior)
+    val obstructionStart = landscapeNavigation?.centerObstructionStart?.takeIf { secondary }
+    val titleAlpha: () -> Float = {
+        val navigationProgress = navigation?.titleAlpha?.invoke()
+        val navigationAlpha = if (inlineTitleEnabled) 1f else navigationProgress ?: 1f
+        val inlineTitle = shouldShowInlineTopBarTitle(title, titleColor.alpha, navigationProgress, inlineTitleEnabled)
+        (glassTitleAlpha?.invoke() ?: if (inlineTitle) 1f else titleColor.alpha) * navigationAlpha
+    }
+    val barNavigationIcon: @Composable () -> Unit = { TopBarButtonHaptics { navigationIcon() } }
+    val barActions: @Composable RowScope.() -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TopBarButtonHaptics { actions() }
+        }
+    }
+    if (expandedContent == null) {
+        MiuixGlassTopAppBar(
+            title = title,
+            modifier = if (indexTopBarHeight != null) {
+                modifier.onSizeChanged { indexTopBarHeight.intValue = it.height }
+            } else modifier,
+            subtitle = subtitle,
+            expandable = false,
+            contentModifier = contentModifier,
+            backgroundAlpha = glassBackgroundAlpha,
+            backdrop = backdrop,
+            scrollBehavior = scrollBehavior,
+            isContentScrolled = isContentScrolled,
+            progressiveBlur = blurEnabled,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            centerObstructionStart = obstructionStart?.invoke() ?: Dp.Unspecified,
+            titleAlpha = titleAlpha,
+            navigationIcon = barNavigationIcon,
+            actions = barActions,
+            bottomContent = bottomContent,
+        )
+    } else {
+        GlassTopAppBar(
+            title = title,
+            modifier = modifier,
+            subtitle = subtitle,
+            compact = true,
+            expandable = false,
+            expandedContent = expandedContent,
+            showTitleWhileExpanded = showTitleWhileExpanded,
+            contentModifier = contentModifier,
+            backgroundAlpha = glassBackgroundAlpha,
+            backdrop = backdrop,
+            scrollBehavior = scrollBehavior,
+            isContentScrolled = isContentScrolled,
+            progressiveBlur = blurEnabled,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            compactTitleStartProgress = titleStartProgress,
+            compactTitleObstructionStart = obstructionStart,
+            titleAlpha = titleAlpha,
+            navigationIcon = barNavigationIcon,
+            actions = barActions,
+            bottomContent = bottomContent,
+        )
+    }
 }
 
 internal fun shouldShowInlineTopBarTitle(

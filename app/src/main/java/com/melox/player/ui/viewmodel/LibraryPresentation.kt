@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 
@@ -100,17 +101,23 @@ internal data class LibraryProjection(
     val folders: List<FolderGroup> = emptyList(),
 )
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun visibleTrackLists(
+    tracks: Flow<List<MusicTrack>>,
+    hiddenPaths: Flow<List<String>>,
+    hiddenTrackUris: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+): Flow<List<MusicTrack>> = combine(tracks, hiddenPaths, hiddenTrackUris) { allTracks, paths, uris ->
+    visibleMusicTracks(allTracks, paths, uris)
+}.flowOn(Dispatchers.Default)
+
 internal fun visibleLibraryProjections(
     tracks: Flow<List<MusicTrack>>,
     hiddenPaths: Flow<List<String>>,
     hiddenTrackUris: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
-): Flow<LibraryProjection> = combine(tracks, hiddenPaths, hiddenTrackUris) { allTracks, paths, uris ->
-    Triple(allTracks, paths, uris)
-}.mapLatest { (allTracks, paths, uris) ->
+): Flow<LibraryProjection> = groupVisibleTracks(visibleTrackLists(tracks, hiddenPaths, hiddenTrackUris))
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun groupVisibleTracks(tracks: Flow<List<MusicTrack>>): Flow<LibraryProjection> = tracks.mapLatest { visibleTracks ->
     withContext(Dispatchers.Default) {
-        val visibleTracks = visibleMusicTracks(allTracks, paths, uris)
-        currentCoroutineContext().ensureActive()
         val albums = buildAlbumGroups(visibleTracks)
         currentCoroutineContext().ensureActive()
         val artists = buildArtistGroups(visibleTracks)

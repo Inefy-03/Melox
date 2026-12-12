@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -193,11 +194,17 @@ internal fun ListeningStatisticsScreen(
     val periodOffsets = ranges.map { range ->
         key(range) { rememberSaveable { mutableIntStateOf(0) } }
     }
+    var initialPeriodReady by remember(store, zone, hiddenUris) { mutableStateOf(false) }
     val loadedPeriods = ranges.mapIndexed { page, range ->
+        if (!initialPeriodReady && page != pagerState.currentPage && page != pagerState.targetPage) {
+            return@mapIndexed null
+        }
         val offset = periodOffsets[page].intValue
-        val period = range.period(today, offset)
-        val previousPeriod = range.previousComparisonPeriod(period, offset)
-            .takeIf { historyStart != null && it.endExclusive > historyStart }
+        val period = remember(range, today, offset) { range.period(today, offset) }
+        val previousPeriod = remember(range, period, offset, historyStart) {
+            range.previousComparisonPeriod(period, offset)
+                .takeIf { historyStart != null && it.endExclusive > historyStart }
+        }
         key(store, range, zone, hiddenUris) {
             val updates = remember(period, offset, previousPeriod) {
                 store.observe(range, period, previousPeriod, zone, hiddenUris).map {
@@ -207,13 +214,16 @@ internal fun ListeningStatisticsScreen(
             updates.collectAsStateWithLifecycle(initialValue = null)
         }
     }
+    if (!initialPeriodReady && loadedPeriods[pagerState.currentPage]?.value != null) {
+        LaunchedEffect(Unit) { initialPeriodReady = true }
+    }
     val activeListState = listStates[pagerState.currentPage]
     val contentUnderTopBar by remember(activeListState, scrollBehavior) {
         derivedStateOf { activeListState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
     }
     var captureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { captureCoordinates })
-    val tracksByUri = remember(tracks) { tracks.associateBy(MusicTrack::contentUri) }
+    val tracksByUri by remember(tracks) { lazy(LazyThreadSafetyMode.NONE) { tracks.associateBy(MusicTrack::contentUri) } }
 
     PageScaffold(
         topBar = {
@@ -277,7 +287,7 @@ internal fun ListeningStatisticsScreen(
                 val range = ranges[page]
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 val periodOffset = periodOffsets[page]
-                val loadedPeriod = loadedPeriods[page].value
+                val loadedPeriod = loadedPeriods[page]?.value
                 val recordedSongs = loadedPeriod?.statistics?.songs.orEmpty()
                 val songs = remember(recordedSongs, metric) {
                     recordedSongs
@@ -286,7 +296,7 @@ internal fun ListeningStatisticsScreen(
                             metric.value(it.amount)
                         }.thenBy { it.title }.thenBy { it.uri })
                 }
-                val playable = remember(songs, tracksByUri) { songs.mapNotNull { tracksByUri[it.uri] } }
+                val playable = remember(songs, tracks) { songs.mapNotNull { tracksByUri[it.uri] } }
                 val playableIndices = remember(playable) {
                     playable.withIndex().associate { (index, track) -> track.contentUri to index }
                 }

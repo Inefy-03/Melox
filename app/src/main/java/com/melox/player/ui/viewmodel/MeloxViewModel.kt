@@ -140,17 +140,9 @@ internal data class BackupToast(@StringRes val message: Int, val count: Int? = n
 class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val meloxApplication = application as MeloxApplication
     private val settingsRepository = meloxApplication.settingsRepository
-    // Resolve persisted chrome before Compose can draw an intermediate normal bottom bar.
-    private val initialSettings = runBlocking(Dispatchers.IO) {
+    private val startupSettings = viewModelScope.async(Dispatchers.IO) {
         settingsRepository.loadSettings()
     }
-    // Decode alongside feature initialization, before the first page composition.
-    val customBackground = CustomBackgroundRepository(application)
-        .observeImages(
-            settingsRepository.settings.onStart { emit(initialSettings) },
-            prepareBlurredImage = !isRuntimeShaderSupported(),
-        )
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val musicRepository = MusicRepository(application)
     private val playlistRepository = meloxApplication.playlistRepository
     private val backupRepository = meloxApplication.backupRepository
@@ -161,6 +153,13 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
     private val lyricsRepository = meloxApplication.lyricsRepository
     private val playbackController = PlaybackController(application)
+    private val initialSettings = runBlocking { startupSettings.await() }
+    val customBackground = CustomBackgroundRepository(application)
+        .observeImages(
+            settingsRepository.settings.onStart { emit(initialSettings) },
+            prepareBlurredImage = !isRuntimeShaderSupported(),
+        )
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val mutableSleepTimerSelectionSeconds = MutableStateFlow(initialSettings.sleepTimerSeconds)
     val sleepTimerSelectionSeconds: StateFlow<Int> = mutableSleepTimerSelectionSeconds
     private var scanJob: Job? = null
@@ -207,7 +206,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         clearCache = musicRepository::clearCachedMusic,
         onFailure = { mutableLibraryCacheSaveFailures.tryEmit(Unit) },
     )
-    private val library = visibleLibraryProjections(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
+    private val visibleTracks = visibleTrackLists(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val library = groupVisibleTracks(visibleTracks)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryProjection())
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     internal val internalStorageHierarchy: StateFlow<InternalStorageHierarchy> = library
@@ -383,7 +384,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val musicPresentation: StateFlow<MusicPresentationState> = musicPresentations(
-        tracks = library.map { it.tracks }.distinctUntilChanged(),
+        tracks = visibleTracks,
         requests = musicPresentationRequest,
     )
         .stateIn(viewModelScope, SharingStarted.Eagerly, MusicPresentationState())

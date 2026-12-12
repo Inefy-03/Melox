@@ -463,18 +463,22 @@ internal class ListeningStatisticsStore(context: Context) :
         hiddenUris: Set<String>,
     ) = revision.map {
         read(range, period, zone, hiddenUris).copy(
-            previousBuckets = previousPeriod?.let { read(range, it, zone, hiddenUris).buckets },
+            previousBuckets = previousPeriod?.let { read(range, it, zone, hiddenUris, totalsOnly = true).buckets },
         )
     }.flowOn(Dispatchers.IO)
 
-    private fun read(range: ListeningRange, period: ListeningPeriod, zone: ZoneId, hiddenUris: Set<String>): ListeningStatistics {
+    private fun read(
+        range: ListeningRange, period: ListeningPeriod, zone: ZoneId, hiddenUris: Set<String>,
+        totalsOnly: Boolean = false,
+    ): ListeningStatistics {
         val buckets = MutableList(range.size(period)) { ListeningAmount() }
         val songs = mutableMapOf<String, ListenedSong>()
         val firstDurationBucket = mutableMapOf<String, Int>()
         val from = period.start.atStartOfDay(zone).toInstant().toEpochMilli()
         val until = period.endExclusive.atStartOfDay(zone).toInstant().toEpochMilli()
+        val metadata = if (totalsOnly) "NULL, NULL, NULL" else "title, artist, album"
         readableDatabase.rawQuery(
-            "SELECT bucket, uri, title, artist, album, plays, qualified_duration_seconds FROM listening WHERE bucket >= ? AND bucket < ? AND (plays > 0 OR qualified_duration_seconds > 0) ORDER BY bucket",
+            "SELECT bucket, uri, $metadata, plays, qualified_duration_seconds FROM listening WHERE bucket >= ? AND bucket < ? AND (plays > 0 OR qualified_duration_seconds > 0) ORDER BY bucket",
             arrayOf(from.toString(), until.toString()),
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -486,7 +490,7 @@ internal class ListeningStatisticsStore(context: Context) :
                 if (amount.durationMs > 0) firstDurationBucket.putIfAbsent(uri, index)
                 buckets[index] += amount
                 songs[uri] = ListenedSong(
-                    uri, cursor.getString(2), cursor.getString(3), cursor.getString(4),
+                    uri, if (totalsOnly) "" else cursor.getString(2), cursor.getString(3), cursor.getString(4),
                     (songs[uri]?.amount ?: ListeningAmount()) + amount,
                 )
             }

@@ -407,6 +407,8 @@ fun MeloxApp(
     )
     var homeRecommendationGestureActive by remember { mutableStateOf(false) }
     val playerPagerState = rememberPlayerPagerState(pagerState)
+    var firstVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
+    var lastVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
     val libraryPagerState = rememberPagerState(pageCount = { LIBRARY_TAB_COUNT })
     val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
@@ -621,7 +623,11 @@ fun MeloxApp(
         viewModel.updateFolderPresentation(folderSortConfig)
     }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collectLatest(playerPagerState::syncPage)
+        snapshotFlow { pagerState.currentPage }.collectLatest { page ->
+            firstVisitedPage = minOf(firstVisitedPage, page)
+            lastVisitedPage = maxOf(lastVisitedPage, page)
+            playerPagerState.syncPage(page)
+        }
     }
     LaunchedEffect(pagerState.currentPage, currentRoute) {
         if (pagerState.currentPage != SONGS_TAB_INDEX || currentRoute != AppRoute.ROOT) {
@@ -1340,8 +1346,10 @@ fun MeloxApp(
                     homeRecommendationGestureActive = homeRecommendationGestureActive,
                 ),
                 verticalAlignment = Alignment.Top,
-                // Match the official example: keep every root page ready before navigation.
-                beyondViewportPageCount = ROOT_TAB_COUNT - 1,
+                beyondViewportPageCount = maxOf(
+                    1, pagerState.currentPage - firstVisitedPage, lastVisitedPage - pagerState.currentPage,
+                    kotlin.math.abs(playerPagerState.selectedPage - pagerState.currentPage),
+                ),
                 flingBehavior = PagerDefaults.flingBehavior(
                     state = pagerState,
                     snapAnimationSpec = PlayerPagerNavigationSpringSpec,
@@ -1350,6 +1358,7 @@ fun MeloxApp(
                 overscrollEffect = null,
                 key = { it },
             ) { page ->
+                Box(rememberRootPageConstraints(pagerState, page), propagateMinConstraints = true) {
                 CompositionLocalProvider(LocalRootPageWallpaperFixed provides true) {
                 when (page) {
                     HOME_TAB_INDEX -> PlayerPage(
@@ -1580,6 +1589,7 @@ fun MeloxApp(
                     }
 
                     else -> Unit
+                }
                 }
                 }
             }

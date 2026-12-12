@@ -154,8 +154,10 @@ private fun AboutContent(
     var headerHeight by remember { mutableStateOf(190.dp) }
     var contentBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val customBackgroundVisible = LocalCustomPageBackground.current != null
-    val effectBackdrop = rememberBlurBackdrop(includeCustomBackground = false,
-        captureCoordinates = { contentBackdropCaptureCoordinates })
+    val effectBackdrop = if (customBackgroundVisible || customBackgroundSelected) null else {
+        rememberBlurBackdrop(includeCustomBackground = false,
+            captureCoordinates = { contentBackdropCaptureCoordinates })
+    }
     val contentBackdrop = if (customBackgroundVisible) LocalPageSurfaceBackdrop.current else effectBackdrop
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val logoBlend = remember(isDark) {

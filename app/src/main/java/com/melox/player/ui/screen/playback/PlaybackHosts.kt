@@ -364,11 +364,11 @@ internal fun playbackArtworkPrefetchItems(playback: PlaybackUiState): List<Playb
     val queue = playback.queue
     val currentIndex = playback.currentIndex
     if (currentIndex !in queue.indices) return emptyList()
-    return listOf(
-        currentIndex,
-        (currentIndex + 1) % queue.size,
-        (currentIndex - 1 + queue.size) % queue.size,
-    ).distinct().map(queue::get)
+    return buildList(3) {
+        add(queue[currentIndex])
+        if (queue.size > 1) add(queue[(currentIndex + 1) % queue.size])
+        if (queue.size > 2) add(queue[if (currentIndex == 0) queue.lastIndex else currentIndex - 1])
+    }
 }
 
 @Composable
@@ -376,20 +376,22 @@ internal fun PlaybackArtworkPrefetchEffect(
     viewModel: MeloxViewModel,
     includeBlurredArtwork: Boolean,
 ) {
-    val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle().value
+    val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val items = remember(playback) {
+        derivedStateOf(structuralEqualityPolicy()) { playbackArtworkPrefetchItems(playback.value) }
+    }.value
     val applicationContext = LocalContext.current.applicationContext
     val artworkPrefetchSizePx = with(LocalDensity.current) {
         PLAYER_FULL_ARTWORK_REQUEST_SIZE.roundToPx()
     }
     val placeholderPalette = currentPlaceholderArtworkPalette()
     LaunchedEffect(
-        playback.currentIndex,
-        playback.queue,
+        items,
         artworkPrefetchSizePx,
         placeholderPalette,
         includeBlurredArtwork,
     ) {
-        playbackArtworkPrefetchItems(playback).forEachIndexed { index, item ->
+        items.forEachIndexed { index, item ->
             if (index == 0 && includeBlurredArtwork) {
                 prefetchPlaybackBackground(
                     context = applicationContext,

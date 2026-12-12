@@ -14,6 +14,52 @@ import org.junit.Test
 
 class ArtworkPriorityOptimizationTest {
     @Test
+    fun visibleRequestsAndTheirSharedPrefetchPassQueuedWarmup() = runBlocking {
+        val limiter = ArtworkDecodeLimiter()
+        val release = CompletableDeferred<Unit>()
+        val active = List(2) { launch { limiter.decode(false) { release.await() } } }
+        val order = mutableListOf<String>()
+        val shared = limiter.request(foreground = false, prefetch = true)
+        val warmup = launch { limiter.decode(limiter.request(false, prefetch = true)) { order += "warmup" } }
+        val joined = launch { limiter.decode(shared) { order += "shared" } }
+        val visible = launch { limiter.decode(false) { order += "visible" } }
+        try {
+            yield()
+            shared.promote(foreground = false)
+            assertTrue(order.isEmpty())
+        } finally {
+            release.complete(Unit)
+            (active + warmup + joined + visible).joinAll()
+        }
+        assertEquals(listOf("shared", "visible", "warmup"), order)
+    }
+
+    @Test
+    fun slowWritesAllowOneExtraDecodeWithoutBuildingAQueueOfBitmaps() = runBlocking {
+        val limiter = ArtworkDecodeLimiter()
+        val release = CompletableDeferred<Unit>()
+        val loaded = Channel<Int>(Channel.UNLIMITED)
+        val writes = List(5) { index ->
+            launch {
+                limiter.decodeAndWrite(limiter.request(false), load = {
+                    loaded.trySend(index)
+                    index
+                }) { release.await() }
+            }
+        }
+        try {
+            withTimeout(2_000L) { repeat(3) { assertEquals(it, loaded.receive()) } }
+            yield()
+            assertTrue(loaded.tryReceive().isFailure)
+        } finally {
+            release.complete(Unit)
+            writes.joinAll()
+        }
+        assertEquals(3, loaded.receive())
+        assertEquals(4, loaded.receive())
+    }
+
+    @Test
     fun aQueuedListRequestUsesTheReservedSlotWhenAPlayerJoinsIt() = runBlocking {
         val limiter = ArtworkDecodeLimiter()
         val release = CompletableDeferred<Unit>()

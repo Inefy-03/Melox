@@ -17,6 +17,7 @@ out/
 *.md
 !README.md
 !README.en.md
+!README.ja.md
 
 # Gradle and Kotlin caches
 .gradle/

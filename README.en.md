@@ -7,11 +7,12 @@
 #### An Android local music player based on <a href="https://github.com/compose-miuix-ui/miuix">Miuix</a>
 
 ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat&logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
-![Miuix](https://img.shields.io/badge/Miuix-0.9.4-4F6BED?style=flat)
-![Media3](https://img.shields.io/badge/Media3-1.11.0-4F6BED?style=flat)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.13.0-blue?style=flat)
+![Miuix](https://img.shields.io/badge/Miuix-0.9.5--rc06-4F6BED?style=flat)
+![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-4F6BED?style=flat)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-9.1-4F6BED?style=flat)
 
-<p><a href="./README.md">中文 README</a></p>
+Language: [中文](./README.md) | **English** | [日本語](./README.ja.md)
 
 </div>
 
@@ -19,7 +20,7 @@
 
 ## Overview
 
-Melox is an Android local music player built with Jetpack Compose, Miuix, and AndroidX Media3.
+Melox is an Android local music player built with Jetpack Compose, Miuix, and AndroidX Media3. Parts of its interface closely follow the design of HyperOS system apps.
 
 ## Screenshots
 
@@ -55,7 +56,7 @@ Melox is an Android local music player built with Jetpack Compose, Miuix, and An
   </tr>
   <tr>
     <td><img src="./screenshot/16.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/17png" width="200" alt="04"></td>
+    <td><img src="./screenshot/17.png" width="200" alt="04"></td>
     <td><img src="./screenshot/18.png" width="200" alt="06"></td>
   </tr>
 </table>
@@ -89,12 +90,18 @@ Melox is an Android local music player built with Jetpack Compose, Miuix, and An
 
 ## Download and install
 
-- Stable builds: download from [GitHub Releases](https://github.com/Inefy-03/Melox/releases)
-- Test builds: follow the [Telegram channel](https://t.me/MeloxPlayer)
+- Download: [Releases](https://github.com/Inefy-03/Melox/releases) | [Telegram](https://t.me/MeloxPlayer)
 
 ## Credits
 
 - [Miuix](https://github.com/compose-miuix-ui/miuix) - UI components and design system
 - [AndroidX Media3](https://developer.android.com/media/media3) - local playback and system media sessions
+
+Melox's interface, interaction logic, and features draw on the following projects. Thank you to all contributors:
+
+- [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - player interface and interaction reference
+- [Halcyon](https://github.com/Kifranei/Halcyon) - flowing player background and progress bar glow reference
+- [MeiloX](https://github.com/MeiloX/MeiloX) - smart transition mixing reference
+- [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - lyrics interface and rendering reference
 
 Melox is under active development. Report issues through [Issues](https://github.com/Inefy-03/Melox/issues) or submit a [Pull Request](https://github.com/Inefy-03/Melox/pulls)

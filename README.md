@@ -8,11 +8,12 @@
 #### 一个基于  <a href="https://github.com/compose-miuix-ui/miuix">Miuix</a> 的 Android 本地音乐播放器</strong>
 
 ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat&logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
-![Miuix](https://img.shields.io/badge/Miuix-0.9.4-4F6BED?style=flat)
-![Media3](https://img.shields.io/badge/Media3-1.11.0-4F6BED?style=flat)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.13.0-blue?style=flat)
+![Miuix](https://img.shields.io/badge/Miuix-0.9.5--rc06-4F6BED?style=flat)
+![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-4F6BED?style=flat)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-9.1-4F6BED?style=flat)
 
-<p><a href="./README.en.md">English README</a></p>
+Language: **中文** | [English](./README.en.md) | [日本語](./README.ja.md)
 
 </div>
 
@@ -20,7 +21,7 @@
 
 ## 项目简介
 
-Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Android 本地音乐播放器。
+Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Android 本地音乐播放器，部分界面精仿HyperOS系统应用。
 
 ## 软件界面预览
 
@@ -90,12 +91,19 @@ Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Andr
 
 ## 下载与安装
 
-- 稳定版下载地址：[GitHub Releases](https://github.com/Inefy-03/Melox/releases)
-- 测试版获取渠道：[Telegram 频道](https://t.me/MeloxPlayer)
+- 下载地址：[Releases](https://github.com/Inefy-03/Melox/releases) ｜ [Telegram](https://t.me/MeloxPlayer)
 
 ## 致谢
 
 - [Miuix](https://github.com/compose-miuix-ui/miuix) - UI 组件与设计体系
 - [AndroidX Media3](https://developer.android.com/media/media3) - 本地媒体播放与系统媒体会话
+
+Melox 的界面、逻辑与功能实现参考了以下项目，感谢所有贡献者：
+
+- [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - 播放器界面与交互参考
+- [Halcyon](https://github.com/Kifranei/Halcyon) - 播放页背景流光与进度条辉光参考
+- [MeiloX](https://github.com/MeiloX/MeiloX) - 智能过渡混音功能参考
+- [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - 歌词界面与渲染参考
+
 
 Melox 仍在持续开发中，欢迎通过 [Issues](https://github.com/Inefy-03/Melox/issues) 反馈问题或提交 [Pull Request](https://github.com/Inefy-03/Melox/pulls)

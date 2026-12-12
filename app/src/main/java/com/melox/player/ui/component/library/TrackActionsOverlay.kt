@@ -748,8 +748,11 @@ internal fun participatingArtistGroups(
         for (name in splitArtistNames(track.artist)) matches.putIfAbsent(artistGroupKey(name), null)
     }
     if (matches.isEmpty()) return emptyList()
+    var remaining = matches.size
     for (group in artistGroups) {
-        if (group.key in matches) matches[group.key] = group
+        if (group.key !in matches) continue
+        if (matches.put(group.key, group) == null) remaining--
+        if (remaining == 0) break
     }
     return matches.values.filterNotNull()
 }

@@ -159,8 +159,8 @@ fun AlbumDetailScreen(
     val orderedTracks by remember(trackSections) {
         lazy(LazyThreadSafetyMode.NONE) { trackSections.flatMap(AlbumDiscSection::tracks) }
     }
-    val participatingArtists = remember(album.tracks, artistGroups) {
-        participatingArtistGroups(album.tracks, artistGroups)
+    val participatingArtists by remember(album.tracks, artistGroups) {
+        lazy(LazyThreadSafetyMode.NONE) { participatingArtistGroups(album.tracks, artistGroups) }
     }
     var selectedTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var selectedTrackUris by remember(album.key) {
@@ -449,7 +449,9 @@ fun ArtistDetailScreen(
     var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
-    val albums = remember(artist.tracks) { buildAlbumGroups(artist.tracks) }
+    val albums by remember(artist.tracks) {
+        lazy(LazyThreadSafetyMode.NONE) { buildAlbumGroups(artist.tracks) }
+    }
     val pagerState = rememberPagerState(pageCount = { 2 })
     var selectedTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var selectedTrackUris by remember(artist.key) {

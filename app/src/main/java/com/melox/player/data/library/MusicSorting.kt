@@ -25,11 +25,13 @@ data class SongSearchFields(
     val showFileName: Boolean = false,
     val unknownTitle: String? = null,
 ) {
-    internal fun match(track: MusicTrack, query: String): SearchMatch = maxOf(
-        searchMatch(track.songListTitle(showFileName) ?: unknownTitle, query),
-        searchMatch(track.artist, query),
-        searchMatch(track.album, query),
-    )
+    internal fun match(track: MusicTrack, query: String): SearchMatch {
+        val title = searchMatch(track.songListTitle(showFileName) ?: unknownTitle, query)
+        if (title == SearchMatch.EXACT) return title
+        val artist = searchMatch(track.artist, query)
+        if (artist == SearchMatch.EXACT) return artist
+        return maxOf(title, artist, searchMatch(track.album, query))
+    }
 }
 
 internal fun filterMusicTracks(
@@ -72,7 +74,10 @@ internal inline fun <T> List<T>.rankSearchResults(
         val rank = match(item, keyword)
         if (rank != SearchMatch.NONE) results[rank.ordinal].add(item)
     }
-    return buildList {
+    val count = results.sumOf { it.size }
+    if (count == 0) return emptyList()
+    results.firstOrNull { it.size == count }?.let { return it }
+    return buildList(count) {
         for (rank in SearchMatch.EXACT.ordinal downTo SearchMatch.SUBSTRING.ordinal) {
             addAll(results[rank])
         }

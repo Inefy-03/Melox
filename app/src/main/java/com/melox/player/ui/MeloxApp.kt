@@ -85,9 +85,7 @@ import com.melox.player.model.isDuetForMedia
 import com.melox.player.R
 import com.melox.player.ui.component.*
 import com.melox.player.data.library.AlbumGroup
-import com.melox.player.data.library.filterMusicTracks
-import com.melox.player.data.library.filterAlbums
-import com.melox.player.data.library.filterArtists
+import com.melox.player.data.library.searchMatch
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
@@ -139,6 +137,7 @@ import com.melox.player.ui.component.rootPageContainerColor
 import com.melox.player.ui.component.TopBarBlurSettings
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.library.LibrarySearchBar
+import com.melox.player.ui.component.library.rememberLibrarySearch
 import com.melox.player.ui.component.library.LibrarySearchButton
 import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.library.LibraryViewButton
@@ -1219,54 +1218,56 @@ fun MeloxApp(
                                 val showIndex = searchQuery == null &&
                                     (!split || libraryPagerState.currentPage == libraryPage)
                                 when (libraryPage) {
-                                    LIBRARY_ALBUMS_TAB_INDEX -> AlbumLibraryScreen(
-                                        displayedAlbums = if (searchQuery == null) albumPresentation.items else {
-                                            val sorted = sortedAlbums()
-                                            remember(sorted, searchQuery, unknownAlbumName) {
-                                                if (searchQuery.isBlank()) emptyList() else filterAlbums(sorted, searchQuery, unknownAlbumName)
-                                            }
-                                        },
-                                        sectionIndexMap = albumPresentation.sectionIndexMap,
-                                        query = searchQuery.orEmpty(),
-                                        scanStatus = uiState.scanStatus,
-                                        sortConfig = albumPresentation.sortConfig.copy(
-                                            gridStyle = albumSortConfig.gridStyle,
-                                        ),
-                                        onAlbumClick = { album ->
-                                            dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = detailParent
-                                            selectedAlbumKey = album.key
-                                            albumParentRoute = AppRoute.ROOT
-                                            albumParentArtistKey = null
-                                            currentRoute = AppRoute.ALBUM_DETAIL
-                                        },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        gridState = checkNotNull(if (searchQuery != null) pageAlbumsSearchGridState else pageAlbumsGridState),
-                                        contentPadding = contentPadding,
-                                        showIndex = showIndex,
-                                    )
+                                    LIBRARY_ALBUMS_TAB_INDEX -> {
+                                        val albums = rememberLibrarySearch(
+                                            if (searchQuery == null) albumPresentation.items else sortedAlbums(),
+                                            librarySearchQuery, searchQuery, unknownAlbumName,
+                                        ) { album, keyword -> searchMatch(album.name ?: unknownAlbumName, keyword) }
+                                        AlbumLibraryScreen(
+                                            displayedAlbums = albums.displayed,
+                                            sectionIndexMap = albumPresentation.sectionIndexMap,
+                                            query = albums.query,
+                                            scanStatus = uiState.scanStatus,
+                                            sortConfig = albumPresentation.sortConfig.copy(
+                                                gridStyle = albumSortConfig.gridStyle,
+                                            ),
+                                            onAlbumClick = { album ->
+                                                dismissLibrarySearchFocus()
+                                                standaloneLibraryParent = detailParent
+                                                selectedAlbumKey = album.key
+                                                albumParentRoute = AppRoute.ROOT
+                                                albumParentArtistKey = null
+                                                currentRoute = AppRoute.ALBUM_DETAIL
+                                            },
+                                            scrollBehavior = pageLibraryScrollBehavior,
+                                            gridState = checkNotNull(if (searchQuery != null) pageAlbumsSearchGridState else pageAlbumsGridState),
+                                            contentPadding = contentPadding,
+                                            showIndex = showIndex,
+                                        )
+                                    }
 
-                                    LIBRARY_ARTISTS_TAB_INDEX -> ArtistLibraryScreen(
-                                        displayedArtists = if (searchQuery == null) artistPresentation.items else {
-                                            val sorted = sortedArtists()
-                                            remember(sorted, searchQuery, unknownArtistName) {
-                                                if (searchQuery.isBlank()) emptyList() else filterArtists(sorted, searchQuery, unknownArtistName)
-                                            }
-                                        },
-                                        sectionIndexMap = artistPresentation.sectionIndexMap,
-                                        query = searchQuery.orEmpty(),
-                                        scanStatus = uiState.scanStatus,
-                                        sortConfig = artistPresentation.sortConfig,
-                                        onArtistClick = { artist ->
-                                            dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = detailParent
-                                            openTrackArtist(artist)
-                                        },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        listState = checkNotNull(if (searchQuery != null) pageArtistsSearchListState else pageArtistsListState),
-                                        contentPadding = contentPadding,
-                                        showIndex = showIndex,
-                                    )
+                                    LIBRARY_ARTISTS_TAB_INDEX -> {
+                                        val artists = rememberLibrarySearch(
+                                            if (searchQuery == null) artistPresentation.items else sortedArtists(),
+                                            librarySearchQuery, searchQuery, unknownArtistName,
+                                        ) { artist, keyword -> searchMatch(artist.name ?: unknownArtistName, keyword) }
+                                        ArtistLibraryScreen(
+                                            displayedArtists = artists.displayed,
+                                            sectionIndexMap = artistPresentation.sectionIndexMap,
+                                            query = artists.query,
+                                            scanStatus = uiState.scanStatus,
+                                            sortConfig = artistPresentation.sortConfig,
+                                            onArtistClick = { artist ->
+                                                dismissLibrarySearchFocus()
+                                                standaloneLibraryParent = detailParent
+                                                openTrackArtist(artist)
+                                            },
+                                            scrollBehavior = pageLibraryScrollBehavior,
+                                            listState = checkNotNull(if (searchQuery != null) pageArtistsSearchListState else pageArtistsListState),
+                                            contentPadding = contentPadding,
+                                            showIndex = showIndex,
+                                        )
+                                    }
 
                                     LIBRARY_FOLDERS_TAB_INDEX -> FolderLibraryScreen(
                                         displayedFolders = folderPresentation.items,
@@ -1495,6 +1496,10 @@ fun MeloxApp(
                     ) { contentPadding, scrollBehavior ->
                         val searchQuery = LocalGlassSearchQuery.current
                         val showingSearch = searchQuery != null
+                        val songs = rememberLibrarySearch(
+                            musicPresentation.queueItems, songSearchQuery, searchQuery, songSearchFields,
+                            match = songSearchFields::match,
+                        )
                         MusicListScreen(
                             showLocateAction = !showingSearch,
                             showIndex = !showingSearch,
@@ -1502,16 +1507,12 @@ fun MeloxApp(
                             miniPlayerTop = miniPlayerTop,
                             playerContentBounds = playerContentBounds,
                             onTrackClick = onSongListTrackClick,
-                            displayedTracks = if (searchQuery == null) musicPresentation.queueItems else {
-                                remember(musicPresentation.queueItems, searchQuery, songSearchFields) {
-                                    if (searchQuery.isBlank()) emptyList() else filterMusicTracks(musicPresentation.queueItems, searchQuery, songSearchFields)
-                                }
-                            },
-                            queueTracks = musicPresentation.queueItems,
+                            displayedTracks = songs.displayed,
+                            queueTracks = songs.queue,
                             sectionIndexMap = musicPresentation.queueSectionIndexMap,
                             scanStatus = uiState.scanStatus,
                             currentTrackId = currentTrackId,
-                            query = searchQuery.orEmpty(),
+                            query = songs.query,
                             sortConfig = musicPresentation.sortConfig,
                             onAddToQueue = viewModel::insertIntoQueue,
                             onAddToPlaylist = { track ->

@@ -2,7 +2,9 @@ package com.melox.player.optimization
 
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
+import com.melox.player.data.library.searchMatch
 import com.melox.player.model.MusicTrack
+import com.melox.player.ui.component.library.prepareLibrarySearch
 import com.melox.player.ui.viewmodel.MusicPresentationRequest
 import com.melox.player.ui.viewmodel.MusicPresentationState
 import com.melox.player.ui.viewmodel.musicPresentations
@@ -17,6 +19,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SearchPresentationOptimizationTest {
+    @Test
+    fun searchPublishesRankedRowsWithTheCorrectSourceOrderForPlayback() = runBlocking {
+        val titles = listOf("faraway", "unrelated", "a far", "far", "a far")
+        val folder = prepareLibrarySearch(titles, "far", true, ::searchMatch)
+        assertEquals(listOf("far", "faraway", "a far", "a far"), folder.displayed)
+        assertEquals(listOf("faraway", "a far", "far", "a far"), folder.queue)
+        val library = prepareLibrarySearch(titles, "far", false, ::searchMatch)
+        assertSame(titles, library.queue)
+        assertEquals(folder.displayed, library.displayed)
+        assertTrue(prepareLibrarySearch(titles, "  ", true, ::searchMatch).displayed.isEmpty())
+    }
+
     @Test
     fun queriesReuseTheQueueAndIndexWhileMatchingAllExistingFields() = runBlocking {
         val fixture = Fixture(this, MusicSortConfig(MusicSortField.ARTIST))

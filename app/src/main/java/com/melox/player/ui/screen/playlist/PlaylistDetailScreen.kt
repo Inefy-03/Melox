@@ -53,9 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.library.ArtistGroup
-import com.melox.player.data.library.SearchMatch
 import com.melox.player.data.library.musicSectionKey
-import com.melox.player.data.library.rankSearchResults
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
@@ -66,7 +64,6 @@ import com.melox.player.data.playlist.sortPlaylistTracks
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.QueueInsertion
-import com.melox.player.model.ResolvedPlaylistTrack
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
 import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
@@ -82,6 +79,7 @@ import com.melox.player.ui.component.library.MusicLocationAction
 import com.melox.player.ui.component.library.MusicTrackRow
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
 import com.melox.player.ui.component.library.ResetSearchResultScroll
+import com.melox.player.ui.component.library.rememberLibrarySearch
 import com.melox.player.ui.component.library.LocalSongListFileNameVisible
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
@@ -163,7 +161,7 @@ fun PlaylistDetailScreen(
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    val resolvedTracks = remember(playlist, libraryTracks, readableContentUris) {
+    val resolvedTracks = remember(playlist.entries, libraryTracks, readableContentUris) {
         resolvePlaylistTracks(playlist, libraryTracks, readableContentUris)
     }
     val unavailableDescription = stringResource(R.string.playlist_unavailable)
@@ -453,24 +451,14 @@ fun PlaylistDetailScreen(
             rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
         } else null
         val selectingTracks = selectionAllowed && selectionMode
-        val (resultTracks, playbackTracks) = remember(displayedTracks, searchQuery, searchFields) {
-            when {
-                searchQuery == null -> displayedTracks to displayedTracks
-                searchQuery.isBlank() -> emptyList<ResolvedPlaylistTrack>() to emptyList()
-                else -> {
-                    val playbackOrder = mutableListOf<ResolvedPlaylistTrack>()
-                    val ranked = displayedTracks.rankSearchResults(searchQuery) { item, keyword ->
-                        val rank = searchFields.match(item.track, keyword)
-                        if (rank != SearchMatch.NONE) playbackOrder.add(item)
-                        rank
-                    }
-                    ranked to playbackOrder
-                }
-            }
-        }
+        val songs = rememberLibrarySearch(
+            displayedTracks, searchDraft, searchQuery, searchFields, matchedQueue = true,
+        ) { item, keyword -> searchFields.match(item.track, keyword) }
+        val resultTracks = songs.displayed
+        val playbackTracks = songs.queue
         val contentListState = if (searchQuery == null) listState else {
             val searchListState = rememberLazyListState()
-            ResetSearchResultScroll(searchQuery, searchListState)
+            ResetSearchResultScroll(songs.query, searchListState)
             searchListState
         }
         val indexBottomPadding = maxOf(

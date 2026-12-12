@@ -40,7 +40,7 @@ import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.data.library.musicSectionKey
-import com.melox.player.data.library.filterMusicTracks
+import com.melox.player.ui.component.library.rememberLibrarySearch
 import com.melox.player.data.library.sortMusicTracks
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.QueueInsertion
@@ -300,12 +300,10 @@ fun FolderDetailScreen(
                 .fillMaxSize(),
         ) {
             val displayedChildFolders = if (showingResults) emptyList() else childFolders
-            val displayedTracks = if (searchQuery == null) sortedTracks else remember(sortedTracks, searchQuery, searchFields) {
-                if (searchQuery.isBlank()) emptyList() else filterMusicTracks(sortedTracks, searchQuery, searchFields)
-            }
-            val searchQueueTracks = remember(displayedTracks, sortedTracks, sortConfig) {
-                if (displayedTracks === sortedTracks) sortedTracks else sortMusicTracks(displayedTracks, sortConfig)
-            }
+            val songs = rememberLibrarySearch(
+                sortedTracks, searchDraft, searchQuery, searchFields,
+                matchedQueue = true, match = searchFields::match,
+            )
             val listContent: @Composable (LazyListState) -> Unit = { listState ->
                 MusicListScreen(
                     showLocateAction = !showingResults,
@@ -314,12 +312,12 @@ fun FolderDetailScreen(
                     miniPlayerTop = miniPlayerTop,
                     playerContentBounds = playerContentBounds,
                     onTrackClick = onTrackClick,
-                    displayedTracks = displayedTracks,
-                    queueTracks = searchQueueTracks,
+                    displayedTracks = songs.displayed,
+                    queueTracks = songs.queue,
                     sectionIndexMap = if (showingResults) emptyMap() else sectionIndexMap,
                     scanStatus = scanStatus,
                     currentTrackId = currentTrackId,
-                    query = searchQuery.orEmpty(),
+                    query = songs.query,
                     sortConfig = sortConfig,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylist = onAddToPlaylist,

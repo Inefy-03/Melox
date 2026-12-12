@@ -61,7 +61,15 @@ internal fun resolvePlaylistTracks(
     libraryTracks: List<MusicTrack>,
     readableContentUris: Set<String>,
 ): List<ResolvedPlaylistTrack> {
-    val libraryByContentUri = libraryTracks.associateBy(MusicTrack::contentUri)
+    if (playlist.entries.isEmpty()) return emptyList()
+    val libraryByContentUri = if (playlist.entries.size < libraryTracks.size) {
+        val selected = HashMap<String, MusicTrack?>(playlist.entries.size)
+        for (entry in playlist.entries) selected[entry.trackSnapshot.contentUri] = null
+        for (track in libraryTracks) {
+            if (track.contentUri in selected) selected[track.contentUri] = track
+        }
+        selected
+    } else libraryTracks.associateBy(MusicTrack::contentUri)
     return playlist.entries.map { entry ->
         val currentTrack = libraryByContentUri[entry.trackSnapshot.contentUri]
         ResolvedPlaylistTrack(

@@ -42,17 +42,21 @@ internal class HomeRecommendationLoader(private val seed: Int) {
         probeArtwork: suspend (MusicTrack) -> Boolean?,
     ): HomeRecommendationSelection {
         val caller = currentCoroutineContext()
+        val reusedOrder: Boolean
         val orderedCandidates = synchronized(lock) {
             caller.ensureActive()
-            if (currentSources != sources) {
+            reusedOrder = currentSources == sources
+            if (!reusedOrder) {
                 artworkChecks.keys.retainAll(currentSources)
                 candidates = tracks.sortedBy(MusicTrack::id).shuffled(Random(seed))
                 sources = currentSources
             }
             candidates
         }
-        val tracksById = tracks.associateBy(MusicTrack::id)
-        val currentCandidates = orderedCandidates.mapNotNull { tracksById[it.id] }
+        val currentCandidates = if (reusedOrder) {
+            val tracksById = tracks.associateBy(MusicTrack::id)
+            orderedCandidates.mapNotNull { tracksById[it.id] }
+        } else orderedCandidates
         return selectHomeRecommendationCandidates(currentCandidates, count, probeBatchSize) { track ->
             val key = track.homeRecommendationSource()
             artworkChecks[key] ?: run {

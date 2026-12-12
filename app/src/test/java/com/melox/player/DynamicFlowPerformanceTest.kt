@@ -1,8 +1,10 @@
 package com.melox.player
 
+import androidx.compose.ui.unit.IntSize
 import com.melox.player.ui.component.playback.blurDynamicFlowHorizontal
 import com.melox.player.ui.component.playback.blurDynamicFlowVertical
 import com.melox.player.ui.component.playback.shouldRenderDynamicFlowFrame
+import com.melox.player.ui.component.playback.sameDynamicFlowRaster
 import com.melox.player.ui.component.playback.DYNAMIC_FLOW_DEFAULT_SPEED_TENTHS
 import com.melox.player.ui.component.playback.scaledDynamicFlowTimeMs
 import com.melox.player.ui.component.playback.dynamicFlowLayerMotion
@@ -15,6 +17,16 @@ import org.junit.Test
 import kotlin.random.Random
 
 class DynamicFlowPerformanceTest {
+    @Test
+    fun resizeReusesOnlyMatchingWorkingDimensionsAndBlur() {
+        val portrait = IntSize(1080, 2400)
+        assertTrue(sameDynamicFlowRaster(portrait, 420, IntSize(1081, 2401), 480))
+        assertFalse(sameDynamicFlowRaster(portrait, 420, IntSize(1085, 2400), 420))
+        assertFalse(sameDynamicFlowRaster(portrait, 420, IntSize(2400, 1080), 420))
+        // Equal working dimensions on opposite sides of the density threshold use different blur radii.
+        assertFalse(sameDynamicFlowRaster(portrait, 420, IntSize(864, 1920), 419))
+    }
+
     @Test
     fun layerMotionIsBoundedAndChangesWithoutMinuteResets() {
         for (layer in 0..2) for (axis in 0..2) {

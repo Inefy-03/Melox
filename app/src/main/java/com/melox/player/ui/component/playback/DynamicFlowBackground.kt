@@ -19,13 +19,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -91,6 +92,7 @@ internal data class DynamicFlowForeground(val color: Color, val lightFraction: F
 @Stable
 internal class DynamicFlowBackgroundState {
     internal val displayedFrame: Bitmap? get() = currentLayer?.frame
+    internal val outgoingFrame: Bitmap? get() = previousLayer?.frame
     private var currentLayer: FrameLayer? = null
     private var previousLayer: FrameLayer? = null
     private val shaderMatrix = Matrix()
@@ -137,7 +139,13 @@ internal class DynamicFlowBackgroundState {
         frameRevision += 1
     }
 
-    internal fun setViewportRenderer(renderer: (IntSize, Int) -> Bitmap) {
+    internal fun finishTransition() {
+        // A resize during the fade may already have replaced the target.
+        previousLayer = null
+        frameRevision += 1
+    }
+
+    internal fun setViewportRenderer(renderer: ((IntSize, Int) -> Bitmap)?) {
         viewportRenderer = renderer
     }
 
@@ -146,9 +154,11 @@ internal class DynamicFlowBackgroundState {
             size == frameViewportSize && densityDpi == frameDensityDpi
         ) return
         val renderer = viewportRenderer ?: return
-        val alpha = currentLayer?.paint?.alpha ?: 255
-        // Render at the new size before drawing to avoid stretching the previous frame.
-        currentLayer = FrameLayer(renderer(size, densityDpi)).also { it.paint.alpha = alpha }
+        if (currentLayer == null || !sameDynamicFlowRaster(frameViewportSize, frameDensityDpi, size, densityDpi)) {
+            val alpha = currentLayer?.paint?.alpha ?: 255
+            // Only a different working raster needs new pixels before this draw.
+            currentLayer = FrameLayer(renderer(size, densityDpi)).also { it.paint.alpha = alpha }
+        }
         frameViewportSize = size
         frameDensityDpi = densityDpi
     }
@@ -253,11 +263,11 @@ internal fun rememberDynamicFlowBackgroundState(): DynamicFlowBackgroundState =
 @Composable
 internal fun DynamicFlowBackground(
     state: DynamicFlowBackgroundState,
-    artwork: Bitmap?,
+    artwork: DynamicFlowArtwork?,
     animate: Boolean,
+    backgroundColor: Color,
     modifier: Modifier = Modifier,
     artworkLoading: Boolean = false,
-    backgroundColor: Color? = null,
     dark: Boolean = true,
     onFrameReady: () -> Unit = {},
     foregroundTarget: DynamicFlowForeground? = null,
@@ -277,60 +287,30 @@ internal fun DynamicFlowBackground(
     val targetLight = if (dark) 0f else 1f
     val scrim = remember(targetLight) { dynamicFlowScrim(targetLight) }
 
+    DisposableEffect(state) {
+        onDispose { state.setViewportRenderer(null) }
+    }
     LaunchedEffect(artwork, artworkLoading, backgroundColor, dark, foregroundTarget) {
         if (artworkLoading) return@LaunchedEffect
         state.freezeTransition()
-        frameBufferPool.resetHistory()
-        snapshotFlow { viewportSize }.first { it.width > 0 && it.height > 0 }
-        val cover = withContext(Dispatchers.Default) { artwork?.scaledForDynamicFlowSource() }
-        val meshSeed = withContext(Dispatchers.Default) { cover?.dynamicFlowMeshSeed() ?: 0 }
-        val resolvedBackgroundColor = withContext(Dispatchers.Default) {
-            if (dark) backgroundColor ?: dynamicFlowBackgroundColor(artwork)
-            else dynamicFlowBackgroundColor(artwork, dark = false)
+        // Keep the outgoing image uniformly cropped while the new source takes over the pool.
+        state.setViewportRenderer(null)
+        val initialSize = snapshotFlow { viewportSize }.first { it.width > 0 && it.height > 0 }
+        val initialDensity = currentDensityDpi
+        val initialTime = state.elapsedMillis
+        val visible = state.displayedFrame
+        val source = DynamicFlowSource(artwork, backgroundColor, dark, frameBufferPool)
+        val target = withContext(Dispatchers.Default) {
+            ensureActive()
+            source.render(initialSize, initialDensity, initialTime, visible, resetHistory = true)
         }
-        val washPrimaryArgb = dynamicFlowPrimaryWashColor(resolvedBackgroundColor, dark).toArgb()
-        val washSecondaryArgb = dynamicFlowSecondaryWashColor(dark).toArgb()
-        var renderedSize = IntSize.Zero
-        var renderedDensity = 0
-        fun renderAt(size: IntSize, density: Int, visibleFrame: Bitmap?): Bitmap =
-            if (cover == null) {
-                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
-                    eraseColor(resolvedBackgroundColor.toArgb())
-                }
-            } else {
-                createDynamicFlowFrameBitmap(
-                    frameBufferPool = frameBufferPool,
-                    displayedFrame = visibleFrame,
-                    cover = cover,
-                    meshSeed = meshSeed,
-                    viewportWidth = size.width,
-                    viewportHeight = size.height,
-                    timeMillis = scaledDynamicFlowTimeMs(
-                        state.elapsedMillis, DYNAMIC_FLOW_DEFAULT_SPEED_TENTHS,
-                    ),
-                    densityDpi = density,
-                    blur = DYNAMIC_FLOW_DEFAULT_BLUR,
-                    washPrimaryArgb = washPrimaryArgb,
-                    washSecondaryArgb = washSecondaryArgb,
-                    backgroundArgb = resolvedBackgroundColor.toArgb(),
-                )
-            }
-        suspend fun renderFrame(): Bitmap {
-            val size = viewportSize
-            val density = currentDensityDpi
-            val visibleFrame = state.displayedFrame
-            val frame = withContext(Dispatchers.Default) {
-                renderAt(size, density, visibleFrame)
-            }
-            renderedSize = size
-            renderedDensity = density
-            return frame
-        }
-
-        val target = renderFrame()
         state.beginTransition(target, fallbackColor = fallbackColor,
-            viewportSize = renderedSize, densityDpi = renderedDensity, foregroundTarget = foregroundTarget)
-        state.setViewportRenderer { size, density -> renderAt(size, density, state.displayedFrame) }
+            viewportSize = initialSize, densityDpi = initialDensity, foregroundTarget = foregroundTarget)
+        if (artwork != null) {
+            state.setViewportRenderer { size, density ->
+                source.render(size, density, state.elapsedMillis, state.displayedFrame, state.outgoingFrame)
+            }
+        }
         Animatable(0f).animateTo(
             targetValue = 1f,
             animationSpec = tween(
@@ -340,46 +320,31 @@ internal fun DynamicFlowBackground(
         ) {
             state.updateTransition(value)
         }
-        val completedFrame = if (
-            renderedSize != viewportSize || renderedDensity != currentDensityDpi
-        ) {
-            renderFrame()
-        } else {
-            target
-        }
-        state.publishFrame(completedFrame, renderedSize, renderedDensity)
+        state.finishTransition()
         onFrameReady()
-        if (cover == null) return@LaunchedEffect
+        if (artwork == null) return@LaunchedEffect
 
         var previousFrameNanos: Long? = null
         while (true) {
-            if (animationEnabled) {
-                val frameNanos = withFrameNanos { it }
-                if (!animationEnabled) continue
-                if (!shouldRenderDynamicFlowFrame(previousFrameNanos, frameNanos)) continue
-                state.elapsedMillis = advanceDynamicFlowClockMillis(
-                    state.elapsedMillis, previousFrameNanos, frameNanos,
-                )
-                previousFrameNanos = frameNanos
-                val frame = renderFrame()
-                if (renderedSize == viewportSize && renderedDensity == currentDensityDpi) {
-                    state.publishFrame(frame, renderedSize, renderedDensity)
-                }
-            } else {
+            if (!animationEnabled) {
                 previousFrameNanos = null
-                if (viewportSize.width > 0 && viewportSize.height > 0 &&
-                    (renderedSize != viewportSize || renderedDensity != currentDensityDpi)
-                ) {
-                    val frame = renderFrame()
-                    if (renderedSize == viewportSize && renderedDensity == currentDensityDpi) {
-                        state.publishFrame(frame, renderedSize, renderedDensity)
-                    }
-                }
-                snapshotFlow { Triple(animationEnabled, viewportSize, currentDensityDpi) }
-                    .first { (enabled, size, density) ->
-                        enabled || (size.width > 0 && size.height > 0 &&
-                            (size != renderedSize || density != renderedDensity))
-                    }
+                // prepareViewport owns paused resizes, including the first draw after rotation.
+                snapshotFlow { animationEnabled }.first { it }
+            }
+            val frameNanos = withFrameNanos { it }
+            if (!animationEnabled || !shouldRenderDynamicFlowFrame(previousFrameNanos, frameNanos)) continue
+            val size = viewportSize
+            if (size.width <= 0 || size.height <= 0) continue
+            val density = currentDensityDpi
+            val elapsed = advanceDynamicFlowClockMillis(state.elapsedMillis, previousFrameNanos, frameNanos)
+            state.elapsedMillis = elapsed
+            previousFrameNanos = frameNanos
+            val displayed = state.displayedFrame
+            val frame = withContext(Dispatchers.Default) {
+                source.render(size, density, elapsed, displayed)
+            }
+            if (displayed === state.displayedFrame && sameDynamicFlowRaster(size, density, viewportSize, currentDensityDpi)) {
+                state.publishFrame(frame, viewportSize, currentDensityDpi)
             }
         }
     }
@@ -455,35 +420,65 @@ internal fun dynamicFlowBlurRadius(blur: Float, densityDpi: Int): Int {
     }
 }
 
-private fun createDynamicFlowFrameBitmap(
-    frameBufferPool: DynamicFlowFrameBufferPool,
-    displayedFrame: Bitmap?,
-    cover: Bitmap,
-    meshSeed: Int,
-    viewportWidth: Int,
-    viewportHeight: Int,
-    timeMillis: Long,
-    densityDpi: Int,
-    blur: Float,
-    washPrimaryArgb: Int,
-    washSecondaryArgb: Int,
-    backgroundArgb: Int,
-): Bitmap {
+private fun dynamicFlowWorkingSize(viewport: IntSize, densityDpi: Int): IntSize {
     val downsample = dynamicFlowDownsampleFactor(densityDpi)
-    val width = ((viewportWidth * 1.3f) / downsample).roundToInt().coerceAtLeast(1)
-    val height = ((viewportHeight * 1.3f) / downsample).roundToInt().coerceAtLeast(1)
-    return frameBufferPool.render(
-        displayedFrame = displayedFrame,
-        cover = cover,
-        meshSeed = meshSeed,
-        width = width,
-        height = height,
-        timeMillis = timeMillis,
-        blurRadius = dynamicFlowBlurRadius(blur, densityDpi),
-        washPrimaryArgb = washPrimaryArgb,
-        washSecondaryArgb = washSecondaryArgb,
-        backgroundArgb = backgroundArgb,
+    return IntSize(
+        ((viewport.width * 1.3f) / downsample).roundToInt().coerceAtLeast(1),
+        ((viewport.height * 1.3f) / downsample).roundToInt().coerceAtLeast(1),
     )
+}
+
+internal fun sameDynamicFlowRaster(first: IntSize, firstDpi: Int, second: IntSize, secondDpi: Int): Boolean {
+    if (first == second && firstDpi == secondDpi) return true
+    return dynamicFlowBlurRadius(DYNAMIC_FLOW_DEFAULT_BLUR, firstDpi) ==
+        dynamicFlowBlurRadius(DYNAMIC_FLOW_DEFAULT_BLUR, secondDpi) &&
+        dynamicFlowWorkingSize(first, firstDpi) == dynamicFlowWorkingSize(second, secondDpi)
+}
+
+internal class DynamicFlowArtwork(artwork: Bitmap) {
+    val cover = artwork.scaledForDynamicFlowSource()
+    val meshSeed = cover.dynamicFlowMeshSeed()
+}
+
+private class DynamicFlowSource(
+    artwork: DynamicFlowArtwork?,
+    backgroundColor: Color,
+    dark: Boolean,
+    private val pool: DynamicFlowFrameBufferPool,
+) {
+    private val cover = artwork?.cover
+    private val meshSeed = artwork?.meshSeed ?: 0
+    private val washPrimaryArgb = dynamicFlowPrimaryWashColor(backgroundColor, dark).toArgb()
+    private val washSecondaryArgb = dynamicFlowSecondaryWashColor(dark).toArgb()
+    private val backgroundArgb = backgroundColor.toArgb()
+
+    fun render(
+        size: IntSize,
+        density: Int,
+        elapsedMillis: Long,
+        displayed: Bitmap?,
+        outgoing: Bitmap? = null,
+        resetHistory: Boolean = false,
+    ): Bitmap {
+        if (cover == null) return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(backgroundArgb)
+        }
+        val workingSize = dynamicFlowWorkingSize(size, density)
+        return pool.render(
+            displayedFrame = displayed,
+            cover = cover,
+            meshSeed = meshSeed,
+            width = workingSize.width,
+            height = workingSize.height,
+            timeMillis = scaledDynamicFlowTimeMs(elapsedMillis, DYNAMIC_FLOW_DEFAULT_SPEED_TENTHS),
+            blurRadius = dynamicFlowBlurRadius(DYNAMIC_FLOW_DEFAULT_BLUR, density),
+            washPrimaryArgb = washPrimaryArgb,
+            washSecondaryArgb = washSecondaryArgb,
+            backgroundArgb = backgroundArgb,
+            outgoingFrame = outgoing,
+            resetHistory = resetHistory,
+        )
+    }
 }
 
 internal class DynamicFlowFrameBufferPool {
@@ -512,12 +507,17 @@ internal class DynamicFlowFrameBufferPool {
         washPrimaryArgb: Int,
         washSecondaryArgb: Int,
         backgroundArgb: Int,
+        outgoingFrame: Bitmap? = null,
+        resetHistory: Boolean = false,
     ): Bitmap {
+        if (resetHistory) previousCompleteFrame = null
         var bufferIndex = nextBufferIndex
         for (offset in buffers.indices) {
             val candidateIndex = (nextBufferIndex + offset) % buffers.size
             val candidate = buffers[candidateIndex].outputBitmap
-            if (candidate !== displayedFrame && candidate !== previousCompleteFrame) {
+            if (candidate == null || (candidate !== displayedFrame && candidate !== previousCompleteFrame &&
+                    candidate !== outgoingFrame)
+            ) {
                 bufferIndex = candidateIndex
                 break
             }
@@ -1070,16 +1070,21 @@ private fun dynamicFlowArgbPixel(pixel: Long): Int {
 
 private fun defaultDynamicFlowBackgroundColor(): Color = Color(0xFF0B0B0D)
 
-internal fun dynamicFlowBackgroundColor(bitmap: Bitmap?, dark: Boolean = true): Color {
-    val representative = representativeDynamicFlowAccent(bitmap)
-        ?: return if (!dark) {
-            DynamicFlowLightFallbackColor
-        } else if (bitmap == null) {
-            DynamicFlowFallbackColor
-        } else {
-            defaultDynamicFlowBackgroundColor()
-        }
-    val accent = representative.toDynamicFlowAccent()
+internal fun dynamicFlowArtworkAccent(bitmap: Bitmap?): Color? =
+    representativeDynamicFlowAccent(bitmap)?.toDynamicFlowAccent()
+
+internal fun dynamicFlowBackgroundColor(
+    bitmap: Bitmap?,
+    dark: Boolean = true,
+    accent: Color? = dynamicFlowArtworkAccent(bitmap),
+): Color {
+    if (accent == null) return if (!dark) {
+        DynamicFlowLightFallbackColor
+    } else if (bitmap == null) {
+        DynamicFlowFallbackColor
+    } else {
+        defaultDynamicFlowBackgroundColor()
+    }
     return if (dark) accent.darken(DYNAMIC_FLOW_BACKGROUND_DARKEN_AMOUNT)
     else accent.lighten(DYNAMIC_FLOW_BACKGROUND_DARKEN_AMOUNT)
 }

@@ -756,9 +756,9 @@ internal fun FullPlayerScreen(
                     PlaybackBackgroundStyle.DYNAMIC_FLOW -> DynamicFlowBackground(
                         state = dynamicFlowBackgroundState,
                         dark = playbackBackgroundDark,
-                        artwork = artworkResource.artwork,
+                        artwork = artworkResource.flowArtwork,
                         artworkLoading = artworkResource.isLoading,
-                        backgroundColor = artworkResource.backgroundColor,
+                        backgroundColor = artworkResource.backgroundColor(playbackBackgroundDark),
                         animate = drawInPlace && playback.isPlaying,
                         foregroundTarget = flowForegroundTarget,
                         modifier = Modifier.fillMaxSize(),

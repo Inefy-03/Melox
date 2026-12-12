@@ -32,11 +32,14 @@ internal data class PlaybackArtworkResource(
     val blurredCacheKey: String,
     val artwork: Bitmap?,
     val blurredArtwork: Bitmap?,
-    val backgroundColor: Color,
+    val backgroundAccent: Color?,
     val isLoading: Boolean,
     val isArtworkReady: Boolean = !isLoading,
     val artworkDark: Boolean? = null,
-)
+    val flowArtwork: DynamicFlowArtwork? = null,
+) {
+    fun backgroundColor(dark: Boolean): Color = dynamicFlowBackgroundColor(artwork, dark, backgroundAccent)
+}
 
 @Composable
 internal fun rememberPlaybackArtworkResource(
@@ -96,7 +99,7 @@ internal fun rememberPlaybackArtworkResource(
                 blurredCacheKey = cachedBlurredArtwork?.first ?: blurredCacheKey,
                 artwork = cachedArtwork,
                 blurredArtwork = cachedBlurredArtwork?.second,
-                backgroundColor = PlaybackArtworkFallbackColor,
+                backgroundAccent = null,
                 isLoading = contentUri.isNotBlank(),
             ),
         )
@@ -263,6 +266,7 @@ private suspend fun loadPlaybackArtworkResource(
         fileSizeBytes = fileSizeBytes,
         targetSizePx = normalizedTargetSizePx,
         foreground = foreground,
+        prefetch = !foreground,
     )
     val usesPlaceholderArtwork = embeddedArtwork == null
     val artwork = embeddedArtwork ?: loadPlaceholderArtwork(
@@ -275,20 +279,23 @@ private suspend fun loadPlaybackArtworkResource(
     } else {
         baseBlurredCacheKey
     }
-    val (backgroundColor, artworkDark) = if (includeBackgroundColor) withContext(Dispatchers.Default) {
+    val flow = if (includeBackgroundColor && artwork != null) withContext(Dispatchers.Default) {
         val dark = embeddedArtwork?.takeIf { classifyArtwork }?.let { embedded ->
             withPlaybackArtworkSample(embedded) { sampled ->
                 playbackArtworkBackgroundIsDark(null, sampled.samplePlaybackArtworkColors()?.lightCoverage)
             }
         }
-        dynamicFlowBackgroundColor(artwork) to dark
-    } else PlaybackArtworkFallbackColor to null
+        val accent = dynamicFlowArtworkAccent(artwork)
+        ensureActive()
+        Triple(accent, dark, DynamicFlowArtwork(artwork))
+    } else null
     val blurredArtwork = artwork?.takeIf { includeBlurredArtwork }?.let { source ->
         loadCachedArtworkDerivative(
             context = context,
             cacheKey = blurredCacheKey,
             sourceUri = contentUri,
             foreground = foreground,
+            prefetch = !foreground,
         ) {
             createBlurredArtwork(source)
         }
@@ -298,9 +305,10 @@ private suspend fun loadPlaybackArtworkResource(
         blurredCacheKey = blurredCacheKey,
         artwork = artwork,
         blurredArtwork = blurredArtwork,
-        backgroundColor = backgroundColor,
+        backgroundAccent = flow?.first,
         isLoading = false,
-        artworkDark = artworkDark,
+        artworkDark = flow?.second,
+        flowArtwork = flow?.third,
     )
 }
 
@@ -315,5 +323,3 @@ private suspend fun loadPlaceholderArtwork(
         targetSizePx = targetSizePx,
     )
 }
-
-private val PlaybackArtworkFallbackColor = Color(0xFF242424)

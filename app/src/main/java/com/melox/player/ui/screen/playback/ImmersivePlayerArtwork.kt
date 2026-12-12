@@ -258,23 +258,29 @@ internal fun ImmersivePlayerArtwork(
     modifier: Modifier = Modifier,
     lyricsHeaderAlpha: () -> Float = { 1f },
 ) {
-    val currentArtwork = rememberUpdatedState(artwork)
+    val currentBitmap = rememberUpdatedState(artwork.currentBitmap.takeUnless { artwork.isPlaceholder })
     val squircleEnabled = isSquircleEnabled()
     val geometry = placement.value.rasterGeometry
+    // Raster preparation and shader caching share the same cover identities across fade frames.
+    val covers = remember(artwork.frames) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            artwork.frames().mapNotNull { if (it.isPlaceholder) null else it.value }
+        }
+    }
     SideEffect { backdrops.geometry = geometry }
     LaunchedEffect(active, geometry, artwork.frames, backdrops) {
         if (active && geometry != null) {
             snapshotFlow {
-                val visible = artwork.frames().filterNot { it.isPlaceholder }.map { it.value }
-                val current = currentArtwork.value.takeUnless { it.isPlaceholder }?.currentBitmap
-                (visible + listOfNotNull(current)).distinct().mapNotNull { backdrops[it] }
+                val visible = covers.value
+                val current = currentBitmap.value
+                buildList {
+                    for (bitmap in visible) {
+                        val backdrop = backdrops[bitmap] ?: continue
+                        if (backdrop !in this) add(backdrop)
+                    }
+                    if (current != null && current !in visible) backdrops[current]?.let { add(it) }
+                }
             }.collectLatest { visible -> visible.forEach { it.prepareRaster { backdrops.geometry } } }
-        }
-    }
-    // Cache bitmap shaders across all animation frames, including interrupted song changes.
-    val covers = remember(artwork.frames) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            artwork.frames().filterNot { it.isPlaceholder }.map { it.value }
         }
     }
     Spacer(modifier.drawWithCache {
@@ -676,6 +682,8 @@ internal fun immersiveLyricsGradient(pixels: IntArray, width: Int, mean: Color):
     }
 }
 
+private fun halfChannel(value: Float): Short = Half.toHalf(value.coerceIn(0f, 1f))
+
 private fun immersiveLyricsTexture(
     gradient: List<Color>,
     transform: (Color) -> Color = { it },
@@ -686,13 +694,13 @@ private fun immersiveLyricsTexture(
     )
     val pixels = ShortBuffer.allocate(bitmap.byteCount / Short.SIZE_BYTES)
     val rowStride = bitmap.rowBytes / Short.SIZE_BYTES
-    val opaque = Half.toHalf(1f)
+    val opaque = halfChannel(1f)
     gradient.forEachIndexed { row, sample ->
         val color = transform(sample)
         val start = row * rowStride
-        pixels.put(start, Half.toHalf(color.red.coerceIn(0f, 1f)))
-        pixels.put(start + 1, Half.toHalf(color.green.coerceIn(0f, 1f)))
-        pixels.put(start + 2, Half.toHalf(color.blue.coerceIn(0f, 1f)))
+        pixels.put(start, halfChannel(color.red))
+        pixels.put(start + 1, halfChannel(color.green))
+        pixels.put(start + 2, halfChannel(color.blue))
         pixels.put(start + 3, opaque)
     }
     bitmap.copyPixelsFromBuffer(pixels)

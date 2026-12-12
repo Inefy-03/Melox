@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import com.melox.player.R
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.ui.component.library.currentPlaceholderArtworkPalette
+import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.ui.component.library.rememberArtworkBitmapLoadState
 import com.melox.player.ui.component.library.rememberFullPlayerArtworkBitmapPixels
 import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmapLoadState
@@ -48,12 +50,16 @@ internal fun rememberPlaybackArtworkTransitions(
         size = PLAYER_FULL_ARTWORK_REQUEST_SIZE,
         foreground = true,
     )
+    val thumbnailSize = with(LocalDensity.current) {
+        normalizeArtworkTargetSize(PLAYER_FULL_ARTWORK_REQUEST_SIZE.roundToPx())
+    }
     val fullPlayerArtwork = rememberFullPlayerArtworkBitmapPixels(
         contentUri = item?.contentUri.orEmpty(),
         dateModifiedEpochSeconds = item?.dateModifiedEpochSeconds ?: 0L,
         fileSizeBytes = item?.fileSizeBytes ?: 0L,
         targetSizePx = fullPlayerTargetSizePx,
         enabled = item != null && fullPlayerMounted && fullPlayerTargetSizePx > 0 &&
+            fullPlayerTargetSizePx != thumbnailSize &&
             (prepareArtwork == null || fullPlayerActive),
     )
     val placeholderPalette = currentPlaceholderArtworkPalette()

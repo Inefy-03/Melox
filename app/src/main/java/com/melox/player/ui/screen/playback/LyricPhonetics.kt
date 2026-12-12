@@ -13,7 +13,7 @@ internal data class LyricPhonetics(
     val words: List<String?> = wordTracks.map {
         it.filter(String::isNotBlank).distinct().joinToString("\n").takeIf(String::isNotEmpty)
     }
-    val hasAnnotations: Boolean get() = wordTracks.any { tracks -> tracks.any(String::isNotBlank) }
+    val hasAnnotations = wordAnnotations.any { tracks -> tracks.any { it.text.isNotBlank() } }
     val standaloneRomanization: String? get() = captions.filter(String::isNotBlank)
         .distinct().joinToString("\n").takeIf(String::isNotEmpty)
     val hasText: Boolean get() = hasAnnotations || captionTracks.isNotEmpty()
@@ -33,8 +33,11 @@ internal data class LyricPhonetics(
         }
 }
 
+private val NoPhonetics = LyricPhonetics(emptyList(), emptyList())
+
 /** Only explicit attachment or unambiguous timing may establish word correspondence. */
 internal fun lyricPhonetics(line: LyricLine): LyricPhonetics {
+    if (line.romanizations.isEmpty() && line.words.none { it.ruby.isNotEmpty() }) return NoPhonetics
     val annotations = List(line.words.size) { mutableListOf<LyricAuxiliaryText>() }
     val captions = mutableListOf<LyricAuxiliaryText>()
     val tracks = line.romanizations.filter { it.text.isNotBlank() }.groupBy { it.text }

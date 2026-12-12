@@ -76,7 +76,7 @@ internal data class LyricTimedDistance(
 /** One clock follows the original timing tags through the shaped paragraph's advances. */
 internal class LyricParagraphClock(private val spans: List<LyricTimedDistance>) {
     private val cursor = LyricTimingCursor(
-        spans.map { it.startTimeMs }.toLongArray(), spans.map { it.endTimeMs }.toLongArray(),
+        LongArray(spans.size) { spans[it].startTimeMs }, LongArray(spans.size) { spans[it].endTimeMs },
     )
 
     fun distanceAt(positionMs: Long): Float {

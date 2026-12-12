@@ -32,7 +32,21 @@ internal data class LyricRasterSlice(val offset: IntOffset, val size: IntSize)
 internal class LyricTextRaster(
     val image: ImageBitmap,
     val padding: Int,
+    private val bakedColor: Color,
 ) {
+    // Share a single filter across all slices while an opaque foreground changes.
+    private var tintColor = bakedColor
+    private var filter: ColorFilter? = null
+
+    fun tint(color: Color): ColorFilter? {
+        if (color == bakedColor) return null
+        if (color != tintColor) {
+            filter = ColorFilter.tint(color)
+            tintColor = color
+        }
+        return filter
+    }
+
     val byteCount: Long get() = image.width.toLong() * image.height * 4L
 
     fun draw(scope: DrawScope, position: Offset, left: Float, right: Float, alpha: Float = 1f) {
@@ -52,7 +66,7 @@ internal class LyricTextRaster(
         return LyricRasterSlice(IntOffset(start, top), IntSize(end - start, bottom - top))
     }
 
-    fun draw(scope: DrawScope, position: Offset, slice: LyricRasterSlice, alpha: Float) {
+    fun draw(scope: DrawScope, position: Offset, slice: LyricRasterSlice, alpha: Float, color: Color = bakedColor) {
         with(scope) {
             translate(position.x + slice.offset.x - padding, position.y + slice.offset.y - padding) {
                 drawImage(
@@ -60,6 +74,7 @@ internal class LyricTextRaster(
                     srcOffset = slice.offset,
                     srcSize = slice.size,
                     dstSize = slice.size,
+                    colorFilter = tint(color),
                     alpha = alpha,
                     filterQuality = FilterQuality.Low,
                 )
@@ -92,7 +107,7 @@ internal fun prepareLyricTextRaster(
     CanvasDrawScope().draw(density, layoutDirection, Canvas(image), Size(width.toFloat(), height.toFloat())) {
         drawText(layout, color = color, topLeft = Offset(padding.toFloat(), padding.toFloat()), shadow = Shadow.None)
     }
-    return LyricTextRaster(image, padding)
+    return LyricTextRaster(image, padding, color)
 }
 
 internal fun DrawScope.drawLyricRasterOrText(
@@ -105,7 +120,7 @@ internal fun DrawScope.drawLyricRasterOrText(
     slice: LyricRasterSlice? = raster?.slice(bounds),
 ) {
     if (raster != null) {
-        if (slice != null) raster.draw(this, position, slice, alpha)
+        if (slice != null) raster.draw(this, position, slice, alpha, color)
     } else {
         clipRect(position.x + bounds.left, position.y + bounds.top,
             position.x + bounds.right, position.y + bounds.bottom) {
@@ -120,10 +135,10 @@ internal class LyricGlyphGlow(val image: ImageBitmap, private val offset: Offset
 
     fun translated(delta: Offset): LyricGlyphGlow = LyricGlyphGlow(image, offset + delta, tint)
 
-    fun draw(scope: DrawScope, position: Offset, alpha: Float) {
+    fun draw(scope: DrawScope, position: Offset, alpha: Float, overrideTint: ColorFilter? = null) {
         with(scope) {
             translate(position.x + offset.x, position.y + offset.y) {
-                drawImage(image, alpha = alpha, colorFilter = tint, filterQuality = FilterQuality.Low)
+                drawImage(image, alpha = alpha, colorFilter = overrideTint ?: tint, filterQuality = FilterQuality.Low)
             }
         }
     }

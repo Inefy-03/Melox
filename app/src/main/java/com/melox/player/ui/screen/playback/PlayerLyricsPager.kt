@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -213,6 +214,7 @@ internal fun PlayerContentPager(
     artworkCenterInRootY: State<Float?>? = null,
     immersiveLyricColor: Color? = null,
     retainArtworkPage: Boolean = false,
+    incomingLyrics: LyricsUiState = lyrics,
 ) {
     // Keep both pages once the lyrics have been reached. The first artwork opening
     // can prepare its transition frame without also laying out the offscreen list.
@@ -229,6 +231,14 @@ internal fun PlayerContentPager(
     val eventOverscrollEffect = remember(overscrollEffect) {
         overscrollEffect?.withoutVisualEffect()
     }
+    val layout = rememberPlayerLyricLayout(
+        (incomingLyrics as? LyricsUiState.Available)?.takeIf { it.mediaId == currentMediaId }?.document,
+        lyricFontScale, lyricFontWeight, contentWidth,
+        { pagerState.layoutInfo.pageSize }, positionMs, immersiveLyricColor ?: emphasisControlColor,
+        lyricAnimationMode, lyricAdvanceEnabled, showLyricsRomanization,
+        warm = playerActive && lyricsPagingEnabled &&
+            (lyrics === LyricsUiState.Loading || !keepAdjacentPage && !lyricsActive),
+    )
     HorizontalPager(
         state = pagerState,
         userScrollEnabled = lyricsPagingEnabled,
@@ -260,57 +270,59 @@ internal fun PlayerContentPager(
                 val actionBackdrop = if (lyricsBackground != null && lyricBackdrop != null) {
                     rememberCombinedBackdrop(lyricsBackground, lyricBackdrop)
                 } else null
-                SyncedLyrics(
-                    activeLyricAlpha = activeLyricAlpha,
-                    lyrics = lyrics,
-                    currentMediaId = currentMediaId,
-                    positionMs = positionMs,
-                    positionUpdateElapsedRealtimeMs = positionUpdateElapsedRealtimeMs,
-                    playbackIteration = playbackIteration,
-                    playbackSpeed = playbackSpeed,
-                    previewPositionMs = if (lyricsActive) previewPositionMs else NoLyricPreview,
-                    isPlaying = isPlaying,
-                    active = lyricsActive && playerActive,
-                    playerActive = playerActive && pageVisible,
-                    positionDiscontinuityRevision = positionDiscontinuityRevision,
-                    onSeek = onSeek,
-                    contentWidth = contentWidth,
-                    controlColor = controlColor,
-                    emphasisControlColor = emphasisControlColor,
-                    immersiveLyricColor = immersiveLyricColor,
-                    lyricFontScale = lyricFontScale,
-                    lyricFontWeight = lyricFontWeight,
-                    lyricAnimationMode = lyricAnimationMode,
-                    lyricBlurEnabled = lyricBlurEnabled,
-                    lyricAdvanceEnabled = lyricAdvanceEnabled,
-                    centerLyrics = centerLyrics,
-                    lyricCenterOffsetY = lyricCenterOffsetY,
-                    artworkCenterInRootY = artworkCenterInRootY,
-                    showLyricsTranslation = showLyricsTranslation,
-                    showLyricsRomanization = showLyricsRomanization,
-                    lyricsTranslationLanguage = lyricsTranslationLanguage,
-                    showBottomFade = showBottomFade,
-                    applyEdgeFade = lyricsViewportTopInset == 0.dp && lyricsViewportBottomInset == 0.dp,
-                    resumeFollowRequestKey = resumeFollowRequestKey,
-                    seekRequestKey = seekRequestKey,
-                    seekPositionMs = seekPositionMs,
-                    modifier = Modifier.fillMaxSize().then(overscrollModifier).then(
-                        if (lyricBackdrop != null) Modifier.layerBackdrop(lyricBackdrop)
-                        else Modifier,
-                    ).then(
-                        if (lyricsViewportTopInset > 0.dp || lyricsViewportBottomInset > 0.dp) {
-                            Modifier.playerLyricViewport(
-                                topInset = lyricsViewportTopInset,
-                                bottomInset = lyricsViewportBottomInset,
-                                showBottomFade = showBottomFade,
-                                immersiveMode = immersiveMode,
-                                immersiveAlpha = immersiveAlpha,
-                                controlsHiddenProgress = controlsHiddenProgress,
-                                allowHorizontalSwipe = allowPagingOutsideLyricViewport,
-                            )
-                        } else Modifier,
-                    ),
-                )
+                CompositionLocalProvider(layout) {
+                    SyncedLyrics(
+                        activeLyricAlpha = activeLyricAlpha,
+                        lyrics = lyrics,
+                        currentMediaId = currentMediaId,
+                        positionMs = positionMs,
+                        positionUpdateElapsedRealtimeMs = positionUpdateElapsedRealtimeMs,
+                        playbackIteration = playbackIteration,
+                        playbackSpeed = playbackSpeed,
+                        previewPositionMs = if (lyricsActive) previewPositionMs else NoLyricPreview,
+                        isPlaying = isPlaying,
+                        active = lyricsActive && playerActive,
+                        playerActive = playerActive && pageVisible,
+                        positionDiscontinuityRevision = positionDiscontinuityRevision,
+                        onSeek = onSeek,
+                        contentWidth = contentWidth,
+                        controlColor = controlColor,
+                        emphasisControlColor = emphasisControlColor,
+                        immersiveLyricColor = immersiveLyricColor,
+                        lyricFontScale = lyricFontScale,
+                        lyricFontWeight = lyricFontWeight,
+                        lyricAnimationMode = lyricAnimationMode,
+                        lyricBlurEnabled = lyricBlurEnabled,
+                        lyricAdvanceEnabled = lyricAdvanceEnabled,
+                        centerLyrics = centerLyrics,
+                        lyricCenterOffsetY = lyricCenterOffsetY,
+                        artworkCenterInRootY = artworkCenterInRootY,
+                        showLyricsTranslation = showLyricsTranslation,
+                        showLyricsRomanization = showLyricsRomanization,
+                        lyricsTranslationLanguage = lyricsTranslationLanguage,
+                        showBottomFade = showBottomFade,
+                        applyEdgeFade = lyricsViewportTopInset == 0.dp && lyricsViewportBottomInset == 0.dp,
+                        resumeFollowRequestKey = resumeFollowRequestKey,
+                        seekRequestKey = seekRequestKey,
+                        seekPositionMs = seekPositionMs,
+                        modifier = Modifier.fillMaxSize().then(overscrollModifier).then(
+                            if (lyricBackdrop != null) Modifier.layerBackdrop(lyricBackdrop)
+                            else Modifier,
+                        ).then(
+                            if (lyricsViewportTopInset > 0.dp || lyricsViewportBottomInset > 0.dp) {
+                                Modifier.playerLyricViewport(
+                                    topInset = lyricsViewportTopInset,
+                                    bottomInset = lyricsViewportBottomInset,
+                                    showBottomFade = showBottomFade,
+                                    immersiveMode = immersiveMode,
+                                    immersiveAlpha = immersiveAlpha,
+                                    controlsHiddenProgress = controlsHiddenProgress,
+                                    allowHorizontalSwipe = allowPagingOutsideLyricViewport,
+                                )
+                            } else Modifier,
+                        ),
+                    )
+                }
                 lyricsBottomContent?.invoke(this, actionBackdrop)
             }
         }
@@ -519,9 +531,8 @@ internal fun SyncedLyrics(
         modifier
     }
     val displayedLyrics = rememberRetainedLyricDocument(lyrics)
-    val hasAnnotations = remember(displayedLyrics?.document) {
-        displayedLyrics?.document?.lines?.any { lyricPhonetics(it).hasAnnotations } == true
-    }
+    val annotations = rememberLyricAnnotations(displayedLyrics?.document)
+    val hasAnnotations = remember(annotations) { annotations?.any { it.hasAnnotations } == true }
     var browseAnchor by remember(displayedLyrics?.document) { mutableStateOf<LyricBrowseAnchor?>(null) }
 
     var unavailableTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -562,6 +573,7 @@ internal fun SyncedLyrics(
                         annotationLayout = annotated,
                         annotationFrameTarget = target,
                         initialBrowseAnchor = initialBrowseAnchor,
+                        annotations = annotations.takeIf { document === displayedLyrics?.document },
                         onBrowseAnchorChange = { if (target) browseAnchor = it },
                         positionMs = renderPosition,
                         positionUpdateElapsedRealtimeMs = if (followsPlayback) positionUpdateElapsedRealtimeMs else NoLyricSampleTime,

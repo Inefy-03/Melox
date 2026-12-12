@@ -2,6 +2,23 @@
 package com.melox.player.ui.screen.playback
 
 import androidx.compose.runtime.mutableDoubleStateOf
+import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.LyricsDocument
+
+internal fun LyricsDocument.lyricFrameDeadline(
+    positionMs: Long,
+    mode: LyricAnimationMode,
+    advance: Boolean,
+    hasTimedWords: Boolean,
+): Long {
+    if (mode != LyricAnimationMode.NEVER) {
+        val active = playbackFrame(positionMs, advance).activeLineIndices
+        for (index in active.indices) {
+            if (mode.usesWordAnimation(lines[active[index]].words.isNotEmpty(), hasTimedWords)) return 0L
+        }
+    }
+    return nextPlaybackBoundary(positionMs, advance)
+}
 
 /** Each media transition starts a new monotonic interval, even for the same lyric document. */
 internal class LyricPlaybackClock(

@@ -168,6 +168,28 @@ class LyricRasterRenderingTest {
     }
 
     @Test
+    fun changingOpaqueInkKeepsTheShapedParagraphAndGlowCoverage() {
+        val layout = measure("再会")
+        val position = Offset(32f, 40f)
+        val bounds = Rect(-10f, -10f, layout.size.width + 10f, layout.size.height + 10f)
+        val source = requireNotNull(prepareLyricTextRaster(layout, Color.White, density, LayoutDirection.Ltr, 1_000_000))
+        val halo = requireNotNull(prepareLyricGlyphGlow(source, bounds, 6f, Color.White, 1_000_000))
+        for (color in listOf(Color.Black, Color.Red, Color.White)) {
+            val reference = requireNotNull(prepareLyricTextRaster(layout, color, density, LayoutDirection.Ltr, 1_000_000))
+            val referenceHalo = requireNotNull(prepareLyricGlyphGlow(reference, bounds, 6f, color, 1_000_000))
+            val expected = render {
+                referenceHalo.draw(this, position, 0.5f)
+                drawLyricRasterOrText(layout, reference, color, position, bounds)
+            }
+            val actual = render {
+                halo.draw(this, position, 0.5f, source.tint(color))
+                drawLyricRasterOrText(layout, source, color, position, bounds)
+            }
+            assertArrayEquals(expected, actual)
+        }
+    }
+
+    @Test
     fun fractionalRiseChangesCoverageWithoutWholePixelStalls() {
         val layout = measure("啊")
         val raster = requireNotNull(prepareLyricTextRaster(layout, Color.White, density, LayoutDirection.Ltr, 1_000_000))

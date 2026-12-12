@@ -48,10 +48,10 @@ internal class DesktopLyrics(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settingsRepository: SettingsRepository,
+    private val repository: LyricsRepository,
     private val playbackRequested: () -> Boolean,
     private val requestPlayback: (Boolean) -> Unit,
 ) {
-    private val repository = LyricsRepository(context)
     private var settings = AppSettings()
     private var player: Player? = null
     private var request: LyricsRequest? = null
@@ -135,7 +135,7 @@ internal class DesktopLyrics(
                 scope.launch {
                     document = withContext(Dispatchers.IO) {
                         try {
-                            repository.loadForPlayback(target)
+                            repository.loadForPlayback(target, refresh)
                         } catch (exception: CancellationException) {
                             throw exception
                         } catch (exception: Exception) {

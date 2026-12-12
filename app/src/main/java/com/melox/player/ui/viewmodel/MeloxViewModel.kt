@@ -30,7 +30,6 @@ import com.melox.player.data.library.normalizedHiddenFolderPaths
 import com.melox.player.data.library.visibleMusicTracks
 import com.melox.player.data.repository.MusicRepository
 import com.melox.player.data.repository.CustomBackgroundRepository
-import com.melox.player.data.repository.LyricsRepository
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.MeloxApplication
 import com.melox.player.data.backup.BackupLocation
@@ -160,7 +159,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableBackupToasts = MutableSharedFlow<BackupToast>(extraBufferCapacity = 1)
     internal val backupToasts = mutableBackupToasts.asSharedFlow()
     private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
-    private val lyricsRepository = LyricsRepository(application)
+    private val lyricsRepository = meloxApplication.lyricsRepository
     private val playbackController = PlaybackController(application)
     private val mutableSleepTimerSelectionSeconds = MutableStateFlow(initialSettings.sleepTimerSeconds)
     val sleepTimerSelectionSeconds: StateFlow<Int> = mutableSleepTimerSelectionSeconds

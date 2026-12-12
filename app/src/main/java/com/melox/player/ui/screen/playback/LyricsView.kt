@@ -128,6 +128,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import java.util.Locale
@@ -439,6 +440,9 @@ internal fun rememberSmoothLyricTimeProvider(
     seekRequestKey: Int,
     seekPositionMs: Long,
     miniFrameDemand: MiniLyricFrameDemand? = null,
+    lineMode: LyricAnimationMode? = null,
+    advance: Boolean = false,
+    documentHasTimedWords: Boolean = false,
 ): () -> Long {
     val latestPositionMs by rememberUpdatedState(positionMs)
     val latestPositionUpdateElapsedRealtimeMs by rememberUpdatedState(
@@ -480,14 +484,15 @@ internal fun rememberSmoothLyricTimeProvider(
             .collect { (position, timestamp) ->
                 clock.updateFromPlayback(
                     playbackIteration, currentPlaybackPositionMs(position, timestamp),
-                    active && (isPlaying || miniFrameDemand == null), positionDiscontinuityRevision,
+                    active && isPlaying, positionDiscontinuityRevision,
                 )
                 if (seekRequestKey != 0) {
                     smoothPositionMs.doubleValue = seekPositionMs.coerceAtLeast(0L).toDouble()
                 }
             }
     }
-    LaunchedEffect(document, isPlaying, active, miniFrameDemand) {
+    LaunchedEffect(document, isPlaying, active, miniFrameDemand, lineMode, advance, playbackSpeed,
+        playbackIteration, positionDiscontinuityRevision, seekRequestKey) {
         if (!isPlaying || !active) return@LaunchedEffect
         var previousFrameTimeNanos = 0L
         suspend fun advanceFrame() {
@@ -515,7 +520,30 @@ internal fun rememberSmoothLyricTimeProvider(
                 )
             }
         }
-        if (miniFrameDemand == null) {
+        if (lineMode != null) {
+            clock.updateFromPlayback(playbackIteration, currentPlaybackPositionMs(), active, positionDiscontinuityRevision)
+            var boundary = Long.MIN_VALUE
+            var deadline = 0L
+            while (isActive) {
+                val position = smoothPositionMs.doubleValue.roundToLong()
+                if (position >= boundary) {
+                    boundary = document.nextPlaybackBoundary(position, advance)
+                    deadline = document.lyricFrameDeadline(position, lineMode, advance, documentHasTimedWords)
+                }
+                if (deadline != 0L && latestSeekRequestKey == 0 && latestPositionUpdateElapsedRealtimeMs() > 0L) {
+                    if (deadline == Long.MAX_VALUE) return@LaunchedEffect
+                    val speed = latestPlaybackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+                    val remaining = (deadline - currentPlaybackPositionMs()).coerceAtLeast(0L)
+                    val sleepMs = ceil(remaining.toDouble() / speed).toLong() - 32L
+                    if (sleepMs > 0L) {
+                        delay(sleepMs.coerceAtMost(500L))
+                        previousFrameTimeNanos = 0L
+                        continue
+                    }
+                }
+                advanceFrame()
+            }
+        } else if (miniFrameDemand == null) {
             while (isActive) advanceFrame()
         } else {
             snapshotFlow {
@@ -543,6 +571,129 @@ internal fun rememberSmoothLyricTimeProvider(
 }
 
 internal data class LyricBrowseAnchor(val index: Int, val offset: Int)
+
+private class LyricPageLayout(
+    val document: LyricsDocument,
+    val normal: TextStyle,
+    val translation: TextStyle,
+    val romanization: TextStyle,
+    language: String,
+) {
+    val phonetics by lazy { document.lines.map(::lyricPhonetics) }
+    val hasAnnotations by lazy { phonetics.any { it.hasAnnotations } }
+    val hasTimedWords by lazy { document.lines.any { it.words.isNotEmpty() } }
+    val cache = PreparedLyricLineCache(romanization, document.language ?: language)
+}
+
+private val LocalLyricPage = staticCompositionLocalOf<LyricPageLayout?> { null }
+
+@Composable
+private fun rememberLyricPage(
+    document: LyricsDocument,
+    lyricFontScale: Float,
+    lyricFontWeight: Int,
+): LyricPageLayout {
+    val shared = LocalLyricPage.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val fontResolver = LocalFontFamilyResolver.current
+    val localeList = LocalLocaleList.current
+    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    val lyricFontFamily = rememberLyricFontFamily(lyricFontWeight)
+    val normalTextStyle = MiuixTheme.textStyles.title3.copy(
+        fontSize = (LYRIC_PRIMARY_FONT_SIZE_SP * lyricFontScale).sp,
+        lineHeight = (LYRIC_PRIMARY_LINE_HEIGHT_SP * lyricFontScale).sp,
+        fontFamily = lyricFontFamily,
+        fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
+        fontSynthesis = FontSynthesis.None,
+        textDirection = TextDirection.Content,
+        textMotion = TextMotion.Animated,
+        textAlign = if (document.isDuet) TextAlign.Left else TextAlign.Start,
+        lineHeightStyle = LyricLineHeightStyle,
+    )
+    val translationTextStyle = MiuixTheme.textStyles.body1.copy(
+        fontSize = (LYRIC_TRANSLATION_FONT_SIZE_SP * lyricFontScale).sp,
+        lineHeight = (LYRIC_TRANSLATION_LINE_HEIGHT_SP * lyricFontScale).sp,
+        fontFamily = lyricFontFamily,
+        fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
+        fontSynthesis = FontSynthesis.None,
+        textDirection = TextDirection.Content,
+        textMotion = TextMotion.Animated,
+        lineHeightStyle = LyricLineHeightStyle,
+    )
+    val romanizationTextStyle = translationTextStyle.copy(
+        fontSize = (LYRIC_ROMANIZATION_FONT_SIZE_SP * lyricFontScale).sp,
+        lineHeight = (LYRIC_ROMANIZATION_LINE_HEIGHT_SP * lyricFontScale).sp,
+    )
+    // Retain the outgoing page's own cache across a track crossfade.
+    return remember(document, normalTextStyle, romanizationTextStyle, density, layoutDirection,
+        fontResolver, localeList, language) {
+        shared?.takeIf { it.document === document }
+            ?: LyricPageLayout(document, normalTextStyle, translationTextStyle, romanizationTextStyle, language)
+    }
+}
+
+private fun lyricHorizontalPadding(width: Dp, contentWidth: Dp) =
+    ((width - contentWidth) / 2f - LYRIC_ANIMATION_BLEED_DP.dp).coerceAtLeast(0.dp)
+
+private fun lyricTextWidth(density: androidx.compose.ui.unit.Density, width: Dp, contentWidth: Dp) =
+    with(density) {
+        (width.roundToPx() - lyricHorizontalPadding(width, contentWidth).roundToPx() * 2 -
+            LYRIC_ANIMATION_BLEED_DP.dp.roundToPx() * 2).coerceAtLeast(1).toFloat()
+    }
+
+/** Prepare the first handoff without composing an invisible list or starting a second clock. */
+@Composable
+internal fun rememberPlayerLyricLayout(
+    document: LyricsDocument?,
+    fontScale: Float,
+    fontWeight: Int,
+    contentWidth: Dp,
+    viewportWidth: () -> Int,
+    positionMs: () -> Long,
+    color: Color,
+    mode: LyricAnimationMode,
+    advance: Boolean,
+    romanization: Boolean,
+    warm: Boolean,
+): androidx.compose.runtime.ProvidedValue<*> {
+    val page = document?.let { rememberLyricPage(it, fontScale, fontWeight) }
+    if (page != null && warm) {
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val resolver = LocalFontFamilyResolver.current
+        val locales = LocalLocaleList.current
+        val latestColor by rememberUpdatedState(color)
+        LaunchedEffect(page, contentWidth, mode, advance, romanization) {
+            val width = snapshotFlow { viewportWidth() }.first { it > 0 }
+            val textWidth = lyricTextWidth(density, with(density) { width.toDp() }, contentWidth)
+            val position = positionMs()
+            withContext(Dispatchers.Default) {
+                val anchor = page.document.playbackFrame(position, advance).anchorIndex
+                val inline = romanization && page.hasAnnotations
+                val measurer by lazy { TextMeasurer(resolver, locales, density, direction) }
+                for (index in intArrayOf(anchor, anchor + 1, anchor - 1, anchor + 2)) {
+                    if (!isActive) break
+                    val line = page.document.lines.getOrNull(index) ?: continue
+                    val words = mode.usesWordAnimation(line.words.isNotEmpty(), page.hasTimedWords)
+                    if (!words && !(inline && page.phonetics[index].hasAnnotations)) continue
+                    page.cache.prepare(line, textWidth, measurer, page.normal, latestColor, density, direction,
+                        words, page.phonetics[index], includeInlinePhonetics = inline, warmup = coroutineContext)
+                }
+            }
+        }
+    }
+    return LocalLyricPage provides page
+}
+
+@Composable
+internal fun rememberLyricAnnotations(document: LyricsDocument?): List<LyricPhonetics>? {
+    val shared = LocalLyricPage.current
+    return remember(document) {
+        if (document == null) null else shared?.takeIf { it.document === document }?.phonetics
+            ?: document.lines.map(::lyricPhonetics)
+    }
+}
 
 @Composable
 internal fun LyricsView(
@@ -579,16 +730,13 @@ internal fun LyricsView(
     annotationLayout: Boolean? = null,
     annotationFrameTarget: Boolean = true,
     initialBrowseAnchor: LyricBrowseAnchor? = null,
+    annotations: List<LyricPhonetics>? = null,
     onBrowseAnchorChange: (LyricBrowseAnchor?) -> Unit = {},
 ) {
     val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
-    val selectedTranslations = remember(document, lyricsTranslationLanguage, appLanguageTag) {
-        document.lines.map { it.translationFor(lyricsTranslationLanguage, appLanguageTag) }
-    }
-    val suppliedPhonetics = remember(document) { document.lines.map(::lyricPhonetics) }
-    val documentHasTimedWords = remember(document) {
-        document.lines.any { it.words.isNotEmpty() }
-    }
+    val page = rememberLyricPage(document, lyricFontScale, lyricFontWeight)
+    val suppliedPhonetics = remember(document) { annotations ?: page.phonetics }
+    val documentHasTimedWords = page.hasTimedWords
     val blurEffects = remember { LruCache<Float, BlurEffect>(64) }
     val listState = rememberLazyListState(initialBrowseAnchor?.index ?: 0, initialBrowseAnchor?.offset ?: 0)
     val currentTimeProvider = rememberSmoothLyricTimeProvider(
@@ -599,6 +747,9 @@ internal fun LyricsView(
         playbackSpeed = playbackSpeed,
         isPlaying = isPlaying,
         active = playerActive,
+        lineMode = lyricAnimationMode,
+        advance = lyricAdvanceEnabled,
+        documentHasTimedWords = documentHasTimedWords,
         positionDiscontinuityRevision = positionDiscontinuityRevision,
         seekRequestKey = seekRequestKey,
         seekPositionMs = seekPositionMs,
@@ -696,41 +847,14 @@ internal fun LyricsView(
         density.density, density.fontScale,
     )
     val visualFocusRenderIndex = focusLineIndex
-    val lyricFontFamily = rememberLyricFontFamily(lyricFontWeight)
-    val normalTextStyle = MiuixTheme.textStyles.title3.copy(
-        fontSize = (LYRIC_PRIMARY_FONT_SIZE_SP * lyricFontScale).sp,
-        lineHeight = (LYRIC_PRIMARY_LINE_HEIGHT_SP * lyricFontScale).sp,
-        fontFamily = lyricFontFamily,
-        fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
-        fontSynthesis = FontSynthesis.None,
-        textDirection = TextDirection.Content,
-        textMotion = TextMotion.Animated,
-        textAlign = if (document.isDuet) TextAlign.Left else TextAlign.Start,
-        lineHeightStyle = LyricLineHeightStyle,
-    )
-    val translationTextStyle = MiuixTheme.textStyles.body1.copy(
-        fontSize = (LYRIC_TRANSLATION_FONT_SIZE_SP * lyricFontScale).sp,
-        lineHeight = (LYRIC_TRANSLATION_LINE_HEIGHT_SP * lyricFontScale).sp,
-        fontFamily = lyricFontFamily,
-        fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
-        fontSynthesis = FontSynthesis.None,
-        textDirection = TextDirection.Content,
-        textMotion = TextMotion.Animated,
-        lineHeightStyle = LyricLineHeightStyle,
-    )
-    val romanizationTextStyle = translationTextStyle.copy(
-        fontSize = (LYRIC_ROMANIZATION_FONT_SIZE_SP * lyricFontScale).sp,
-        lineHeight = (LYRIC_ROMANIZATION_LINE_HEIGHT_SP * lyricFontScale).sp,
-    )
+    val normalTextStyle = page.normal
+    val translationTextStyle = page.translation
+    val romanizationTextStyle = page.romanization
     val textMeasurer = rememberTextMeasurer()
     val layoutDirection = LocalLayoutDirection.current
     val fontResolver = LocalFontFamilyResolver.current
     val localeList = LocalLocaleList.current
-    val lineCache = remember(document, normalTextStyle, romanizationTextStyle, emphasisColor,
-        density, layoutDirection, fontResolver, localeList, prepareInlinePhonetics, appLanguageTag) {
-        PreparedLyricLineCache(romanizationTextStyle.takeIf { prepareInlinePhonetics },
-            document.language ?: appLanguageTag)
-    }
+    val lineCache = page.cache
 
     val lyricBrowsingModifier = Modifier.pointerInput(document) {
         awaitEachGesture {
@@ -1072,15 +1196,9 @@ internal fun LyricsView(
         viewportHeightPx = it.height
         viewportWidthPx = it.width
     }) {
-        val animationBleed = LYRIC_ANIMATION_BLEED_DP.dp
-        val horizontalPadding = (
-            (maxWidth - contentWidth) / 2f - animationBleed
-            ).coerceAtLeast(0.dp)
-        val textWidthPx = with(density) {
-            (maxWidth.roundToPx() - horizontalPadding.roundToPx() * 2 -
-                animationBleed.roundToPx() * 2).coerceAtLeast(1).toFloat()
-        }
-        LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode, active) {
+        val horizontalPadding = lyricHorizontalPadding(maxWidth, contentWidth)
+        val textWidthPx = lyricTextWidth(density, maxWidth, contentWidth)
+        LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode, active, prepareInlinePhonetics) {
             if (!active || focusLineIndex < 0) return@LaunchedEffect
             // Rows already laid out by the lazy list have their prepared content.
             // Warm its next window without racing those rows on the composition thread.
@@ -1099,7 +1217,8 @@ internal fun LyricsView(
                     if (!wordEffects && !(prepareInlinePhonetics && hasPhonetics)) continue
                     lineCache.prepare(line, textWidthPx,
                         measurer, normalTextStyle, emphasisColor, density, layoutDirection, wordEffects,
-                        suppliedPhonetics[index])
+                        suppliedPhonetics[index], includeInlinePhonetics = prepareInlinePhonetics,
+                        warmup = coroutineContext)
                 }
             }
         }
@@ -1221,10 +1340,17 @@ internal fun LyricsView(
                         documentHasTimedWords = documentHasTimedWords,
                     )
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
-                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) remember(lineCache, line, textWidthPx, usesWordProgress) {
-                        lineCache.prepare(line, textWidthPx, textMeasurer, normalTextStyle,
-                            emphasisColor, density, layoutDirection, wordEffects = usesWordProgress,
-                            annotations = suppliedPhonetics[index])
+                    val translation = remember(line, lyricsTranslationLanguage, appLanguageTag) {
+                        line.translationFor(lyricsTranslationLanguage, appLanguageTag)
+                    }
+                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) {
+                        val tintable = remember(line) { line.canTintLyricRaster() }
+                        val ink = if (emphasisColor.alpha == 1f && tintable) Color.Unspecified else emphasisColor
+                        remember(lineCache, line, textWidthPx, usesWordProgress, prepareInlinePhonetics, ink) {
+                            lineCache.prepare(line, textWidthPx, textMeasurer, normalTextStyle,
+                                emphasisColor, density, layoutDirection, wordEffects = usesWordProgress,
+                                annotations = suppliedPhonetics[index], includeInlinePhonetics = prepareInlinePhonetics)
+                        }
                     } else null
                     val visualOutsets = remember(prepared, textWidthPx, density, endAligned) {
                         prepared?.visualOutsets(textWidthPx, density, endAligned) ?: LayerOutsets()
@@ -1317,7 +1443,7 @@ internal fun LyricsView(
                                 TimedLyricLine(
                                     activeOpacityLimit = activeLyricAlpha,
                                     line = line,
-                                    translation = selectedTranslations[index],
+                                    translation = translation,
                                     prepared = prepared,
                                     usesWordProgress = usesWordProgress,
                                     primaryTextAlpha = primaryTextAlpha,
@@ -1339,7 +1465,7 @@ internal fun LyricsView(
                                 SyncedLyricLine(
                                     primaryTextAlpha = primaryTextAlpha.value,
                                     line = line,
-                                    translation = selectedTranslations[index],
+                                    translation = translation,
                                     translationAlpha = translationAlpha.value,
                                     normalTextStyle = normalTextStyle,
                                     translationTextStyle = translationTextStyle,
@@ -1561,7 +1687,7 @@ internal fun PrepareNextCompactLyric(line: LyricLine?, style: TextStyle, color: 
         withContext(Dispatchers.Default) {
             cache.prepare(compactLyricSingleLine(line), Float.MAX_VALUE,
                 TextMeasurer(resolver, locales, density, direction), style, color, density, direction,
-                wordEffects = false, includeInlinePhonetics = false)
+                wordEffects = false, includeInlinePhonetics = false, warmup = coroutineContext)
         }
     }
 }
@@ -1585,15 +1711,18 @@ internal fun CompactTimedLyricLine(
     textEndPadding: Dp = 0.dp,
     previewing: Boolean = false,
     miniFrameDemand: MiniLyricFrameDemand? = null,
+    artworkFrameDemand: MiniLyricFrameDemand? = null,
 ) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val measurer = rememberTextMeasurer()
-    val cache = LocalCompactLyricCache.current ?: remember(style, phoneticStyle, color, density, direction) {
+    val cache = LocalCompactLyricCache.current ?: remember(style, phoneticStyle, density, direction) {
         PreparedLyricLineCache(phoneticStyle)
     }
     val singleLine = remember(line) { compactLyricSingleLine(line) }
-    val prepared = remember(cache, singleLine, style, color, phoneticStyle) {
+    val tintable = remember(singleLine) { singleLine.canTintLyricRaster() }
+    val ink = if (color.alpha == 1f && tintable) Color.Unspecified else color
+    val prepared = remember(cache, singleLine, style, ink, phoneticStyle) {
         cache.prepare(singleLine, Float.MAX_VALUE, measurer, style, color, density, direction,
             wordEffects = false, includeInlinePhonetics = phoneticStyle != null)
     }
@@ -1610,9 +1739,10 @@ internal fun CompactTimedLyricLine(
         }
     }
     val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
-    if (miniFrameDemand != null) {
-        DisposableEffect(miniFrameDemand, scroll) {
-            onDispose { miniFrameDemand.remove(scroll) }
+    val demand = miniFrameDemand ?: artworkFrameDemand
+    if (demand != null) {
+        DisposableEffect(demand, scroll) {
+            onDispose { demand.remove(scroll) }
         }
     }
     val lineHeight = with(density) {
@@ -1634,7 +1764,7 @@ internal fun CompactTimedLyricLine(
                 val scrolls = row.width > viewportWidth
                 val livePhonetics = usesWordProgress && focused && row.phonetics.isNotEmpty()
                 val captureViewport = miniFrameDemand != null
-                val motionWindow = if (!captureViewport || !scrolls && !usesWordProgress) null
+                val motionWindow = if (demand == null || !focused || !scrolls && !usesWordProgress) null
                     else if (usesWordProgress) prepared.glyphRenderWindow ?: Long.MIN_VALUE..Long.MAX_VALUE
                     else line.startTimeMs..maxOf(line.startTimeMs, line.endTimeMs)
                 val renderingTime = derivedStateOf(structuralEqualityPolicy()) {
@@ -1666,7 +1796,7 @@ internal fun CompactTimedLyricLine(
                     val offset = scroll.update(target, position, size.width, row.width + textEndPx,
                         smooth = !previewing && durationScale?.scaleFactor != 0f,
                         settleAtSubpixel = captureViewport)
-                    if (captureViewport) {
+                    if (demand != null) {
                         val actualTime = Snapshot.withoutReadObservation { latestTime.value() }
                         // Keep observing raw time while the horizontal easing catches up after the last word.
                         val deadline = when {
@@ -1676,7 +1806,7 @@ internal fun CompactTimedLyricLine(
                             actualTime < motionWindow.last -> 0L
                             else -> Long.MAX_VALUE
                         }
-                        Snapshot.withoutReadObservation { miniFrameDemand.update(scroll, deadline) }
+                        Snapshot.withoutReadObservation { demand.update(scroll, deadline) }
                     }
                     clipRect {
                         translate(offset, textTop) {
@@ -2431,6 +2561,11 @@ private fun paragraphCaptions(
     }
 }
 
+private fun LyricLine.canTintLyricRaster(): Boolean {
+    fun String.isPlainText() = all { it.isLetter() || it.isWhitespace() || it in ".,!?'，。！？、…" }
+    return if (words.isEmpty()) text?.isPlainText() == true else words.all { it.text.isPlainText() }
+}
+
 /** Retain one paragraph raster and its original timing through lazy-item disposal. */
 private class PreparedLyricLineCache(
     private val phoneticStyle: TextStyle? = null,
@@ -2453,8 +2588,11 @@ private class PreparedLyricLineCache(
         wordEffects: Boolean = true,
         annotations: LyricPhonetics? = null,
         includeInlinePhonetics: Boolean = phoneticStyle != null,
+        warmup: kotlin.coroutines.CoroutineContext? = null,
     ): PreparedLyricLine {
-        val key = Key(line, width, wordEffects, style, color, includeInlinePhonetics)
+        // Color fonts and partially transparent ink must keep their original raster.
+        val ink = if (color.alpha == 1f && line.canTintLyricRaster()) Color.Unspecified else color
+        val key = Key(line, width, wordEffects, style, ink, includeInlinePhonetics)
         synchronized(entries) { entries[key]?.let { return it } }
         var sourceOffset = 0
         val words = line.animationWords()
@@ -2474,7 +2612,9 @@ private class PreparedLyricLineCache(
         var clusters = emptyList<ParagraphCluster>()
         var captionsByRow = emptyMap<Int, List<ParagraphCaption>>()
         var layoutText = lyricLayoutText(text)
-        val separation = measurer.measure(" ", style).size.width.toFloat()
+        val separation = if (inlineAnnotations?.hasAnnotations == true) {
+            measurer.measure(" ", style).size.width.toFloat()
+        } else 0f
         val annotatedBreaks = if (bounded && inlineAnnotations?.hasAnnotations == true) {
             prepareAnnotatedParagraphBreaks(text, sources, inlineAnnotations, measurer, paragraphStyle,
                 phoneticStyle, line.language ?: languageTag, graphemes)
@@ -2526,6 +2666,10 @@ private class PreparedLyricLineCache(
         }
         val effectScale = with(density) { lyricEffectGeometryScale(style.fontSize.toPx()) }
         var remainingBytes = 4L * 1024 * 1024
+        if (warmup != null) {
+            warmup.ensureActive()
+            synchronized(entries) { entries[key]?.let { return it } }
+        }
         val raster = prepareLyricTextRaster(layout, color, density, direction, remainingBytes)
         remainingBytes -= raster?.byteCount ?: 0L
         val padding = raster?.padding?.toFloat() ?: lyricGlyphOutsetPx(style.fontSize.value)
@@ -2607,6 +2751,7 @@ private class PreparedLyricLineCache(
                     height + if (row == layout.lineCount - 1) padding else 0f,
                 )
                 val rawGlow = if (raster != null && effects.glow) {
+                    warmup?.ensureActive()
                     prepareLyricGlyphGlow(raster, bounds.translate(origin),
                         wordMotion(0.5f, source.endTimeMs - source.startTimeMs).glowRadius * effectScale,
                         color, remainingBytes)
@@ -2654,6 +2799,7 @@ private class PreparedLyricLineCache(
             rows.dropLast(1).count { it.phonetics.isNotEmpty() }).toInt(),
             4L * 1024 * 1024 - remainingBytes, gap, rowSpacing, phonetics.standaloneRomanization,
             glyphRenderWindow = lyricGlyphRenderWindow(words))
+        warmup?.ensureActive()
         synchronized(entries) {
             entries[key]?.let { return it }
             entries[key] = prepared
@@ -2840,7 +2986,7 @@ private fun DrawScope.drawRowText(
         val position = layout.position + Offset(0f, lyricRevealFloatOffset(revealProgress) * effectScale * motionStrength)
         withLyricGlyphScale(scaledGlyph, { lyricCharacterPivot(position, layout.width, layout.height) }) {
             glyph.glow?.let { glow ->
-                if (glowAlpha > 0.001f) glow.draw(this, position, glowAlpha * alpha)
+                if (glowAlpha > 0.001f) glow.draw(this, position, glowAlpha * alpha, layout.raster?.tint(color))
             }
             drawLyricRasterOrText(layout.textLayoutResult, layout.raster, color,
                 position - layout.sourceOrigin, layout.sourceBounds, alpha, layout.rasterSlice)

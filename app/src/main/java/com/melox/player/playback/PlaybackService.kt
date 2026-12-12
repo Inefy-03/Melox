@@ -36,7 +36,6 @@ import com.melox.player.data.library.AudioPropertiesReader
 import com.melox.player.data.playback.ListeningRecorder
 import com.melox.player.data.playback.PlaybackSnapshotStore
 import com.melox.player.data.playback.MiniPlaybackSnapshotStore
-import com.melox.player.data.repository.LyricsRepository
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.model.AppSettings
@@ -118,11 +117,12 @@ class PlaybackService : MediaSessionService() {
             this,
             serviceScope,
             settingsRepository,
+            lyricsRepository,
             playbackRequested = { activePlayer?.playWhenReady == true && playbackVolumeFade?.hasPendingPause != true },
             requestPlayback = { play -> activePlayer?.let { requestPlaybackIntent(it, play) } },
         )
     }
-    private val lyricsRepository by lazy { LyricsRepository(this) }
+    private val lyricsRepository get() = (application as MeloxApplication).lyricsRepository
     private var colorOsLyricsPlayer: ColorOsLyricsPlayer? = null
     private var lockscreenLyricsSettings: AppSettings? = null
     private var lockscreenLyricsRequest: LyricsRequest? = null
@@ -845,7 +845,7 @@ class PlaybackService : MediaSessionService() {
         lockscreenLyricsJob = if (request == null) null else serviceScope.launch {
             val lineLrc = try {
                 withContext(Dispatchers.IO) {
-                    lyricsRepository.loadForPlayback(request)?.lines?.let(::colorOsLineLrc)
+                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.lines?.let(::colorOsLineLrc)
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

@@ -207,6 +207,9 @@ data class LyricsDocument(
     fun playbackFrame(positionMs: Long, advance: Boolean = false): LyricPlaybackFrame =
         (if (advance) earlyPlaybackTimeline else playbackTimeline).frameAt(positionMs)
 
+    internal fun nextPlaybackBoundary(positionMs: Long, advance: Boolean): Long =
+        (if (advance) earlyPlaybackTimeline else playbackTimeline).nextBoundary(positionMs)
+
     /** Presentation only: seeking, words and auxiliary tracks retain their parsed timestamps. */
     fun displayStartTimeMs(index: Int, advance: Boolean = false): Long =
         if (advance) earlyLineStarts[index] else lines[index].startTimeMs
@@ -329,13 +332,20 @@ private class LyricPlaybackTimeline(
         val hasAdvance = document.lines.indices.any { displayStarts[it] < document.lines[it].startTimeMs }
         val displayEnds = LongArray(document.lines.size) { document.lines[it].endTimeMs }
         if (hasAdvance) {
-            document.lines.indices.filterNot { document.lines[it].isBackground }.zipWithNext { previous, next ->
+            var previous = -1
+            for (next in document.lines.indices) {
+                if (document.lines[next].isBackground) continue
+                if (previous < 0) {
+                    previous = next
+                    continue
+                }
                 val lastWord = document.lines[previous].words.lastOrNull()
                 if (lastWord != null && displayStarts[next] < document.lines[next].startTimeMs) {
                     // End old emphasis at handoff, but never cut off a word that is still singing.
                     displayEnds[previous] = minOf(displayEnds[previous],
                         maxOf(displayStarts[next], lastWord.endTimeMs))
                 }
+                previous = next
             }
         }
         val boundaries = java.util.TreeMap<Long, Boundary>()
@@ -353,7 +363,7 @@ private class LyricPlaybackTimeline(
         var anchorLines = initial.anchorLineIndices
         times = boundaries.keys.toLongArray()
         frames = boundaries.map { (time, boundary) ->
-            active.removeAll(boundary.ends.toSet())
+            for (index in boundary.ends) active.remove(index)
             active.addAll(boundary.starts)
             if (document.format == LyricsFormat.TTML) {
                 // An ending short part must never pull scrolling back to an older long part.
@@ -374,6 +384,11 @@ private class LyricPlaybackTimeline(
             }
             LyricPlaybackFrame(active.toList(), anchor, anchorLines)
         }
+    }
+
+    fun nextBoundary(positionMs: Long): Long {
+        val found = times.binarySearch(positionMs)
+        return times.getOrElse(if (found >= 0) found + 1 else -found - 1) { Long.MAX_VALUE }
     }
 
     fun frameAt(positionMs: Long): LyricPlaybackFrame {

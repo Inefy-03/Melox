@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -165,6 +168,15 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.melox.player.ui.component.overScrollVertical
 
 private data class ImmersiveArtworkSlot(val layout: PlayerLayout, val bounds: Rect, val viewportSize: IntSize)
+
+@Composable
+private fun LyricsPane(
+    layout: ProvidedValue<*>,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    CompositionLocalProvider(layout) { Box(modifier, content = content) }
+}
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -1004,7 +1016,15 @@ internal fun FullPlayerScreen(
                                     val actionBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
                                         rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
                                     } else null
-                                    Box(Modifier.fillMaxSize()) {
+                                    val preparedLyrics = rememberPlayerLyricLayout(
+                                        compactLyricsDocument(lyrics, playback.currentItem?.mediaId),
+                                        displayedLyricFontScale, displayedLyricFontWeight, lyricsContentWidth,
+                                        { with(density) { lyricsPaneWidth.roundToPx() } }, playbackPosition,
+                                        immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
+                                        displayedLyricAdvanceEnabled, displayedShowLyricsRomanization,
+                                        warm = playerActive && !lyricsReady,
+                                    )
+                                    LyricsPane(preparedLyrics, Modifier.fillMaxSize()) {
                                         SyncedLyrics(
                                             activeLyricAlpha = activeLyricAlpha,
                                             lyrics = artworkSynchronizedLyrics,
@@ -1138,13 +1158,22 @@ internal fun FullPlayerScreen(
                                     )
                                 },
                                 lyricsContent = { paneWidth, contentWidth, contentHeight, centerOffsetY, lyricsVisible ->
+                                    val preparedLyrics = rememberPlayerLyricLayout(
+                                        compactLyricsDocument(lyrics, playback.currentItem?.mediaId),
+                                        displayedLyricFontScale, displayedLyricFontWeight, contentWidth,
+                                        { with(density) { paneWidth.roundToPx() } }, playbackPosition,
+                                        immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
+                                        displayedLyricAdvanceEnabled, displayedShowLyricsRomanization,
+                                        warm = playerActive && !lyricsReady && lyricsVisible,
+                                    )
                                     val lyricBackdrop = if (lyricActionsBackground != null) {
                                         rememberLayerBackdrop()
                                     } else null
                                     val actionBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
                                         rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
                                     } else null
-                                    Box(
+                                    LyricsPane(
+                                        preparedLyrics,
                                         modifier = Modifier
                                             .width(paneWidth)
                                             .height(contentHeight),
@@ -1287,6 +1316,7 @@ internal fun FullPlayerScreen(
                                         activeLyricAlpha = activeLyricAlpha,
                                         pagerState = pagerState,
                                         lyrics = artworkSynchronizedLyrics,
+                                        incomingLyrics = lyrics,
                                         immersiveLyricColor = immersiveLyricColor,
                                         currentMediaId = playback.currentItem?.mediaId,
                                         positionMs = playbackPosition,

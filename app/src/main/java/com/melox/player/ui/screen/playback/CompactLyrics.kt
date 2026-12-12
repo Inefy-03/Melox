@@ -94,7 +94,7 @@ internal fun rememberCompactArtworkLyricsPresence(lyrics: LyricsUiState): Boolea
         LyricsUiState.Loading -> retainedPresence
         LyricsUiState.Unavailable -> false
         is LyricsUiState.Available -> remember(lyrics.document) {
-            compactPrimaryLines(lyrics.document).isNotEmpty()
+            lyrics.document.lines.any { !it.isBackground && it.displayText.isNotBlank() }
         }
     }
     SideEffect { retainedPresence = present }
@@ -108,11 +108,16 @@ internal fun compactLyricAuxiliaryText(
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     appLanguageTag: String = "en",
 ): List<String> = listOfNotNull(
-    lyricPhonetics(line).standaloneRomanization?.takeIf { showRomanization && it.isNotBlank() },
-    line.translationFor(translationLanguage, appLanguageTag)?.takeIf { showTranslation && it.isNotBlank() },
+    if (showRomanization) lyricPhonetics(line).standaloneRomanization else null,
+    if (showTranslation) line.translationFor(translationLanguage, appLanguageTag) else null,
 ).flatMap { caption -> caption.lines().map(String::trim).filter(String::isNotEmpty) }
 
 internal fun compactLyricSingleLine(line: LyricLine): LyricLine {
+    fun String.hasBreak() = '\n' in this || '\r' in this
+    fun LyricWord.hasBreak() = text.hasBreak() || ruby.any { it.text.hasBreak() }
+    if (line.text?.hasBreak() != true && line.words.none { it.hasBreak() } &&
+        line.romanizations.none { it.text.hasBreak() || it.words.any { word -> word.hasBreak() } }
+    ) return line
     fun String.singleLine() = replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ')
     fun LyricWord.singleLine() = copy(
         text = text.singleLine(),
@@ -496,7 +501,8 @@ internal fun PortraitArtworkWithLyrics(
                 } else {
                     retainedPlayback.copy(isPlaying = false)
                 }
-                val liveTime = rememberCompactLyricTime(document, renderPlayback, renderActive)
+                val frameDemand = remember(lines, displayStarts) { MiniLyricFrameDemand(lines, displayStarts) }
+                val liveTime = rememberCompactLyricTime(document, renderPlayback, renderActive, frameDemand)
                 val previewing by remember(currentDocument, previewPositionMs) {
                     derivedStateOf(structuralEqualityPolicy()) { currentDocument && previewPositionMs() != null }
                 }
@@ -512,6 +518,7 @@ internal fun PortraitArtworkWithLyrics(
                 CompactLyricsViewport(
                     lines, renderPlayback, renderTime, renderActive, previewing,
                     primaryStyle, auxiliaryStyle,
+                    frameDemand = frameDemand,
                     showTranslation = showTranslation && geometry.hasSpaceForAuxiliaryLyrics,
                     showRomanization = showRomanization && geometry.hasSpaceForAuxiliaryLyrics,
                     centered = centerLyrics,
@@ -544,6 +551,7 @@ private fun CompactLyricsViewport(
     color: Color,
     verticalFadeHeight: Dp,
     displayStarts: LongArray,
+    frameDemand: MiniLyricFrameDemand,
     modifier: Modifier = Modifier,
     activeLyricAlpha: Float = 1f,
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
@@ -651,11 +659,12 @@ private fun CompactLyricsViewport(
                             textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
                             textEndPadding = CompactLyricHorizontalEdgeFadeWidth,
                             phoneticStyle = auxiliaryStyle.takeIf { showRomanization },
+                            artworkFrameDemand = frameDemand,
                             previewing = previewing,
                             resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)
                         auxiliary[localRow].forEach { text ->
                             CompactAuxiliaryLine(line, text, auxiliaryStyle, auxiliaryColor, time, focused, centered,
-                                previewing)
+                                previewing, frameDemand)
                         }
                     }
                 }
@@ -667,10 +676,12 @@ private fun CompactLyricsViewport(
 @Composable
 private fun CompactAuxiliaryLine(line: LyricLine, text: String, style: TextStyle,
     color: Color, time: () -> Long, focused: Boolean, centered: Boolean, previewing: Boolean,
+    frameDemand: MiniLyricFrameDemand,
 ) {
     val auxiliary = remember(line, text) { line.copy(text = text, words = emptyList()) }
     CompactTimedLyricLine(auxiliary, style, color, time, LyricAnimationMode.NEVER, false,
         modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused, previewing = previewing,
+        artworkFrameDemand = frameDemand,
         textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
         textEndPadding = CompactLyricHorizontalEdgeFadeWidth)
 }

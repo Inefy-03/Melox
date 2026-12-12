@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricRuby
@@ -16,6 +17,7 @@ import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.LyricPlaybackClock
+import com.melox.player.ui.screen.playback.lyricFrameDeadline
 import com.melox.player.ui.screen.playback.compactLyricsDocument
 import com.melox.player.ui.screen.playback.compactPrimaryLines
 import com.melox.player.ui.screen.playback.compactLyricAuxiliaryText
@@ -48,6 +50,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricPlaybackClockTest {
+    @Test
+    fun fullLyricsWakeAtVocalBoundariesAndKeepFramesForOverlappingWords() {
+        val lines = listOf(
+            LyricLine("main", 1000, 3000, "Lead", emptyList(), null),
+            LyricLine("back", 2000, 3500, null, listOf(LyricWord(2000, 3500, "Echo", false)), null),
+            LyricLine("main", 8000, 9000, "End", emptyList(), null),
+        )
+        val document = LyricsDocument(lines, LyricsFormat.TTML, LyricsSource.EMBEDDED)
+        fun deadline(position: Long, mode: LyricAnimationMode = LyricAnimationMode.CURRENT_LINE) =
+            document.lyricFrameDeadline(position, mode, advance = false, hasTimedWords = true)
+        assertEquals(1000L, deadline(0))
+        assertEquals(2000L, deadline(1000))
+        assertEquals(0L, deadline(2000))
+        assertEquals(0L, deadline(3499))
+        assertEquals(8000L, deadline(3500))
+        assertEquals(3000L, deadline(2000, LyricAnimationMode.NEVER))
+        assertEquals(0L, deadline(8000, LyricAnimationMode.EXTEND_TO_ALL))
+        assertEquals(Long.MAX_VALUE, deadline(9000))
+        assertEquals(2000L, deadline(1200))
+    }
+
     @Test
     fun systemThemeChangesKeepTheImmersiveArtworkCache() = runBlocking {
         val dark = mutableStateOf(false)

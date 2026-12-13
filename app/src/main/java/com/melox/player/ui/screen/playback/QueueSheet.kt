@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -85,6 +86,11 @@ private val QueueArtworkCornerRadius = 6.dp
 private val QueueRowHeight = QueueArtworkSize + 16.dp
 private val QueuePositionRowHeight = 16.dp
 private val QueueTitlePositionSpacing = 6.dp
+private val QueueCurrentInset = 16.dp
+private val QueueRowPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
+private val QueuePlacement = spring<IntOffset>()
+private val QueueActionEnter = fadeIn(animationSpec = GlassMotion.navShowHide())
+private val QueueActionExit = fadeOut(animationSpec = GlassMotion.navShowHide())
 
 @Composable
 private fun QueueSheetPosition(position: String, modifier: Modifier = Modifier) {
@@ -127,7 +133,46 @@ internal fun PlaybackQueueItem.queueSlotKey(): QueueSheetSlotKey =
 internal fun List<PlaybackQueueItem>.indexOfSlot(key: Any, indexHint: Int = -1): Int {
     if (key !is QueueSheetSlotKey) return -1
     val hintedSlot = getOrNull(indexHint)
-    return if (hintedSlot != null && key.matches(hintedSlot)) indexHint else indexOfFirst(key::matches)
+    if (hintedSlot != null && key.matches(hintedSlot)) return indexHint
+    if (this is QueueMovePreview) {
+        if (key.matches(get(destination))) return destination
+        // Between drag callbacks, any other slot can shift by at most one row.
+        if (hintedSlot != null) {
+            if (indexHint > 0 && key.matches(get(indexHint - 1))) return indexHint - 1
+            if (indexHint < lastIndex && key.matches(get(indexHint + 1))) return indexHint + 1
+        }
+    }
+    return indexOfFirst(key::matches)
+}
+
+private fun queueIndexAfterMove(index: Int, from: Int, to: Int): Int = when {
+    index == from -> to
+    index > from && index <= to -> index - 1
+    index >= to && index < from -> index + 1
+    else -> index
+}
+
+private class QueueMovePreview(
+    val source: List<PlaybackQueueItem>,
+    val origin: Int,
+    val destination: Int,
+) : AbstractList<PlaybackQueueItem>(), RandomAccess {
+    override val size get() = source.size
+    override fun get(index: Int) = source[queueIndexAfterMove(index, destination, origin)]
+}
+
+internal fun List<PlaybackQueueItem>.previewQueueMove(from: Int, to: Int): List<PlaybackQueueItem> {
+    if (from !in indices || to !in indices || from == to) return this
+    if (this !is QueueMovePreview) return QueueMovePreview(this, from, to)
+    if (from == destination) return if (to == origin) source else QueueMovePreview(source, origin, to)
+    return toMutableStateList().apply { moveQueueListItem(from, to) }.toList()
+}
+
+internal fun List<PlaybackQueueItem>.displayedQueueIndex(queue: List<PlaybackQueueItem>, current: Int): Int {
+    val item = queue.getOrNull(current) ?: return -1
+    if (this === queue) return current
+    if (this is QueueMovePreview && source === queue) return queueIndexAfterMove(current, origin, destination)
+    return indexOfSlot(item.queueSlotKey(), current)
 }
 
 internal fun <T> SnapshotStateList<T>.moveQueueListItem(
@@ -226,17 +271,12 @@ internal fun QueueSheet(
     var draftSlots by remember {
         mutableStateOf<List<PlaybackQueueItem>?>(null, referentialEqualityPolicy())
     }
-    val draftSnapshot by remember {
-        derivedStateOf(referentialEqualityPolicy()) {
-            val slots = draftSlots
-            if (slots is SnapshotStateList) slots.toList() else slots
-        }
-    }
-    val draftQueue = draftSnapshot ?: queue
+    val draftQueue = draftSlots ?: queue
     var dragStartIndex by remember { mutableIntStateOf(-1) }
     var draggedKey by remember { mutableStateOf<QueueSheetSlotKey?>(null) }
     var playNextExitKey by remember { mutableStateOf<QueueSheetSlotKey?>(null) }
-    var playNextExitTranslationY by remember { mutableStateOf(0f) }
+    var playNextExitTranslationY by remember { mutableFloatStateOf(0f) }
+    var playNextExitOrigin by remember { mutableIntStateOf(-1) }
     var playNextExitItemOffsetPx by remember { mutableIntStateOf(0) }
     var playNextExitItemSizePx by remember { mutableIntStateOf(0) }
     var playNextExitViewportStartPx by remember { mutableIntStateOf(0) }
@@ -246,21 +286,23 @@ internal fun QueueSheet(
     val currentOnMove by rememberUpdatedState(onMove)
     val density = LocalDensity.current
     val rowHeightPx = with(density) { QueueRowHeight.toPx() }
+    val currentOffset = -with(density) { QueueCurrentInset.roundToPx() }
     val hapticFeedback = LocalHapticFeedback.current
 
+    fun activeSlots() = draftSlots ?: queue
+
     fun moveDraftItem(from: Int, to: Int) {
-        val slots = draftSlots ?: queue
+        val slots = activeSlots()
         if (from !in slots.indices || to !in slots.indices || from == to) return
-        val editableSlots = (slots as? SnapshotStateList) ?: slots.toMutableStateList()
-        editableSlots.moveQueueListItem(from, to)
-        draftSlots = editableSlots
+        draftSlots = slots.previewQueueMove(from, to)
     }
 
     fun finishDraggedItem(activeKey: QueueSheetSlotKey) {
         if (draggedKey != activeKey) return
         val fromIndex = dragStartIndex
-        val toIndex = draftQueue.indexOfSlot(activeKey)
-        if (fromIndex in draftQueue.indices && toIndex in draftQueue.indices && fromIndex != toIndex) {
+        val slots = activeSlots()
+        val toIndex = slots.indexOfSlot(activeKey, fromIndex)
+        if (fromIndex in slots.indices && toIndex in slots.indices && fromIndex != toIndex) {
             currentOnMove(fromIndex, toIndex)
             hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
         }
@@ -279,25 +321,16 @@ internal fun QueueSheet(
         } else {
             draftSlots = null
             withFrameNanos { }
-            if (currentIndex in queue.indices) {
-                queueListState.scrollToItem(
-                    currentIndex,
-                    -with(density) { 16.dp.roundToPx() },
-                )
-            }
+            if (currentIndex in queue.indices) queueListState.scrollToItem(currentIndex, currentOffset)
         }
     }
     val queueListBottomPadding = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding() + 12.dp
     val currentSlot = queue.getOrNull(currentIndex)
-    val displayedCurrentIndex = when {
-        currentSlot == null -> -1
-        draftQueue === queue -> currentIndex
-        else -> remember(draftQueue, currentSlot) { draftQueue.indexOfSlot(currentSlot.queueSlotKey()) }
-    }
+    val displayedCurrentIndex = draftQueue.displayedQueueIndex(queue, currentIndex)
     val playNextExitIndex = playNextExitKey?.let { key ->
-        remember(draftQueue, key) { draftQueue.indexOfSlot(key) }
+        draftQueue.indexOfSlot(key, playNextExitOrigin)
     }
     fun moveAfterCurrent(index: Int, slotKey: QueueSheetSlotKey) {
         if (playNextExitKey != null) return
@@ -331,6 +364,7 @@ internal fun QueueSheet(
             viewportEndPx = layoutInfo.viewportEndOffset,
         )
         queueCoroutineScope.launch {
+            playNextExitOrigin = index
             playNextExitKey = slotKey
             playNextExitTranslationY = exitTranslationY
             playNextExitItemOffsetPx = itemInfo.offset
@@ -350,6 +384,10 @@ internal fun QueueSheet(
         }
     }
 
+    val moveNext = rememberUpdatedState { index: Int, key: QueueSheetSlotKey ->
+        moveAfterCurrent(index, key)
+    }
+    val itemCount = draftQueue.size
     OverlayBottomSheet(
         show = show,
         title = stringResource(R.string.playback_queue),
@@ -379,10 +417,7 @@ internal fun QueueSheet(
                     onClick = {
                         if (displayedCurrentIndex in draftQueue.indices) {
                             queueCoroutineScope.launch {
-                                queueListState.animateScrollToItem(
-                                    displayedCurrentIndex,
-                                    -with(density) { 16.dp.roundToPx() },
-                                )
+                                queueListState.animateScrollToItem(displayedCurrentIndex, currentOffset)
                             }
                         }
                     },
@@ -413,7 +448,7 @@ internal fun QueueSheet(
             }
         },
         headerBottomContent = {
-            QueueSheetPosition("${(displayedCurrentIndex + 1).coerceAtLeast(0)} / ${draftQueue.size}")
+            QueueSheetPosition("${(displayedCurrentIndex + 1).coerceAtLeast(0)} / $itemCount")
         },
         enableWindowDim = true,
         onDismissRequest = onDismiss,
@@ -421,7 +456,7 @@ internal fun QueueSheet(
         progressiveBlur = true,
         scrollOffset = {
             when {
-                draftQueue.isEmpty() -> 0f
+                itemCount == 0 -> 0f
                 queueListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
                 else -> queueListState.firstVisibleItemScrollOffset.toFloat()
             }
@@ -431,7 +466,7 @@ internal fun QueueSheet(
             lazyListState = queueListState,
             scrollThresholdPadding = headerPadding,
         ) { from, to ->
-            val slots = draftQueue
+            val slots = activeSlots()
             // A drag callback can arrive before the layout reflects the last move.
             val fromIndex = slots.indexOfSlot(from.key, from.index)
             val toIndex = slots.indexOfSlot(to.key, to.index)
@@ -492,14 +527,25 @@ internal fun QueueSheet(
                         animateItemModifier = if (playNextExitKey == null) {
                             Modifier.animateItem(
                                 fadeInSpec = null,
-                                placementSpec = spring(),
+                                placementSpec = QueuePlacement,
                                 fadeOutSpec = null,
                             )
                         } else {
                             Modifier
                         },
                     ) { isDragging ->
-                        BasicComponent(
+                        QueueSheetRow(
+                            item = item,
+                            highlighted = isCurrent || isDragging,
+                            showPlayNext = queueShowsPlayNextAction(index, displayedCurrentIndex, itemCount),
+                            beforeCurrent = index < displayedCurrentIndex,
+                            movingNext = playNextExitKey != null,
+                            onPlayNext = { moveNext.value(index, slotKey) },
+                            onRemove = { onRemove(index) },
+                            onSelect = {
+                                onJumpTo(index)
+                                onDismiss()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .longPressDraggableHandle(
@@ -509,7 +555,7 @@ internal fun QueueSheet(
                                             HapticFeedbackType.LongPress,
                                         )
                                         draggedKey = slotKey
-                                        dragStartIndex = draftQueue.indexOfSlot(slotKey, index)
+                                        dragStartIndex = activeSlots().indexOfSlot(slotKey, index)
                                     },
                                     onDragStopped = { finishDraggedItem(slotKey) },
                                 )
@@ -536,99 +582,7 @@ internal fun QueueSheet(
                                         else -> Modifier
                                     }
                                 ),
-                            holdDownState = isCurrent || isDragging,
-                            startAction = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TrackArtwork(
-                                        contentUri = item.contentUri,
-                                        dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
-                                        fileSizeBytes = item.fileSizeBytes,
-                                        size = QueueArtworkSize,
-                                        cornerRadius = QueueArtworkCornerRadius,
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                            },
-                            endActions = {
-                                val showPlayNextAction = queueShowsPlayNextAction(
-                                    itemIndex = index,
-                                    currentIndex = displayedCurrentIndex,
-                                    itemCount = draftQueue.size,
-                                )
-                                AnimatedVisibility(
-                                    visible = showPlayNextAction,
-                                    enter = fadeIn(animationSpec = GlassMotion.navShowHide()),
-                                    exit = fadeOut(animationSpec = GlassMotion.navShowHide()),
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { moveAfterCurrent(index, slotKey) },
-                                            minWidth = GlassBottomSheetDefaults.ButtonSize,
-                                            glassEnabled = false,
-                                            enabled = showPlayNextAction && playNextExitKey == null,
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(
-                                                    if (index < displayedCurrentIndex) {
-                                                        R.drawable.ic_queue_play_next_end
-                                                    } else {
-                                                        R.drawable.ic_queue_play_next_start
-                                                    },
-                                                ),
-                                                contentDescription =
-                                                    stringResource(R.string.move_after_current),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { onRemove(index) },
-                                    minWidth = GlassBottomSheetDefaults.ButtonSize,
-                                    glassEnabled = false,
-                                ) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
-                                        contentDescription =
-                                            stringResource(R.string.remove_from_queue),
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                            },
-                            insideMargin = PaddingValues(
-                                start = 16.dp,
-                                top = 8.dp,
-                                end = 12.dp,
-                                bottom = 8.dp,
-                            ),
-                            onClick = {
-                                onJumpTo(index)
-                                onDismiss()
-                            },
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    style = MiuixTheme.textStyles.headline2,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = displayArtistName(item.artist)
-                                        ?: stringResource(R.string.music_unknown_artist),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -653,5 +607,89 @@ internal fun QueueSheet(
             },
             confirmRole = GlassDialogButtonRole.Destructive,
         )
+    }
+}
+
+@Composable
+private fun QueueSheetRow(
+    item: PlaybackQueueItem,
+    highlighted: Boolean,
+    showPlayNext: Boolean,
+    beforeCurrent: Boolean,
+    movingNext: Boolean,
+    onPlayNext: () -> Unit,
+    onRemove: () -> Unit,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BasicComponent(
+        modifier = modifier,
+        holdDownState = highlighted,
+        insideMargin = QueueRowPadding,
+        onClick = onSelect,
+        startAction = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TrackArtwork(
+                    contentUri = item.contentUri,
+                    dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
+                    fileSizeBytes = item.fileSizeBytes,
+                    size = QueueArtworkSize,
+                    cornerRadius = QueueArtworkCornerRadius,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+        },
+        endActions = {
+            AnimatedVisibility(visible = showPlayNext, enter = QueueActionEnter, exit = QueueActionExit) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onPlayNext,
+                        minWidth = GlassBottomSheetDefaults.ButtonSize,
+                        glassEnabled = false,
+                        enabled = showPlayNext && !movingNext,
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (beforeCurrent) R.drawable.ic_queue_play_next_end
+                                else R.drawable.ic_queue_play_next_start,
+                            ),
+                            contentDescription = stringResource(R.string.move_after_current),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+            }
+            IconButton(
+                onClick = onRemove,
+                minWidth = GlassBottomSheetDefaults.ButtonSize,
+                glassEnabled = false,
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
+                    contentDescription = stringResource(R.string.remove_from_queue),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = item.title,
+                style = MiuixTheme.textStyles.headline2,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = remember(item.artist) { displayArtistName(item.artist) }
+                    ?: stringResource(R.string.music_unknown_artist),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

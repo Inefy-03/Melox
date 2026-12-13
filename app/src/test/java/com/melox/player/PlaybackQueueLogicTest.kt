@@ -24,8 +24,10 @@ import com.melox.player.playback.QueueInsertionAnchor
 import com.melox.player.playback.queueInsertionIndex
 import com.melox.player.playback.queueInsertionSourceOrders
 import com.melox.player.playback.toInitialPlaybackState
+import com.melox.player.ui.screen.playback.displayedQueueIndex
 import com.melox.player.ui.screen.playback.indexOfSlot
 import com.melox.player.ui.screen.playback.moveQueueListItem
+import com.melox.player.ui.screen.playback.previewQueueMove
 import com.melox.player.ui.screen.playback.queueMoveTargetAfterCurrent
 import com.melox.player.ui.screen.playback.queueOffscreenExitAlpha
 import com.melox.player.ui.screen.playback.queueOffscreenExitTranslation
@@ -43,6 +45,7 @@ import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -206,6 +209,7 @@ class PlaybackQueueLogicTest {
         )
         assertEquals("b", randomized.queue.first().mediaId)
         assertEquals(0, randomized.currentIndex)
+        assertEquals(listOf("b") + listOf("a", "c", "d").shuffled(Random(17)), randomized.queue.map { it.mediaId })
         assertEquals(sourceQueue.map { it.mediaId }.toSet(), randomized.queue.map { it.mediaId }.toSet())
         assertEquals(
             setOf(PlaybackMode.RANDOM),
@@ -219,6 +223,8 @@ class PlaybackQueueLogicTest {
         )
         assertEquals(listOf("a", "b", "c", "d"), restored.queue.map { it.mediaId })
         assertEquals(1, restored.currentIndex)
+        val ordered = reorderQueueForPlaybackMode(sourceQueue, 1, PlaybackMode.ORDER)
+        sourceQueue.forEachIndexed { index, item -> assertSame(item, ordered.queue[index]) }
     }
 
     @Test
@@ -486,6 +492,75 @@ class PlaybackQueueLogicTest {
         queue.moveQueueListItem(fromIndex = 1, toIndex = 4)
         assertEquals(4, queue.indexOfSlot(current.copy(title = "Updated title").queueSlotKey()))
         assertEquals(current, original[2])
+    }
+
+    @Test
+    fun queueDropUsesFinalSlotAfterMultipleMovesAndRemoval() {
+        val dragged = playbackQueueItem("repeat").copy(sourceOrder = 0.0)
+        val other = playbackQueueItem("repeat").copy(sourceOrder = 2.0)
+        val middle = playbackQueueItem("middle")
+        val draft = mutableStateListOf(dragged, middle, other, playbackQueueItem("last"))
+        val playback = draft.toMutableList()
+        val key = dragged.queueSlotKey()
+        val fromIndex = playback.indexOfSlot(key)
+
+        draft.moveQueueListItem(fromIndex, 1)
+        draft.moveQueueListItem(draft.indexOfSlot(key, indexHint = 0), 3)
+        val toIndex = draft.indexOfSlot(key)
+        playback.add(toIndex, playback.removeAt(fromIndex))
+        assertEquals(draft.toList(), playback)
+        playback.removeAt(1)
+        assertEquals(listOf(middle, playbackQueueItem("last"), dragged), playback)
+    }
+
+    @Test
+    fun queuePreviewsMatchMovesAcrossCurrentAndRepeatedSlots() {
+        val queue = List(12) { playbackQueueItem("repeat").copy(sourceOrder = it.toDouble()) }
+        for (from in queue.indices) {
+            var draft = queue
+            var previous = from
+            for (to in queue.indices + queue.indices.reversed()) {
+                draft = draft.previewQueueMove(previous, to)
+                val expected = queue.toMutableList().apply { add(to, removeAt(from)) }
+                assertEquals(expected, draft)
+                for (current in queue.indices) {
+                    assertEquals(expected.indexOf(queue[current]), draft.displayedQueueIndex(queue, current))
+                }
+                assertEquals(to, draft.indexOfSlot(queue[from].queueSlotKey(), previous))
+                previous = to
+            }
+        }
+        val pending = queue.previewQueueMove(1, 8).previewQueueMove(5, 3)
+        val expected = queue.toMutableList().apply {
+            add(8, removeAt(1))
+            add(3, removeAt(5))
+        }
+        assertEquals(expected, pending)
+        assertEquals(-1, pending.displayedQueueIndex(queue, -1))
+        assertEquals(8, pending.displayedQueueIndex(queue.map { it.copy(title = "Updated") }, 1))
+    }
+
+    @Test
+    fun movingTheLastOfFiftyThousandSlotsDoesNotWalkTheQueue() {
+        var reads = 0
+        val queue = object : AbstractList<PlaybackQueueItem>() {
+            override val size = 50_000
+            override fun get(index: Int): PlaybackQueueItem {
+                reads++
+                return playbackQueueItem("repeat").copy(sourceOrder = index.toDouble())
+            }
+        }
+        val key = queue.last().queueSlotKey()
+        val draft = queue.previewQueueMove(queue.lastIndex, 10).previewQueueMove(10, 25)
+        assertEquals(25, draft.indexOfSlot(key, queue.lastIndex))
+        assertEquals(25, draft.displayedQueueIndex(queue, queue.lastIndex))
+        assertEquals(40_001, draft.displayedQueueIndex(queue, 40_000))
+        assertTrue("Unexpected source reads: $reads", reads <= 5)
+
+        val neighbor = queue[40_000].queueSlotKey()
+        reads = 0
+        assertEquals(40_001, draft.indexOfSlot(neighbor, indexHint = 40_000))
+        assertTrue("Unexpected reads for a stale layout index: $reads", reads <= 4)
     }
 
     @Test

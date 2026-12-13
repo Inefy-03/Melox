@@ -112,9 +112,12 @@ internal fun pageSurfaceBlurEnabled(
 internal fun rememberBlurBackdrop(
     includeCustomBackground: Boolean = true,
     captureCoordinates: () -> LayoutCoordinates? = { null },
+    opaqueContent: Boolean = false,
 ): LayerBackdrop? {
     val currentSettings = LocalTopBarBlurSettings.current
     if (!currentSettings.blurEnabled || !isRuntimeShaderSupported()) return null
+    // A full-size opaque body already includes its surface in the recording.
+    if (opaqueContent) return rememberLayerBackdrop()
     val surfaceColor = MiuixTheme.colorScheme.surface
     val fixedBackground = LocalFixedPageBackground.current.takeIf { includeCustomBackground }
     // Keep the underlay exclusive to the sample and record the foreground only once.

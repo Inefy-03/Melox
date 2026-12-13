@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
@@ -69,6 +70,7 @@ import com.melox.player.ui.component.TrackRootOverlayBackdrop
 import com.melox.player.ui.component.captureRootOverlayBackdrop
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.rememberBlurBackdrop
+import com.melox.player.ui.component.rootPageContainerColor
 import com.melox.player.ui.component.playlist.PlaylistGridItem
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.screen.settings.AboutScreen
@@ -113,24 +115,31 @@ class FixedWallpaperRenderingTest {
             scenario.onActivity { activity ->
                 activity.setContentView(ComposeView(activity).apply {
                     setContent {
-                        MeloxTheme(AppSettings()) {
-                            backdrop = rememberLayerBackdrop()
-                            val consumers = remember { mutableStateMapOf<Any, Unit>() }
-                            CompositionLocalProvider(
-                                LocalRootOverlayBackdropConsumers provides consumers,
-                                LocalBottomSheetBlurBackdrop provides backdrop,
-                            ) {
-                                Scaffold {
-                                    Box(
-                                        Modifier.fillMaxSize()
-                                            .captureRootOverlayBackdrop(backdrop) { false }
-                                            .drawBehind { bodyDrawn.countDown() },
-                                    ) {
-                                        OverlayDialog(onDismissRequest = {}, show = dialog.value) {
-                                            Box(panel(dialogDrawn))
+                        MeloxTheme(AppSettings(blurEnabled = true)) {
+                            val container = rootPageContainerColor()
+                            assertTrue(container.isUnspecified)
+                            FixedPageBackgroundHost(Modifier.fillMaxSize(), { 0f }, opaqueContent = true) {
+                                CompositionLocalProvider(LocalTopBarBlurSettings provides TopBarBlurSettings(true)) {
+                                    backdrop = rememberBlurBackdrop(opaqueContent = true) ?: rememberLayerBackdrop()
+                                }
+                                val consumers = remember { mutableStateMapOf<Any, Unit>() }
+                                CompositionLocalProvider(
+                                    LocalRootOverlayBackdropConsumers provides consumers,
+                                    LocalBottomSheetBlurBackdrop provides backdrop,
+                                ) {
+                                    Scaffold(containerColor = container) {
+                                        Box(
+                                            Modifier.fillMaxSize()
+                                                .captureRootOverlayBackdrop(backdrop) { false }
+                                                .background(MiuixTheme.colorScheme.surface)
+                                                .drawBehind { bodyDrawn.countDown() },
+                                        ) {
+                                            OverlayDialog(onDismissRequest = {}, show = dialog.value) {
+                                                Box(panel(dialogDrawn))
+                                            }
+                                            TrackRootOverlayBackdrop(popup.value)
+                                            if (popup.value) PopupLayout(visible = popup) { Box(panel(popupDrawn)) }
                                         }
-                                        TrackRootOverlayBackdrop(popup.value)
-                                        if (popup.value) PopupLayout(visible = popup) { Box(panel(popupDrawn)) }
                                     }
                                 }
                             }

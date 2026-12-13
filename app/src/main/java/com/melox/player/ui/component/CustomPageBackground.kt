@@ -109,6 +109,7 @@ internal fun Modifier.trackFixedWallpaperMotion(): Modifier {
 internal fun FixedPageBackgroundHost(
     modifier: Modifier = Modifier,
     refreshSignal: () -> Float,
+    opaqueContent: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val parentBackground = LocalFixedPageBackground.current
@@ -125,7 +126,7 @@ internal fun FixedPageBackgroundHost(
     } else null
     // Keep the pager mounted when an image is selected, removed or still decoding.
     Box(modifier) {
-        if (parentBackground == null) {
+        if (parentBackground == null && (image != null || !opaqueContent)) {
             // Match GlassPage's Wallpaper: capture the image separately from page controls.
             val capture = fixedBackground?.let { Modifier.layerBackdrop(it.backdrop) } ?: Modifier
             PageWallpaper(image, dimAlpha, fixedWallpaper = null, modifier = Modifier.matchParentSize().then(capture))
@@ -209,7 +210,7 @@ internal fun Modifier.customPageBackground(): Modifier {
 internal fun rootPageContainerColor(): Color {
     val surface = MiuixTheme.colorScheme.surface
     if (LocalCustomPageBackground.current != null) return Color.Transparent
-    // The enclosing FixedPageBackgroundHost already fills the entire viewport.
+    // The root body paints opaque surfaces inside the overlay capture.
     return if (surface.alpha == 1f) Color.Unspecified else surface
 }
 

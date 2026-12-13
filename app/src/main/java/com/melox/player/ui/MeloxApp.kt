@@ -18,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -222,6 +224,7 @@ import com.melox.player.ui.viewmodel.MeloxViewModel
 import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.rememberPlaybackContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.theme.isInDarkTheme
 import com.melox.player.ui.component.library.LocalSongListArtworkVisible
 import com.melox.player.ui.component.library.LocalTrackMutationActions
@@ -1878,11 +1881,14 @@ fun MeloxApp(
                 blurEnabled = settings.blurEnabled,
             ),
         ) {
+            val rootContainerColor = rootPageContainerColor()
+            val opaqueRoot = rootContainerColor.isUnspecified
             FixedPageBackgroundHost(
                 modifier = Modifier.fillMaxSize(),
                 refreshSignal = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                opaqueContent = opaqueRoot,
             ) {
-            val bottomSheetBackdrop = rememberBlurBackdrop()
+            val bottomSheetBackdrop = rememberBlurBackdrop(opaqueContent = opaqueRoot)
             val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
             val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS && !landscape
             // Overlay content is composed by the root popup host.
@@ -1894,7 +1900,7 @@ fun MeloxApp(
             ) {
                 Scaffold(
                     modifier = Modifier.customPageBackground(),
-                    containerColor = rootPageContainerColor(),
+                    containerColor = rootContainerColor,
                     popupHost = {
                         GlassMenuLayer(glassMenus)
                         MiuixPopupHost()
@@ -1903,7 +1909,8 @@ fun MeloxApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack },
+                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack }
+                        .then(if (opaqueRoot) Modifier.background(MiuixTheme.colorScheme.surface) else Modifier),
                 ) {
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {

@@ -41,6 +41,22 @@ import org.junit.Test
 
 class LyricRenderGeometryTest {
     @Test
+    fun miniHighlightReusesOnlyIdenticalDrawsAcrossGapsAndSeeks() {
+        val spans = listOf(
+            LyricTimedDistance(100, 400, 0f, 40f),
+            LyricTimedDistance(900, 1_200, 40f, 90f),
+            LyricTimedDistance(1_100, 1_600, 90f, 120f),
+        )
+        val clock = LyricParagraphClock(spans)
+        val reference = LyricParagraphClock(spans)
+        for (time in (0L..2_000L) + (2_000L downTo 0L)) {
+            val sample = clock.highlightSampleTime(time)
+            if (time in 400L..899L) assertEquals(899L, sample)
+            assertEquals(reference.distanceAt(time), clock.distanceAt(sample), 0f)
+        }
+    }
+
+    @Test
     fun pronunciationFragmentsShareOneOriginalClockInsteadOfRestartingAtTheSameTime() {
         val clock = LyricParagraphClock(listOf(
             LyricTimedDistance(0, 1_000, 0f, 100f),

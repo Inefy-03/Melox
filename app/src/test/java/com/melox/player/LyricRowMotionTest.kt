@@ -38,6 +38,27 @@ class LyricRowMotionTest {
     }
 
     @Test
+    fun stationaryRowsStartOnTheirOwnDeadlineEvenWhenAFrameSkipsIt() = runBlocking(clock) {
+        val cascade = LyricRowMotion()
+        val control = LyricRowMotion()
+        cascade.place(emptyMap(), (0..4).associateWith { it * 80 }, 135f, 0f, true)
+        control.place(emptyMap(), mapOf(4 to 320), 135f, 0f, true)
+        val staggered = launch { cascade.settle(170f, (0..4).toList(), cascade = true) }
+        frame()
+        frame(183_000_000L)
+        assertEquals(135f, cascade.offset(4), 0f)
+        assertEquals(0f, cascade.velocity(4), 0f)
+        frame(54_000_000L)
+        staggered.cancelAndJoin()
+        val direct = launch { control.settle(170f) }
+        frame()
+        frame(37_000_000L)
+        assertEquals(control.offset(4), cascade.offset(4), 0f)
+        assertEquals(control.velocity(4), cascade.velocity(4), 0f)
+        direct.cancelAndJoin()
+    }
+
+    @Test
     fun tappedForwardAndBackwardTargetsCascadeFromTheirVisiblePositions() = runBlocking(clock) {
         for ((previous, target) in listOf(0 to 5, 9 to 5)) {
             val motion = LyricRowMotion()

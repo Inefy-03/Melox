@@ -117,6 +117,7 @@ import androidx.compose.ui.unit.sp
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricPlaybackFrame
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricAlignment
 import com.melox.player.model.LyricAuxiliaryText
@@ -795,13 +796,14 @@ internal fun LyricsView(
     fun firstLineBottom(index: Int): Float =
         firstLineBottoms[index]?.toFloat() ?: estimatedFirstLineBottom
     val keepAliveZone = 100.dp
-    val playbackFrame by remember(document, lyricTimeProvider, lyricAdvanceEnabled) {
+    val playbackFrame = remember(document, lyricTimeProvider, lyricAdvanceEnabled) {
         derivedStateOf(structuralEqualityPolicy()) {
             document.playbackFrame(lyricTimeProvider(), advance = lyricAdvanceEnabled)
         }
     }
-    val focusLineIndex = playbackFrame.anchorIndex
-    val activeLineIndices = playbackFrame.activeLineIndices
+    val focusLineIndex = playbackFrame.value.anchorIndex
+    val activeLineIndices = playbackFrame.value.activeLineIndices
+    val displayedActiveLines = rememberUpdatedState(activeLineIndices)
     var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var outgoingSeekPositions by remember(document) { mutableStateOf(emptyMap<Int, Long>()) }
     var pendingSeekCenteringTargetIndex by remember(document) { mutableIntStateOf(-1) }
@@ -915,7 +917,9 @@ internal fun LyricsView(
         pendingSeekCenteringDeltaPx = null
     }
     LaunchedEffect(activeLineIndices) {
-        outgoingSeekPositions = outgoingSeekPositions.filterKeys { it !in activeLineIndices }
+        if (outgoingSeekPositions.isNotEmpty()) {
+            outgoingSeekPositions = outgoingSeekPositions.filterKeys { it !in activeLineIndices }
+        }
     }
     LaunchedEffect(resumeFollowRequestKey) {
         isUserBrowsingLyrics = false
@@ -1012,16 +1016,16 @@ internal fun LyricsView(
                         anchorFromItemTopPx = firstLineBottom(visualFocusRenderIndex),
                     )
                 }
-                val estimatedItemSize = layoutInfo.visibleItemsInfo
-                    .map { it.size }
-                    .average()
-                    .takeIf { !it.isNaN() }
-                    ?.roundToInt()
-                    ?: with(density) { normalTextStyle.lineHeight.toDp().roundToPx() }
+                val items = layoutInfo.visibleItemsInfo
+                val targetSize = targetItem?.size ?: if (items.isEmpty()) {
+                    with(density) { normalTextStyle.lineHeight.toDp().roundToPx() }
+                } else {
+                    (items.sumOf { it.size.toDouble() } / items.size).roundToInt()
+                }
                 val offscreenCenteringTravelPx = lyricOffscreenTranslationDistance(
                     viewportStartOffset = 0,
                     viewportEndOffset = viewportHeightPx + with(density) { (keepAliveZone * 2).roundToPx() },
-                    itemSize = targetItem?.size ?: estimatedItemSize,
+                    itemSize = targetSize,
                 )
                 val previousRenderIndex = lastVisualFocusRenderIndex
                     .takeIf { it >= 0 }
@@ -1200,15 +1204,19 @@ internal fun LyricsView(
         val textWidthPx = lyricTextWidth(density, maxWidth, contentWidth)
         LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode, active, prepareInlinePhonetics) {
             if (!active || focusLineIndex < 0) return@LaunchedEffect
-            // Rows already laid out by the lazy list have their prepared content.
-            // Warm its next window without racing those rows on the composition thread.
-            val visible = snapshotFlow { listState.layoutInfo.visibleItemsInfo }
+            // The next focus is usually already in the old viewport. Wait for the
+            // placement so the warmup does not compete with the incoming rows.
+            val visible = snapshotFlow {
+                if (lastVisualFocusRenderIndex == focusLineIndex || isUserBrowsingLyrics) {
+                    listState.layoutInfo.visibleItemsInfo
+                } else emptyList()
+            }
                 .first { items -> items.any { it.index == focusLineIndex } }
             val first = visible.minOf { it.index }
             val last = visible.maxOf { it.index }
             withContext(Dispatchers.Default) {
-                val measurer = TextMeasurer(fontResolver, localeList, density, layoutDirection)
-                val indices = listOf(last + 1, last + 2, last + 3, first - 1)
+                val measurer by lazy { TextMeasurer(fontResolver, localeList, density, layoutDirection) }
+                val indices = intArrayOf(last + 1, last + 2, last + 3, first - 1)
                 for (index in indices) {
                     if (!isActive) break
                     val line = document.lines.getOrNull(index) ?: continue
@@ -1311,8 +1319,6 @@ internal fun LyricsView(
                     DisposableEffect(firstLineBottoms, index) {
                         onDispose { firstLineBottoms.remove(index) }
                     }
-                    val distanceFromFocus = activeLineIndices.minOfOrNull { kotlin.math.abs(index - it) }
-                        ?: if (focusLineIndex >= 0) kotlin.math.abs(index - focusLineIndex) else 0
                     val lineAlignment = document.lineAlignment(index).takeIf { document.isDuet }
                     val lineAlignmentProgress: State<Float> = if (lineAlignment == null) {
                         alignmentProgress
@@ -1320,21 +1326,6 @@ internal fun LyricsView(
                         mutableFloatStateOf(if (lineAlignment == LyricAlignment.CENTER) 1f else 0f)
                     }
                     val endAligned = lineAlignment == LyricAlignment.END
-                    val blurRadius = animateFloatAsState(
-                        targetValue = lyricBlurRadiusTarget(
-                            lyricBlurEnabled = lyricBlurEnabled,
-                            distanceFromFocus = distanceFromFocus,
-                            isUserBrowsingLyrics = lyricBlurShouldDisableForBrowsing(
-                                isUserBrowsingLyrics = isUserBrowsingLyrics,
-                                isManualScrolling = isManualScrolling,
-                            ),
-                        ),
-                        animationSpec = tween(LYRIC_BLUR_ANIMATION_DURATION_MS),
-                        label = "lyricBlurRadius",
-                    )
-
-                    val isCurrentLine = index in activeLineIndices
-                    val preservesOutgoingSeekProgress = !isCurrentLine && index in outgoingSeekPositions
                     val usesWordProgress = lyricAnimationMode.usesWordAnimation(
                         lineHasTimedWords = line.words.isNotEmpty(),
                         documentHasTimedWords = documentHasTimedWords,
@@ -1355,8 +1346,10 @@ internal fun LyricsView(
                     val visualOutsets = remember(prepared, textWidthPx, density, endAligned) {
                         prepared?.visualOutsets(textWidthPx, density, endAligned) ?: LayerOutsets()
                     }
-                    Column(
-                        modifier = Modifier
+                    LyricRowFocus(
+                        index, playbackFrame, lyricBlurEnabled,
+                        lyricBlurShouldDisableForBrowsing(isUserBrowsingLyrics, isManualScrolling),
+                        modifierForRadius = { blurRadius -> Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
                                 val motionOffset = rowMotion.offset(index)
@@ -1384,8 +1377,10 @@ internal fun LyricsView(
                                     firstLineBottoms[index] = lineBottom
                                 }
                                 layout(row.width, row.height) { row.place(0, 0) }
-                            },
-                    ) {
+                            }
+                        },
+                    ) { isCurrentLine, blurRadius ->
+                        val preservesOutgoingSeekProgress = !isCurrentLine && index in outgoingSeekPositions
                         val lineTimeProvider = {
                             lyricLineRenderPositionMs(
                                 lineIndex = index,
@@ -1434,7 +1429,7 @@ internal fun LyricsView(
                                 }
                                 val leavingTime = lyricTimeProvider()
                                 outgoingSeekPositions = (outgoingSeekPositions +
-                                    activeLineIndices.associateWith { leavingTime }) - index
+                                    displayedActiveLines.value.associateWith { leavingTime }) - index
                                 isUserBrowsingLyrics = false
                                 onSeek(line.startTimeMs)
                             },
@@ -1466,7 +1461,7 @@ internal fun LyricsView(
                                     primaryTextAlpha = primaryTextAlpha.value,
                                     line = line,
                                     translation = translation,
-                                    translationAlpha = translationAlpha.value,
+                                    translationAlpha = translationAlpha,
                                     normalTextStyle = normalTextStyle,
                                     translationTextStyle = translationTextStyle,
                                     romanizationTextStyle = romanizationTextStyle,
@@ -1484,6 +1479,31 @@ internal fun LyricsView(
             }
         }
     }
+}
+
+private val LyricBlurSpec = tween<Float>(LYRIC_BLUR_ANIMATION_DURATION_MS)
+
+// A new distance retargets the layer, but only a focus change invalidates the row body.
+@Composable
+private fun LyricRowFocus(
+    index: Int,
+    playbackFrame: State<LyricPlaybackFrame>,
+    blurEnabled: Boolean,
+    browsing: Boolean,
+    modifierForRadius: (State<Float>) -> Modifier,
+    content: @Composable (Boolean, State<Float>) -> Unit,
+) {
+    val frame = playbackFrame.value
+    val distance = frame.activeLineIndices.minOfOrNull { abs(index - it) }
+        ?: if (frame.anchorIndex >= 0) abs(index - frame.anchorIndex) else 0
+    val radius = animateFloatAsState(
+        targetValue = lyricBlurRadiusTarget(blurEnabled, distance, browsing),
+        animationSpec = LyricBlurSpec,
+        label = "lyricBlurRadius",
+    )
+    val modifier = remember(modifierForRadius, radius) { modifierForRadius(radius) }
+    val focused = index in frame.activeLineIndices
+    Column(modifier) { content(focused, radius) }
 }
 
 @Composable
@@ -1769,7 +1789,11 @@ internal fun CompactTimedLyricLine(
                     else line.startTimeMs..maxOf(line.startTimeMs, line.endTimeMs)
                 val renderingTime = derivedStateOf(structuralEqualityPolicy()) {
                     val position = latestTime.value()
-                    motionWindow?.let { position.coerceIn(it) } ?: position
+                    // Suppress identical draws between words without changing clock pacing.
+                    if (captureViewport && !scrolls && !livePhonetics && usesWordProgress && prepared.rows.size == 1 &&
+                        motionWindow != null && position > motionWindow.first && position < motionWindow.last
+                    ) row.clock.highlightSampleTime(position)
+                    else motionWindow?.let { position.coerceIn(it) } ?: position
                 }
                 val annotationHeight = if (row.phonetics.isEmpty()) 0f else row.phoneticHeight + prepared.phoneticGap
                 val textTop = textBaselinePx?.minus(preparedBaseline) ?: ((size.height - prepared.heightPx) / 2f)
@@ -2137,7 +2161,7 @@ private fun SyncedLyricLine(
     primaryTextAlpha: Float,
     line: LyricLine,
     translation: String?,
-    translationAlpha: Float,
+    translationAlpha: State<Float>,
     normalTextStyle: TextStyle,
     translationTextStyle: TextStyle,
     romanizationTextStyle: TextStyle,
@@ -2178,7 +2202,7 @@ private fun SyncedLyricLine(
             AuxiliaryLyricText(
                 text = romanization,
                 style = romanizationTextStyle,
-                color = emphasisColor.copy(alpha = translationAlpha),
+                color = emphasisColor.copy(alpha = translationAlpha.value),
                 alignmentProgress = alignmentProgress,
                 lineAlignment = lineAlignment,
                 motion = romanizationMotion,
@@ -2189,7 +2213,7 @@ private fun SyncedLyricLine(
             AuxiliaryLyricText(
                 text = translation,
                 style = translationTextStyle,
-                color = emphasisColor.copy(alpha = translationAlpha),
+                color = emphasisColor.copy(alpha = translationAlpha.value),
                 alignmentProgress = alignmentProgress,
                 lineAlignment = lineAlignment,
                 motion = translationMotion,

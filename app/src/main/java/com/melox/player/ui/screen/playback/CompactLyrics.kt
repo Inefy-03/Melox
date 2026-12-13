@@ -65,6 +65,7 @@ import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
+import com.melox.player.model.withoutPosition
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlinx.coroutines.flow.StateFlow
@@ -302,6 +303,7 @@ private fun rememberCompactLyricTime(
     playback: PlaybackUiState,
     active: Boolean,
     frameDemand: MiniLyricFrameDemand? = null,
+    samples: State<PlaybackUiState>? = null,
 ): () -> Long {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     return key(
@@ -311,8 +313,8 @@ private fun rememberCompactLyricTime(
     ) {
         rememberSmoothLyricTimeProvider(
             document = document,
-            positionMs = { playback.positionMs },
-            positionUpdateElapsedRealtimeMs = { playback.positionUpdateElapsedRealtimeMs },
+            positionMs = { (samples?.value ?: playback).positionMs },
+            positionUpdateElapsedRealtimeMs = { (samples?.value ?: playback).positionUpdateElapsedRealtimeMs },
             playbackIteration = playback.playbackIteration,
             playbackSpeed = playback.playbackSpeed,
             isPlaying = playback.isPlaying,
@@ -363,8 +365,13 @@ internal fun MiniPlayerLyrics(
     }
     val frameDemand = remember(lines, displayStarts) { MiniLyricFrameDemand(lines, displayStarts) }
     val timedPlayback = if (lines.isNotEmpty()) playback.collectMiniLyricPlayback() else null
-    val time = if (document != null && timedPlayback != null) {
-        rememberCompactLyricTime(document, timedPlayback.value, active, frameDemand)
+    val controls = timedPlayback?.let { samples ->
+        remember(samples) {
+            derivedStateOf(structuralEqualityPolicy()) { samples.value.withoutPosition() }
+        }.value
+    }
+    val time = if (document != null && controls != null) {
+        rememberCompactLyricTime(document, controls, active, frameDemand, timedPlayback)
     } else null
     val index by remember(lines, time, displayStarts) {
         derivedStateOf(structuralEqualityPolicy()) {
@@ -373,7 +380,7 @@ internal fun MiniPlayerLyrics(
     }
     val hasTimedWords = remember(lines) { lines.any { it.words.isNotEmpty() } }
     CompactLyricCacheScope(phoneticStyle = null) {
-        if (active && timedPlayback?.value?.isPlaying == true) {
+        if (active && controls?.isPlaying == true) {
             val nextStart = displayStarts.getOrNull(index + 1)
             val nextLine = nextStart?.let { lines[compactLyricIndexAtPosition(lines, it, displayStarts)] }
             PrepareNextCompactLyric(nextLine, style, color)

@@ -85,6 +85,11 @@ internal class LyricParagraphClock(private val spans: List<LyricTimedDistance>) 
             lyricIntervalProgress(positionMs, span.startTimeMs, span.endTimeMs)
     }
 
+    fun highlightSampleTime(positionMs: Long): Long {
+        val span = spans.getOrNull(cursor.indexAt(positionMs)) ?: return positionMs
+        return if (positionMs < span.startTimeMs) span.startTimeMs - 1L else positionMs
+    }
+
     fun progressBetween(positionMs: Long, start: Float, end: Float): Float {
         val distance = distanceAt(positionMs)
         return if (end > start) ((distance - start) / (end - start)).coerceIn(0f, 1f)

@@ -67,6 +67,7 @@ import com.melox.player.model.DynamicFlowStyle
 import com.melox.player.model.ScanStatus
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.withTrackMetadata
+import com.melox.player.model.withoutPosition
 import com.melox.player.model.PlaybackMetadataProjection
 import com.melox.player.playback.PlaybackController
 import com.melox.player.ui.locale.currentAppLanguage
@@ -285,13 +286,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = playbackState.value.currentItem != null,
         )
     private val compactControllerPlaybackState = playbackState
-        .map { state ->
-            state.copy(
-                positionMs = 0L,
-                positionUpdateElapsedRealtimeMs = 0L,
-                bufferedPositionMs = 0L,
-            )
-        }
+        .map { it.withoutPosition() }
         .distinctUntilChanged()
     private val playbackMetadataProjection = PlaybackMetadataProjection()
     val compactPlaybackState: StateFlow<PlaybackUiState> = combine(
@@ -305,11 +300,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = playbackState.value.copy(
-                positionMs = 0L,
-                positionUpdateElapsedRealtimeMs = 0L,
-                bufferedPositionMs = 0L,
-            ).withTrackMetadata(allLibraryTracks.value),
+            initialValue = playbackState.value.withoutPosition().withTrackMetadata(allLibraryTracks.value),
         )
     private val lyricPlaybackTarget = playbackState
         .map { it.currentItem to it.durationMs }

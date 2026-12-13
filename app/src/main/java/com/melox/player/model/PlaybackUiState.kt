@@ -1,5 +1,6 @@
 package com.melox.player.model
 
+import androidx.collection.MutableLongObjectMap
 import androidx.media3.common.Player
 
 enum class PlaybackMode {
@@ -31,26 +32,51 @@ data class PlaybackQueueItem(
 
 internal fun PlaybackQueueItem.withTrackMetadata(track: MusicTrack): PlaybackQueueItem {
     if (trackId != track.id) return this
+    val updatedTitle = track.title ?: title
+    val updatedDuration = track.durationMs.takeIf { it > 0L } ?: durationMs
+    if (title == updatedTitle && artist == track.artist && album == track.album &&
+        durationMs == updatedDuration && dateModifiedEpochSeconds == track.dateModifiedEpochSeconds &&
+        fileSizeBytes == track.fileSizeBytes
+    ) return this
     return copy(
-        title = track.title ?: title,
+        title = updatedTitle,
         artist = track.artist,
         album = track.album,
-        durationMs = track.durationMs.takeIf { it > 0L } ?: durationMs,
+        durationMs = updatedDuration,
         dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
         fileSizeBytes = track.fileSizeBytes,
     )
 }
 
+internal fun PlaybackUiState.withoutPosition(): PlaybackUiState =
+    if (positionMs == 0L && positionUpdateElapsedRealtimeMs == 0L && bufferedPositionMs == 0L) this
+    else copy(positionMs = 0L, positionUpdateElapsedRealtimeMs = 0L, bufferedPositionMs = 0L)
+
 internal fun PlaybackUiState.withTrackMetadata(tracks: List<MusicTrack>): PlaybackUiState {
     if (queue.isEmpty() || tracks.isEmpty()) return this
-    val tracksById = tracks.associateBy(MusicTrack::id)
-    val updatedQueue = queue.map { item ->
-        item.trackId
-            ?.let(tracksById::get)
-            ?.let(item::withTrackMetadata)
-            ?: item
+    // Only pre-index queue IDs when doing so at least halves the requested capacity.
+    val filterToQueue = queue.size <= tracks.size / 2
+    val tracksById = MutableLongObjectMap<MusicTrack?>(if (filterToQueue) queue.size else tracks.size)
+    if (filterToQueue) {
+        for (item in queue) item.trackId?.let { tracksById[it] = null }
+        if (tracksById.isEmpty()) return this
+        for (track in tracks) {
+            if (track.id in tracksById) tracksById[track.id] = track
+        }
+    } else {
+        for (track in tracks) tracksById[track.id] = track
     }
-    return if (updatedQueue == queue) this else copy(queue = updatedQueue)
+    var updatedQueue: MutableList<PlaybackQueueItem>? = null
+    queue.forEachIndexed { index, item ->
+        val id = item.trackId ?: return@forEachIndexed
+        val track = tracksById[id] ?: return@forEachIndexed
+        val updated = item.withTrackMetadata(track)
+        if (updated !== item) {
+            val edits = updatedQueue ?: queue.toMutableList().also { updatedQueue = it }
+            edits[index] = updated
+        }
+    }
+    return updatedQueue?.let { copy(queue = it) } ?: this
 }
 
 /** Reuse queue metadata when only the active song or transport state changes. */

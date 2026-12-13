@@ -22,6 +22,9 @@ private const val EXTRA_FILE_SIZE = "com.melox.player.FILE_SIZE"
 private const val EXTRA_SOURCE_ORDER = "com.melox.player.SOURCE_ORDER"
 private const val EXTRA_PLAYBACK_MODE = "com.melox.player.PLAYBACK_MODE"
 
+internal fun PlaybackQueueItem.withPlaybackMode(mode: PlaybackMode): PlaybackQueueItem =
+    if (mode == playbackMode) this else copy(playbackMode = mode)
+
 internal fun MusicTrack.toPlaybackQueueItem(
     context: Context,
     sourceOrder: Double = 0.0,
@@ -167,7 +170,7 @@ internal fun PlaybackQueueItem.toMediaItem(): MediaItem {
         .build()
 }
 
-internal fun MediaItem.toPlaybackQueueItem(): PlaybackQueueItem {
+internal fun MediaItem.toPlaybackQueueItem(mode: PlaybackMode? = null): PlaybackQueueItem {
     val extras = mediaMetadata.extras
     val uri = extras?.getString(EXTRA_CONTENT_URI)
         ?: localConfiguration?.uri?.toString()
@@ -183,7 +186,7 @@ internal fun MediaItem.toPlaybackQueueItem(): PlaybackQueueItem {
         dateModifiedEpochSeconds = extras?.getLong(EXTRA_DATE_MODIFIED) ?: 0L,
         fileSizeBytes = extras?.getLong(EXTRA_FILE_SIZE) ?: 0L,
         sourceOrder = extras?.getDouble(EXTRA_SOURCE_ORDER) ?: 0.0,
-        playbackMode = PlaybackMode.entries.getOrElse(
+        playbackMode = mode ?: PlaybackMode.entries.getOrElse(
             extras?.getInt(EXTRA_PLAYBACK_MODE) ?: PlaybackMode.ORDER.ordinal,
         ) {
             PlaybackMode.ORDER

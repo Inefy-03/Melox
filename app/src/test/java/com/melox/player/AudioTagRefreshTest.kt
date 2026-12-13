@@ -8,6 +8,7 @@ import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackMetadataProjection
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.model.withTrackMetadata
+import com.melox.player.model.withoutPosition
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -39,6 +40,9 @@ class AudioTagRefreshTest {
         val second = projector.project(skipped, tracks)
         assertSame(first.queue, second.queue)
         assertEquals(skipped, second.copy(queue = skipped.queue))
+        assertSame(second, second.withoutPosition())
+        val poll = second.copy(positionMs = 500L, positionUpdateElapsedRealtimeMs = 20_000L, bufferedPositionMs = 950L)
+        assertEquals(second, poll.withoutPosition())
 
         val refreshed = projector.project(skipped, listOf(track.copy(title = "After")))
         assertEquals("After", refreshed.currentItem?.title)
@@ -48,6 +52,22 @@ class AudioTagRefreshTest {
         assertSame(removed, projector.project(removed, tracks))
         val restored = projector.project(original, tracks)
         assertEquals(first, restored)
+    }
+
+    @Test
+    fun unchangedAndRepeatedQueueSlotsKeepTheirIdentityWhenOtherTagsChange() {
+        val unchanged = PlaybackQueueItem("track:31", track.id, track.contentUri, track.title.orEmpty(),
+            track.artist, track.album, track.durationMs, track.dateModifiedEpochSeconds, track.fileSizeBytes)
+        val playback = PlaybackUiState(queue = listOf(unchanged, unchanged.copy(sourceOrder = 1.0)))
+        val tracks = listOf(track, track.copy(id = 80), track.copy(id = 81), track.copy(id = 82))
+        assertSame(playback, playback.withTrackMetadata(tracks))
+        val renamed = playback.withTrackMetadata(tracks + track.copy(title = "Latest"))
+        assertEquals(listOf("Latest", "Latest"), renamed.queue.map { it.title })
+        val changed = playback.copy(queue = playback.queue + unchanged.copy(trackId = 80, title = "Old"))
+        val projected = changed.withTrackMetadata(tracks)
+        assertSame(unchanged, projected.queue[0])
+        assertSame(playback.queue[1], projected.queue[1])
+        assertEquals(track.title, projected.queue[2].title)
     }
 
     @Test

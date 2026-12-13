@@ -268,7 +268,8 @@ fun MeloxApp(
 ) {
     val uiState by appState
     val loadedCustomBackground by viewModel.customBackground.collectAsStateWithLifecycle()
-    val compactPlayback by viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val compactPlaybackState = viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val compactPlayback by compactPlaybackState
     val currentTrackId by viewModel.currentTrackId.collectAsStateWithLifecycle()
     val hasCurrentItem by viewModel.hasCurrentItem.collectAsStateWithLifecycle()
     val musicPresentation by viewModel.musicPresentation.collectAsStateWithLifecycle()
@@ -799,7 +800,7 @@ fun MeloxApp(
                     compactPlayback.currentItem == null)
         ) playerBackgroundDark else isDark
         PlaybackArtworkPrefetchEffect(
-            viewModel = viewModel,
+            playback = compactPlaybackState,
             includeBlurredArtwork = !immersiveArtwork &&
                 settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK,
         )
@@ -1998,6 +1999,7 @@ fun MeloxApp(
                             miniPlayer = { chrome ->
                                 MiniPlayerHost(
                                     viewModel = viewModel,
+                                    compactPlayback = compactPlaybackState,
                                     artworkState = miniArtworkState,
                                     circularArtwork = settings.circularArtwork,
                                     squareArtwork = squarePlayerArtwork,
@@ -2864,6 +2866,7 @@ fun MeloxApp(
                         } else playbackArtworkColor
                         FullPlayerHost(
                             viewModel = viewModel,
+                            compactPlayback = compactPlaybackState,
                             artworkState = artworkState,
                             onArtworkDisplaySizeChanged = { artworkDisplaySizePx = it },
                             coverShape = settings.coverShape,
@@ -3045,6 +3048,7 @@ fun MeloxApp(
                     )
                 QueueSheetHost(
                     viewModel = viewModel,
+                    playback = compactPlaybackState,
                     show = showQueue,
                     onDismiss = { showQueue = false },
                 )

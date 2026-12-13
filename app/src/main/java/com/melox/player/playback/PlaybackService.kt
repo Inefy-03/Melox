@@ -1412,7 +1412,7 @@ internal fun reconcileValidatedPlaybackSnapshot(
 ): PlaybackSnapshot? {
     if (!hasSameQueueSlots(currentQueue, restoredSnapshot.queue)) return null
     val validatedQueue = validatedSnapshot?.queue.orEmpty().map { item ->
-        item.copy(playbackMode = playbackMode)
+        item.withPlaybackMode(playbackMode)
     }
     if (validatedQueue.isEmpty()) {
         return PlaybackSnapshot(

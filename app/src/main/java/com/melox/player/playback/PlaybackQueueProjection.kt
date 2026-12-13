@@ -18,8 +18,8 @@ internal class PlaybackQueueProjection {
             owner = player
             timeline = currentTimeline
             mode = playbackMode
-            items = player.currentPlaybackQueue().map { item ->
-                if (item.playbackMode == playbackMode) item else item.copy(playbackMode = playbackMode)
+            items = List(player.mediaItemCount) { index ->
+                player.getMediaItemAt(index).toPlaybackQueueItem(playbackMode)
             }
         }
         return items

@@ -965,9 +965,15 @@ private object ArtworkCache {
         val cacheJob: Deferred<Unit>,
     ) {
         suspend fun await(foreground: Boolean, prefetch: Boolean): ArtworkResult {
-            if (!prefetch || foreground) priority.promote(foreground)
-            cacheJob.start()
-            return result.await()
+            val visible = !foreground && !prefetch
+            if (foreground) priority.promote()
+            if (visible) priority.attachVisible()
+            try {
+                cacheJob.start()
+                return result.await()
+            } finally {
+                if (visible) priority.detachVisible()
+            }
         }
     }
     private val inFlight = ConcurrentHashMap<String, Request>()

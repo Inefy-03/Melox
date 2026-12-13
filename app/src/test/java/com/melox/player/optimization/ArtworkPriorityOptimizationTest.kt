@@ -14,6 +14,33 @@ import org.junit.Test
 
 class ArtworkPriorityOptimizationTest {
     @Test
+    fun scrolledAwayRowsYieldOnlyAfterTheLastVisibleConsumerLeaves() = runBlocking {
+        val limiter = ArtworkDecodeLimiter()
+        val release = CompletableDeferred<Unit>()
+        val active = List(2) { launch { limiter.decode(false) { release.await() } } }
+        val stale = limiter.request(false)
+        val shared = limiter.request(false)
+        val returned = limiter.request(false)
+        val order = mutableListOf<String>()
+        val waiting = listOf(stale, shared, returned).mapIndexed { index, request ->
+            request.attachVisible()
+            launch { limiter.decode(request) { order += "item-$index" } }
+        }
+        try {
+            yield()
+            stale.detachVisible()
+            shared.attachVisible()
+            shared.detachVisible()
+            returned.detachVisible()
+            returned.attachVisible()
+        } finally {
+            release.complete(Unit)
+            (active + waiting).joinAll()
+        }
+        assertEquals(listOf("item-1", "item-2", "item-0"), order)
+    }
+
+    @Test
     fun visibleRequestsAndTheirSharedPrefetchPassQueuedWarmup() = runBlocking {
         val limiter = ArtworkDecodeLimiter()
         val release = CompletableDeferred<Unit>()

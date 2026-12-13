@@ -19,6 +19,20 @@ internal class ArtworkDecodeLimiter {
         internal var submitted = false
         internal var started = false
         internal var countsAsBackground = false
+        private var visibleConsumers = 0
+
+        fun attachVisible() = synchronized(lock) {
+            visibleConsumers++
+            if (!foreground && prefetch) {
+                prefetch = false
+                startWaitingRequests()
+            }
+        }
+
+        fun detachVisible() = synchronized(lock) {
+            visibleConsumers--
+            if (visibleConsumers == 0 && !foreground && !started) prefetch = true
+        }
 
         fun promote(foreground: Boolean = true) = synchronized(lock) {
             if (this.foreground || (!foreground && !prefetch)) return@synchronized

@@ -463,6 +463,9 @@
     <string name="playback_timer_confirm">確認</string>
     <string name="player_title_left_aligned">標題左對齊</string>
     <string name="lyrics_translation">歌詞翻譯</string>
+    <string name="lyrics_reading_auto">自動注音</string>
+    <string name="lyrics_reading_summary">自動顯示日語羅馬字與粵語注音</string>
+    <string name="lyrics_romanization_summary">顯示歌詞來源的羅馬字</string>
     <string name="lyrics_romanization">顯示羅馬音</string>
     <string name="lyrics_size">歌詞大小</string>
     <string name="lyrics_size_value">%1$dsp</string>

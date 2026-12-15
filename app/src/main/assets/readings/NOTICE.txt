@@ -1,0 +1,16 @@
+Melox offline pronunciation data, converted and indexed by tools/build_readings.py.
+
+Japanese: MeCab mecab-ipadic (CSV files and matrix.def in mecab-ipadic/).
+https://github.com/taku910/mecab/tree/master/mecab-ipadic
+See IPADIC.txt for copyright and distribution terms.
+
+Cantonese: CanCLID, Rime Cantonese (jyut6ping3.chars.dict.yaml and
+jyut6ping3.words.dict.yaml), adapted to select one reading per term.
+https://github.com/rime/rime-cantonese
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Simplified character lookup: OpenCC contributors, STCharacters.txt
+adapted to use the primary variant for lookup only.
+https://github.com/BYVoid/OpenCC/tree/master/data/dictionary
+Apache License 2.0, see OpenCC.txt.

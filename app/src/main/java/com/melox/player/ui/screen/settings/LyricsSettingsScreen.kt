@@ -310,6 +310,7 @@ internal fun LyricsInterfaceSettingsScreen(
     onCenterLyricsChange: (Boolean) -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onLyricFontScaleChange: (Float) -> Unit,
     onLyricFontWeightChange: (Int) -> Unit,
@@ -400,11 +401,13 @@ internal fun LyricsInterfaceSettingsScreen(
             LyricsTranslationPreferences(
                 showLyricsTranslation = translation,
                 showLyricsRomanization = romanization,
+                autoLyricsReading = settings.autoLyricsReading,
                 lyricsTranslationLanguage = translationLanguage,
                 onShowLyricsTranslationChange = {
                     translation = it
                     onShowLyricsTranslationChange(it)
                 },
+                onAutoLyricsReadingChange = onAutoLyricsReadingChange,
                 onLyricsTranslationLanguageChange = {
                     translationLanguage = it
                     onLyricsTranslationLanguageChange(it)

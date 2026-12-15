@@ -483,6 +483,9 @@
     <string name="playback_timer_confirm">Confirm</string>
     <string name="player_title_left_aligned">Left-align title</string>
     <string name="lyrics_translation">Lyrics translation</string>
+    <string name="lyrics_reading_auto">Automatic pronunciation</string>
+    <string name="lyrics_reading_summary">Automatically show Japanese romaji and Cantonese Jyutping</string>
+    <string name="lyrics_romanization_summary">Show romanization from the lyrics source</string>
     <string name="lyrics_romanization">Show romanization</string>
     <string name="lyrics_size">Lyrics size</string>
     <string name="lyrics_size_value">%1$dsp</string>

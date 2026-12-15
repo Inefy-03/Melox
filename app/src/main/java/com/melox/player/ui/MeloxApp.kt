@@ -2306,6 +2306,7 @@ fun MeloxApp(
                                                                 viewModel::setShowLyricsTranslation,
                                                             onShowLyricsRomanizationChange =
                                                                 viewModel::setShowLyricsRomanization,
+                                                            onAutoLyricsReadingChange = viewModel::setAutoLyricsReading,
                                                             onLyricsTranslationLanguageChange =
                                                                 viewModel::setLyricsTranslationLanguage,
                                                             onLyricFontScaleChange =
@@ -2915,6 +2916,7 @@ fun MeloxApp(
                             immersiveMode = settings.immersiveMode,
                             showLyricsTranslation = settings.showLyricsTranslation,
                             showLyricsRomanization = settings.showLyricsRomanization,
+                            autoLyricsReading = settings.autoLyricsReading,
                             lyricsTranslationLanguage = settings.lyricsTranslationLanguage,
                             showArtworkLyrics = settings.showArtworkLyrics,
                             showMusicTagEditor = settings.showMusicTagEditor,

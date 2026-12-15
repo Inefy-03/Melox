@@ -102,7 +102,12 @@ class LyricsRepository(context: Context) {
                     LyricsSource.EMBEDDED -> readEmbedded(request)
                     LyricsSource.SIDECAR -> readSidecar(request)
                 }
-                if (document != null) return document
+                if (document != null) {
+                    val namedCantonese = request.fileName?.let {
+                        it.contains("粤语") || it.contains("粵語") || it.contains("Cantonese", ignoreCase = true)
+                    } == true
+                    return if (namedCantonese && document.language == null) document.copy(language = "yue") else document
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
@@ -116,12 +121,16 @@ class LyricsRepository(context: Context) {
 
     private fun readEmbedded(request: LyricsRequest): LyricsDocument? {
         val properties = readTagLibLyrics(request.contentUri)
-        return parseEmbeddedLyrics(
+        val document = parseEmbeddedLyrics(
             candidates = embeddedLyricsCandidates(properties),
             durationMs = request.durationMs,
             translations = embeddedLyricsCandidates(properties, translation = true),
             formatPriority = request.formatPriority,
-        )
+        ) ?: return null
+        val language = properties["LANGUAGE"]?.firstOrNull()?.trim()?.lowercase()
+        return if (document.language == null && language in setOf("yue", "ja", "jpn", "cantonese", "粤语", "粵語")) {
+            document.copy(language = language)
+        } else document
     }
 
     private fun readSidecar(request: LyricsRequest): LyricsDocument? {

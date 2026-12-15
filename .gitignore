@@ -25,6 +25,10 @@ out/
 **/build/
 local.properties
 
+# Python caches
+__pycache__/
+*.pyc
+
 # Native build output
 .externalNativeBuild/
 .cxx/

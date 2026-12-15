@@ -20,6 +20,7 @@ import com.melox.player.ui.screen.playback.lyricChunkTimeMs
 import com.melox.player.ui.screen.playback.lyricFadeBounds
 import com.melox.player.ui.screen.playback.lyricGlyphRevealProgress
 import com.melox.player.ui.screen.playback.lyricRevealFloatOffset
+import com.melox.player.ui.screen.playback.lyricReadingLift
 import com.melox.player.ui.screen.playback.lyricGlyphVisualBounds
 import com.melox.player.ui.screen.playback.lyricGlyphRenderWindow
 import com.melox.player.ui.screen.playback.lyricWrappedRowDistance
@@ -300,6 +301,11 @@ class LyricRenderGeometryTest {
                 val offsets = (0..1_000).map { step ->
                     val fade = lyricFadeBounds(0f, width, width * step / 1_000f, 36f)
                     val current = lyricRevealFloatOffset(lyricGlyphRevealProgress(left, right, fade))
+                    for (strength in listOf(0f, 0.5f, 1f)) {
+                        val glyphTop = 72f + current * strength - 72f * (1f + 0.1f * strength)
+                        val readingBottom = -12f + lyricReadingLift(current, 72f, 1.1f, strength)
+                        assertEquals(12f, glyphTop - readingBottom, 0.0001f)
+                    }
                     assertTrue(current <= previous + 0.00001f)
                     assertTrue(previous - current < 0.1f)
                     previous = current

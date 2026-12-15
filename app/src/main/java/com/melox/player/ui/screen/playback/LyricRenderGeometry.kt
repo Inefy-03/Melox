@@ -233,6 +233,10 @@ internal fun lyricGlyphRevealProgress(left: Float, right: Float, fade: LyricFade
 internal fun lyricRevealFloatOffset(progress: Float): Float =
     -LYRIC_FLOAT_MAX_OFFSET_PX * (1f - cos(progress.coerceIn(0f, 1f) * Math.PI).toFloat()) / 2f
 
+/** Main glyphs scale about their bottom edge. The reading follows the transformed top. */
+internal fun lyricReadingLift(rise: Float, height: Float, scale: Float, strength: Float): Float =
+    (rise - height * (scale - 1f)) * strength
+
 /** Include rest and maximum transformed coverage, independently of list layout spacing. */
 internal fun lyricGlyphVisualBounds(bounds: Rect, pivot: Offset, maxScale: Float, liftPx: Float): Rect {
     val scale = maxScale.coerceAtLeast(1f)

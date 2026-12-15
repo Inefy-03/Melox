@@ -207,6 +207,7 @@ internal fun FullPlayerScreen(
     onImmersiveModeChange: (Boolean) -> Unit,
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
     onLyricFontScaleChange: (Float) -> Unit,
@@ -219,6 +220,7 @@ internal fun FullPlayerScreen(
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onDismiss: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -1021,7 +1023,7 @@ internal fun FullPlayerScreen(
                                         displayedLyricFontScale, displayedLyricFontWeight, lyricsContentWidth,
                                         { with(density) { lyricsPaneWidth.roundToPx() } }, playbackPosition,
                                         immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
-                                        displayedLyricAdvanceEnabled, displayedShowLyricsRomanization,
+                                        displayedLyricAdvanceEnabled, autoLyricsReading || displayedShowLyricsRomanization,
                                         warm = playerActive && !lyricsReady,
                                     )
                                     LyricsPane(preparedLyrics, Modifier.fillMaxSize()) {
@@ -1052,7 +1054,7 @@ internal fun FullPlayerScreen(
                                             lyricCenterOffsetY = 0.dp,
                                             artworkCenterInRootY = lyricArtworkCenterY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
-                                            showLyricsRomanization = displayedShowLyricsRomanization,
+                                            showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                             showBottomFade = true,
                                             applyEdgeFade = !maskLyricsBelowHeader,
@@ -1163,7 +1165,7 @@ internal fun FullPlayerScreen(
                                         displayedLyricFontScale, displayedLyricFontWeight, contentWidth,
                                         { with(density) { paneWidth.roundToPx() } }, playbackPosition,
                                         immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
-                                        displayedLyricAdvanceEnabled, displayedShowLyricsRomanization,
+                                        displayedLyricAdvanceEnabled, autoLyricsReading || displayedShowLyricsRomanization,
                                         warm = playerActive && !lyricsReady && lyricsVisible,
                                     )
                                     val lyricBackdrop = if (lyricActionsBackground != null) {
@@ -1204,7 +1206,7 @@ internal fun FullPlayerScreen(
                                             centerLyrics = displayedCenterLyrics,
                                             lyricCenterOffsetY = centerOffsetY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
-                                            showLyricsRomanization = displayedShowLyricsRomanization,
+                                            showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                             showBottomFade = true,
                                             resumeFollowRequestKey = lyricsFollowRequestKey,
@@ -1349,7 +1351,7 @@ internal fun FullPlayerScreen(
                                         } else lyricArtworkCenterY,
                                         showLyricsTranslation =
                                             displayedShowLyricsTranslation,
-                                        showLyricsRomanization = displayedShowLyricsRomanization,
+                                        showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                         lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                         showBottomFade = true,
                                         resumeFollowRequestKey = lyricsFollowRequestKey,
@@ -1397,7 +1399,7 @@ internal fun FullPlayerScreen(
                                                 active = playerActive &&
                                                     (pagerState.currentPage == 0 || pagerState.targetPage == 0),
                                                 showTranslation = displayedShowLyricsTranslation,
-                                                showRomanization = displayedShowLyricsRomanization,
+                                                showRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                                 translationLanguage = displayedLyricsTranslationLanguage,
                                                 centerLyrics = displayedCenterLyrics,
                                                 animationMode = displayedLyricAnimationMode,
@@ -1621,11 +1623,13 @@ internal fun FullPlayerScreen(
                     onDismiss = { showTranslationSettings = false },
                     showLyricsTranslation = displayedShowLyricsTranslation,
                     showLyricsRomanization = displayedShowLyricsRomanization,
+                    autoLyricsReading = autoLyricsReading,
                     lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                     onShowLyricsTranslationChange = {
                         displayedShowLyricsTranslation = it
                         onShowLyricsTranslationChange(it)
                     },
+                    onAutoLyricsReadingChange = onAutoLyricsReadingChange,
                     onLyricsTranslationLanguageChange = {
                         displayedLyricsTranslationLanguage = it
                         onLyricsTranslationLanguageChange(it)
@@ -1764,10 +1768,12 @@ private fun LyricsTranslationSheet(
     show: Boolean,
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     onDismiss: () -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -1792,9 +1798,11 @@ private fun LyricsTranslationSheet(
             LyricsTranslationPreferences(
                 showLyricsTranslation = showLyricsTranslation,
                 showLyricsRomanization = showLyricsRomanization,
+                autoLyricsReading = autoLyricsReading,
                 lyricsTranslationLanguage = lyricsTranslationLanguage,
                 onShowLyricsTranslationChange = onShowLyricsTranslationChange,
                 onShowLyricsRomanizationChange = onShowLyricsRomanizationChange,
+                onAutoLyricsReadingChange = onAutoLyricsReadingChange,
                 onLyricsTranslationLanguageChange = onLyricsTranslationLanguageChange,
                 cardColor = bottomSheetCardColor(),
                 usePageMaterial = false,

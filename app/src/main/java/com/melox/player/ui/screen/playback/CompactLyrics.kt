@@ -583,6 +583,7 @@ private fun CompactLyricsViewport(
     val density = LocalDensity.current
     val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
     val visibleRows = (focus - 2).coerceAtLeast(0)..(focus + 2).coerceAtMost(lines.lastIndex)
+    val inlineStyle = auxiliaryStyle.copy(fontSize = 11.sp)
     val auxiliary = remember(lines, visibleRows, showTranslation, showRomanization, translationLanguage,
         appLanguageTag) {
         visibleRows.map { row ->
@@ -606,7 +607,7 @@ private fun CompactLyricsViewport(
                         softWrap = false).size.height
                 }
                 val annotationHeight = if (showRomanization) {
-                    compactLyricAnnotationHeight(singleLine, primaryStyle, auxiliaryStyle, measurer, density)
+                    compactLyricAnnotationHeight(singleLine, primaryStyle, inlineStyle, measurer)
                 } else 0
                 with(density) { (primaryHeight + annotationHeight + auxiliaryHeight).toDp() }
             }
@@ -640,7 +641,7 @@ private fun CompactLyricsViewport(
             },
     ) {
         val viewportHeight = with(density) { maxHeight.toPx() }
-        CompactLyricCacheScope(auxiliaryStyle.takeIf { showRomanization }) {
+        CompactLyricCacheScope(inlineStyle.takeIf { showRomanization }) {
             for (row in visibleRows) {
                 key(row) {
                     val localRow = row - visibleRows.first
@@ -665,7 +666,7 @@ private fun CompactLyricsViewport(
                             activeOpacityLimit = if (focused) activeLyricAlpha else 1f,
                             textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
                             textEndPadding = CompactLyricHorizontalEdgeFadeWidth,
-                            phoneticStyle = auxiliaryStyle.takeIf { showRomanization },
+                            phoneticStyle = inlineStyle.takeIf { showRomanization },
                             artworkFrameDemand = frameDemand,
                             previewing = previewing,
                             resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)

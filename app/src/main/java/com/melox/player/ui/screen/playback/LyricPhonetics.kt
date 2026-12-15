@@ -1,5 +1,6 @@
 package com.melox.player.ui.screen.playback
 
+import com.melox.player.model.LyricReading
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricAuxiliaryText
@@ -7,6 +8,7 @@ import com.melox.player.model.LyricAuxiliaryText
 internal data class LyricPhonetics(
     val wordAnnotations: List<List<LyricAuxiliaryText>>,
     val captionTracks: List<LyricAuxiliaryText>,
+    val readings: List<LyricReading> = emptyList(),
 ) {
     val captions: List<String> get() = captionTracks.map { it.text }
     val wordTracks = wordAnnotations.map { tracks -> tracks.map { it.text } }
@@ -37,6 +39,9 @@ private val NoPhonetics = LyricPhonetics(emptyList(), emptyList())
 
 /** Only explicit attachment or unambiguous timing may establish word correspondence. */
 internal fun lyricPhonetics(line: LyricLine): LyricPhonetics {
+    if (line.readings.isNotEmpty()) return LyricPhonetics(
+        line.readings.map { listOf(LyricAuxiliaryText(it.text)) }, emptyList(), line.readings,
+    )
     if (line.romanizations.isEmpty() && line.words.none { it.ruby.isNotEmpty() }) return NoPhonetics
     val annotations = List(line.words.size) { mutableListOf<LyricAuxiliaryText>() }
     val captions = mutableListOf<LyricAuxiliaryText>()

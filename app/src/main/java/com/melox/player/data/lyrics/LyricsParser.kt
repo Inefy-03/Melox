@@ -239,8 +239,9 @@ internal object LyricsParser {
         }.toSet()
         val grouped = groups.map { (primary, auxiliaries) ->
             val roles = auxiliaries.mapIndexed { column, auxiliary ->
-                isJapaneseRomanization(primary.text.orEmpty(), auxiliary, hasJapaneseContext,
-                    hasRomanizationColumn = column in romanizationColumns)
+                isJyutpingCaption(primary.text.orEmpty(), auxiliary) ||
+                    isJapaneseRomanization(primary.text.orEmpty(), auxiliary, hasJapaneseContext,
+                        hasRomanizationColumn = column in romanizationColumns)
             }
             val romanizations = auxiliaries.filterIndexed { index, _ -> roles[index] }
             val translations = auxiliaries.filterIndexed { index, _ -> !roles[index] }
@@ -249,10 +250,15 @@ internal object LyricsParser {
                 translations = translations.map { caption ->
                     LyricAuxiliaryText(caption, language = inferLrcCaptionLanguage(caption))
                 },
-                romanizations = romanizations.map { LyricAuxiliaryText(it, language = "ja-Latn") },
+                romanizations = romanizations.map {
+                    val tag = if (isJyutpingCaption(primary.text.orEmpty(), it)) "yue-Latn" else "ja-Latn"
+                    LyricAuxiliaryText(it, language = tag)
+                },
             )
         }
-        return buildDocument(grouped, LyricsFormat.LRC, source, durationMs)
+        val language = Regex("""(?im)^\s*\[(?:lang|language):\s*([a-z_-]+|粤语|粵語)\s*]""")
+            .find(raw)?.groupValues?.get(1)
+        return buildDocument(grouped, LyricsFormat.LRC, source, durationMs)?.copy(language = language)
     }
 
     private fun String.normalizedCaption(): String =

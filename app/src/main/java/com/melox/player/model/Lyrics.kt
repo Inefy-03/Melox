@@ -50,6 +50,9 @@ data class LyricPlaybackFrame(
     val anchorLineIndices: List<Int> = if (anchorIndex >= 0) listOf(anchorIndex) else emptyList(),
 )
 
+/** Original UTF-16 offsets, independent of playback word boundaries. */
+data class LyricReading(val start: Int, val end: Int, val text: String)
+
 data class LyricLine(
     val agent: String,
     val startTimeMs: Long,
@@ -64,6 +67,7 @@ data class LyricLine(
     val songPart: String? = null,
     val language: String? = null,
     val hasWordTiming: Boolean = words.isNotEmpty(),
+    val readings: List<LyricReading> = emptyList(),
 ) {
     val displayText: String
         get() = text ?: words.joinToString(separator = "") { word ->

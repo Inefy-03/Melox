@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melox.player.model.CoverShape
+import com.melox.player.data.lyrics.LyricReadings
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.data.library.AlbumGroup
@@ -328,8 +329,22 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
         .distinctUntilChanged()
 
+    private val lyricReadings = LyricReadings { meloxApplication.assets.open("readings/$it") }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val lyricsState: StateFlow<LyricsUiState> = lyricsRequests
         .resolveLyricsStates(lyricsRepository::load)
+        .combine(loadedSettings.map { it.value.autoLyricsReading }.distinctUntilChanged()) { state, auto ->
+            state to auto
+        }
+        .mapLatest { (state, auto) ->
+            if (!auto || state !is LyricsUiState.Available) return@mapLatest state
+            try {
+                state.copy(document = lyricReadings.annotate(state.document))
+            } catch (_: java.io.IOException) {
+                state
+            }
+        }
         .flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
@@ -582,6 +597,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLyricsTranslationLanguage(language: LyricsTranslationLanguage) {
         viewModelScope.launch { settingsRepository.setLyricsTranslationLanguage(language) }
+    }
+
+    fun setAutoLyricsReading(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoLyricsReading(enabled) }
     }
 
     fun setShowLyricsRomanization(enabled: Boolean) {

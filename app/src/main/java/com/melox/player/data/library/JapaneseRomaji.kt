@@ -43,7 +43,9 @@ private val JapaneseKana = mapOf(
     'ゔ' to "vu",
 )
 
-internal fun japaneseKanaToRomaji(text: String): String? {
+internal fun japaneseKanaToRomaji(text: String): String? = kanaToRomaji(text, false)
+
+internal fun kanaToRomaji(text: String, forLyrics: Boolean): String? {
     val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).map { character ->
         if (character in '\u30A1'..'\u30F6') {
             (character.code - 0x60).toChar()
@@ -63,6 +65,11 @@ internal fun japaneseKanaToRomaji(text: String): String? {
             index += 1
             continue
         }
+        if (forLyrics && character == 'ー') {
+            result.lastOrNull()?.takeIf { it in "aeiou" }?.let(result::append)
+            index++
+            continue
+        }
         if (character == 'ー' || character == 'ゝ' || character == 'ゞ') {
             index += 1
             continue
@@ -79,10 +86,13 @@ internal fun japaneseKanaToRomaji(text: String): String? {
             continue
         }
         if (geminate) {
-            syllable.firstOrNull { it in 'a'..'z' && it !in "aeiou" }?.let(result::append)
+            if (forLyrics && syllable.startsWith("ch")) result.append('t')
+            else syllable.firstOrNull { it in 'a'..'z' && it !in "aeiou" }?.let(result::append)
             geminate = false
         }
-        result.append(syllable)
+        if (forLyrics && character == 'ん' && normalized.getOrNull(index + 1)?.let { it in "あいうえおやゆよ" } == true) {
+            result.append("n'")
+        } else result.append(syllable)
         index += if (JapaneseKanaDigraphs.containsKey(pair)) 2 else 1
     }
     return result.toString().takeIf(String::isNotEmpty)

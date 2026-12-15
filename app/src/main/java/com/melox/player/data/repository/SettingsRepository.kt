@@ -229,6 +229,7 @@ class SettingsRepository(context: Context) {
             leftAlignPlayerTitle = preferences[Keys.LeftAlignPlayerTitle] ?: false,
             hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
             showLyricsTranslation = preferences[Keys.ShowLyricsTranslation] ?: true,
+            autoLyricsReading = preferences[Keys.AutoLyricsReading] ?: true,
             showLyricsRomanization = preferences[Keys.ShowLyricsRomanization] ?: true,
             lyricsTranslationLanguage = preferences[Keys.LyricsTranslationLanguage]
                 ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
@@ -724,6 +725,10 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.LyricsTranslationLanguage] = language.name }
     }
 
+    suspend fun setAutoLyricsReading(enabled: Boolean) {
+        dataStore.edit { it[Keys.AutoLyricsReading] = enabled }
+    }
+
     suspend fun setShowLyricsRomanization(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowLyricsRomanization] = enabled }
     }
@@ -973,6 +978,7 @@ class SettingsRepository(context: Context) {
         val LeftAlignPlayerTitle = booleanPreferencesKey("left_align_player_title")
         val HideControlsOnLyrics = booleanPreferencesKey("hide_controls_on_lyrics")
         val ShowLyricsTranslation = booleanPreferencesKey("show_lyrics_translation")
+        val AutoLyricsReading = booleanPreferencesKey("auto_lyrics_reading")
         val ShowLyricsRomanization = booleanPreferencesKey("show_lyrics_romanization")
         val LyricsTranslationLanguage = stringPreferencesKey("lyrics_translation_language")
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")

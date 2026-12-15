@@ -171,9 +171,11 @@ private fun lyricsTranslationLanguageLabel(language: LyricsTranslationLanguage):
 internal fun LyricsTranslationPreferences(
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     modifier: Modifier = Modifier,
     cardColor: Color = MiuixTheme.colorScheme.surfaceContainer,
@@ -210,11 +212,19 @@ internal fun LyricsTranslationPreferences(
             usePageMaterial = usePageMaterial,
         ) {
             SwitchPreference(
-                title = stringResource(R.string.lyrics_romanization),
-                checked = showLyricsRomanization,
-                onCheckedChange = onShowLyricsRomanizationChange,
+                title = stringResource(R.string.lyrics_reading_auto),
+                summary = stringResource(R.string.lyrics_reading_summary),
+                checked = autoLyricsReading,
+                onCheckedChange = onAutoLyricsReadingChange,
             )
-
+            AnimatedVisibility(visible = !autoLyricsReading) {
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_romanization),
+                    summary = stringResource(R.string.lyrics_romanization_summary),
+                    checked = showLyricsRomanization,
+                    onCheckedChange = onShowLyricsRomanizationChange,
+                )
+            }
         }
     }
 }

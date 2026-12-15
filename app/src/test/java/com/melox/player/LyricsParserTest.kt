@@ -1,6 +1,10 @@
 package com.melox.player
 
 import com.melox.player.data.lyrics.LyricsParser
+import com.melox.player.data.lyrics.LyricReadings
+import com.melox.player.ui.screen.playback.lyricPhonetics
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import org.junit.Assert.assertEquals
@@ -11,6 +15,94 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsParserTest {
+    @Test
+    fun automaticReadingsKeepSuppliedTimingAndSkipBothDictionaries() = runBlocking {
+        val engine = LyricReadings { error("Unexpected dictionary access: $it") }
+        val timed = LyricsParser.parse("""
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xml:lang="ja">
+            <body><div><p begin="1s" end="3s"><span begin="1s" end="3s">宇宙</span>
+            <span ttm:role="x-roman"><span begin="1s" end="3s">sora</span></span></p></div></body></tt>
+        """.trimIndent(), LyricsSource.SIDECAR)!!
+        assertTrue(timed === engine.annotate(timed))
+        assertEquals("sora", lyricPhonetics(timed.lines.single()).words.first())
+        val chinese = LyricsParser.parse("[00:01.00]我真的爱你", LyricsSource.SIDECAR)!!
+        assertTrue(chinese === engine.annotate(chinese))
+    }
+
+    @Test
+    fun offlineDictionariesPreserveTextAndDisambiguateReadings() = runBlocking {
+        val loaded = mutableListOf<String>()
+        val engine = LyricReadings {
+            loaded.add(it)
+            File("src/main/assets/readings", it).inputStream()
+        }
+        suspend fun read(text: String, tag: String = ""): String {
+            val original = LyricsParser.parse("$tag\n[00:01.00]$text", LyricsSource.SIDECAR)!!
+            val line = engine.annotate(original).lines.single()
+            assertEquals(original.lines.single(), line.copy(readings = emptyList()))
+            assertNull(lyricPhonetics(line).standaloneRomanization)
+            return line.readings.joinToString(" ") { it.text }
+        }
+        val source = LyricsParser.parse("[00:01.00]君の名は\n[00:01.00]so ra no na wa", LyricsSource.SIDECAR)!!
+        val line = engine.annotate(source).lines.single()
+        assertEquals(listOf("kimi", "no", "na", "wa"), lyricPhonetics(line).words)
+        assertNull(lyricPhonetics(line).standaloneRomanization)
+        assertEquals("so ra no na wa", lyricPhonetics(source.lines.single()).standaloneRomanization)
+        assertEquals(listOf("ja.dat"), loaded)
+        assertEquals("kyou wa kimi o omo u", read("今日は君を想う"))
+        assertEquals("mouichidokimito", read("もう一度君と").replace(" ", ""))
+        assertEquals("pattohikatte", read("パッと光って").replace(" ", ""))
+        assertEquals("futari", read("二人", "[lang:ja]").replace(" ", ""))
+        assertEquals("kudasai", read("下サイ").replace(" ", ""))
+        assertEquals("matataku", read("瞬く").replace(" ", ""))
+        assertEquals("koohii", read("コーヒー").replace(" ", ""))
+        assertEquals(listOf("ja.dat"), loaded)
+        val yue = LyricsParser.parse("[00:01.00]我愛你\n[00:01.00]ngo5 oi3 nei2", LyricsSource.SIDECAR)!!
+        assertEquals(listOf("ngo5", "oi3", "nei5"), engine.annotate(yue).lines.single().readings.map { it.text })
+        val plain = LyricsParser.parse(
+            "[00:01]我愛你\n[00:01]ngo oi nei\n[00:02]今日\n[00:02]gam jat", LyricsSource.SIDECAR,
+        )!!
+        val tagged = plain.copy(lines = plain.lines.map {
+            it.copy(romanizations = listOf(com.melox.player.model.LyricAuxiliaryText(it.translation!!)))
+        })
+        assertEquals("ngo5", engine.annotate(tagged).lines.first().readings.first().text)
+        assertEquals("ngo5 zan1 hai6 oi3 nei5", read("我真係愛你", "[lang:yue]"))
+        assertEquals("ngan4 hong4 haang4 lou6", read("銀行行路", "[language:yue]"))
+        assertEquals("jam1 ngok6 faai3 lok6", read("音乐快乐", "[lang:yue]"))
+        assertEquals("fong3 sung1", read("放松", "[lang:yue]"))
+        assertEquals("jat1 go3 jan4", read("一個人", "[lang:yue]"))
+        assertEquals("ngo5 m4 zi1", read("我唔知"))
+        assertEquals(listOf("ja.dat", "yue.dat"), loaded)
+    }
+
+    @Test
+    fun mixedLyricsKeepJapaneseReadingsLocalUnlessTheSongHasJapaneseContext() = runBlocking {
+        val engine = LyricReadings { File("src/main/assets/readings", it).inputStream() }
+        val mixed = LyricsParser.parse("""
+            [00:01.00]中文第一句
+            [00:02.00]中文接日语すみません
+            [00:03.00]中文接日语すみません
+            [00:04.00]后半段仍是中文
+        """.trimIndent(), LyricsSource.EMBEDDED)!!
+        val readings = engine.annotate(mixed).lines.map { it.readings }
+        assertEquals(listOf(false, true, true, false), readings.map { it.isNotEmpty() })
+        for ((index, spans) in readings.withIndex()) {
+            if (spans.isEmpty()) continue
+            val text = mixed.lines[index].displayText
+            assertEquals("すみません", spans.joinToString("") { text.substring(it.start, it.end) })
+            assertEquals("sumimasen", spans.joinToString("") { it.text })
+        }
+
+        val japanese = LyricsParser.parse("""
+            [00:01.00]君はここにいる
+            [00:02.00]二人
+            [00:03.00]もう一度会いたい
+        """.trimIndent(), LyricsSource.SIDECAR)!!
+        assertEquals("futari", engine.annotate(japanese).lines[1].readings.joinToString("") { it.text })
+        val explicitlyChinese = japanese.copy(language = "zh")
+        assertTrue(engine.annotate(explicitlyChinese).lines[1].readings.isEmpty())
+    }
+
     @Test
     fun lyricsWithoutSuppliedReadingsNeverGainPronunciationInEitherFormat() {
         for (source in LyricsSource.entries) {

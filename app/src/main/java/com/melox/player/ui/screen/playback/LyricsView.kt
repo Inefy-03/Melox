@@ -583,7 +583,10 @@ private class LyricPageLayout(
     val phonetics by lazy { document.lines.map(::lyricPhonetics) }
     val hasAnnotations by lazy { phonetics.any { it.hasAnnotations } }
     val hasTimedWords by lazy { document.lines.any { it.words.isNotEmpty() } }
-    val cache = PreparedLyricLineCache(romanization, document.language ?: language)
+    val cache = PreparedLyricLineCache(
+        romanization.copy(fontSize = (12f * normal.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).sp),
+        document.language ?: language,
+    )
 }
 
 private val LocalLyricPage = staticCompositionLocalOf<LyricPageLayout?> { null }
@@ -1665,7 +1668,6 @@ internal fun compactLyricAnnotationHeight(
     style: TextStyle,
     phoneticStyle: TextStyle,
     measurer: TextMeasurer,
-    density: androidx.compose.ui.unit.Density,
 ): Int {
     val annotations = lyricPhonetics(line)
     if (!annotations.hasAnnotations) return 0
@@ -1679,8 +1681,7 @@ internal fun compactLyricAnnotationHeight(
     val layout = measurer.measure(text, style.copy(lineHeightStyle = LyricLineHeightStyle), softWrap = false)
     val captions = paragraphCaptions(paragraphClusters(layout, text), sources, annotations, text,
         measurer, phoneticStyle, Constraints.Infinity)
-    val height = captions.maxOfOrNull { it.layout.size.height } ?: return 0
-    return ceil(height + with(density) { (4f * style.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).dp.toPx() }).toInt()
+    return captions.maxOfOrNull { it.layout.size.height } ?: 0
 }
 
 @Composable
@@ -1795,7 +1796,7 @@ internal fun CompactTimedLyricLine(
                     ) row.clock.highlightSampleTime(position)
                     else motionWindow?.let { position.coerceIn(it) } ?: position
                 }
-                val annotationHeight = if (row.phonetics.isEmpty()) 0f else row.phoneticHeight + prepared.phoneticGap
+                val annotationHeight = row.phoneticHeight
                 val textTop = textBaselinePx?.minus(preparedBaseline) ?: ((size.height - prepared.heightPx) / 2f)
                 onDrawBehind {
                     val position = if (captureViewport) {
@@ -1954,9 +1955,10 @@ private fun TimedLyricLine(
             for ((index, rows) in groups.withIndex()) {
                 val row = if (prepared.hasInlinePhonetics) rows.single() else null
                 if (row != null) {
-                    InlineLyricPhonetics(row, prepared.phoneticGap, romanizationMotion,
+                    InlineLyricPhonetics(row, romanizationMotion,
                         emphasisColor.copy(alpha = translationAlpha), alignmentProgress,
-                        lineAlignment == LyricAlignment.END, phoneticTimeProvider)
+                        lineAlignment == LyricAlignment.END, phoneticTimeProvider, effectScale, fadeWidth,
+                        activeAlpha, motionDurationScale)
                 }
                 val height = row?.height ?: prepared.heightPx.toFloat()
                 val primaryLineModifier = if (index == 0) {
@@ -2077,17 +2079,20 @@ private fun TimedLyricLine(
 @Composable
 private fun InlineLyricPhonetics(
     row: RowRenderData,
-    gap: Float,
     motion: LyricTranslationMotion,
     color: Color,
     alignmentProgress: State<Float>,
     endAligned: Boolean,
     currentTimeProvider: () -> Long?,
+    effectScale: Float,
+    fadeWidth: Float,
+    activeAlpha: State<Float>,
+    durationScale: MotionDurationScale?,
 ) {
     if (row.phonetics.isEmpty()) return
     val density = LocalDensity.current
     val latestTime = rememberUpdatedState(currentTimeProvider)
-    Canvas(Modifier.fillMaxWidth().clipToBounds()
+    Canvas(Modifier.fillMaxWidth()
         .layout { measurable, constraints ->
             val placeable = measurable.measure(constraints.copy(minHeight = 0))
             val height = (placeable.height * motion.expansion.value.coerceIn(0f, 1f)).roundToInt()
@@ -2095,11 +2100,15 @@ private fun InlineLyricPhonetics(
                 placeable.place(0, 0)
             }
         }
-        .height(with(density) { (row.phoneticHeight + gap).toDp() })
-        .graphicsLayer { alpha = motion.opacity.value },
+        .height(with(density) { row.phoneticHeight.toDp() })
+        .graphicsLayer {
+            alpha = motion.opacity.value
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
     ) {
         val offset = playerTextAlignmentOffset(row.minX, row.maxX, size.width, alignmentProgress.value, endAligned)
-        drawLyricPhonetics(row, color, latestTime.value(), size.width, offset)
+        val strength = if (durationScale?.scaleFactor == 0f) 0f else lyricLineMotionStrength(activeAlpha.value)
+        drawLyricPhonetics(row, color, latestTime.value(), size.width, offset, fadeWidth, effectScale, strength)
     }
 }
 
@@ -2110,13 +2119,27 @@ private fun DrawScope.drawLyricPhonetics(
     time: Long?,
     viewportWidth: Float,
     offset: Float = 0f,
+    fadeWidth: Float = 0f,
+    effectScale: Float = 0f,
+    strength: Float = 0f,
 ) {
+    val fade = if (time != null && strength > 0f) row.revealFade(row.clock.distanceAt(time), fadeWidth) else null
     for (caption in row.phonetics) {
-        val position = caption.position + Offset(offset, 0f)
+        // Keep a grouped reading above the highest glyph in its source range.
+        var lift = 0f
+        if (fade != null && time != null) {
+            for (index in caption.glyphs) {
+                val unit = row.layouts[index]
+                val scale = unit.scaleAt(time, fade)
+                val rise = unit.glyph.floatAt(fade, scale) * effectScale
+                lift = minOf(lift, lyricReadingLift(rise, unit.height, scale, strength))
+            }
+        }
+        val position = caption.position + Offset(offset, row.phoneticHeight - caption.layout.size.height + lift)
         if (time == null) {
             drawText(caption.layout, color, topLeft = position)
         } else {
-            // Pronunciation follows its source timing, without inheriting glyph motion.
+            // Authored timing controls the mask independently of the original glyph lift.
             var unstarted = true
             var completed = true
             val rowProgress = caption.rowProgress
@@ -2259,6 +2282,7 @@ private class PreparedPhonetic(
     val layout: TextLayoutResult,
     val position: Offset,
     tracks: List<LyricAuxiliaryText>,
+    val glyphs: IntRange,
     sourceProgress: (Long) -> Float,
 ) {
     val revealPath = Path()
@@ -2388,7 +2412,6 @@ private data class PreparedLyricLine(
     val rows: List<RowRenderData>,
     val heightPx: Int,
     val rasterBytes: Long,
-    val phoneticGap: Float = 0f,
     val phoneticRowSpacing: Float = 0f,
     val standaloneRomanization: String? = null,
     val glyphRenderWindow: LongRange? = null,
@@ -2405,7 +2428,7 @@ private fun PreparedLyricLine.visualOutsets(
     val bounds = rows.fold(Rect(0f, 0f, widthPx, heightPx.toFloat())) { bounds, row ->
         val centerOffset = playerTextAlignmentOffset(row.minX, row.maxX, widthPx, 1f, endAligned)
         val before = addedHeight
-        if (row.phonetics.isNotEmpty()) addedHeight += row.phoneticHeight + phoneticGap
+        addedHeight += row.phoneticHeight
         bounds.lyricUnion(row.layerBounds.translate(Offset(0f, before)))
             .lyricUnion(row.layerBounds.translate(Offset(centerOffset, before)))
             .lyricUnion(row.layerBounds.translate(Offset(0f, addedHeight)))
@@ -2550,15 +2573,20 @@ private fun paragraphCaptions(
 ): List<ParagraphCaption> {
     if (annotations == null || style == null) return emptyList()
     data class CaptionRange(val start: Int, val end: Int, val tracks: List<LyricAuxiliaryText>)
-    val ranges = sources.flatMapIndexed { index, source ->
-        if (annotations.words.getOrNull(index) == null) return@flatMapIndexed emptyList()
-        val first = firstParagraphIndex(clusters.size) { clusters[it].range.last >= source.start }
-        val end = firstParagraphIndex(clusters.size) { clusters[it].range.first >= source.end }
+    // A reading can span multiple timed words or only part of an untimed line.
+    val count = annotations.readings.size.takeIf { it > 0 } ?: sources.size
+    val ranges = (0 until count).flatMap { index ->
+        val reading = annotations.readings.getOrNull(index)
+        val startOffset = reading?.start ?: sources[index].start
+        val endOffset = reading?.end ?: sources[index].end
+        if (annotations.words.getOrNull(index) == null) return@flatMap emptyList()
+        val first = firstParagraphIndex(clusters.size) { clusters[it].range.last >= startOffset }
+        val end = firstParagraphIndex(clusters.size) { clusters[it].range.first >= endOffset }
         val touched = first until end
         val rows = touched.groupBy { clusters[it].row }.values.toList()
         val captions = annotations.wordAnnotationRows(index, rows.map { row ->
-            text.substring(maxOf(source.start, clusters[row.first()].range.first),
-                minOf(source.end, clusters[row.last()].range.last + 1))
+            text.substring(maxOf(startOffset, clusters[row.first()].range.first),
+                minOf(endOffset, clusters[row.last()].range.last + 1))
         })
         rows.mapIndexedNotNull { row, indices ->
             captions[row].takeIf { tracks -> tracks.any { it.text.isNotBlank() } }?.let { tracks ->
@@ -2697,7 +2725,6 @@ private class PreparedLyricLineCache(
         val raster = prepareLyricTextRaster(layout, color, density, direction, remainingBytes)
         remainingBytes -= raster?.byteCount ?: 0L
         val padding = raster?.padding?.toFloat() ?: lyricGlyphOutsetPx(style.fontSize.value)
-        val gap = with(density) { (4f * style.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).dp.toPx() }
         val clustersByRow = clusters.indices.groupBy { clusters[it].row }
         val rows = (0 until layout.lineCount).map { row ->
             val top = layout.getLineTop(row)
@@ -2726,13 +2753,6 @@ private class PreparedLyricLineCache(
             val rtl = text.isNotEmpty() && layout.getParagraphDirection(layout.getLineStart(row)) == ResolvedTextDirection.Rtl
             val baseShift = if (rtl && bounded && paragraphStyle.textAlign != TextAlign.Left)
                 width - rowWidth - nativeLeft else 0f
-            val phonetics = rowCaptions.mapIndexed { index, caption ->
-                val startDistance = clusters[caption.start].startDistance
-                val endDistance = clusters[caption.end].endDistance
-                PreparedPhonetic(caption.layout, Offset(captionOffsets[index] + baseShift, 0f), caption.tracks) { time ->
-                    clock.progressBetween(time, startDistance, endDistance)
-                }
-            }
             var previousNonPunctuationSource: Syllable? = null
             val units = indices.mapNotNull { index ->
                 val cluster = clusters[index]
@@ -2790,6 +2810,16 @@ private class PreparedLyricLineCache(
                     Offset(left + baseShift + (shifts[index] ?: 0f), top), origin, right - left,
                     height, layout.getLineBaseline(row) - top, glyph, raster)
             }
+            val phonetics = rowCaptions.mapIndexed { index, caption ->
+                val startDistance = clusters[caption.start].startDistance
+                val endDistance = clusters[caption.end].endDistance
+                val start = firstParagraphIndex(units.size) { units[it].glyph.endDistance > startDistance }
+                val end = firstParagraphIndex(units.size) { units[it].glyph.startDistance >= endDistance }
+                PreparedPhonetic(caption.layout, Offset(captionOffsets[index] + baseShift, 0f),
+                    caption.tracks, start until end) { time ->
+                    clock.progressBetween(time, startDistance, endDistance)
+                }
+            }
             val pieces = indices.mapNotNull { index ->
                 val cluster = clusters[index]
                 if (cluster.endDistance <= cluster.startDistance) return@mapNotNull null
@@ -2815,13 +2845,11 @@ private class PreparedLyricLineCache(
             RowRenderData(units, minX, maxX, maxX - minX, coverage, top, height,
                 rowStart, rowEnd, pieces, clock, phonetics)
         }
-        val annotationHeight = rows.sumOf { row ->
-            if (row.phonetics.isEmpty()) 0.0 else (row.phoneticHeight + gap).toDouble()
-        }.toFloat()
-        val rowSpacing = if (annotationHeight > 0f) gap * 2f else 0f
+        val annotationHeight = rows.sumOf { it.phoneticHeight.toDouble() }.toFloat()
+        val rowSpacing = with(density) { (8f * style.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).dp.toPx() }
         val prepared = PreparedLyricLine(rows, ceil(layout.size.height + annotationHeight + rowSpacing *
             rows.dropLast(1).count { it.phonetics.isNotEmpty() }).toInt(),
-            4L * 1024 * 1024 - remainingBytes, gap, rowSpacing, phonetics.standaloneRomanization,
+            4L * 1024 * 1024 - remainingBytes, rowSpacing, phonetics.standaloneRomanization,
             glyphRenderWindow = lyricGlyphRenderWindow(words))
         warmup?.ensureActive()
         synchronized(entries) {
@@ -2878,9 +2906,8 @@ private fun DrawScope.drawLyricsLine(
             translate(left = offset) { drawStaticLyricRow(row.layouts, color, primaryTextAlpha) }
             return@forEach
         }
-        val width = minOf(fadeWidthPx, row.endDistance - row.startDistance).coerceAtLeast(1f)
         val distance = preparedDistance ?: row.clock.distanceAt(positionMs)
-        val fade = lyricFadeBounds(row.startDistance, row.endDistance, distance, width)
+        val fade = row.revealFade(distance, fadeWidthPx)
         val uniformAlpha = when {
             distance <= row.startDistance -> inactiveAlpha
             distance >= row.endDistance -> foregroundAlpha
@@ -2953,6 +2980,25 @@ private fun DrawScope.drawStaticLyricRow(
     }
 }
 
+private fun RowRenderData.revealFade(distance: Float, width: Float) =
+    lyricFadeBounds(startDistance, endDistance, distance, minOf(width, endDistance - startDistance).coerceAtLeast(1f))
+
+private fun SyllableLayout.scaleAt(time: Long, fade: LyricFadeBounds): Float {
+    val pulse = glyphPulse ?: return 1f
+    if (!effects.scale || fade.endX <= glyph.startDistance ||
+        time <= animationSource.startTimeMs || time >= animationSource.endTimeMs
+    ) return 1f
+    return pulse.scale(pulse.valueAt(time))
+}
+
+private fun LyricGlyph.floatAt(fade: LyricFadeBounds, scale: Float): Float {
+    if (fade.endX <= startDistance) return 0f
+    if (fade.startX >= endDistance && scale == 1f) return -LYRIC_FLOAT_MAX_OFFSET_PX
+    val center = (startDistance + endDistance) / 2f
+    val radius = (endDistance - startDistance) * scale / 2f
+    return lyricRevealFloatOffset(lyricGlyphRevealProgress(center - radius, center + radius, fade))
+}
+
 private fun DrawScope.drawRowText(
     row: RowRenderData,
     color: Color,
@@ -3000,14 +3046,9 @@ private fun DrawScope.drawRowText(
         val pulse = layout.glyphPulse.takeUnless { untouched }
         val pulseValue = pulse?.valueAt(positionMs) ?: 0f
         val glyphScale = if (layout.effects.scale) pulse?.scale(pulseValue) ?: 1f else 1f
-        val revealProgress = lyricGlyphRevealProgress(
-            (glyph.startDistance + glyph.endDistance) / 2f -
-                (glyph.endDistance - glyph.startDistance) * glyphScale / 2f,
-            (glyph.startDistance + glyph.endDistance) / 2f +
-                (glyph.endDistance - glyph.startDistance) * glyphScale / 2f, fade)
         val scaledGlyph = 1f + (glyphScale - 1f) * motionStrength
         val glowAlpha = (if (layout.effects.glow) pulse?.glowAlpha(pulseValue) ?: 0f else 0f) * motionStrength
-        val position = layout.position + Offset(0f, lyricRevealFloatOffset(revealProgress) * effectScale * motionStrength)
+        val position = layout.position + Offset(0f, glyph.floatAt(fade, glyphScale) * effectScale * motionStrength)
         withLyricGlyphScale(scaledGlyph, { lyricCharacterPivot(position, layout.width, layout.height) }) {
             glyph.glow?.let { glow ->
                 if (glowAlpha > 0.001f) glow.draw(this, position, glowAlpha * alpha, layout.raster?.tint(color))

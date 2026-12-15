@@ -463,6 +463,9 @@
     <string name="playback_timer_confirm">確認</string>
     <string name="player_title_left_aligned">曲名を左揃えにする</string>
     <string name="lyrics_translation">歌詞の翻訳</string>
+    <string name="lyrics_reading_auto">自動ふりがな</string>
+    <string name="lyrics_reading_summary">日本語のローマ字と広東語の粵拼を自動表示</string>
+    <string name="lyrics_romanization_summary">歌詞に含まれるローマ字を表示</string>
     <string name="lyrics_romanization">ローマ字表記を表示</string>
     <string name="lyrics_size">歌詞の文字サイズ</string>
     <string name="lyrics_size_value">%1$dsp</string>

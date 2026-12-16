@@ -1,5 +1,6 @@
 package com.melox.player.data.lyrics
 
+import com.melox.player.model.LYRIC_INTERLUDE_THRESHOLD_MS
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricAgent
 import com.melox.player.model.LyricAuxiliaryText
@@ -718,7 +719,8 @@ internal object LyricsParser {
                 else -> rawLine.startTimeMs + DEFAULT_LINE_DURATION_MS
             }
             val nextLineTailEnd = nextStartTimeMs?.takeIf {
-                format == LyricsFormat.LRC && lastWord != null && it > lastWord.startTimeMs
+                format == LyricsFormat.LRC && lastWord != null && it > lastWord.startTimeMs &&
+                    (explicitLastWordEnd == null || it - explicitLastWordEnd <= LYRIC_INTERLUDE_THRESHOLD_MS)
             }
             val unclampedEnd = nextLineTailEnd ?: rawLine.explicitEndTimeMs
                 ?.takeIf { it > rawLine.startTimeMs } ?: fallbackEndTimeMs

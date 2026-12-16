@@ -57,6 +57,31 @@ internal fun lyricLayerOutsets(bounds: Rect, width: Float, height: Float, densit
 
 internal fun lyricForegroundFadeWidthPx(fontSizePx: Float): Float = fontSizePx.coerceIn(1f, 36f)
 
+internal fun lyricWaitingDotSizeSp(fontSizeSp: Float): Float =
+    (fontSizeSp - 6f).coerceAtLeast(0f) * (2f / 3f)
+
+internal fun lyricWaitingDotsCenterFromNextTop(lineHeightPx: Int, bottomPaddingPx: Int): Float =
+    -bottomPaddingPx - lineHeightPx * 0.5f
+
+internal fun lyricWaitingRevealBounds(diameter: Float, progress: Float, fadeWidthPx: Float): LyricFadeBounds {
+    val width = 3f * diameter
+    return when {
+        progress <= 0f -> LyricFadeBounds(0f, 0f)
+        progress >= 1f -> LyricFadeBounds(width, width)
+        else -> lyricFadeBounds(0f, width, width * progress, fadeWidthPx)
+    }
+}
+
+/** Preserve the shaped glyph centers and only synthesize cells when a row has fewer than three. */
+internal fun lyricWaitingDotCenters(glyphCenters: List<Float>, firstCellCenter: Float, cellAdvance: Float): List<Float> {
+    val edge = if (cellAdvance < 0f) glyphCenters.minOrNull() else glyphCenters.maxOrNull()
+    return List(3) { index ->
+        glyphCenters.getOrNull(index) ?: if (edge != null) {
+            edge + (index - glyphCenters.lastIndex) * cellAdvance
+        } else firstCellCenter + index * cellAdvance
+    }
+}
+
 // Preserve the previous 4 px lift at the common 24 sp / 3x density while scaling typography.
 internal fun lyricEffectGeometryScale(fontSizePx: Float): Float = (fontSizePx / 72f).coerceAtLeast(0f)
 

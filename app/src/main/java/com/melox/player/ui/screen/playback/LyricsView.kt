@@ -4,7 +4,9 @@ package com.melox.player.ui.screen.playback
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.LruCache
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -116,6 +119,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.LyricInterlude
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricPlaybackFrame
 import com.melox.player.model.LyricWord
@@ -148,9 +152,6 @@ private const val LYRIC_EDGE_FADE_DP = 100f
 private const val LYRIC_ANIMATION_BLEED_DP = 8f
 internal const val LYRIC_INACTIVE_TEXT_ALPHA = 0.4f
 internal const val LYRICS_MANUAL_FOLLOW_RESUME_DELAY_MS = 5_000L
-private const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 600
-private const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 300
-private const val LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS = 180
 private const val LYRIC_BLUR_ANIMATION_DURATION_MS = 300
 internal const val LYRIC_PRIMARY_FONT_SIZE_SP = 24f
 internal const val LYRIC_PRIMARY_LINE_HEIGHT_SP = 28f
@@ -796,18 +797,38 @@ internal fun LyricsView(
     val estimatedFirstLineBottom = with(density) {
         (LYRIC_PRIMARY_LINE_HEIGHT_SP * lyricFontScale).sp.toPx()
     }
-    fun firstLineBottom(index: Int): Float =
+    fun measuredFirstLineBottom(index: Int): Float =
         firstLineBottoms[index]?.toFloat() ?: estimatedFirstLineBottom
     val keepAliveZone = 100.dp
-    val playbackFrame = remember(document, lyricTimeProvider, lyricAdvanceEnabled) {
+    val waitingState = remember(document, lyricTimeProvider, active) {
         derivedStateOf(structuralEqualityPolicy()) {
-            document.playbackFrame(lyricTimeProvider(), advance = lyricAdvanceEnabled)
+            if (active) document.interludeAt(lyricTimeProvider()) else null
         }
     }
+    val playbackFrame = remember(document, lyricTimeProvider, lyricAdvanceEnabled, waitingState) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            document.lyricViewportPlaybackFrame(lyricTimeProvider(), lyricAdvanceEnabled, waitingState.value)
+        }
+    }
+    val waiting = waitingState.value
+    val waitingRowPaddingPx = with(density) {
+        lyricLineVerticalPaddingDp(false, false, false, lyricFontScale).dp.roundToPx()
+    }
+    val waitingLineHeightPx = estimatedFirstLineBottom.roundToInt()
+    val waitHeightPx = waitingLineHeightPx + 2 * waitingRowPaddingPx
+    // Main text normally anchors at its first line bottom, followed by the row's bottom padding.
+    val waitAnchorFromNextTop = -waitingRowPaddingPx.toFloat()
+    val dotsCenterFromNextTop = lyricWaitingDotsCenterFromNextTop(waitingLineHeightPx, waitingRowPaddingPx)
+    val centeredWaitingIndex = waiting?.nextIndex
+    fun firstLineBottom(index: Int): Float =
+        if (index == centeredWaitingIndex) waitAnchorFromNextTop else measuredFirstLineBottom(index)
+    var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
+    var placedWaitingIndex by remember(document) { mutableStateOf<Int?>(null) }
+    fun precedingRowShift(index: Int, waitingIndex: Int?): Int =
+        if (waitingIndex != null && index < waitingIndex) waitHeightPx else 0
     val focusLineIndex = playbackFrame.value.anchorIndex
     val activeLineIndices = playbackFrame.value.activeLineIndices
     val displayedActiveLines = rememberUpdatedState(activeLineIndices)
-    var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var outgoingSeekPositions by remember(document) { mutableStateOf(emptyMap<Int, Long>()) }
     var pendingSeekCenteringTargetIndex by remember(document) { mutableIntStateOf(-1) }
     var pendingSeekCenteringDeltaPx by remember(document) { mutableStateOf<Float?>(null) }
@@ -823,6 +844,22 @@ internal fun LyricsView(
     val hasMappedPronunciation = remember(suppliedPhonetics) { suppliedPhonetics.any { it.hasAnnotations } }
     val prepareInlinePhonetics = hasMappedPronunciation && (annotationLayout ?: showLyricsRomanization)
     var lyricTapRevision by remember(document) { mutableIntStateOf(0) }
+    val waitingDots = remember(document, playbackIteration) { WaitingDotsPresentation() }
+    SideEffect {
+        waitingDots.retarget(
+            LyricWaitingTarget(waiting, seekRequestKey, positionDiscontinuityRevision, lyricTapRevision, isPreviewing),
+            active,
+        )
+    }
+    LaunchedEffect(waitingDots.transition) {
+        waitingDots.transition?.let { transition ->
+            transition.elapsed.animateTo(
+                LYRIC_CONTENT_DURATION_MS.toFloat(),
+                tween(LYRIC_CONTENT_DURATION_MS, easing = LinearEasing),
+            )
+            if (waitingDots.transition === transition) waitingDots.transition = null
+        }
+    }
     var retainedTravelPx by remember(document) { mutableFloatStateOf(0f) }
     var viewportHeightPx by remember(document) { mutableIntStateOf(0) }
     var viewportWidthPx by remember(document) { mutableIntStateOf(0) }
@@ -956,13 +993,14 @@ internal fun LyricsView(
         geometry = centeringGeometry,
         active = active,
     )
-    LaunchedEffect(document, centeringEvent, lyricAdvanceEnabled) {
+    LaunchedEffect(document, centeringEvent, lyricAdvanceEnabled, centeredWaitingIndex) {
         if (viewportHeightPx == 0) return@LaunchedEffect
         if (visualFocusRenderIndex < 0) {
             hasPositionedInitialFocus = true
             return@LaunchedEffect
         }
         if (isUserBrowsingLyrics) {
+            placedWaitingIndex = centeredWaitingIndex
             // Transfer the common visual displacement into native scrolling without a jump.
             val consumed = listState.dispatchRawDelta(-rowMotion.offset(lastVisualFocusRenderIndex))
             rowMotion.absorbScroll(consumed)
@@ -1000,7 +1038,7 @@ internal fun LyricsView(
                     active = active,
                 )
                 val centeringLine = document.lines.getOrNull(visualFocusRenderIndex)
-                val nextTimestampGapMs = centeringLine?.let { line ->
+                val nextTimestampGapMs = waiting?.let { it.endMs - it.startMs } ?: centeringLine?.let { line ->
                     document.lines
                         .getOrNull(visualFocusRenderIndex + 1)
                         ?.startTimeMs
@@ -1075,8 +1113,12 @@ internal fun LyricsView(
                 // Capture and commit in one frame, after retention has finished remeasuring.
                 // A pre-wait snapshot may describe an obsolete native scroll anchor.
                 placementCommitted = withFrameNanos {
-                    val currentFrame = document.playbackFrame(lyricTimeProvider(), advance = lyricAdvanceEnabled)
-                    if (currentFrame.anchorIndex != visualFocusRenderIndex) {
+                    val currentTime = lyricTimeProvider()
+                    val currentWait = document.interludeAt(currentTime).takeIf { active }
+                    val currentFrame = document.lyricViewportPlaybackFrame(currentTime, lyricAdvanceEnabled, currentWait)
+                    if (currentFrame.anchorIndex != visualFocusRenderIndex ||
+                        currentWait?.nextIndex != centeredWaitingIndex
+                    ) {
                         return@withFrameNanos false
                     }
                     val readyLayout = listState.layoutInfo
@@ -1084,7 +1126,8 @@ internal fun LyricsView(
                         it.index == visualFocusRenderIndex
                     }
                     val previousVisualOffsets = readyLayout.visibleItemsInfo.associate { item ->
-                        item.index to item.offset + rowMotion.offset(item.index)
+                        val shift = precedingRowShift(item.index, placedWaitingIndex)
+                        item.index to (item.offset + rowMotion.offset(item.index) - shift)
                     }
                     val viewportStart = readyLayout.viewportStartOffset + reservePx
                     visibleRowOrder = lyricVisibleRowOrder(
@@ -1134,7 +1177,9 @@ internal fun LyricsView(
                     }?.offset
                     rowMotion.place(
                         previousVisualOffsets = previousVisualOffsets,
-                        placedOffsets = listState.layoutInfo.visibleItemsInfo.associate { it.index to it.offset },
+                        placedOffsets = listState.layoutInfo.visibleItemsInfo.associate {
+                            it.index to (it.offset - precedingRowShift(it.index, centeredWaitingIndex))
+                        },
                         fallbackTranslation = lyricActualPlacementTranslation(
                             previousTranslationPx = placementTranslation,
                             previousTargetOffsetPx = readyTarget?.offset,
@@ -1144,6 +1189,7 @@ internal fun LyricsView(
                         fallbackVelocity = placementVelocity,
                         animate = animateCentering,
                     )
+                    placedWaitingIndex = centeredWaitingIndex
                     true
                 }
                 if (placementCommitted) hasPositionedInitialFocus = true
@@ -1350,12 +1396,14 @@ internal fun LyricsView(
                         prepared?.visualOutsets(textWidthPx, density, endAligned) ?: LayerOutsets()
                     }
                     LyricRowFocus(
-                        index, playbackFrame, lyricBlurEnabled,
+                        index, playbackFrame, centeredWaitingIndex, lyricBlurEnabled,
                         lyricBlurShouldDisableForBrowsing(isUserBrowsingLyrics, isManualScrolling),
                         modifierForRadius = { blurRadius -> Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                val motionOffset = rowMotion.offset(index)
+                                // The virtual waiting row reserves space in the regular row-motion targets.
+                                val shift = precedingRowShift(index, placedWaitingIndex)
+                                val motionOffset = rowMotion.offset(index) - shift
                                 translationY = motionOffset
                                 // A retained row can stay measured for the cascade while its
                                 // entire blurred surface is outside the clipped viewport.
@@ -1479,6 +1527,165 @@ internal fun LyricsView(
                     }
                 }
             }
+                // Draw over the viewport so the dots can rise without being clipped by a list item.
+                if (hasPositionedInitialFocus) {
+                    Box(Modifier.matchParentSize().padding(horizontal = horizontalPadding).drawWithCache {
+                        val lift = lyricAnimationMode == LyricAnimationMode.ALWAYS
+                        fun DrawScope.drawOutgoing() {
+                            val transition = waitingDots.transition
+                            val opacity = if (transition != null && transition.outgoing.isNotEmpty()) {
+                                lyricWaitingExitAlpha(transition.elapsed.value)
+                            } else 0f
+                            val outgoing = if (opacity > 0f && transition != null) {
+                                transition.outgoing.map { it.copy(visibility = it.visibility * opacity) }
+                            } else emptyList()
+                            waitingDots.lastOutgoing = outgoing
+                            for (frame in outgoing) drawInterlude(frame, emphasisColor, activeLyricAlpha, lift)
+                        }
+                        if (waiting == null) return@drawWithCache onDrawBehind { drawOutgoing() }
+                        val nextIndex = waiting.nextIndex
+                        val nextAlignment = document.lineAlignment(nextIndex)
+                        val inset = LYRIC_ANIMATION_BLEED_DP.dp.roundToPx()
+                        val width = (size.width - 2 * inset).roundToInt().coerceAtLeast(1)
+                        val original = document.lines[nextIndex].animationWords().joinToString("") {
+                            it.text + if (it.hasTrailingSpace) " " else ""
+                        }
+                        val text = lyricLayoutText(original)
+                        val shaped = textMeasurer.measure(text.text, normalTextStyle,
+                            constraints = Constraints(maxWidth = width), overflow = TextOverflow.Visible)
+                        val firstRow = paragraphClusters(shaped, original, text.layoutOffsets).asSequence()
+                            .filter { it.row == 0 && it.bounds.width > 0f && original.substring(it.range).isNotBlank() }
+                            .take(3).map { it.bounds.center.x }.toList()
+                        val fontSizePx = normalTextStyle.fontSize.toPx()
+                        val desiredDiameter = lyricWaitingDotSizeSp(normalTextStyle.fontSize.value).sp.toPx()
+                        val rtl = shaped.getParagraphDirection(0) == ResolvedTextDirection.Rtl
+                        val endAligned = nextAlignment == LyricAlignment.END
+                        val left = shaped.getLineLeft(0)
+                        val right = shaped.getLineRight(0)
+                        val cellWidth = minOf(fontSizePx, width / 3f)
+                        val advance = if (rtl || endAligned && firstRow.size < 3) -cellWidth else cellWidth
+                        val firstCell = if (rtl) right - cellWidth * 0.5f else left + cellWidth * 0.5f
+                        val centers = lyricWaitingDotCenters(firstRow, firstCell, advance)
+                        val firstCenter = centers.min()
+                        val lastCenter = centers.max()
+                        val maxDiameter = minOf(desiredDiameter, waitHeightPx * 0.5f,
+                            centers.sorted().zipWithNext { a, b -> b - a }.min())
+                        onDrawBehind {
+                            drawOutgoing()
+                            waitingDots.lastIncoming = null
+                            if (placedWaitingIndex != nextIndex) return@onDrawBehind
+                            val layout = listState.layoutInfo
+                            val next = layout.visibleItemsInfo.firstOrNull { it.index == nextIndex }
+                                ?: return@onDrawBehind
+                            val reserve = (layout.viewportSize.height - size.height) / 2f
+                            val top = next.offset - layout.viewportStartOffset - reserve + rowMotion.offset(nextIndex)
+                            val time = lyricTimeProvider()
+                            val transition = waitingDots.transition?.takeIf { it.incoming == waiting }
+                            val visibility = minOf(waiting.visibility(time), transition?.enterAlpha() ?: 1f)
+                            if (visibility <= 0f) return@onDrawBehind
+                            val centerY = top + dotsCenterFromNextTop
+                            val alignment = if (document.isDuet) {
+                                if (nextAlignment == LyricAlignment.CENTER) 1f else 0f
+                            } else alignmentProgress.value
+                            val offset = inset + playerTextAlignmentOffset(left, right, width.toFloat(), alignment, endAligned)
+                            // A short line may need synthetic cells. Keep all three inside the viewport.
+                            val diameter = minOf(maxDiameter, 2f * (firstCenter + offset), 2f * (size.width - lastCenter - offset))
+                            if (diameter <= 0f) return@onDrawBehind
+                            val frame = WaitingDotsFrame(waiting, time, centers, offset, centerY,
+                                diameter, visibility, fontSizePx)
+                            waitingDots.lastIncoming = frame
+                            drawInterlude(frame, emphasisColor, activeLyricAlpha, lift)
+                        }
+                    })
+                }
+            }
+        }
+    }
+}
+
+private data class WaitingDotsFrame(
+    val wait: LyricInterlude,
+    val time: Long,
+    val centers: List<Float>,
+    val offsetX: Float,
+    val centerY: Float,
+    val diameter: Float,
+    val visibility: Float,
+    val fontSizePx: Float,
+)
+
+private class WaitingDotsSeek(
+    val incoming: LyricInterlude?,
+    val outgoing: List<WaitingDotsFrame>,
+    private val initialAlpha: Float,
+) {
+    val elapsed = Animatable(0f)
+
+    fun enterAlpha(): Float = initialAlpha + (1f - initialAlpha) * lyricWaitingEnterAlpha(elapsed.value)
+}
+
+private class WaitingDotsPresentation {
+    private var target: LyricWaitingTarget? = null
+    var transition by mutableStateOf<WaitingDotsSeek?>(null)
+    var lastIncoming: WaitingDotsFrame? = null
+    var lastOutgoing: List<WaitingDotsFrame> = emptyList()
+
+    fun retarget(next: LyricWaitingTarget, active: Boolean) {
+        val previous = target
+        target = next.takeIf { active }
+        if (active && previous?.wait == next.wait) return
+
+        // The old list item can leave the viewport on a seek. Keep its last drawn coordinates and fill.
+        if (active && previous != null && next.seeksFrom(previous)) {
+            val visible = lastOutgoing + listOfNotNull(lastIncoming?.takeIf { it.wait == previous.wait })
+            val initialAlpha = visible.firstOrNull { it.wait == next.wait }?.visibility ?: 0f
+            transition = if (next.wait != null || visible.isNotEmpty()) {
+                WaitingDotsSeek(next.wait, visible.filter { it.wait != next.wait }, initialAlpha)
+            } else null
+        } else if (!active || transition?.outgoing.isNullOrEmpty()) {
+            transition = null
+            lastOutgoing = emptyList()
+        }
+        lastIncoming = null
+    }
+}
+
+private fun DrawScope.drawInterlude(
+    frame: WaitingDotsFrame,
+    color: Color,
+    opacity: Float,
+    lift: Boolean,
+) {
+    val (wait, time, centers, offsetX, centerY, diameter, visibility, fontSizePx) = frame
+    val radius = diameter * 0.5f
+    val fade = lyricWaitingRevealBounds(diameter, wait.revealProgress(time), lyricForegroundFadeWidthPx(fontSizePx))
+    val activeColor = color.copy(alpha = color.alpha * opacity)
+    val inactiveColor = color.copy(alpha = color.alpha * LYRIC_INACTIVE_TEXT_ALPHA)
+    val transitionScale = LYRIC_CONTENT_MIN_SCALE + (1f - LYRIC_CONTENT_MIN_SCALE) * visibility
+    val pivot = Offset(offsetX + (centers.min() + centers.max()) * 0.5f, centerY)
+    scale(transitionScale, transitionScale, pivot) {
+        for ((index, center) in centers.withIndex()) {
+            val x = center + offsetX
+            val start = index * diameter
+            val end = (index + 1) * diameter
+            val rise = if (lift) {
+                lyricRevealFloatOffset(lyricGlyphRevealProgress(start, end, fade)) *
+                    lyricEffectGeometryScale(fontSizePx)
+            } else 0f
+            val position = Offset(x, centerY + rise)
+            when {
+                fade.endX <= start -> drawCircle(inactiveColor, radius, position, alpha = visibility)
+                fade.startX >= end -> drawCircle(activeColor, radius, position, alpha = visibility)
+                else -> drawCircle(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(activeColor, inactiveColor),
+                        startX = x - radius + (fade.startX - start),
+                        endX = x - radius + (fade.endX - start),
+                    ),
+                    radius = radius,
+                    center = position,
+                    alpha = visibility,
+                )
             }
         }
     }
@@ -1491,14 +1698,14 @@ private val LyricBlurSpec = tween<Float>(LYRIC_BLUR_ANIMATION_DURATION_MS)
 private fun LyricRowFocus(
     index: Int,
     playbackFrame: State<LyricPlaybackFrame>,
+    waitingIndex: Int?,
     blurEnabled: Boolean,
     browsing: Boolean,
     modifierForRadius: (State<Float>) -> Modifier,
     content: @Composable (Boolean, State<Float>) -> Unit,
 ) {
     val frame = playbackFrame.value
-    val distance = frame.activeLineIndices.minOfOrNull { abs(index - it) }
-        ?: if (frame.anchorIndex >= 0) abs(index - frame.anchorIndex) else 0
+    val distance = lyricRowDistanceFromFocus(index, frame, waitingIndex)
     val radius = animateFloatAsState(
         targetValue = lyricBlurRadiusTarget(blurEnabled, distance, browsing),
         animationSpec = LyricBlurSpec,

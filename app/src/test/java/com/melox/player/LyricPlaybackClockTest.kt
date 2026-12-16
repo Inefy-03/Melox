@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.LyricInterlude
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricRuby
@@ -18,6 +19,14 @@ import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.LyricPlaybackClock
 import com.melox.player.ui.screen.playback.lyricFrameDeadline
+import com.melox.player.ui.screen.playback.revealProgress
+import com.melox.player.ui.screen.playback.LyricWaitingTarget
+import com.melox.player.ui.screen.playback.lyricWaitingEnterAlpha
+import com.melox.player.ui.screen.playback.lyricWaitingExitAlpha
+import com.melox.player.ui.screen.playback.lyricViewportPlaybackFrame
+import com.melox.player.ui.screen.playback.lyricRowDistanceFromFocus
+import com.melox.player.ui.screen.playback.lyricBlurRadiusTarget
+import com.melox.player.ui.screen.playback.visibility
 import com.melox.player.ui.screen.playback.compactLyricsDocument
 import com.melox.player.ui.screen.playback.compactPrimaryLines
 import com.melox.player.ui.screen.playback.compactLyricAuxiliaryText
@@ -50,6 +59,100 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricPlaybackClockTest {
+    @Test
+    fun waitingDotsUseOnlyLongVocalGapsAndFollowSeeking() {
+        fun timed(start: Long, end: Long) = LyricLine("main", start, end, null,
+            listOf(LyricWord(start, end, "Word", false)), null)
+        val doc = LyricsDocument(listOf(timed(1000, 3000), timed(8000, 9000), timed(16000, 18000)),
+            LyricsFormat.TTML, LyricsSource.SIDECAR)
+        assertNull(doc.interludeAt(0))
+        val intro = doc.copy(lines = listOf(timed(7000, 9000)))
+        assertNull(intro.interludeAt(-1))
+        val openingWait = intro.interludeAt(0)!!
+        assertEquals(0, openingWait.nextIndex)
+        assertEquals(0L, intro.lyricFrameDeadline(0, LyricAnimationMode.NEVER, false, true))
+        assertNotNull(intro.interludeAt(6999))
+        assertNull(intro.interludeAt(7000))
+        assertNull(intro.interludeAt(20000))
+        assertNull(doc.copy(lines = listOf(timed(5000, 6000))).interludeAt(2000))
+        assertNull(doc.interludeAt(6000))
+        assertNull(doc.interludeAt(8999))
+        val gap = doc.interludeAt(9000)!!
+        assertEquals(2, gap.nextIndex)
+        for (elapsed in listOf(0L, 249L, 250L, 400L, 500L, 3625L, 6820L, 7000L)) {
+            assertEquals(openingWait.visibility(elapsed), gap.visibility(gap.startMs + elapsed), 0f)
+            assertEquals(openingWait.revealProgress(elapsed), gap.revealProgress(gap.startMs + elapsed), 0f)
+        }
+        assertEquals(0f, gap.visibility(9000))
+        assertEquals(0f, gap.visibility(9249))
+        assertEquals(0f, gap.visibility(9250))
+        assertTrue(gap.visibility(9251) in 0f..<1f && gap.visibility(9251) > 0f)
+        assertTrue(gap.visibility(9499) < 1f)
+        assertEquals(1f, gap.visibility(9500))
+        assertEquals(0f, gap.revealProgress(9500))
+        assertEquals(1f, gap.visibility(12500))
+        assertEquals(0.5f, gap.revealProgress(12625))
+        assertTrue(gap.visibility(15820) in 0f..<1f)
+        assertEquals(1f, gap.revealProgress(15820))
+        assertEquals(0f, gap.visibility(16000))
+        assertNull(doc.interludeAt(16000))
+        assertNull(doc.interludeAt(19000))
+        assertSame(gap, doc.interludeAt(10000))
+        assertEquals(0L, doc.lyricFrameDeadline(14000, LyricAnimationMode.ALWAYS, true, true))
+        val overlapping = doc.copy(lines = listOf(timed(1000, 13000), timed(8000, 9000), timed(16000, 18000)))
+        assertNull(overlapping.interludeAt(12000))
+        assertNull(overlapping.interludeAt(14000))
+        val lrc = LyricsParser.parse("[00:01.00]<00:01.00>Lead<00:02.00>\n[00:10.00]Next", LyricsSource.SIDECAR)!!
+        assertEquals(2000L, lrc.interludeAt(5000)!!.startMs)
+        assertEquals(0, lrc.playbackFrame(5000).anchorIndex)
+    }
+
+    @Test
+    fun waitingRowTakesFocusAndBlursItsNeighborsUntilTheNextVocalBegins() {
+        val document = LyricsParser.parse("""
+            <tt><body><div>
+              <p begin="1s" end="2s">Previous</p>
+              <p begin="9s" end="10s">Next</p>
+            </div></body></tt>
+        """.trimIndent(), LyricsSource.SIDECAR)!!
+        val previous = document.lyricViewportPlaybackFrame(1999, true, null)
+        assertEquals(listOf(0), previous.activeLineIndices)
+        assertEquals(0, lyricRowDistanceFromFocus(0, previous, null))
+        val waiting = requireNotNull(document.interludeAt(2000))
+        val gap = document.lyricViewportPlaybackFrame(2000, true, waiting)
+        assertEquals(waiting.nextIndex, gap.anchorIndex)
+        assertTrue(gap.activeLineIndices.isEmpty())
+        assertTrue(gap.anchorLineIndices.isEmpty())
+        assertEquals(1, lyricRowDistanceFromFocus(0, gap, waiting.nextIndex))
+        assertEquals(1, lyricRowDistanceFromFocus(1, gap, waiting.nextIndex))
+        assertEquals(3f, lyricBlurRadiusTarget(true, lyricRowDistanceFromFocus(0, gap, waiting.nextIndex), false))
+        assertEquals(0f, lyricBlurRadiusTarget(false, lyricRowDistanceFromFocus(0, gap, waiting.nextIndex), false))
+        val next = document.lyricViewportPlaybackFrame(9000, true, null)
+        assertEquals(listOf(1), next.activeLineIndices)
+        assertEquals(0, lyricRowDistanceFromFocus(1, next, null))
+    }
+
+    @Test
+    fun waitingDotsOnlyRetainAnOutgoingFrameForDiscontinuousChanges() {
+        val playing = LyricWaitingTarget(null, 0, 0L, 0, false)
+        val waiting = playing.copy(wait = LyricInterlude(1, 1000, 8000))
+        assertFalse(waiting.seeksFrom(playing))
+        assertFalse(playing.seeksFrom(waiting))
+        assertTrue(playing.copy(tapRevision = 1).seeksFrom(waiting))
+        assertTrue(waiting.copy(seekRequestKey = 1).seeksFrom(playing))
+        assertTrue(waiting.copy(discontinuityRevision = 1L).seeksFrom(playing))
+        assertTrue(waiting.copy(previewing = true).seeksFrom(playing))
+        assertTrue(playing.seeksFrom(waiting.copy(previewing = true)))
+        assertFalse(waiting.copy(seekRequestKey = 1).seeksFrom(waiting))
+        assertFalse(waiting.seeksFrom(waiting.copy(seekRequestKey = 1)))
+        assertEquals(1f, lyricWaitingExitAlpha(0f))
+        assertTrue(lyricWaitingExitAlpha(125f) in 0f..<1f)
+        assertEquals(0f, lyricWaitingExitAlpha(250f))
+        assertEquals(0f, lyricWaitingEnterAlpha(0f))
+        assertTrue(lyricWaitingEnterAlpha(275f) in 0f..<1f)
+        assertEquals(1f, lyricWaitingEnterAlpha(400f))
+    }
+
     @Test
     fun fullLyricsWakeAtVocalBoundariesAndKeepFramesForOverlappingWords() {
         val lines = listOf(

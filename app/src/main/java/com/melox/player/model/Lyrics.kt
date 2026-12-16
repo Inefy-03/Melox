@@ -176,6 +176,10 @@ data class LyricLine(
     }
 }
 
+internal const val LYRIC_INTERLUDE_THRESHOLD_MS = 5_000L
+
+internal data class LyricInterlude(val nextIndex: Int, val startMs: Long, val endMs: Long)
+
 data class LyricsDocument(
     val lines: List<LyricLine>,
     val format: LyricsFormat,
@@ -226,6 +230,20 @@ data class LyricsDocument(
             ends[index] = maxOf(line.endTimeMs, ends.getOrElse(index - 1) { Long.MIN_VALUE })
         }
     }
+
+    // Each wait belongs to the upcoming lyric. Index zero is the intro, never an outro.
+    private val interludes by lazy {
+        Array(lines.size) { index ->
+            val start = if (index == 0) 0L else prefixEndTimes[index - 1]
+            val end = lines[index].startTimeMs
+            if ((index == 0 || !lines[index].isBackground) && end - start > LYRIC_INTERLUDE_THRESHOLD_MS) {
+                LyricInterlude(index, start, end)
+            } else null
+        }
+    }
+
+    internal fun interludeAt(positionMs: Long): LyricInterlude? =
+        interludes.getOrNull(lastLineIndexAtOrBefore(positionMs) + 1)?.takeIf { positionMs >= it.startMs }
 
     fun currentLineIndex(positionMs: Long): Int {
         if (lines.isEmpty() || positionMs < lines.first().startTimeMs) return -1
@@ -379,7 +397,7 @@ private class LyricPlaybackTimeline(
                         else active.filter { index -> !hasMainVocals || !document.lines[index].isBackground }
                     }
             } else {
-                anchor = document.focusLineIndex(time)
+                anchor = document.interludeAt(time)?.let { (it.nextIndex - 1).coerceAtLeast(0) } ?: document.focusLineIndex(time)
                 if (hasAdvance) {
                     val earlyAnchor = active.lastOrNull { displayStarts[it] < document.lines[it].startTimeMs }
                     if (earlyAnchor != null) anchor = maxOf(anchor, earlyAnchor)

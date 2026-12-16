@@ -15,6 +15,9 @@ import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
 internal const val LYRIC_ROW_DAMPING_RATIO = 1.1f
+internal const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 600
+internal const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 300
+internal const val LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS = 180
 
 /** Acknowledgement changes pending state, but not this centering identity. */
 internal data class LyricCenteringEvent(

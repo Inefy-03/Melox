@@ -2248,14 +2248,6 @@ private fun TimedLyricLine(
                 } else {
                     Box(groupModifier.then(drawRowsModifier(rows, null)))
                 }
-                if (row != null && row.phonetics.isNotEmpty() && index < groups.lastIndex) {
-                    val spacing = with(LocalDensity.current) { prepared.phoneticRowSpacing.toDp() }
-                    Box(Modifier.layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                        val height = (placeable.height * romanizationMotion.expansion.value.coerceIn(0f, 1f)).roundToInt()
-                        layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, 0) }
-                    }.height(spacing))
-                }
             }
         }
         prepared.standaloneRomanization?.let { romanization ->
@@ -2619,7 +2611,6 @@ private data class PreparedLyricLine(
     val rows: List<RowRenderData>,
     val heightPx: Int,
     val rasterBytes: Long,
-    val phoneticRowSpacing: Float = 0f,
     val standaloneRomanization: String? = null,
     val glyphRenderWindow: LongRange? = null,
 ) {
@@ -2640,7 +2631,6 @@ private fun PreparedLyricLine.visualOutsets(
             .lyricUnion(row.layerBounds.translate(Offset(centerOffset, before)))
             .lyricUnion(row.layerBounds.translate(Offset(0f, addedHeight)))
             .lyricUnion(row.layerBounds.translate(Offset(centerOffset, addedHeight)))
-            .also { if (row.phonetics.isNotEmpty()) addedHeight += phoneticRowSpacing }
     }
     return lyricLayerOutsets(bounds, widthPx, heightPx.toFloat(), density)
 }
@@ -3053,10 +3043,8 @@ private class PreparedLyricLineCache(
                 rowStart, rowEnd, pieces, clock, phonetics)
         }
         val annotationHeight = rows.sumOf { it.phoneticHeight.toDouble() }.toFloat()
-        val rowSpacing = with(density) { (8f * style.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).dp.toPx() }
-        val prepared = PreparedLyricLine(rows, ceil(layout.size.height + annotationHeight + rowSpacing *
-            rows.dropLast(1).count { it.phonetics.isNotEmpty() }).toInt(),
-            4L * 1024 * 1024 - remainingBytes, rowSpacing, phonetics.standaloneRomanization,
+        val prepared = PreparedLyricLine(rows, ceil(layout.size.height + annotationHeight).toInt(),
+            4L * 1024 * 1024 - remainingBytes, phonetics.standaloneRomanization,
             glyphRenderWindow = lyricGlyphRenderWindow(words))
         warmup?.ensureActive()
         synchronized(entries) {

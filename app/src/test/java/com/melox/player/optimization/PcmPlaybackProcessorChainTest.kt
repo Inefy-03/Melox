@@ -6,6 +6,9 @@ import androidx.media3.common.audio.AudioProcessor
 import com.melox.player.data.library.parseAudioTagProperties
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.melox.player.playback.PcmPlaybackProcessorChain
+import com.melox.player.playback.BeatNetFeatureExtractor
+import com.melox.player.playback.TrackDynamics
+import com.melox.player.playback.TransitionStemMixer
 import com.melox.player.playback.equalizerFrequencies
 import com.melox.player.playback.replayGainMultiplier
 import java.nio.ByteBuffer
@@ -18,6 +21,62 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PcmPlaybackProcessorChainTest {
+    @Test
+    fun separatedForegroundAndBassCanFadeIndependentlyAndReturnToUnity() {
+        val rate = 22_050
+        val samples = FloatArray(rate * 32) { frame ->
+            val time = frame.toDouble() / rate
+            val foreground = if (time in 10.0..10.9) sin(2 * PI * 750 * time) else 0.0
+            (0.3 * (sin(2 * PI * 110 * time) + foreground)).toFloat()
+        }
+        val dynamics = TrackDynamics(0)
+        BeatNetFeatureExtractor().extract(samples, dynamics)
+        val stems = requireNotNull(dynamics.stems)
+        assertTrue(stems.vocal[104] > 0.5f)
+        assertTrue(stems.vocal[50] < 0.01f)
+        assertTrue(stems.backing[104] > 0.5f)
+        for (encoding in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {
+            val mixer = TransitionStemMixer()
+            val processor = PcmPlaybackProcessorChain(stemMixer = mixer, gain = { 1f }).audioProcessors.first()
+            processor.configure(AudioProcessor.AudioFormat(rate, 2, encoding))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val floating = encoding == C.ENCODING_PCM_FLOAT
+            val input = ByteBuffer.allocateDirect(rate * if (floating) 8 else 4).order(ByteOrder.nativeOrder())
+            val frequencies = intArrayOf(750, 110)
+            repeat(rate) { frame ->
+                for (frequency in frequencies) {
+                    val sample = 0.3 * sin(2 * PI * frequency * frame / rate)
+                    if (floating) input.putFloat(sample.toFloat()) else input.putShort((sample * 32768).toInt().toShort())
+                }
+            }
+            fun response(): Pair<Double, Double> {
+                input.rewind()
+                processor.queueInput(input)
+                val output = processor.output
+                val energy = DoubleArray(2)
+                repeat(rate) { frame ->
+                    repeat(2) { channel ->
+                        val sample = if (floating) output.float else output.short / 32768f
+                        if (frame >= rate / 2) energy[channel] += (sample * sample).toDouble()
+                    }
+                }
+                return energy[0] to energy[1]
+            }
+            val original = response()
+            mixer.update(stems, 104, 0.4f, 0f)
+            val vocal = response()
+            assertTrue(vocal.first < original.first * 0.85)
+            assertTrue(vocal.second > original.second * 0.93)
+            mixer.update(null, 0, 0f, 0.35f)
+            val bass = response()
+            assertTrue(bass.second < original.second * 0.75)
+            assertTrue(bass.first > original.first * 0.93)
+            mixer.clear()
+            response()
+            assertEquals(original, response())
+        }
+    }
+
     @Test
     fun normalSpeedBypassesProcessingForBothPcmFormats() {
         for (encoding in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {

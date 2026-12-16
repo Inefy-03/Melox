@@ -463,6 +463,7 @@
     <string name="track_transition_default">Mặc định</string>
     <string name="track_transition_crossfade">Chuyển bài mượt (Crossfade)</string>
     <string name="track_transition_smart">Chuyển bài thông minh</string>
+    <string name="track_transition_smart_repeat_one">Dùng chuyển bài thông minh khi lặp lại một bài</string>
     <string name="track_transition_duration">Thời gian chuyển bài mượt</string>
     <string name="track_transition_experimental">Tính năng thử nghiệm</string>
     <string name="track_transition_seconds">%1$d giây</string>

@@ -102,7 +102,7 @@ Melox 的界面、逻辑与功能实现参考了以下项目，感谢所有贡�
 
 - [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - 播放器界面与交互参考
 - [Halcyon](https://github.com/Kifranei/Halcyon) - 播放页背景流光与进度条辉光参考
-- [MeiloX](https://github.com/MeiloX/MeiloX) - 智能过渡混音功能参考
+- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - 智能过渡混音功能参考
 - [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - 歌词界面与渲染参考
 
 

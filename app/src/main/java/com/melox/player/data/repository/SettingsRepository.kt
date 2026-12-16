@@ -199,6 +199,7 @@ class SettingsRepository(context: Context) {
                 mode = preferences[Keys.TrackTransitionMode]
                     ?.let { enumValueOrDefault(it, TrackTransitionMode.DEFAULT) } ?: TrackTransitionMode.DEFAULT,
                 crossfadeSeconds = (preferences[Keys.CrossfadeSeconds] ?: 4).coerceIn(3, 10),
+                smartTransitionOnRepeatOne = preferences[Keys.SmartTransitionOnRepeatOne] ?: true,
             ),
             audioFocusEnabled = preferences[Keys.AudioFocusEnabled] ?: true,
             transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
@@ -601,6 +602,10 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.CrossfadeSeconds] = seconds.coerceIn(3, 10) }
     }
 
+    suspend fun setSmartTransitionOnRepeatOne(enabled: Boolean) {
+        dataStore.edit { it[Keys.SmartTransitionOnRepeatOne] = enabled }
+    }
+
     suspend fun setAutoPlayOnStart(enabled: Boolean) {
         dataStore.edit { it[Keys.AutoPlayOnStart] = enabled }
     }
@@ -957,6 +962,7 @@ class SettingsRepository(context: Context) {
         val PlaybackPauseFade = booleanPreferencesKey("playback_pause_fade")
         val TrackTransitionMode = stringPreferencesKey("track_transition_mode")
         val CrossfadeSeconds = intPreferencesKey("crossfade_seconds")
+        val SmartTransitionOnRepeatOne = booleanPreferencesKey("smart_transition_on_repeat_one")
         val AudioFocusEnabled = booleanPreferencesKey("audio_focus_enabled")
         val TransientAudioFocusBehavior = stringPreferencesKey("transient_audio_focus_behavior")
         val EqualizerBands = List(10) { androidx.datastore.preferences.core.floatPreferencesKey("equalizer_band_$it") }

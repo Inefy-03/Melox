@@ -191,6 +191,7 @@ internal fun FullPlayerHost(
                 uiState.settings.trackTransition,
                 viewModel::setTrackTransitionMode,
                 viewModel::setCrossfadeSeconds,
+                viewModel::setSmartTransitionOnRepeatOne,
             )
         },
         onStartSleepTimer = viewModel::startSleepTimer,

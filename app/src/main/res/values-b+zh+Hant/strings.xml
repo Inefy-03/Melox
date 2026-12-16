@@ -448,6 +448,7 @@
     <string name="track_transition_default">預設</string>
     <string name="track_transition_crossfade">交叉淡化</string>
     <string name="track_transition_smart">智慧過渡</string>
+    <string name="track_transition_smart_repeat_one">單曲循環使用智慧過渡</string>
     <string name="track_transition_duration">交叉淡化時長</string>
     <string name="track_transition_experimental">實驗性功能</string>
     <string name="track_transition_seconds">%1$d 秒</string>

@@ -101,7 +101,7 @@ Melox's interface, interaction logic, and features draw on the following project
 
 - [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - player interface and interaction reference
 - [Halcyon](https://github.com/Kifranei/Halcyon) - flowing player background and progress bar glow reference
-- [MeiloX](https://github.com/MeiloX/MeiloX) - smart transition mixing reference
+- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - smart transition mixing reference
 - [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - lyrics interface and rendering reference
 
 Melox is under active development. Report issues through [Issues](https://github.com/Inefy-03/Melox/issues) or submit a [Pull Request](https://github.com/Inefy-03/Melox/pulls)

@@ -101,7 +101,7 @@ Melox の画面、操作、機能の実装では、以下のプロジェクト�
 
 - [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - プレーヤー画面と操作の参考
 - [Halcyon](https://github.com/Kifranei/Halcyon) - プレーヤーの流れる背景とプログレスバーの光彩の参考
-- [MeiloX](https://github.com/MeiloX/MeiloX) - スマートトランジションのミックス機能の参考
+- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - スマートトランジションのミックス機能の参考
 - [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - 歌詞画面と描画の参考
 
 Melox は現在も開発中です。不具合は [Issues](https://github.com/Inefy-03/Melox/issues) に報告するか、[Pull Request](https://github.com/Inefy-03/Melox/pulls) を送ってください。

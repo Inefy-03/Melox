@@ -22,6 +22,7 @@ internal class PrecisionRenderersFactory(
     private val highPrecisionEnabled: Boolean,
     private val replayGainMultiplier: () -> Float,
     private val equalizerGains: () -> List<Float>,
+    private val stemMixer: TransitionStemMixer,
     private val onFloatOutputChanged: (Boolean) -> Unit,
 ) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
@@ -66,7 +67,7 @@ internal class PrecisionRenderersFactory(
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink = object : ForwardingAudioSink(
         DefaultAudioSink.Builder(context)
-            .setAudioProcessorChain(PcmPlaybackProcessorChain(equalizerGains = equalizerGains, gain = replayGainMultiplier))
+            .setAudioProcessorChain(PcmPlaybackProcessorChain(equalizerGains = equalizerGains, gain = replayGainMultiplier, stemMixer = stemMixer))
             .setEnableFloatOutput(highPrecisionEnabled)
             .setEnableAudioOutputPlaybackParameters(false)
             .build(),

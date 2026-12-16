@@ -195,6 +195,7 @@ enum class TrackTransitionMode { DEFAULT, CROSSFADE, SMART }
 data class TrackTransitionSettings(
     val mode: TrackTransitionMode = TrackTransitionMode.DEFAULT,
     val crossfadeSeconds: Int = 4,
+    val smartTransitionOnRepeatOne: Boolean = true,
 )
 
 enum class TransientAudioFocusBehavior {

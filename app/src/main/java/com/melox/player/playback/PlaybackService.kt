@@ -128,6 +128,7 @@ class PlaybackService : MediaSessionService() {
     private var lockscreenLyricsRequest: LyricsRequest? = null
     private var lockscreenLyricsJob: Job? = null
     private val deckReplayGains = mutableMapOf<Player, PlaybackReplayGain>()
+    private val deckStemMixers = mutableMapOf<Player, TransitionStemMixer>()
     private val deckFloatOutputs = mutableMapOf<Player, Boolean>()
     private var replayGainEnabled = false
     private val startupReplayGain by lazy { createReplayGain() }
@@ -541,6 +542,7 @@ class PlaybackService : MediaSessionService() {
                 }
             },
             releasePlayer = ::releaseDeck,
+            stemMixer = { deckStemMixers[it] },
             promote = ::promoteTransitionDeck,
             setActiveGain = { playbackVolumeFade?.setTransitionGain(it) },
             playbackVolume = { playbackVolumeFade?.playbackVolume ?: 1f },
@@ -732,7 +734,8 @@ class PlaybackService : MediaSessionService() {
     private fun createPlayer(highPrecision: Boolean): ExoPlayer {
         val gain = createReplayGain()
         lateinit var deck: ExoPlayer
-        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { gain.multiplier }, { equalizerGains }) { active ->
+        val mixer = TransitionStemMixer()
+        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { gain.multiplier }, { equalizerGains }, mixer) { active ->
             serviceScope.launch {
                 if (::trackTransitions.isInitialized && deck in deckReplayGains) {
                     deckFloatOutputs[deck] = active
@@ -755,6 +758,7 @@ class PlaybackService : MediaSessionService() {
             .build()
             .apply {
                 deckReplayGains[this] = gain
+                deckStemMixers[this] = mixer
                 setWakeMode(C.WAKE_MODE_LOCAL)
                 addListener(playerListener)
                 val owner = this
@@ -781,6 +785,7 @@ class PlaybackService : MediaSessionService() {
                         reason: Int,
                     ) {
                         if (owner === activePlayer) {
+                            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) trackTransitions.reset()
                             val restart = reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
                             listeningTransition = !snapshotRestorePending && restart
                             replayGain.select(mediaItem?.toPlaybackQueueItem(), restart = restart)
@@ -796,7 +801,7 @@ class PlaybackService : MediaSessionService() {
                         if (owner === activePlayer && reason in listOf(
                                 Player.DISCONTINUITY_REASON_SEEK, Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT,
                             )
-                        ) trackTransitions.reset()
+                        ) trackTransitions.onSeek()
                         if (owner === activePlayer && reason == Player.DISCONTINUITY_REASON_SEEK &&
                             oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
                             newPosition.positionMs == 0L
@@ -812,6 +817,7 @@ class PlaybackService : MediaSessionService() {
     private fun releaseDeck(deck: ExoPlayer) {
         deck.removeListener(playerListener)
         deckReplayGains.remove(deck)?.select(null)
+        deckStemMixers.remove(deck)
         deckFloatOutputs.remove(deck)
         deck.release()
     }
@@ -866,7 +872,8 @@ class PlaybackService : MediaSessionService() {
 
     private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer, incomingGain: Float) {
         checkNotNull(mediaSession)
-        val newPlay = outgoing.currentMediaItemIndex != incoming.currentMediaItemIndex
+        val newPlay = outgoing.currentMediaItemIndex != incoming.currentMediaItemIndex ||
+            outgoing.repeatMode == Player.REPEAT_MODE_ONE
         updateListening(outgoing, playing = false)
         playbackVolumeFade?.release(preserveVolume = true)
         playbackVolumeFade = PlaybackVolumeFade(

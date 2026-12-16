@@ -2445,6 +2445,7 @@ fun MeloxApp(
                                                                     settings.trackTransition,
                                                                     viewModel::setTrackTransitionMode,
                                                                     viewModel::setCrossfadeSeconds,
+                                                                    viewModel::setSmartTransitionOnRepeatOne,
                                                                 )
                                                             },
                                                         )

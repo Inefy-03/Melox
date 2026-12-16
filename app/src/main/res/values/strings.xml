@@ -468,6 +468,7 @@
     <string name="track_transition_default">Default</string>
     <string name="track_transition_crossfade">Crossfade</string>
     <string name="track_transition_smart">Smart transition</string>
+    <string name="track_transition_smart_repeat_one">Use smart transitions when repeating one song</string>
     <string name="track_transition_duration">Crossfade duration</string>
     <string name="track_transition_experimental">Experimental feature</string>
     <string name="track_transition_seconds">%1$d s</string>

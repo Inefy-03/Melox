@@ -1434,6 +1434,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setCrossfadeSeconds(seconds) }
     }
 
+    fun setSmartTransitionOnRepeatOne(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSmartTransitionOnRepeatOne(enabled) }
+    }
+
     fun setEqualizerGain(band: Int, gain: Float) {
         viewModelScope.launch { settingsRepository.setEqualizerGain(band, gain) }
     }

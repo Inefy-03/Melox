@@ -14,10 +14,11 @@ import kotlin.math.roundToInt
 @UnstableApi
 internal class PcmPlaybackProcessorChain(
     equalizerGains: (() -> List<Float>)? = null,
+    stemMixer: TransitionStemMixer? = null,
     gain: (() -> Float)? = null,
 ) : AudioProcessorChain {
     private val sonic = SonicAudioProcessor()
-    private val processors = listOfNotNull(gain?.let(::ReplayGainAudioProcessor), equalizerGains?.let(::EqualizerAudioProcessor), sonic)
+    private val processors = listOfNotNull(gain?.let { ReplayGainAudioProcessor(it, stemMixer) }, equalizerGains?.let(::EqualizerAudioProcessor), sonic)
         .toTypedArray<AudioProcessor>()
 
     override fun getAudioProcessors(): Array<AudioProcessor> = processors
@@ -40,7 +41,12 @@ internal class PcmPlaybackProcessorChain(
 @UnstableApi
 internal class ReplayGainAudioProcessor(
     private val multiplier: () -> Float,
+    private val stemMixer: TransitionStemMixer? = null,
 ) : BaseAudioProcessor() {
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        stemMixer?.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
         when (inputAudioFormat.encoding) {
             C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> inputAudioFormat
@@ -51,7 +57,19 @@ internal class ReplayGainAudioProcessor(
         if (!inputBuffer.hasRemaining()) return
         val gain = multiplier()
         val output = replaceOutputBuffer(inputBuffer.remaining())
+        val mixer = stemMixer?.takeIf { it.active() }
         when {
+            mixer != null -> {
+                val floating = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+                while (inputBuffer.hasRemaining()) {
+                    repeat(inputAudioFormat.channelCount) { channel ->
+                        val sample = if (floating) inputBuffer.getFloat() else inputBuffer.getShort() / 32768f
+                        val mixed = mixer.process(sample, channel) * gain
+                        if (floating) output.putFloat(mixed.coerceIn(-1f, 1f))
+                        else output.putShort((mixed * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
+                    }
+                }
+            }
             gain == 1f -> output.put(inputBuffer)
             inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT -> {
                 while (inputBuffer.hasRemaining()) {

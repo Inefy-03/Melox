@@ -126,6 +126,7 @@ import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricAlignment
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricsDocument
+import com.melox.player.model.PlaybackUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -244,17 +245,21 @@ internal fun lyricSeekPositionIsApplied(
     seekPositionMs: Long,
 ): Boolean = abs(currentPositionMs - seekPositionMs) <= 250L
 
+internal const val LYRIC_SEEK_ACK_TIMEOUT_MS = 1_500L
+
 internal fun lyricSeekRequestIsAcknowledged(
     requestKey: Int,
     positionUpdateAnchorElapsedRealtimeMs: Long,
     positionUpdateElapsedRealtimeMs: Long,
     currentPositionMs: Long,
     seekPositionMs: Long,
+    discontinuityAnchor: Long,
+    discontinuityRevision: Long,
 ): Boolean {
     if (requestKey == 0) return false
-    val hasFreshPosition =
-        positionUpdateElapsedRealtimeMs > positionUpdateAnchorElapsedRealtimeMs
-    return hasFreshPosition && lyricSeekPositionIsApplied(currentPositionMs, seekPositionMs)
+    return discontinuityRevision > discontinuityAnchor &&
+        positionUpdateElapsedRealtimeMs >= positionUpdateAnchorElapsedRealtimeMs &&
+        lyricSeekPositionIsApplied(currentPositionMs, seekPositionMs)
 }
 
 internal fun lyricPlaybackPositionMs(
@@ -279,9 +284,8 @@ internal fun stabilizedLyricPlaybackPositionMs(
     frameAdvanceNanos: Long,
     playbackSpeed: Float,
 ): Double {
-    // A suspended UI clock is not evidence that playback ran throughout the gap.
-    // Re-anchor to the controller, which may have paused or sought in the background.
-    if (frameAdvanceNanos > 250_000_000L) return sampledPositionMs.coerceAtLeast(0L).toDouble()
+    // Drop an unobserved frame interval without rolling back a still-continuous transport.
+    if (frameAdvanceNanos > 250_000_000L) return maxOf(previousPositionMs, sampledPositionMs.toDouble(), 0.0)
     val validSpeed = playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
     val frameAdvancedPositionMs = previousPositionMs.coerceAtLeast(0.0) +
         frameAdvanceNanos.coerceAtLeast(0L) / 1_000_000.0 * validSpeed
@@ -440,19 +444,20 @@ internal fun rememberSmoothLyricTimeProvider(
     active: Boolean,
     positionDiscontinuityRevision: Long,
     seekRequestKey: Int,
-    seekPositionMs: Long,
     miniFrameDemand: MiniLyricFrameDemand? = null,
     lineMode: LyricAnimationMode? = null,
     advance: Boolean = false,
     documentHasTimedWords: Boolean = false,
+    playbackSample: (() -> PlaybackUiState)? = null,
 ): () -> Long {
     val latestPositionMs by rememberUpdatedState(positionMs)
     val latestPositionUpdateElapsedRealtimeMs by rememberUpdatedState(
         positionUpdateElapsedRealtimeMs,
     )
     val latestPlaybackSpeed by rememberUpdatedState(playbackSpeed)
+    val latestIsPlaying by rememberUpdatedState(isPlaying)
     val latestSeekRequestKey by rememberUpdatedState(seekRequestKey)
-    val latestSeekPositionMs by rememberUpdatedState(seekPositionMs)
+    val latestPlaybackSample by rememberUpdatedState(playbackSample)
     val clock = remember(document) {
         LyricPlaybackClock(positionMs(), playbackIteration, positionDiscontinuityRevision)
     }
@@ -461,20 +466,17 @@ internal fun rememberSmoothLyricTimeProvider(
     val latestDiscontinuityRevision by rememberUpdatedState(positionDiscontinuityRevision)
 
     fun currentPlaybackPositionMs(
-        position: Long = latestPositionMs(),
-        timestamp: Long = latestPositionUpdateElapsedRealtimeMs(),
+        sample: PlaybackUiState? = latestPlaybackSample?.invoke(),
     ): Long = lyricPlaybackPositionMs(
-        positionMs = position,
-        positionUpdateElapsedRealtimeMs = timestamp,
+        positionMs = sample?.positionMs ?: latestPositionMs(),
+        positionUpdateElapsedRealtimeMs = sample?.positionUpdateElapsedRealtimeMs ?: latestPositionUpdateElapsedRealtimeMs(),
         nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
-        isPlaying = isPlaying,
-        playbackSpeed = latestPlaybackSpeed,
+        isPlaying = sample?.isPlaybackPositionAdvancing ?: latestIsPlaying,
+        playbackSpeed = sample?.playbackPositionSpeed ?: latestPlaybackSpeed,
     )
 
     LaunchedEffect(
         document,
-        seekRequestKey,
-        seekPositionMs,
         playbackIteration,
         playbackSpeed,
         isPlaying,
@@ -482,48 +484,54 @@ internal fun rememberSmoothLyricTimeProvider(
         positionDiscontinuityRevision,
     ) {
         // Collect transport samples without rebuilding the layout on each controller tick.
-        snapshotFlow { latestPositionMs() to latestPositionUpdateElapsedRealtimeMs() }
-            .collect { (position, timestamp) ->
-                clock.updateFromPlayback(
-                    playbackIteration, currentPlaybackPositionMs(position, timestamp),
-                    active && isPlaying, positionDiscontinuityRevision,
-                )
-                if (seekRequestKey != 0) {
-                    smoothPositionMs.doubleValue = seekPositionMs.coerceAtLeast(0L).toDouble()
-                }
-            }
+        snapshotFlow {
+            latestPlaybackSample?.invoke() ?: PlaybackUiState(
+                positionMs = latestPositionMs(),
+                positionUpdateElapsedRealtimeMs = latestPositionUpdateElapsedRealtimeMs(),
+                playbackIteration = latestPlaybackIteration,
+                positionDiscontinuityRevision = latestDiscontinuityRevision,
+                isPlaying = latestIsPlaying,
+                playbackSpeed = latestPlaybackSpeed,
+            )
+        }.collect { sample ->
+            clock.updateFromPlayback(
+                sample.playbackIteration, currentPlaybackPositionMs(sample),
+                active, sample.positionDiscontinuityRevision, sample.isPlaybackPositionAdvancing,
+            )
+        }
     }
     LaunchedEffect(document, isPlaying, active, miniFrameDemand, lineMode, advance, playbackSpeed,
         playbackIteration, positionDiscontinuityRevision, seekRequestKey) {
         if (!isPlaying || !active) return@LaunchedEffect
         var previousFrameTimeNanos = 0L
+        var previousFrameSpeed = playbackSpeed
         suspend fun advanceFrame() {
             val frameTimeNanos = withFrameNanos { it }
-            val frameAdvanceNanos = if (previousFrameTimeNanos > 0L) {
+            val sample = latestPlaybackSample?.invoke()
+            if (!(sample?.isPlaybackPositionAdvancing ?: latestIsPlaying)) return
+            val speed = sample?.playbackPositionSpeed ?: latestPlaybackSpeed
+            val frameAdvanceNanos = if (previousFrameTimeNanos > 0L && speed == previousFrameSpeed) {
                 (frameTimeNanos - previousFrameTimeNanos).coerceAtLeast(0L)
             } else {
                 0L
             }
             previousFrameTimeNanos = frameTimeNanos
-            val sampledPositionMs = currentPlaybackPositionMs()
+            previousFrameSpeed = speed
+            val sampledPositionMs = currentPlaybackPositionMs(sample)
             val clockReset = clock.updateFromPlayback(
-                latestPlaybackIteration, sampledPositionMs, active, latestDiscontinuityRevision,
+                sample?.playbackIteration ?: latestPlaybackIteration, sampledPositionMs, active,
+                sample?.positionDiscontinuityRevision ?: latestDiscontinuityRevision, isPlaying = true,
             )
-            smoothPositionMs.doubleValue = if (latestSeekRequestKey != 0) {
-                latestSeekPositionMs.coerceAtLeast(0L).toDouble()
-            } else if (clockReset) {
-                smoothPositionMs.doubleValue
-            } else {
-                stabilizedLyricPlaybackPositionMs(
+            if (!clockReset) {
+                smoothPositionMs.doubleValue = stabilizedLyricPlaybackPositionMs(
                     previousPositionMs = smoothPositionMs.doubleValue,
                     sampledPositionMs = sampledPositionMs,
                     frameAdvanceNanos = frameAdvanceNanos,
-                    playbackSpeed = latestPlaybackSpeed,
+                    playbackSpeed = speed,
                 )
             }
         }
         if (lineMode != null) {
-            clock.updateFromPlayback(playbackIteration, currentPlaybackPositionMs(), active, positionDiscontinuityRevision)
             var boundary = Long.MIN_VALUE
             var deadline = 0L
             while (isActive) {
@@ -534,8 +542,10 @@ internal fun rememberSmoothLyricTimeProvider(
                 }
                 if (deadline != 0L && latestSeekRequestKey == 0 && latestPositionUpdateElapsedRealtimeMs() > 0L) {
                     if (deadline == Long.MAX_VALUE) return@LaunchedEffect
-                    val speed = latestPlaybackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
-                    val remaining = (deadline - currentPlaybackPositionMs()).coerceAtLeast(0L)
+                    val sample = latestPlaybackSample?.invoke()
+                    val speed = (sample?.playbackPositionSpeed ?: latestPlaybackSpeed)
+                        .takeIf { it.isFinite() && it > 0f } ?: 1f
+                    val remaining = (deadline - currentPlaybackPositionMs(sample)).coerceAtLeast(0L)
                     val sleepMs = ceil(remaining.toDouble() / speed).toLong() - 32L
                     if (sleepMs > 0L) {
                         delay(sleepMs.coerceAtMost(500L))
@@ -556,8 +566,10 @@ internal fun rememberSmoothLyricTimeProvider(
             }.collectLatest { (deadline) ->
                 if (deadline == Long.MAX_VALUE) return@collectLatest
                 if (deadline > 0L) {
-                    val remainingMs = (deadline - currentPlaybackPositionMs()).coerceAtLeast(0L)
-                    val speed = latestPlaybackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+                    val sample = latestPlaybackSample?.invoke()
+                    val remainingMs = (deadline - currentPlaybackPositionMs(sample)).coerceAtLeast(0L)
+                    val speed = (sample?.playbackPositionSpeed ?: latestPlaybackSpeed)
+                        .takeIf { it.isFinite() && it > 0f } ?: 1f
                     delay(ceil(remainingMs.toDouble() / speed).toLong())
                     // The idle interval is playback time, not an animation frame interval.
                     val sampled = currentPlaybackPositionMs().toDouble()
@@ -705,6 +717,7 @@ internal fun LyricsView(
     document: LyricsDocument,
     positionMs: () -> Long,
     positionUpdateElapsedRealtimeMs: () -> Long,
+    playbackSample: (() -> PlaybackUiState)? = null,
     playbackIteration: Long,
     playbackSpeed: Float,
     previewPositionMs: () -> Long?,
@@ -757,7 +770,7 @@ internal fun LyricsView(
         documentHasTimedWords = documentHasTimedWords,
         positionDiscontinuityRevision = positionDiscontinuityRevision,
         seekRequestKey = seekRequestKey,
-        seekPositionMs = seekPositionMs,
+        playbackSample = playbackSample,
     )
     val latestSeekRequestKey = rememberUpdatedState(seekRequestKey)
     val latestSeekPositionMs = rememberUpdatedState(seekPositionMs)
@@ -828,8 +841,7 @@ internal fun LyricsView(
         if (waitingIndex != null && index < waitingIndex) waitHeightPx else 0
     val focusLineIndex = playbackFrame.value.anchorIndex
     val activeLineIndices = playbackFrame.value.activeLineIndices
-    val displayedActiveLines = rememberUpdatedState(activeLineIndices)
-    var outgoingSeekPositions by remember(document) { mutableStateOf(emptyMap<Int, Long>()) }
+    var outgoingSeekPositions by remember(document, playbackIteration) { mutableStateOf(emptyMap<Int, Long>()) }
     var pendingSeekCenteringTargetIndex by remember(document) { mutableIntStateOf(-1) }
     var pendingSeekCenteringDeltaPx by remember(document) { mutableStateOf<Float?>(null) }
     val isPreviewing by remember {
@@ -844,8 +856,13 @@ internal fun LyricsView(
     val hasMappedPronunciation = remember(suppliedPhonetics) { suppliedPhonetics.any { it.hasAnnotations } }
     val prepareInlinePhonetics = hasMappedPronunciation && (annotationLayout ?: showLyricsRomanization)
     var lyricTapRevision by remember(document) { mutableIntStateOf(0) }
+    val seekExitProgress = remember(document, playbackIteration) { LyricSeekExitProgress() }
+    val seekFrame = LyricSeekFrame(seekRequestKey, positionDiscontinuityRevision, lyricTapRevision, isPreviewing)
+    val displayedOutgoingPositions = seekExitProgress.positionsFor(seekFrame, activeLineIndices, outgoingSeekPositions)
     val waitingDots = remember(document, playbackIteration) { WaitingDotsPresentation() }
     SideEffect {
+        seekExitProgress.commit(seekFrame, activeLineIndices)
+        outgoingSeekPositions = displayedOutgoingPositions
         waitingDots.retarget(
             LyricWaitingTarget(waiting, seekRequestKey, positionDiscontinuityRevision, lyricTapRevision, isPreviewing),
             active,
@@ -952,14 +969,8 @@ internal fun LyricsView(
     }
     LaunchedEffect(playbackIteration) {
         isUserBrowsingLyrics = false
-        outgoingSeekPositions = emptyMap()
         pendingSeekCenteringTargetIndex = -1
         pendingSeekCenteringDeltaPx = null
-    }
-    LaunchedEffect(activeLineIndices) {
-        if (outgoingSeekPositions.isNotEmpty()) {
-            outgoingSeekPositions = outgoingSeekPositions.filterKeys { it !in activeLineIndices }
-        }
     }
     LaunchedEffect(resumeFollowRequestKey) {
         isUserBrowsingLyrics = false
@@ -1431,13 +1442,13 @@ internal fun LyricsView(
                             }
                         },
                     ) { isCurrentLine, blurRadius ->
-                        val preservesOutgoingSeekProgress = !isCurrentLine && index in outgoingSeekPositions
+                        val preservesOutgoingSeekProgress = !isCurrentLine && index in displayedOutgoingPositions
                         val lineTimeProvider = {
                             lyricLineRenderPositionMs(
                                 lineIndex = index,
                                 displayedPositionMs = if (active) lyricTimeProvider() else offscreenRenderPositionMs(),
                                 outgoingSeekLineIndex = if (preservesOutgoingSeekProgress) index else -1,
-                                outgoingSeekPositionMs = outgoingSeekPositions[index] ?: 0L,
+                                outgoingSeekPositionMs = displayedOutgoingPositions[index] ?: 0L,
                             )
                         }
                         LyricsLineItem(
@@ -1478,9 +1489,6 @@ internal fun LyricsView(
                                         anchorFromItemTopPx = firstLineBottom(index),
                                     )
                                 }
-                                val leavingTime = lyricTimeProvider()
-                                outgoingSeekPositions = (outgoingSeekPositions +
-                                    displayedActiveLines.value.associateWith { leavingTime }) - index
                                 isUserBrowsingLyrics = false
                                 onSeek(line.startTimeMs)
                             },
@@ -1498,6 +1506,9 @@ internal fun LyricsView(
                                     translationAlpha = translationAlpha.value,
                                     activeAlpha = wordProgressActiveAlpha,
                                     currentTimeProvider = lineTimeProvider,
+                                    onLivePositionDrawn = if (active && isCurrentLine) {
+                                        { time -> seekExitProgress.recordDraw(index, time) }
+                                    } else null,
                                     normalTextStyle = normalTextStyle,
                                     translationTextStyle = translationTextStyle,
                                     romanizationTextStyle = romanizationTextStyle,
@@ -2089,6 +2100,7 @@ private fun TimedLyricLine(
     translationAlpha: Float,
     activeAlpha: State<Float>,
     currentTimeProvider: () -> Long,
+    onLivePositionDrawn: ((Long) -> Unit)?,
     normalTextStyle: TextStyle,
     translationTextStyle: TextStyle,
     romanizationTextStyle: TextStyle,
@@ -2099,6 +2111,7 @@ private fun TimedLyricLine(
     romanizationMotion: LyricTranslationMotion,
 ) {
     val latestTimeProvider = rememberUpdatedState(currentTimeProvider)
+    val latestLivePositionDrawn = rememberUpdatedState(onLivePositionDrawn)
     val glyphTime = remember(prepared, latestTimeProvider) {
         derivedStateOf(structuralEqualityPolicy()) {
             val position = latestTimeProvider.value()
@@ -2208,6 +2221,11 @@ private fun TimedLyricLine(
                         ) {
                             {
                                 onDrawBehind {
+                                    if (usesWordProgress) {
+                                        latestLivePositionDrawn.value?.invoke(
+                                            Snapshot.withoutReadObservation { latestTimeProvider.value() },
+                                        )
+                                    }
                                     translate(top = -(row?.top ?: 0f)) {
                                         drawLyricsLine(
                                             rows = drawRows,

@@ -304,6 +304,7 @@ private fun rememberCompactLyricTime(
     active: Boolean,
     frameDemand: MiniLyricFrameDemand? = null,
     samples: State<PlaybackUiState>? = null,
+    playbackSample: (() -> PlaybackUiState)? = null,
 ): () -> Long {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     return key(
@@ -316,19 +317,19 @@ private fun rememberCompactLyricTime(
             positionMs = { (samples?.value ?: playback).positionMs },
             positionUpdateElapsedRealtimeMs = { (samples?.value ?: playback).positionUpdateElapsedRealtimeMs },
             playbackIteration = playback.playbackIteration,
-            playbackSpeed = playback.playbackSpeed,
-            isPlaying = playback.isPlaying,
+            playbackSpeed = playback.playbackPositionSpeed,
+            isPlaying = playback.isPlaybackPositionAdvancing,
             active = active && lifecycleState.isAtLeast(Lifecycle.State.STARTED),
             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
             seekRequestKey = 0,
-            seekPositionMs = playback.positionMs,
             miniFrameDemand = frameDemand,
+            playbackSample = playbackSample ?: { samples?.value ?: playback },
         )
     }
 }
 
 internal fun PlaybackUiState.forMiniLyricClock(): PlaybackUiState =
-    if (isPlaying || positionUpdateElapsedRealtimeMs == 0L) this
+    if (isPlaybackPositionAdvancing || positionUpdateElapsedRealtimeMs == 0L) this
     else copy(positionUpdateElapsedRealtimeMs = 0L)
 
 @Composable
@@ -506,10 +507,13 @@ internal fun PortraitArtworkWithLyrics(
                 val renderPlayback = if (currentDocument) {
                     playbackSample().also { sample -> SideEffect { retainedPlayback = sample } }
                 } else {
-                    retainedPlayback.copy(isPlaying = false)
+                    retainedPlayback.copy(isPlaying = false, positionAdvancingOverride = null)
                 }
                 val frameDemand = remember(lines, displayStarts) { MiniLyricFrameDemand(lines, displayStarts) }
-                val liveTime = rememberCompactLyricTime(document, renderPlayback, renderActive, frameDemand)
+                val liveTime = rememberCompactLyricTime(
+                    document, renderPlayback, renderActive, frameDemand,
+                    playbackSample = playbackSample.takeIf { currentDocument },
+                )
                 val previewing by remember(currentDocument, previewPositionMs) {
                     derivedStateOf(structuralEqualityPolicy()) { currentDocument && previewPositionMs() != null }
                 }

@@ -115,7 +115,17 @@ data class PlaybackUiState(
     val positionDiscontinuityRevision: Long = 0L,
     val trackChangeDirection: Int = 1,
     val smartTransitionId: Long = 0L,
+    // Only set when the optimistic play/pause intent differs from the transport.
+    val positionAdvancingOverride: Boolean? = null,
+    // The speed paired with the position sample while the speed control is optimistic.
+    val positionSpeedOverride: Float? = null,
 ) {
+    val isPlaybackPositionAdvancing: Boolean
+        get() = positionAdvancingOverride ?: isPlaying
+
+    val playbackPositionSpeed: Float
+        get() = positionSpeedOverride ?: playbackSpeed
+
     val currentItem: PlaybackQueueItem?
         get() = queue.getOrNull(currentIndex)
 

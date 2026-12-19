@@ -150,6 +150,7 @@ import com.melox.player.ui.component.liquid.rememberCombinedBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -289,6 +290,7 @@ internal fun FullPlayerScreen(
     val playbackSampleTime = remember(playbackState) {
         { playbackState.value.positionUpdateElapsedRealtimeMs }
     }
+    val lyricPlaybackSample = remember(playbackState) { { playbackState.value } }
     val item = playback.currentItem?.let { queueItem ->
         currentTrack?.let(queueItem::withTrackMetadata) ?: queueItem
     }
@@ -502,6 +504,7 @@ internal fun FullPlayerScreen(
     var lyricsSeekRequestKey by remember { mutableIntStateOf(0) }
     var lyricsSeekPositionMs by remember { mutableLongStateOf(playbackPosition()) }
     var lyricsSeekPositionUpdateAnchorMs by remember { mutableLongStateOf(0L) }
+    var lyricsSeekDiscontinuityAnchor by remember { mutableLongStateOf(0L) }
     var lyricsPreviewPositionMs by remember { mutableStateOf<Long?>(null) }
     val lyricPreview = remember { { lyricsPreviewPositionMs } }
     val artworkLyricPreview = remember {
@@ -534,8 +537,10 @@ internal fun FullPlayerScreen(
         onTogglePlayPause()
     }
     val onSeekFromPlayer: (Long) -> Unit = { targetPositionMs ->
+        val sample = playbackState.value
         lyricsSeekPositionMs = targetPositionMs
-        lyricsSeekPositionUpdateAnchorMs = playbackSampleTime()
+        lyricsSeekPositionUpdateAnchorMs = sample.positionUpdateElapsedRealtimeMs
+        lyricsSeekDiscontinuityAnchor = sample.positionDiscontinuityRevision
         lyricsSeekRequestKey += 1
         lyricsPreviewPositionMs = null
         onSeek(targetPositionMs)
@@ -548,24 +553,30 @@ internal fun FullPlayerScreen(
         lyricsSeekRequestKey = 0
         lyricsSeekPositionMs = playbackPosition()
         lyricsSeekPositionUpdateAnchorMs = 0L
+        lyricsSeekDiscontinuityAnchor = playbackState.value.positionDiscontinuityRevision
     }
     val pendingSeek = lyricsSeekRequestKey
     if (pendingSeek != 0) {
         val target = lyricsSeekPositionMs
         val anchor = lyricsSeekPositionUpdateAnchorMs
-        LaunchedEffect(pendingSeek, target, anchor, playbackState) {
-            snapshotFlow {
-                val sample = playbackState.value
-                lyricSeekRequestIsAcknowledged(
-                    requestKey = pendingSeek,
-                    positionUpdateAnchorElapsedRealtimeMs = anchor,
-                    positionUpdateElapsedRealtimeMs = sample.positionUpdateElapsedRealtimeMs,
-                    currentPositionMs = sample.positionMs,
-                    seekPositionMs = target,
-                )
-            }.first { it }
+        val discontinuityAnchor = lyricsSeekDiscontinuityAnchor
+        LaunchedEffect(pendingSeek, target, anchor, discontinuityAnchor, playbackState) {
+            withTimeoutOrNull(LYRIC_SEEK_ACK_TIMEOUT_MS) {
+                snapshotFlow {
+                    val sample = playbackState.value
+                    lyricSeekRequestIsAcknowledged(
+                        requestKey = pendingSeek,
+                        positionUpdateAnchorElapsedRealtimeMs = anchor,
+                        positionUpdateElapsedRealtimeMs = sample.positionUpdateElapsedRealtimeMs,
+                        currentPositionMs = sample.positionMs,
+                        seekPositionMs = target,
+                        discontinuityAnchor = discontinuityAnchor,
+                        discontinuityRevision = sample.positionDiscontinuityRevision,
+                    )
+                }.first { it }
+            }
             if (lyricsSeekRequestKey == pendingSeek && lyricsSeekPositionMs == target &&
-                lyricsSeekPositionUpdateAnchorMs == anchor
+                lyricsSeekPositionUpdateAnchorMs == anchor && lyricsSeekDiscontinuityAnchor == discontinuityAnchor
             ) {
                 lyricsSeekRequestKey = 0
             }
@@ -1034,10 +1045,11 @@ internal fun FullPlayerScreen(
                                             currentMediaId = playback.currentItem?.mediaId,
                                             positionMs = playbackPosition,
                                             positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                            playbackSample = lyricPlaybackSample,
                                             playbackIteration = playback.playbackIteration,
-                                            playbackSpeed = playback.playbackSpeed,
+                                            playbackSpeed = playback.playbackPositionSpeed,
                                             previewPositionMs = lyricPreview,
-                                            isPlaying = playback.isPlaying,
+                                            isPlaying = playback.isPlaybackPositionAdvancing,
                                             active = lyricsActive,
                                             playerActive = playerActive,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
@@ -1187,10 +1199,11 @@ internal fun FullPlayerScreen(
                                             currentMediaId = playback.currentItem?.mediaId,
                                             positionMs = playbackPosition,
                                             positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                            playbackSample = lyricPlaybackSample,
                                             playbackIteration = playback.playbackIteration,
-                                            playbackSpeed = playback.playbackSpeed,
+                                            playbackSpeed = playback.playbackPositionSpeed,
                                             previewPositionMs = lyricPreview,
-                                            isPlaying = playback.isPlaying,
+                                            isPlaying = playback.isPlaybackPositionAdvancing,
                                             active = playerActive && lyricsVisible,
                                             playerActive = playerActive && lyricsVisible,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
@@ -1323,10 +1336,11 @@ internal fun FullPlayerScreen(
                                         currentMediaId = playback.currentItem?.mediaId,
                                         positionMs = playbackPosition,
                                         positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                        playbackSample = lyricPlaybackSample,
                                         playbackIteration = playback.playbackIteration,
-                                        playbackSpeed = playback.playbackSpeed,
+                                        playbackSpeed = playback.playbackPositionSpeed,
                                         previewPositionMs = lyricPreview,
-                                        isPlaying = playback.isPlaying,
+                                        isPlaying = playback.isPlaybackPositionAdvancing,
                                         lyricsActive = lyricsActive,
                                         playerActive = playerActive,
                                         positionDiscontinuityRevision = playback.positionDiscontinuityRevision,

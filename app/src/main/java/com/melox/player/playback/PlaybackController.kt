@@ -280,7 +280,12 @@ class PlaybackController(context: Context) {
         if (!play && mutableSleepTimerState.value.extending) cancelSleepTimer(interrupted = true)
         if (mutablePlaybackPauseFade.value) {
             pendingPlaybackIntent = play
-            mutableState.value = mutableState.value.copy(playWhenReady = play, isPlaying = play)
+            val previous = mutableState.value
+            mutableState.value = previous.copy(
+                playWhenReady = play,
+                isPlaying = play,
+                positionAdvancingOverride = previous.isPlaybackPositionAdvancing.takeIf { it != play },
+            )
             playbackIntentTimeoutJob?.cancel()
             playbackIntentTimeoutJob = scope.launch {
                 delay(1_000L)
@@ -307,7 +312,11 @@ class PlaybackController(context: Context) {
         if (speed !in PLAYBACK_SPEED_VALUES) return
         val request = ++speedRequestSerial
         pendingPlaybackSpeed = speed
-        mutableState.value = mutableState.value.copy(playbackSpeed = speed)
+        val previous = mutableState.value
+        mutableState.value = previous.copy(
+            playbackSpeed = speed,
+            positionSpeedOverride = previous.playbackPositionSpeed.takeIf { it != speed },
+        )
         pendingSpeedTimeoutJob?.cancel()
         pendingSpeedTimeoutJob = scope.launch {
             delay(1_500L)
@@ -574,19 +583,25 @@ class PlaybackController(context: Context) {
             ?: queue.getOrNull(player.currentMediaItemIndex)?.durationMs
             ?: 0L
         val positionMs = player.currentPosition.coerceAtLeast(0L)
+        val positionSpeed = player.playbackParameters.speed
+        val displayedSpeed = pendingPlaybackSpeed ?: positionSpeed
         trackDirection.observeCurrentItem(player.currentMediaItem?.mediaId, player.currentMediaItemIndex)
+        val positionAdvancing = player.isPlaying
+        val displayedPlaying = pendingPlaybackIntent ?: positionAdvancing
         val liveState = PlaybackUiState(
             queue = queue,
             currentIndex = player.currentMediaItemIndex.takeIf { queue.isNotEmpty() } ?: -1,
-            isPlaying = pendingPlaybackIntent ?: player.isPlaying,
+            isPlaying = displayedPlaying,
             playWhenReady = pendingPlaybackIntent ?: player.playWhenReady,
             positionMs = positionMs,
             playbackIteration = playbackIteration,
             positionDiscontinuityRevision = positionDiscontinuityRevision,
             trackChangeDirection = trackDirection.direction,
             smartTransitionId = controller?.sessionExtras?.getLong(EXTRA_SMART_TRANSITION) ?: 0L,
+            positionAdvancingOverride = positionAdvancing.takeIf { it != displayedPlaying },
             positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
-            playbackSpeed = pendingPlaybackSpeed ?: player.playbackParameters.speed,
+            playbackSpeed = displayedSpeed,
+            positionSpeedOverride = positionSpeed.takeIf { it != displayedSpeed },
             floatOutputActive = floatOutputActive,
             audioSessionId = player.audioSessionId,
             durationMs = duration.coerceAtLeast(0L),

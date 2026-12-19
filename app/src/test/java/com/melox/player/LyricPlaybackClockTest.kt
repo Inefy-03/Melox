@@ -18,6 +18,8 @@ import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.LyricPlaybackClock
+import com.melox.player.ui.screen.playback.LyricSeekExitProgress
+import com.melox.player.ui.screen.playback.LyricSeekFrame
 import com.melox.player.ui.screen.playback.lyricFrameDeadline
 import com.melox.player.ui.screen.playback.revealProgress
 import com.melox.player.ui.screen.playback.LyricWaitingTarget
@@ -79,19 +81,19 @@ class LyricPlaybackClockTest {
         assertNull(doc.interludeAt(8999))
         val gap = doc.interludeAt(9000)!!
         assertEquals(2, gap.nextIndex)
-        for (elapsed in listOf(0L, 249L, 250L, 400L, 500L, 3625L, 6820L, 7000L)) {
+        for (elapsed in listOf(0L, 349L, 350L, 400L, 600L, 3675L, 6820L, 7000L)) {
             assertEquals(openingWait.visibility(elapsed), gap.visibility(gap.startMs + elapsed), 0f)
             assertEquals(openingWait.revealProgress(elapsed), gap.revealProgress(gap.startMs + elapsed), 0f)
         }
         assertEquals(0f, gap.visibility(9000))
-        assertEquals(0f, gap.visibility(9249))
-        assertEquals(0f, gap.visibility(9250))
-        assertTrue(gap.visibility(9251) in 0f..<1f && gap.visibility(9251) > 0f)
-        assertTrue(gap.visibility(9499) < 1f)
-        assertEquals(1f, gap.visibility(9500))
-        assertEquals(0f, gap.revealProgress(9500))
+        assertEquals(0f, gap.visibility(9349))
+        assertEquals(0f, gap.visibility(9350))
+        assertTrue(gap.visibility(9351) in 0f..<1f && gap.visibility(9351) > 0f)
+        assertTrue(gap.visibility(9599) < 1f)
+        assertEquals(1f, gap.visibility(9600))
+        assertEquals(0f, gap.revealProgress(9600))
         assertEquals(1f, gap.visibility(12500))
-        assertEquals(0.5f, gap.revealProgress(12625))
+        assertEquals(0.5f, gap.revealProgress(12675))
         assertTrue(gap.visibility(15820) in 0f..<1f)
         assertEquals(1f, gap.revealProgress(15820))
         assertEquals(0f, gap.visibility(16000))
@@ -538,6 +540,10 @@ class LyricPlaybackClockTest {
         assertEquals(seek.copy(positionUpdateElapsedRealtimeMs = 0L), seek.forMiniLyricClock())
         val resumed = seek.copy(isPlaying = true, positionUpdateElapsedRealtimeMs = 1_800L)
         assertSame(resumed, resumed.forMiniLyricClock())
+        val fadingOut = resumed.copy(isPlaying = false, positionAdvancingOverride = true)
+        assertSame(fadingOut, fadingOut.forMiniLyricClock())
+        val waitingToPlay = resumed.copy(positionAdvancingOverride = false)
+        assertEquals(0L, waitingToPlay.forMiniLyricClock().positionUpdateElapsedRealtimeMs)
     }
 
     @Test
@@ -648,6 +654,26 @@ class LyricPlaybackClockTest {
     }
 
     @Test
+    fun visiblePauseHoldsTheLastRenderedPositionAndStillAcceptsAnExplicitSeek() {
+        val clock = LyricPlaybackClock(136_000, 0)
+        clock.updateFromPlayback(0, 136_000, active = true)
+        clock.positionMs.doubleValue = 136_440.0
+
+        assertFalse(clock.updateFromPlayback(0, 136_180, active = true, isPlaying = false))
+        assertEquals(136_440.0, clock.positionMs.doubleValue, 0.0)
+        clock.updateFromPlayback(0, 136_470, active = true, isPlaying = false)
+        assertEquals(136_440.0, clock.positionMs.doubleValue, 0.0)
+        assertFalse(clock.updateFromPlayback(0, 136_400, active = true))
+        assertEquals(136_440.0, clock.positionMs.doubleValue, 0.0)
+
+        clock.updateFromPlayback(0, 136_500, active = true, isPlaying = false)
+        assertEquals(136_500.0, clock.positionMs.doubleValue, 0.0)
+        assertTrue(clock.updateFromPlayback(0, 136_000, active = true,
+            positionDiscontinuityRevision = 1, isPlaying = false))
+        assertEquals(136_000.0, clock.positionMs.doubleValue, 0.0)
+    }
+
+    @Test
     fun reopeningReanchorsEvenWithoutASeekEventOrRunningFrames() {
         val clock = LyricPlaybackClock(180_000, 0)
         clock.updateFromPlayback(0, 180_000, active = true)
@@ -722,16 +748,53 @@ class LyricPlaybackClockTest {
     }
 
     @Test
-    fun suspendedFramesReanchorToPlaybackInsteadOfAddingBackgroundTime() {
+    fun suspendedFramesDropUnobservedTimeWithoutRollingBackTheVisibleClock() {
         assertEquals(12_000.0, stabilizedLyricPlaybackPositionMs(
             10_000.0, 12_000, 30_000_000_000L, 1f,
         ), 0.0)
-        assertEquals(2_000.0, stabilizedLyricPlaybackPositionMs(
+        assertEquals(10_000.0, stabilizedLyricPlaybackPositionMs(
             10_000.0, 2_000, 30_000_000_000L, 1f,
         ), 0.0)
         assertEquals(32_000.0, stabilizedLyricPlaybackPositionMs(
             10_000.0, 32_000, 30_000_000_000L, 1f,
         ), 0.0)
+    }
+
+    @Test
+    fun lyricPositionUsesTheSpeedThatBelongsToTheTransportSample() {
+        val sample = PlaybackUiState(positionMs = 10_000, positionUpdateElapsedRealtimeMs = 1_000,
+            isPlaying = true, playbackSpeed = 2f, positionSpeedOverride = 1f)
+        fun position(state: PlaybackUiState, now: Long): Long = lyricPlaybackPositionMs(
+            state.positionMs, state.positionUpdateElapsedRealtimeMs, now,
+            state.isPlaybackPositionAdvancing, state.playbackPositionSpeed,
+        )
+        assertEquals(10_400L, position(sample, 1_400))
+        val confirmed = sample.copy(positionMs = 10_400, positionUpdateElapsedRealtimeMs = 1_400,
+            positionSpeedOverride = null)
+        assertEquals(10_400L, position(confirmed, 1_400))
+        assertEquals(10_600L, position(confirmed, 1_500))
+    }
+
+    @Test
+    fun everySeekPathKeepsBothOutgoingVoicesAtTheirLastDrawnPosition() {
+        val playing = LyricSeekFrame(0, 1, 0, false)
+        val seekFrames = listOf(
+            playing.copy(requestKey = 1, tapRevision = 1),
+            playing.copy(requestKey = 1),
+            playing.copy(discontinuityRevision = 2),
+            playing.copy(previewing = true),
+        )
+        for (target in seekFrames) {
+            val exit = LyricSeekExitProgress()
+            exit.commit(playing, listOf(4, 5))
+            exit.recordDraw(4, 136_440)
+            exit.recordDraw(5, 136_440)
+            assertEquals(emptyMap<Int, Long>(), exit.positionsFor(playing, listOf(6), emptyMap()))
+            val fading = exit.positionsFor(target, listOf(6), emptyMap())
+            assertEquals(mapOf(4 to 136_440L, 5 to 136_440L), fading)
+            exit.commit(target, listOf(6))
+            assertEquals(mapOf(5 to 136_440L), exit.positionsFor(playing, listOf(4), fading))
+        }
     }
 
     @Test

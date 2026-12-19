@@ -304,25 +304,21 @@ class LyricsUiLogicTest {
     }
 
     @Test
-    fun lyricSeekTargetWaitsForAFreshPlaybackSample() {
-        assertFalse(
+    fun nearbyLyricSeekWaitsForTheTransportDiscontinuity() {
+        fun acknowledged(timestamp: Long, revision: Long, position: Long = 49_900L): Boolean =
             lyricSeekRequestIsAcknowledged(
                 requestKey = 1,
                 positionUpdateAnchorElapsedRealtimeMs = 2_000L,
-                positionUpdateElapsedRealtimeMs = 1_900L,
-                currentPositionMs = 50_000L,
+                positionUpdateElapsedRealtimeMs = timestamp,
+                currentPositionMs = position,
                 seekPositionMs = 50_000L,
-            ),
-        )
-        assertTrue(
-            lyricSeekRequestIsAcknowledged(
-                requestKey = 1,
-                positionUpdateAnchorElapsedRealtimeMs = 2_000L,
-                positionUpdateElapsedRealtimeMs = 2_100L,
-                currentPositionMs = 49_900L,
-                seekPositionMs = 50_000L,
-            ),
-        )
+                discontinuityAnchor = 3L,
+                discontinuityRevision = revision,
+            )
+        assertFalse(acknowledged(1_900L, 4L))
+        assertFalse(acknowledged(2_100L, 3L))
+        assertFalse(acknowledged(2_100L, 4L, position = 48_000L))
+        assertTrue(acknowledged(2_000L, 4L))
     }
 
     @Test

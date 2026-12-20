@@ -60,6 +60,7 @@ import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
+import com.melox.player.ui.component.playback.rememberImmersiveThumbnailReady
 import com.melox.player.ui.screen.playback.ArtworkBlend
 import com.melox.player.ui.screen.playback.LyricsView
 import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
@@ -450,6 +451,35 @@ class ImmersivePlayerLayoutTest {
             }
         } finally {
             bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun miniPlayerThumbnailPreparesItsBackdropBeforeTheFullPlayerIsMeasured() {
+        val artwork = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.MAGENTA)
+        }
+        val backdrops = ImmersiveArtworkBackdrops(mutableStateOf(false))
+        val previewReady = CountDownLatch(1)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    activity.setContentView(ComposeView(activity).apply {
+                        setContent {
+                            if (rememberImmersiveThumbnailReady(artwork, backdrops)) {
+                                SideEffect { previewReady.countDown() }
+                            }
+                        }
+                    })
+                }
+                assertTrue(previewReady.await(5, TimeUnit.SECONDS))
+                scenario.onActivity {
+                    assertNull(backdrops.placement)
+                    assertEquals(IntSize(16, 16), backdrops[artwork]?.preview?.size)
+                }
+            }
+        } finally {
+            artwork.recycle()
         }
     }
 

@@ -796,9 +796,6 @@ fun MeloxApp(
                 classifyArtwork = adaptiveFlow,
             )
         } else null
-        val prepareImmersiveArtwork = remember(immersiveBackdrops) {
-            immersiveBackdrops?.let { it::prepare }
-        }
         val (miniArtworkState, artworkState) = rememberPlaybackArtworkTransitions(
             item = artworkItem,
             direction = compactPlayback.trackChangeDirection,
@@ -807,7 +804,7 @@ fun MeloxApp(
             fullPlayerMounted = keepFullPlayerPrepared,
             fullPlayerActive = playerMounted,
             animateMiniArtwork = animateMiniArtwork,
-            prepareArtwork = prepareImmersiveArtwork,
+            immersiveBackdrops = immersiveBackdrops,
         )
         val immersivePalette = if (immersiveBackdrops != null && playerMounted) {
             val hasTrack = compactPlayback.currentItem != null

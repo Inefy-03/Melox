@@ -60,6 +60,10 @@ internal fun lyricForegroundFadeWidthPx(fontSizePx: Float): Float = fontSizePx.c
 internal fun lyricWaitingDotSizeSp(fontSizeSp: Float): Float =
     (fontSizeSp - 6f).coerceAtLeast(0f) * (2f / 3f)
 
+/** Use one fixed CJK character advance for all three waiting dots at this text size. */
+internal fun lyricWaitingDotAdvancePx(fontSizePx: Float): Float =
+    fontSizePx.coerceAtLeast(1f)
+
 internal fun lyricWaitingDotsCenterFromNextTop(lineHeightPx: Int, bottomPaddingPx: Int): Float =
     -bottomPaddingPx - lineHeightPx * 0.5f
 

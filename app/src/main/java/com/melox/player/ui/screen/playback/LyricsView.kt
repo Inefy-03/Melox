@@ -1581,19 +1581,22 @@ internal fun LyricsView(
                         val text = lyricLayoutText(original)
                         val shaped = textMeasurer.measure(text.text, normalTextStyle,
                             constraints = Constraints(maxWidth = width), overflow = TextOverflow.Visible)
-                        val firstRow = paragraphClusters(shaped, original, text.layoutOffsets).asSequence()
-                            .filter { it.row == 0 && it.bounds.width > 0f && original.substring(it.range).isNotBlank() }
-                            .take(3).map { it.bounds.center.x }.toList()
                         val fontSizePx = normalTextStyle.fontSize.toPx()
-                        val desiredDiameter = lyricWaitingDotSizeSp(normalTextStyle.fontSize.value).sp.toPx()
+                        val desiredDiameter =
+                            (lyricWaitingDotSizeSp(normalTextStyle.fontSize.value) + 2f).sp.toPx()
                         val rtl = shaped.getParagraphDirection(0) == ResolvedTextDirection.Rtl
                         val endAligned = nextAlignment == LyricAlignment.END
                         val left = shaped.getLineLeft(0)
                         val right = shaped.getLineRight(0)
-                        val cellWidth = minOf(fontSizePx, width / 3f)
-                        val advance = if (rtl || endAligned && firstRow.size < 3) -cellWidth else cellWidth
-                        val firstCell = if (rtl) right - cellWidth * 0.5f else left + cellWidth * 0.5f
-                        val centers = lyricWaitingDotCenters(firstRow, firstCell, advance)
+                        val advance = lyricWaitingDotAdvancePx(fontSizePx)
+                            .coerceAtMost(width / 3f)
+                            .let { if (rtl || endAligned) -it else it }
+                        val firstCell = if (advance < 0f) {
+                            right + advance * 0.5f
+                        } else {
+                            left + advance * 0.5f
+                        }
+                        val centers = lyricWaitingDotCenters(emptyList(), firstCell, advance)
                         val firstCenter = centers.min()
                         val lastCenter = centers.max()
                         val maxDiameter = minOf(desiredDiameter, waitHeightPx * 0.5f,

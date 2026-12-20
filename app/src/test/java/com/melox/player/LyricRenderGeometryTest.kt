@@ -14,6 +14,7 @@ import com.melox.player.ui.screen.playback.lyricUsesJoinedGlyphs
 import com.melox.player.ui.screen.playback.lyricEffectGeometryScale
 import com.melox.player.ui.screen.playback.lyricForegroundFadeWidthPx
 import com.melox.player.ui.screen.playback.lyricWaitingDotCenters
+import com.melox.player.ui.screen.playback.lyricWaitingDotAdvancePx
 import com.melox.player.ui.screen.playback.lyricWaitingDotSizeSp
 import com.melox.player.ui.screen.playback.lyricWaitingDotsCenterFromNextTop
 import com.melox.player.ui.screen.playback.lyricWaitingRevealBounds
@@ -84,6 +85,16 @@ class LyricRenderGeometryTest {
         assertEquals(listOf(12f, 36f, 60f), lyricWaitingDotCenters(listOf(12f), 12f, 24f))
         assertEquals(listOf(90f, 65f, 40f), lyricWaitingDotCenters(listOf(90f, 65f), 90f, -25f))
         assertEquals(listOf(65f, 90f, 40f), lyricWaitingDotCenters(listOf(65f, 90f), 65f, -25f))
+    }
+
+    @Test
+    fun waitingDotsUseOneFixedCharacterAdvanceForEveryLanguage() {
+        for (fontSizePx in listOf(48f, 64f, 96f)) {
+            val advance = lyricWaitingDotAdvancePx(fontSizePx)
+            val centers = lyricWaitingDotCenters(emptyList(), advance * 0.5f, advance)
+            assertEquals(advance, centers[1] - centers[0], 0f)
+            assertEquals(advance, centers[2] - centers[1], 0f)
+        }
     }
 
     @Test

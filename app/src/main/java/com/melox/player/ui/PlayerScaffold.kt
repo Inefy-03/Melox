@@ -4,6 +4,10 @@ import com.melox.player.ui.component.filledMusic1
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
+import top.yukonga.miuix.kmp.icon.symbol.Album2
+import top.yukonga.miuix.kmp.icon.symbol.Item
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
@@ -76,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.ui.component.BottomSearchAction
 import com.melox.player.model.BottomBarStyle
+import com.melox.player.model.BottomBarTab
 import com.melox.player.ui.component.FixedPageBackgroundHost
 import com.melox.player.ui.component.GaussianBlurredBar
 import com.melox.player.ui.component.LocalCustomPageBackground
@@ -152,11 +157,39 @@ private const val NAVIGATION_EXIT_DURATION_MILLIS = 240
 private const val NAVIGATION_FADE_IN_DURATION_MILLIS = 180
 private const val NAVIGATION_FADE_OUT_DURATION_MILLIS = 140
 
+@Composable
+internal fun rootNavigationItems(tabs: List<BottomBarTab>): List<NavigationItem> = tabs.map { tab ->
+    val label = stringResource(when (tab) {
+        BottomBarTab.HOME -> R.string.navigation_home
+        BottomBarTab.SONGS -> R.string.navigation_music
+        BottomBarTab.LIBRARY -> R.string.navigation_library
+        BottomBarTab.SETTINGS -> R.string.navigation_settings
+        BottomBarTab.PLAYLISTS -> R.string.home_playlists_title
+        BottomBarTab.ALBUMS -> R.string.navigation_albums
+        BottomBarTab.ARTISTS -> R.string.navigation_artists
+        BottomBarTab.FOLDERS -> R.string.navigation_folders
+    })
+    val icon = remember(tab) {
+        when (tab) {
+            BottomBarTab.HOME -> MiuixIcons.Symbol.HomeScreen.toImageVector()
+            BottomBarTab.SONGS -> filledMusic1
+            BottomBarTab.LIBRARY -> MiuixIcons.Symbol.Album1.toImageVector()
+            BottomBarTab.SETTINGS -> MiuixIcons.Symbol.AppSettings.toImageVector()
+            BottomBarTab.PLAYLISTS -> MiuixIcons.Symbol.Item.toImageVector()
+            BottomBarTab.ALBUMS -> MiuixIcons.Symbol.Album2.toImageVector()
+            BottomBarTab.ARTISTS -> MiuixIcons.Symbol.AccountsSync.toImageVector()
+            BottomBarTab.FOLDERS -> MiuixIcons.Symbol.FolderFill.toImageVector()
+        }
+    }
+    NavigationItem(label = label, icon = icon)
+}
+
 /** Holds the persistent bottom navigation while pages render inside the shared Pager. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun PlayerScaffold(
     selectedTab: Int,
+    visibleTabs: List<BottomBarTab>,
     onTabSelected: (Int) -> Unit,
     showNavigation: Boolean,
     playerNavigationOffset: () -> Float,
@@ -190,23 +223,7 @@ internal fun PlayerScaffold(
         }
     }
     val effectiveStyle = resolveBottomBarStyle(bottomBarStyle, liquidGlassSupported)
-    val homeLabel = stringResource(R.string.navigation_home)
-    val songsLabel = stringResource(R.string.navigation_music)
-    val libraryLabel = stringResource(R.string.navigation_library)
-    val settingsLabel = stringResource(R.string.navigation_settings)
-    val navigationItems = remember(
-        homeLabel,
-        songsLabel,
-        libraryLabel,
-        settingsLabel,
-    ) {
-        listOf(
-            NavigationItem(label = homeLabel, icon = MiuixIcons.Symbol.HomeScreen.toImageVector()),
-            NavigationItem(label = songsLabel, icon = filledMusic1),
-            NavigationItem(label = libraryLabel, icon = MiuixIcons.Symbol.Album1.toImageVector()),
-            NavigationItem(label = settingsLabel, icon = MiuixIcons.Symbol.AppSettings.toImageVector()),
-        )
-    }
+    val navigationItems = rootNavigationItems(visibleTabs)
     val windowSize = adaptiveWindowSize()
     val density = LocalDensity.current
     val windowWidth = with(density) { windowSize.width.toDp() }
@@ -264,15 +281,17 @@ internal fun PlayerScaffold(
         }
     }
     if (landscape && effectiveStyle == BottomBarStyle.GLASS) {
-        GlassLandscapePlayerScaffold(
-            navigationItems = navigationItems, selectedTab = selectedSidebarPrimaryTab ?: selectedTab, onTabSelected = onTabSelected,
-            showNavigation = showNavigation || showNavigationRailOnSecondary,
-            blurEnabled = blurEnabled, isDark = isDark,
-            miniPlayer = miniPlayer, refreshSignal = backdropRefreshSignal ?: { 0f },
-            shortcutItems = sidebarShortcutItems, selectedShortcut = selectedSidebarShortcut,
-            onShortcutSelected = onSidebarShortcutSelected,
-            content = { padding -> stableContent(padding, false) },
-        )
+        key(navigationItems, sidebarShortcutItems) {
+            GlassLandscapePlayerScaffold(
+                navigationItems = navigationItems, selectedTab = selectedSidebarPrimaryTab ?: selectedTab, onTabSelected = onTabSelected,
+                showNavigation = showNavigation || showNavigationRailOnSecondary,
+                blurEnabled = blurEnabled, isDark = isDark,
+                miniPlayer = miniPlayer, refreshSignal = backdropRefreshSignal ?: { 0f },
+                shortcutItems = sidebarShortcutItems, selectedShortcut = selectedSidebarShortcut,
+                onShortcutSelected = onSidebarShortcutSelected,
+                content = { padding -> stableContent(padding, false) },
+            )
+        }
         return
     }
 

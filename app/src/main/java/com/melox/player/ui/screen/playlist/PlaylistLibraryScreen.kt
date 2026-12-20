@@ -74,7 +74,7 @@ fun PlaylistLibraryScreen(
     onImportPlaylist: (String, List<MusicTrack>) -> String?,
     landscape: Boolean,
     bottomContentPadding: Dp,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onCreatePlaylist: () -> Unit,
     onPlaylistClick: (LocalPlaylist) -> Unit,
     onMovePlaylists: (List<String>) -> Boolean,
@@ -118,7 +118,7 @@ fun PlaylistLibraryScreen(
                     title = stringResource(R.string.home_playlists_title),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = { if (draggedPlaylistId == null) onBack() }) {
+                        if (onBack != null) IconButton(onClick = { if (draggedPlaylistId == null) onBack() }) {
                             Icon(
                                 imageVector = navigationBackIcon(),
                                 contentDescription = stringResource(R.string.back),

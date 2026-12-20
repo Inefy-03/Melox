@@ -1,5 +1,7 @@
 package com.melox.player
 
+import com.melox.player.model.BottomBarTab
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
@@ -174,8 +176,11 @@ class NavigationChromeMotionTest {
         routes.forEachIndexed { index, route ->
             assertEquals(index, selected(com.melox.player.ui.AppRoute.ROOT, route))
         }
-        assertEquals(listOf(0, 2, 2, 2), routes.map { com.melox.player.ui.sidebarShortcutPrimaryPage(it) })
-        org.junit.Assert.assertNull(com.melox.player.ui.sidebarShortcutPrimaryPage(null))
+        assertEquals(
+            listOf(BottomBarTab.HOME, BottomBarTab.LIBRARY, BottomBarTab.LIBRARY, BottomBarTab.LIBRARY),
+            routes.map { com.melox.player.ui.sidebarShortcutPrimaryTab(it) },
+        )
+        org.junit.Assert.assertNull(com.melox.player.ui.sidebarShortcutPrimaryTab(null))
         assertEquals(1, selected(com.melox.player.ui.AppRoute.ROOT, com.melox.player.ui.AppRoute.ALBUMS, com.melox.player.ui.AppRoute.ALBUM_DETAIL))
         assertEquals(2, selected(com.melox.player.ui.AppRoute.ROOT, com.melox.player.ui.AppRoute.ARTISTS, com.melox.player.ui.AppRoute.ARTIST_DETAIL, com.melox.player.ui.AppRoute.ALBUM_DETAIL))
         org.junit.Assert.assertNull(selected(com.melox.player.ui.AppRoute.ROOT, com.melox.player.ui.AppRoute.ALBUM_DETAIL))

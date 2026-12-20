@@ -241,6 +241,7 @@
     <string name="settings_haptic_feedback_summary">切換底欄頁面時提供振動反饋</string>
     <string name="settings_section_other">其他</string>
     <string name="settings_section_playback">播放</string>
+    <string name="settings_playback_style_title">播放頁樣式</string>
     <string name="settings_audio_output_title">音訊輸出</string>
     <string name="settings_audio_focus_title">音訊焦點</string>
     <string name="settings_audio_focus_summary">其他應用取得音訊焦點時暫停播放，系統的多聲音設定可能影響此功能</string>
@@ -273,8 +274,7 @@
     <string name="language_title">語言</string>
     <string name="language_follow_system">跟隨系統</string>
     <string name="settings_default_home_title">預設主頁</string>
-    <string name="settings_theme_settings_title">主題設定</string>
-    <string name="settings_theme_settings_summary">自訂外觀</string>
+    <string name="settings_theme_settings_title">外觀</string>
     <string name="settings_about_title">關於應用</string>
     <string name="backup_title">備份與恢復</string>
     <string name="backup_location">備份位置</string>
@@ -321,7 +321,8 @@
     <string name="settings_section_playback_interface">播放介面</string>
     <string name="settings_circular_artwork_title">圓形封面</string>
     <string name="settings_cover_shape_title">封面形狀</string>
-    <string name="settings_cover_shape_default">自適應</string>
+    <string name="settings_playback_style_default">預設</string>
+    <string name="settings_allow_rectangular_artwork">允許長方形封面</string>
     <string name="settings_cover_shape_rounded">方形</string>
     <string name="settings_cover_shape_circle">圓形</string>
     <string name="settings_cover_shape_immersive">沉浸</string>
@@ -335,6 +336,9 @@
     <string name="settings_dynamic_flow_style_title">流光樣式</string>
     <string name="settings_dynamic_flow_light">淺色流光</string>
     <string name="settings_dynamic_flow_dark">深色流光</string>
+    <string name="settings_immersive_background_style">背景樣式</string>
+    <string name="settings_playback_color_light">淺色</string>
+    <string name="settings_playback_color_dark">深色</string>
     <string name="settings_dynamic_flow_adaptive">自適應</string>
     <string name="settings_dynamic_color_title">動態取色</string>
     <string name="settings_dynamic_color_summary">根據來源調整應用配色</string>

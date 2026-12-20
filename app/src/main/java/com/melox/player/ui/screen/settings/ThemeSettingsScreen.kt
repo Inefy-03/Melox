@@ -11,7 +11,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,11 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.model.CoverShape
 import com.melox.player.model.DynamicColorSource
-import com.melox.player.model.DynamicFlowStyle
 import com.melox.player.model.NavigationTransitionStyle
-import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.adaptiveWindowSize
@@ -68,10 +64,7 @@ fun ThemeSettingsScreen(
     onHideStatusBarChange: (Boolean) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
-    onPlaybackBackgroundStyleChange: (PlaybackBackgroundStyle) -> Unit,
-    onDynamicFlowStyleChange: (DynamicFlowStyle) -> Unit,
-    onCoverShapeChange: (CoverShape) -> Unit,
-    onArtworkFlipAnimationChange: (Boolean) -> Unit,
+    onOpenPlaybackStyle: () -> Unit,
     onKeepPlayerScreenOnChange: (Boolean) -> Unit,
     onShowSongListArtworkChange: (Boolean) -> Unit,
     onShowSongListFileNameChange: (Boolean) -> Unit,
@@ -102,20 +95,8 @@ fun ThemeSettingsScreen(
     var dynamicColorSource by remember(settings.dynamicColorSource) {
         mutableStateOf(settings.dynamicColorSource)
     }
-    var playbackBackgroundStyle by remember(settings.playbackBackgroundStyle) {
-        mutableStateOf(settings.playbackBackgroundStyle)
-    }
-    var dynamicFlowStyle by remember(settings.dynamicFlowStyle) {
-        mutableStateOf(settings.dynamicFlowStyle)
-    }
     var songListArtworkChecked by remember(settings.showSongListArtwork) {
         mutableStateOf(settings.showSongListArtwork)
-    }
-    var coverShape by remember(settings.coverShape) {
-        mutableStateOf(settings.coverShape)
-    }
-    var artworkFlipAnimationChecked by remember(settings.artworkFlipAnimation) {
-        mutableStateOf(settings.artworkFlipAnimation)
     }
     var songListFileNameChecked by remember(settings.showSongListFileName) {
         mutableStateOf(settings.showSongListFileName)
@@ -136,24 +117,6 @@ fun ThemeSettingsScreen(
         mutableStateOf(settings.themeMode)
     }
     val systemDark = isSystemInDarkTheme()
-    val playbackBackgroundStyles = listOf(
-        PlaybackBackgroundStyle.BLURRED_ARTWORK to
-            stringResource(R.string.settings_playback_background_blurred_artwork),
-        PlaybackBackgroundStyle.DYNAMIC_FLOW to
-            stringResource(R.string.settings_playback_background_dynamic_flow),
-    )
-    val dynamicFlowStyles = listOf(
-        DynamicFlowStyle.SYSTEM to stringResource(R.string.theme_mode_system),
-        DynamicFlowStyle.LIGHT to stringResource(R.string.settings_dynamic_flow_light),
-        DynamicFlowStyle.DARK to stringResource(R.string.settings_dynamic_flow_dark),
-        DynamicFlowStyle.ADAPTIVE to stringResource(R.string.settings_dynamic_flow_adaptive),
-    )
-    val coverShapes = listOf(
-        CoverShape.DEFAULT to stringResource(R.string.settings_cover_shape_default),
-        CoverShape.ROUNDED_RECT to stringResource(R.string.settings_cover_shape_rounded),
-        CoverShape.CIRCLE to stringResource(R.string.settings_cover_shape_circle),
-        CoverShape.IMMERSIVE to stringResource(R.string.settings_cover_shape_immersive),
-    )
     PageScaffold(
             topBar = {
             TopBarBackdrop {
@@ -338,80 +301,10 @@ fun ThemeSettingsScreen(
                 }
                 item {
                     ThemeCard {
-                        OverlayDropdownPreference(
-                            items = coverShapes.map { it.second },
-                            selectedIndex = coverShapes.indexOfFirst {
-                                it.first == coverShape
-                            }.coerceAtLeast(0),
-                            title = stringResource(R.string.settings_cover_shape_title),
-                            onSelectedIndexChange = { index ->
-                                coverShapes.getOrNull(index)?.first?.let { shape ->
-                                    if (shape != coverShape) {
-                                        coverShape = shape
-                                        onCoverShapeChange(shape)
-                                    }
-                                }
-                            },
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_playback_style_title),
+                            onClick = onOpenPlaybackStyle,
                         )
-                        AnimatedVisibility(
-                            visible = coverShape != CoverShape.IMMERSIVE,
-                            enter = fadeIn(tween(200)) + expandVertically(tween(250)),
-                            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
-                            label = "standardCoverOptionsVisibility",
-                        ) {
-                            Column {
-                                OverlayDropdownPreference(
-                                    items = playbackBackgroundStyles.map { it.second },
-                                    selectedIndex = playbackBackgroundStyles.indexOfFirst {
-                                        it.first == playbackBackgroundStyle
-                                    }.coerceAtLeast(0),
-                                    title = stringResource(R.string.settings_playback_background_title),
-                                    enabled = coverShape != CoverShape.IMMERSIVE,
-                                    onSelectedIndexChange = { index ->
-                                        playbackBackgroundStyles.getOrNull(index)?.first?.let { style ->
-                                            if (style != playbackBackgroundStyle) {
-                                                playbackBackgroundStyle = style
-                                                onPlaybackBackgroundStyleChange(style)
-                                            }
-                                        }
-                                    },
-                                )
-                                AnimatedVisibility(
-                                    visible = playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW,
-                                    enter = fadeIn(animationSpec = tween(200)) +
-                                        expandVertically(animationSpec = tween(250)),
-                                    exit = fadeOut(animationSpec = tween(150)) +
-                                        shrinkVertically(animationSpec = tween(200)),
-                                    label = "dynamicFlowStyleVisibility",
-                                ) {
-                                    OverlayDropdownPreference(
-                                        items = dynamicFlowStyles.map { it.second },
-                                        selectedIndex = dynamicFlowStyles.indexOfFirst {
-                                            it.first == dynamicFlowStyle
-                                        }.coerceAtLeast(0),
-                                        title = stringResource(R.string.settings_dynamic_flow_style_title),
-                                        enabled = coverShape != CoverShape.IMMERSIVE,
-                                        onSelectedIndexChange = { index ->
-                                            dynamicFlowStyles.getOrNull(index)?.first?.let { style ->
-                                                if (style != dynamicFlowStyle) {
-                                                    dynamicFlowStyle = style
-                                                    onDynamicFlowStyleChange(style)
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
-                                SwitchPreference(
-                                    title = stringResource(R.string.settings_artwork_flip_animation_title),
-                                    enabled = coverShape != CoverShape.IMMERSIVE,
-                                    checked = artworkFlipAnimationChecked,
-                                    onCheckedChange = { checked ->
-                                        artworkFlipAnimationChecked = checked
-                                        onArtworkFlipAnimationChange(checked)
-                                    },
-                                )
-                            }
-                        }
                         SwitchPreference(
                             title = stringResource(R.string.settings_keep_player_screen_on),
                             checked = settings.keepPlayerScreenOn,

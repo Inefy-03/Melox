@@ -76,7 +76,6 @@ fun SettingsScreen(
                 )
                 ArrowPreference(
                     title = stringResource(R.string.settings_theme_settings_title),
-                    summary = stringResource(R.string.settings_theme_settings_summary),
                     onClick = onOpenThemeSettings,
                 )
                 ArrowPreference(

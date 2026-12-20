@@ -251,6 +251,7 @@
     <string name="settings_haptic_feedback_summary">Vibrate when switching bottom navigation tabs</string>
     <string name="settings_section_other">Other</string>
     <string name="settings_section_playback">Playback</string>
+    <string name="settings_playback_style_title">Playback page style</string>
     <string name="settings_audio_output_title">Audio output</string>
     <string name="settings_audio_focus_title">Audio focus</string>
     <string name="settings_audio_focus_summary">Pause for other apps that take audio focus. System multi-audio settings may override this behavior</string>
@@ -288,8 +289,7 @@
     <string name="language_japanese" translatable="false">日本語</string>
     <string name="language_vietnamese" translatable="false">Tiếng Việt</string>
     <string name="settings_default_home_title">Default home page</string>
-    <string name="settings_theme_settings_title">Theme settings</string>
-    <string name="settings_theme_settings_summary">Customize appearance</string>
+    <string name="settings_theme_settings_title">Appearance</string>
     <string name="settings_about_title">About app</string>
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_location">Backup location</string>
@@ -336,7 +336,8 @@
     <string name="settings_section_playback_interface">Playback interface</string>
     <string name="settings_circular_artwork_title">Circular artwork</string>
     <string name="settings_cover_shape_title">Cover shape</string>
-    <string name="settings_cover_shape_default">Adaptive</string>
+    <string name="settings_playback_style_default">Default</string>
+    <string name="settings_allow_rectangular_artwork">Allow rectangular artwork</string>
     <string name="settings_cover_shape_rounded">Square</string>
     <string name="settings_cover_shape_circle">Circle</string>
     <string name="settings_cover_shape_immersive">Immersive</string>
@@ -350,6 +351,9 @@
     <string name="settings_dynamic_flow_style_title">Flow style</string>
     <string name="settings_dynamic_flow_light">Light flow</string>
     <string name="settings_dynamic_flow_dark">Dark flow</string>
+    <string name="settings_immersive_background_style">Background style</string>
+    <string name="settings_playback_color_light">Light</string>
+    <string name="settings_playback_color_dark">Dark</string>
     <string name="settings_dynamic_flow_adaptive">Adaptive</string>
     <string name="settings_dynamic_color_title">Dynamic colors</string>
     <string name="settings_dynamic_color_summary">Adjust app colors based on the selected source</string>

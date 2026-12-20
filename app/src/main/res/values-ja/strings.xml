@@ -241,6 +241,7 @@
     <string name="settings_haptic_feedback_summary">下部ナビゲーションのタブを切り替えると振動します</string>
     <string name="settings_section_other">その他</string>
     <string name="settings_section_playback">再生</string>
+    <string name="settings_playback_style_title">再生画面スタイル</string>
     <string name="settings_audio_output_title">オーディオ出力</string>
     <string name="settings_audio_focus_title">オーディオフォーカス</string>
     <string name="settings_audio_focus_summary">ほかのアプリが音声出力を優先するときに再生を一時停止します。システムの同時音声再生設定が優先される場合があります</string>
@@ -273,8 +274,7 @@
     <string name="language_title">言語</string>
     <string name="language_follow_system">システム設定に従う</string>
     <string name="settings_default_home_title">起動時の画面</string>
-    <string name="settings_theme_settings_title">テーマ設定</string>
-    <string name="settings_theme_settings_summary">アプリの外観をカスタマイズ</string>
+    <string name="settings_theme_settings_title">外観</string>
     <string name="settings_about_title">アプリについて</string>
     <string name="backup_title">バックアップと復元</string>
     <string name="backup_location">バックアップの保存先</string>
@@ -321,7 +321,8 @@
     <string name="settings_section_playback_interface">プレーヤーの表示</string>
     <string name="settings_circular_artwork_title">丸いジャケット</string>
     <string name="settings_cover_shape_title">ジャケットの形</string>
-    <string name="settings_cover_shape_default">自動</string>
+    <string name="settings_playback_style_default">標準</string>
+    <string name="settings_allow_rectangular_artwork">長方形のジャケットを許可</string>
     <string name="settings_cover_shape_rounded">正方形</string>
     <string name="settings_cover_shape_circle">円形</string>
     <string name="settings_cover_shape_immersive">没入型</string>
@@ -335,6 +336,9 @@
     <string name="settings_dynamic_flow_style_title">背景のスタイル</string>
     <string name="settings_dynamic_flow_light">ライト</string>
     <string name="settings_dynamic_flow_dark">ダーク</string>
+    <string name="settings_immersive_background_style">背景スタイル</string>
+    <string name="settings_playback_color_light">ライト</string>
+    <string name="settings_playback_color_dark">ダーク</string>
     <string name="settings_dynamic_flow_adaptive">自動</string>
     <string name="settings_dynamic_color_title">ダイナミックカラー</string>
     <string name="settings_dynamic_color_summary">選んだ色の取得元に合わせてアプリの配色を変更します</string>

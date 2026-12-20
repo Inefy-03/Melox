@@ -162,7 +162,7 @@ import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.library.rememberArtworkBitmap
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.model.CoverShape
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.withTrackMetadata
 import com.melox.player.ui.component.playback.rememberPlaybackArtworkTransitions
 import com.melox.player.ui.component.library.AlbumSortButton
@@ -224,6 +224,7 @@ import com.melox.player.ui.screen.settings.AudioOutputScreen
 import com.melox.player.ui.screen.playback.EqualizerScreen
 import com.melox.player.ui.screen.settings.SponsorScreen
 import com.melox.player.ui.screen.settings.ThemeSettingsScreen
+import com.melox.player.ui.screen.settings.PlaybackStyleSettingsScreen
 import com.melox.player.ui.screen.settings.MainBackgroundScreen
 import com.melox.player.ui.screen.settings.LyricsSettingsScreen
 import com.melox.player.ui.screen.settings.LyricsInterfaceSettingsScreen
@@ -375,7 +376,7 @@ fun MeloxApp(
     val isDark = isInDarkTheme(settings.themeMode)
     val immersiveArtwork = settings.coverShape == CoverShape.IMMERSIVE
     val adaptiveFlow = !immersiveArtwork && settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW &&
-        settings.dynamicFlowStyle == DynamicFlowStyle.ADAPTIVE
+        settings.dynamicFlowStyle == PlaybackColorStyle.ADAPTIVE
     val squarePlayerArtwork = settings.circularArtwork || settings.coverShape == CoverShape.ROUNDED_RECT
     val dynamicFlowBackgroundState = rememberDynamicFlowBackgroundState()
     // API level alone is insufficient: liquid glass also needs RuntimeShader support at runtime.
@@ -774,7 +775,15 @@ fun MeloxApp(
         settings = settings,
         playbackArtworkColor = playbackArtworkColor,
     ) {
-        val immersiveBackdrops = if (immersiveArtwork) rememberImmersiveArtworkBackdrops(isDark) else null
+        val immersiveBackdrops = if (immersiveArtwork) {
+            val style = settings.immersiveBackgroundStyle
+            val forcedDark = if (style == PlaybackColorStyle.ADAPTIVE) null else style.isDark(systemDark)
+            rememberImmersiveArtworkBackdrops(
+                appDark = isDark,
+                forcedDark = forcedDark,
+                allowRectangular = settings.allowRectangularImmersiveArtwork,
+            )
+        } else null
         val playbackArtworkResource = if (!immersiveArtwork && playerTransition.fullPlayerHostMounted) {
             val blurred = settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK
             rememberPlaybackArtworkResource(
@@ -1783,7 +1792,8 @@ fun MeloxApp(
                         depth = 2,
                     ),
                 )
-                currentRoute == AppRoute.MAIN_BACKGROUND -> listOf(
+                currentRoute == AppRoute.MAIN_BACKGROUND ||
+                    currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS -> listOf(
                     root,
                     AppNavDestination(AppRoute.THEME_SETTINGS, depth = 1),
                     AppNavDestination(currentRoute, depth = 2),
@@ -1863,7 +1873,10 @@ fun MeloxApp(
                 currentRoute = AppRoute.SCAN_SETTINGS
             } else if (currentRoute == AppRoute.LYRICS_INTERFACE) {
                 currentRoute = AppRoute.LYRICS_SETTINGS
-            } else if (currentRoute == AppRoute.MAIN_BACKGROUND) {
+            } else if (
+                currentRoute == AppRoute.MAIN_BACKGROUND ||
+                currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS
+            ) {
                 currentRoute = AppRoute.THEME_SETTINGS
             } else if (currentRoute == AppRoute.SPONSOR) {
                 currentRoute = AppRoute.ABOUT
@@ -2269,6 +2282,25 @@ fun MeloxApp(
                                                     modifier = Modifier.fillMaxSize(),
                                                 ) {
                                                     when (route.route) {
+                                                    AppRoute.PLAYBACK_STYLE_SETTINGS ->
+                                                        PlaybackStyleSettingsScreen(
+                                                            settings = settings,
+                                                            currentItem = artworkItem,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
+                                                            onBack = navigateBack,
+                                                            onPlaybackBackgroundStyleChange =
+                                                                viewModel::setPlaybackBackgroundStyle,
+                                                            onDynamicFlowStyleChange = viewModel::setDynamicFlowStyle,
+                                                            onAllowRectangularImmersiveArtworkChange =
+                                                                viewModel::setAllowRectangularImmersiveArtwork,
+                                                            onImmersiveBackgroundStyleChange = viewModel::setImmersiveBackgroundStyle,
+                                                            onCoverShapeChange = viewModel::setCoverShape,
+                                                            onArtworkFlipAnimationChange =
+                                                                viewModel::setArtworkFlipAnimation,
+                                                        )
+
                                                     AppRoute.INTERFACE_STYLE, AppRoute.THEME_SETTINGS ->
                                                         ThemeSettingsScreen(
                                                             settings = settings,
@@ -2288,14 +2320,9 @@ fun MeloxApp(
                                                                 viewModel::setDynamicColorEnabled,
                                                             onDynamicColorSourceChange =
                                                                 viewModel::setDynamicColorSource,
-                                                            onPlaybackBackgroundStyleChange =
-                                                                viewModel::setPlaybackBackgroundStyle,
-                                                            onDynamicFlowStyleChange =
-                                                                viewModel::setDynamicFlowStyle,
-                                                            onCoverShapeChange =
-                                                                viewModel::setCoverShape,
-                                                            onArtworkFlipAnimationChange =
-                                                                viewModel::setArtworkFlipAnimation,
+                                                            onOpenPlaybackStyle = {
+                                                                currentRoute = AppRoute.PLAYBACK_STYLE_SETTINGS
+                                                            },
                                                             onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,
                                                             onShowSongListArtworkChange =
                                                                 viewModel::setShowSongListArtwork,
@@ -2981,6 +3008,7 @@ fun MeloxApp(
                             artworkState = artworkState,
                             onArtworkDisplaySizeChanged = { artworkDisplaySizePx = it },
                             coverShape = settings.coverShape,
+                            allowRectangularImmersiveArtwork = settings.allowRectangularImmersiveArtwork,
                             tracks = uiState.tracks,
                             artistGroups = uiState.artists,
                             playbackBackgroundStyle =
@@ -3158,6 +3186,7 @@ fun MeloxApp(
                         enabled = sharedPlayerArtworkEnabled,
                         circularArtwork = settings.circularArtwork,
                         squareArtwork = squarePlayerArtwork,
+                        fitImmersiveLyricsArtwork = settings.allowRectangularImmersiveArtwork,
                     )
                 QueueSheetHost(
                     viewModel = viewModel,

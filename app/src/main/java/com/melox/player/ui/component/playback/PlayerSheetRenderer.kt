@@ -555,6 +555,7 @@ internal fun PlayerSheetArtworkOverlay(
     modifier: Modifier = Modifier,
     circularArtwork: Boolean = false,
     squareArtwork: Boolean = false,
+    fitImmersiveLyricsArtwork: Boolean = false,
 ) {
     if (!enabled || playback.currentItem == null ||
         !transition.separateArtworkOverlayReady || !transition.isTransitionActive
@@ -607,7 +608,7 @@ internal fun PlayerSheetArtworkOverlay(
         sharedArtworkRect(sourceBounds, target, frameProgress, trackContainerEdges)
     }
 
-    if (immersiveLyricsArtwork && bitmap != null) {
+    if (immersiveLyricsArtwork && !fitImmersiveLyricsArtwork && bitmap != null) {
         // The lyric thumbnail crops to a square, while the mini player may fit a rectangular cover.
         // Interpolate both measured edges and crop into that frame without stretching the image.
         val frame = artworkFrame(progress)

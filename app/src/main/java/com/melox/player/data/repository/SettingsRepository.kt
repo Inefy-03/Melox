@@ -57,7 +57,7 @@ import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.CoverShape
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.NavigationTransitionStyle
@@ -184,8 +184,12 @@ class SettingsRepository(context: Context) {
                 }
                 ?: PlaybackBackgroundStyle.DYNAMIC_FLOW,
             dynamicFlowStyle = preferences[Keys.DynamicFlowStyle]
-                ?.let { enumValueOrDefault(it, DynamicFlowStyle.DARK) }
-                ?: DynamicFlowStyle.DARK,
+                ?.let { enumValueOrDefault(it, PlaybackColorStyle.ADAPTIVE) }
+                ?: PlaybackColorStyle.ADAPTIVE,
+            allowRectangularImmersiveArtwork = preferences[Keys.AllowRectangularImmersiveArtwork] ?: true,
+            immersiveBackgroundStyle = preferences[Keys.ImmersiveBackgroundStyle]
+                ?.let { enumValueOrDefault(it, PlaybackColorStyle.ADAPTIVE) }
+                ?: PlaybackColorStyle.ADAPTIVE,
             showSongListArtwork = preferences[Keys.ShowSongListArtwork] ?: true,
             coverShape = preferences[Keys.CoverShape]
                 ?.let { enumValueOrDefault(it, CoverShape.DEFAULT) }
@@ -559,10 +563,18 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setDynamicFlowStyle(style: DynamicFlowStyle) {
+    suspend fun setDynamicFlowStyle(style: PlaybackColorStyle) {
         dataStore.edit { preferences ->
             preferences[Keys.DynamicFlowStyle] = style.name
         }
+    }
+
+    suspend fun setAllowRectangularImmersiveArtwork(allowed: Boolean) {
+        dataStore.edit { it[Keys.AllowRectangularImmersiveArtwork] = allowed }
+    }
+
+    suspend fun setImmersiveBackgroundStyle(style: PlaybackColorStyle) {
+        dataStore.edit { it[Keys.ImmersiveBackgroundStyle] = style.name }
     }
 
     suspend fun setShowSongListArtwork(enabled: Boolean) {
@@ -1034,6 +1046,8 @@ class SettingsRepository(context: Context) {
         val DynamicColorSource = stringPreferencesKey("dynamic_color_source")
         val PlaybackBackgroundStyle = stringPreferencesKey("playback_background_style")
         val DynamicFlowStyle = stringPreferencesKey("dynamic_flow_style")
+        val AllowRectangularImmersiveArtwork = booleanPreferencesKey("allow_rectangular_immersive_artwork")
+        val ImmersiveBackgroundStyle = stringPreferencesKey("immersive_background_style")
         val ShowSongListArtwork = booleanPreferencesKey("show_song_list_artwork")
         val CircularArtwork = booleanPreferencesKey("circular_artwork")
         val CoverShape = stringPreferencesKey("cover_shape")

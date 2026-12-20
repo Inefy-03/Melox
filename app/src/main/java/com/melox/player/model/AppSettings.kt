@@ -46,8 +46,8 @@ enum class CoverShape {
     IMMERSIVE,
 }
 
-/** Selects the dynamic-flow appearance independently of the app theme. */
-enum class DynamicFlowStyle {
+/** Selects the color tone of an artwork-based playback background. */
+enum class PlaybackColorStyle {
     SYSTEM,
     LIGHT,
     DARK,
@@ -262,7 +262,9 @@ data class AppSettings(
     val customBackgroundCardOpacityPercent: Int = DEFAULT_CUSTOM_BACKGROUND_CARD_OPACITY_PERCENT,
     val playbackBackgroundStyle: PlaybackBackgroundStyle =
         PlaybackBackgroundStyle.DYNAMIC_FLOW,
-    val dynamicFlowStyle: DynamicFlowStyle = DynamicFlowStyle.DARK,
+    val dynamicFlowStyle: PlaybackColorStyle = PlaybackColorStyle.ADAPTIVE,
+    val allowRectangularImmersiveArtwork: Boolean = true,
+    val immersiveBackgroundStyle: PlaybackColorStyle = PlaybackColorStyle.ADAPTIVE,
     val showSongListArtwork: Boolean = true,
     val coverShape: CoverShape = CoverShape.DEFAULT,
     val artworkFlipAnimation: Boolean = true,

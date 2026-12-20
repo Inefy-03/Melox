@@ -3,7 +3,7 @@ package com.melox.player
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.melox.player.model.AppSettings
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.usesDarkPlaybackBackground
 import com.melox.player.ui.component.playback.dynamicFlowPrimaryWashColor
@@ -18,24 +18,25 @@ import org.junit.Test
 
 class DynamicFlowStyleTest {
     @Test
-    fun defaultFlowUsesDarkAppearance() {
+    fun playbackBackgroundStylesDefaultToAdaptive() {
         val style = AppSettings().dynamicFlowStyle
-        assertEquals(DynamicFlowStyle.DARK, style)
-        assertTrue(style.isDark(systemDark = false))
+        assertEquals(PlaybackColorStyle.ADAPTIVE, style)
+        assertEquals(PlaybackColorStyle.ADAPTIVE, AppSettings().immersiveBackgroundStyle)
+        assertFalse(style.isDark(systemDark = false))
         assertTrue(style.isDark(systemDark = true))
     }
 
     @Test
     fun explicitFlowStylesIgnoreSystemChanges() {
         for (systemDark in listOf(false, true)) {
-            assertFalse(DynamicFlowStyle.LIGHT.isDark(systemDark))
-            assertTrue(DynamicFlowStyle.DARK.isDark(systemDark))
+            assertFalse(PlaybackColorStyle.LIGHT.isDark(systemDark))
+            assertTrue(PlaybackColorStyle.DARK.isDark(systemDark))
         }
     }
 
     @Test
     fun adaptiveFlowFollowsTheCoverAndUsesAppAppearanceWithoutArtwork() {
-        val style = DynamicFlowStyle.ADAPTIVE
+        val style = PlaybackColorStyle.ADAPTIVE
         val lightCoverage = playbackArtworkLightCoverage(artworkCoverage = 0.26f, edgeCoverage = 1f)
         val lightArtworkDark = playbackArtworkBackgroundIsDark(null, lightCoverage)
         val darkArtworkDark = playbackArtworkBackgroundIsDark(null, lightCoverage = 0.24f)
@@ -43,7 +44,7 @@ class DynamicFlowStyleTest {
         assertTrue(style.isDark(systemDark = false, appDark = false, artworkDark = darkArtworkDark))
         assertFalse(style.isDark(systemDark = true, appDark = false))
         assertTrue(style.isDark(systemDark = false, appDark = true))
-        assertTrue(DynamicFlowStyle.SYSTEM.isDark(systemDark = true, appDark = false, artworkDark = false))
+        assertTrue(PlaybackColorStyle.SYSTEM.isDark(systemDark = true, appDark = false, artworkDark = false))
     }
 
     @Test

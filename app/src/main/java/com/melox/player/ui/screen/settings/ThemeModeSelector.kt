@@ -73,6 +73,24 @@ private fun ThemeModePreview(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    AppearancePreviewCard(
+        label = stringResource(if (dark) R.string.theme_mode_dark else R.string.theme_mode_light),
+        isSelected = isSelected,
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        ThemeModeIllustration(dark = dark, wide = wide)
+    }
+}
+
+@Composable
+internal fun AppearancePreviewCard(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    preview: @Composable () -> Unit,
+) {
     Card(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.RadioButton
@@ -93,10 +111,10 @@ private fun ThemeModePreview(
                 )
                 .padding(6.dp),
         ) {
-            ThemeModeIllustration(dark = dark, wide = wide)
+            preview()
         }
         Text(
-            text = stringResource(if (dark) R.string.theme_mode_dark else R.string.theme_mode_light),
+            text = label,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             color = if (isSelected) MiuixTheme.colorScheme.primary
                 else MiuixTheme.colorScheme.onSurfaceSecondary,

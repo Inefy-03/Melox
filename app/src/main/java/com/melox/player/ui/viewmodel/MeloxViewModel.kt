@@ -64,7 +64,7 @@ import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.model.PlaybackBackgroundStyle
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.ScanStatus
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.withTrackMetadata
@@ -480,9 +480,21 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setDynamicFlowStyle(style: DynamicFlowStyle) {
+    fun setDynamicFlowStyle(style: PlaybackColorStyle) {
         viewModelScope.launch {
             settingsRepository.setDynamicFlowStyle(style)
+        }
+    }
+
+    fun setAllowRectangularImmersiveArtwork(allowed: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAllowRectangularImmersiveArtwork(allowed)
+        }
+    }
+
+    fun setImmersiveBackgroundStyle(style: PlaybackColorStyle) {
+        viewModelScope.launch {
+            settingsRepository.setImmersiveBackgroundStyle(style)
         }
     }
 

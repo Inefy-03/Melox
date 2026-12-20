@@ -19,15 +19,22 @@ private fun isLightArtworkColor(color: Color): Boolean =
 internal fun playbackArtworkLightCoverage(artworkCoverage: Float, edgeCoverage: Float?): Float =
     if (edgeCoverage == null) artworkCoverage else artworkCoverage * 0.6f + edgeCoverage * 0.4f
 
-internal inline fun <T> withPlaybackArtworkSample(source: Bitmap, block: (Bitmap) -> T): T {
+internal inline fun <T> withPlaybackArtworkSample(
+    source: Bitmap,
+    cropToSquare: Boolean = true,
+    block: (Bitmap) -> T,
+): T {
     val sampled = Bitmap.createBitmap(ARTWORK_SAMPLE_SIZE, ARTWORK_SAMPLE_SIZE, Bitmap.Config.ARGB_8888)
     val edge = minOf(source.width, source.height)
-    val left = (source.width - edge) / 2
-    val top = (source.height - edge) / 2
+    val sourceRect = if (cropToSquare) {
+        val left = (source.width - edge) / 2
+        val top = (source.height - edge) / 2
+        Rect(left, top, left + edge, top + edge)
+    } else Rect(0, 0, source.width, source.height)
     try {
         Canvas(sampled).drawBitmap(
             source,
-            Rect(left, top, left + edge, top + edge),
+            sourceRect,
             Rect(0, 0, sampled.width, sampled.height),
             Paint(Paint.FILTER_BITMAP_FLAG),
         )

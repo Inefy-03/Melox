@@ -468,11 +468,13 @@ class ImmersivePlayerLayoutTest {
             assertEquals(IntSize(16, 16), preview.size)
             assertNull(backdrop.rasterFor(landscape))
 
-            backdrops.geometry = landscape
+            val landscapeFrame = Rect(0f, 0f, 400f, 400f)
+            backdrops.placement = ImmersiveArtworkPlacement(IntSize(800, 400), landscapeFrame, landscapeFrame, landscape)
             backdrops.prepare(cachedSong)
             assertEquals(landscape.size, backdrop.rasterFor(landscape)?.size)
 
-            backdrops.geometry = portrait
+            val portraitFrame = Rect(0f, 120f, 400f, 520f)
+            backdrops.placement = ImmersiveArtworkPlacement(IntSize(400, 800), portraitFrame, portraitFrame, portrait)
             assertNull(backdrop.rasterFor(portrait))
             assertEquals(preview, backdrop.preview)
             backdrops.prepare(cachedSong)
@@ -482,6 +484,25 @@ class ImmersivePlayerLayoutTest {
             assertEquals(IntSize(24, 48), backdrop.previewFor(portrait).size)
         } finally {
             cachedSong.recycle()
+        }
+    }
+
+    @Test
+    fun rectangularBackdropSamplesOuterArtworkInsteadOfTheCenterSquare() = runBlocking {
+        val artwork = Bitmap.createBitmap(300, 100, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.WHITE)
+            val paint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK }
+            android.graphics.Canvas(this).drawRect(95f, 0f, 205f, 100f, paint)
+        }
+        try {
+            val square = ImmersiveArtworkBackdrops(mutableStateOf(false))
+            val rectangular = ImmersiveArtworkBackdrops(mutableStateOf(false), allowRectangular = true)
+            square.prepare(artwork, waitForRaster = false)
+            rectangular.prepare(artwork, waitForRaster = false)
+            assertTrue(requireNotNull(square.preparedPalette(artwork)).dark)
+            assertFalse(requireNotNull(rectangular.preparedPalette(artwork)).dark)
+        } finally {
+            artwork.recycle()
         }
     }
 

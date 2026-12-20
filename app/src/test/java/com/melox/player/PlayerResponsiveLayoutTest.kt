@@ -1,10 +1,13 @@
 package com.melox.player
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
 import com.melox.player.ui.screen.playback.PLAYER_PORTRAIT_CONTENT_MAX_WIDTH
@@ -38,7 +41,9 @@ import com.melox.player.ui.screen.playback.playerPrimaryControlLayout
 import com.melox.player.ui.screen.playback.playerUnboundedContentWidth
 import com.melox.player.ui.screen.playback.playerVerticalSpacing
 import com.melox.player.ui.screen.playback.fitPlayerArtworkSize
+import com.melox.player.ui.screen.playback.ImmersiveArtworkPlacement
 import com.melox.player.ui.screen.playback.immersiveArtworkFrame
+import com.melox.player.ui.screen.playback.immersiveCoverBounds
 import com.melox.player.ui.screen.playback.immersiveLyricsArtworkFrame
 import com.melox.player.ui.component.playback.portraitLyricsArtworkFrame
 import com.melox.player.ui.screen.playback.immersiveArtworkPalette
@@ -66,6 +71,50 @@ class PlayerResponsiveLayoutTest {
             viewport, artworkSlot, PlayerLayout.PORTRAIT,
         ))
         assertEquals(Rect.Zero, immersiveArtworkFrame(viewport, Rect.Zero, PlayerLayout.PORTRAIT))
+    }
+
+    @Test
+    fun immersiveRectangularCoversKeepTheSquareWidthOrHeight() {
+        val square = Rect(0f, 100f, 400f, 500f)
+        val viewport = Size(400f, 800f)
+        val landscape = immersiveCoverBounds(square, 800, 400, allowRectangular = true)
+        val portrait = immersiveCoverBounds(square, 400, 800, allowRectangular = true)
+
+        assertEquals(square, immersiveCoverBounds(square, 800, 400, allowRectangular = false))
+        assertEquals(square, immersiveCoverBounds(square, 400, 400, allowRectangular = true))
+        assertEquals(Rect(0f, 200f, 400f, 400f), landscape)
+        assertEquals(Rect(100f, 100f, 300f, 500f), portrait)
+        val wideFeather = immersiveArtworkFeather(landscape, viewport, allowRectangular = true)
+        val tallFeather = immersiveArtworkFeather(portrait, viewport, allowRectangular = true)
+        assertEquals(0f, wideFeather.left + wideFeather.right, 0f)
+        assertTrue(wideFeather.top > 0f && wideFeather.bottom > 0f)
+        assertEquals(tallFeather.top, tallFeather.left, 0f)
+        assertEquals(tallFeather.bottom, tallFeather.right, 0f)
+
+        val header = Rect(48f, 40f, 96f, 88f)
+        assertEquals(Rect(48f, 52f, 96f, 76f),
+            immersiveLyricsArtworkFrame(landscape, header, 1f, allowRectangular = true))
+        assertEquals(Rect(60f, 40f, 84f, 88f),
+            immersiveLyricsArtworkFrame(portrait, header, 1f, allowRectangular = true))
+    }
+
+    @Test
+    fun immersiveBackgroundExtendsFromEachCoversEdgesInTheSameViewport() {
+        val viewport = IntSize(400, 800)
+        val frame = Rect(0f, 60f, 400f, 460f)
+        val backgroundFrame = Rect(0f, 100f, 400f, 500f)
+        val base = requireNotNull(immersiveRasterGeometry(Size(400f, 800f), backgroundFrame, 44f))
+        val placement = ImmersiveArtworkPlacement(viewport, frame, backgroundFrame, base)
+        val horizontal = requireNotNull(placement.backdropGeometry(800, 400, allowRectangular = true))
+        val vertical = requireNotNull(placement.backdropGeometry(400, 800, allowRectangular = true))
+
+        assertEquals(IntRect(0, 48, 96, 96), horizontal.frame)
+        assertEquals(IntRect(24, 24, 72, 120), vertical.frame)
+        assertEquals(base.size, vertical.size)
+        assertEquals(base.blur, horizontal.blur)
+        assertTrue(vertical.revealsLyrics)
+        assertEquals(base, placement.backdropGeometry(400, 800, allowRectangular = false))
+        assertEquals(base, placement.backdropGeometry(400, 400, allowRectangular = true))
     }
 
     @Test
@@ -266,6 +315,18 @@ class PlayerResponsiveLayoutTest {
         assertFalse(immersiveArtworkPalette(null, appDark = false).dark)
         assertFalse(immersiveArtworkPalette(Color(0xFF102840), appDark = true, lightCoverage = 0.8f).dark)
         assertTrue(immersiveArtworkPalette(Color(0xFFF2DFBE), appDark = false, lightCoverage = 0.2f).dark)
+    }
+
+    @Test
+    fun fixedImmersiveToneControlsBackgroundAndForegroundDespiteArtwork() {
+        val forcedLight = immersiveArtworkPalette(Color(0xFF102840), appDark = true, forcedDark = false)
+        val forcedDark = immersiveArtworkPalette(Color(0xFFF2DFBE), appDark = false, forcedDark = true)
+
+        assertFalse(forcedLight.dark)
+        assertTrue(forcedLight.background.luminance() > forcedLight.foreground.luminance())
+        assertTrue(forcedDark.dark)
+        assertTrue(forcedDark.background.luminance() < forcedDark.foreground.luminance())
+        assertTrue(immersiveArtworkPalette(null, appDark = false, forcedDark = true).dark)
     }
 
     @Test

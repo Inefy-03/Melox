@@ -279,6 +279,7 @@ internal fun FullPlayerScreen(
     onArtworkDisplaySizeChanged: (Int) -> Unit,
     onArtworkPageSelectedChanged: (Boolean) -> Unit,
     coverShape: CoverShape,
+    allowRectangularImmersiveArtwork: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val immersiveArtwork = immersiveBackdrops != null
@@ -400,9 +401,20 @@ internal fun FullPlayerScreen(
         it.viewportSize == immersivePlacement.value.viewportSize
     }?.layout
     val currentImmersiveLayout by rememberUpdatedState(immersiveLayout)
-    val currentFrame by rememberUpdatedState(immersiveFrame)
+    val currentFrame by rememberUpdatedState(
+        if (immersiveArtwork && artworkBlend.currentBitmap != null && !artworkBlend.isPlaceholder) {
+            immersiveCoverBounds(
+                immersiveFrame,
+                artworkBlend.currentBitmap.width,
+                artworkBlend.currentBitmap.height,
+                allowRectangularImmersiveArtwork,
+            )
+        } else immersiveFrame,
+    )
     val currentFeather by rememberUpdatedState(
-        if (immersiveArtwork) immersiveArtworkFeather(immersiveFrame, playerViewport.size) else null,
+        if (immersiveArtwork) immersiveArtworkFeather(
+            currentFrame, playerViewport.size, allowRectangularImmersiveArtwork,
+        ) else null,
     )
     if (immersiveArtwork && !immersiveFrame.isEmpty) {
         SideEffect { onArtworkDisplaySizeChanged(immersiveFrame.width.roundToInt()) }
@@ -596,8 +608,13 @@ internal fun FullPlayerScreen(
         pagerState.settledPage == 1 && !pagerState.isScrollInProgress
     ) {
         if (immersiveArtwork) {
-            if (artworkBlend.isPlaceholder || artworkBlend.currentBitmap == null) Rect.Zero
-            else immersivePlacement.value.lyricsArtworkTarget
+            val header = immersivePlacement.value.lyricsArtworkTarget
+            when {
+                artworkBlend.isPlaceholder || artworkBlend.currentBitmap == null -> Rect.Zero
+                !allowRectangularImmersiveArtwork -> header
+                currentFrame.isEmpty || header.isEmpty -> Rect.Zero
+                else -> immersiveLyricsArtworkFrame(currentFrame, header, 1f, allowRectangular = true)
+            }
         } else {
             val viewport = playerViewport
             val viewportSize = IntSize(viewport.width.roundToInt(), viewport.height.roundToInt())
@@ -754,8 +771,11 @@ internal fun FullPlayerScreen(
                     if (immersivePreview != null) {
                         val previewLabel = stringResource(R.string.artwork_preview)
                         Spacer(Modifier.absoluteOffset {
-                            IntOffset(immersiveFrame.left.roundToInt(), immersiveFrame.top.roundToInt())
-                        }.size(with(density) { immersiveFrame.width.toDp() }).semantics {
+                            IntOffset(currentFrame.left.roundToInt(), currentFrame.top.roundToInt())
+                        }.size(
+                            with(density) { currentFrame.width.toDp() },
+                            with(density) { currentFrame.height.toDp() },
+                        ).semantics {
                             onLongClick(label = previewLabel) { immersivePreview(); true }
                         })
                     }

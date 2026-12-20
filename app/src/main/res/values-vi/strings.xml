@@ -250,6 +250,7 @@
     <string name="settings_haptic_feedback_summary">Rung khi chuyển thẻ trên thanh điều hướng dưới cùng</string>
     <string name="settings_section_other">Khác</string>
     <string name="settings_section_playback">Phát nhạc</string>
+    <string name="settings_playback_style_title">Kiểu trang phát</string>
     <string name="settings_audio_output_title">Đầu ra âm thanh</string>
     <string name="settings_audio_focus_title">Ưu tiên âm thanh</string>
     <string name="settings_audio_focus_summary">Tạm dừng khi ứng dụng khác giành quyền ưu tiên âm thanh. Cài đặt phát nhiều nguồn âm thanh của hệ thống có thể ghi đè hành vi này</string>
@@ -282,8 +283,7 @@
     <string name="language_title">Ngôn ngữ</string>
     <string name="language_follow_system">Theo hệ thống</string>
     <string name="settings_default_home_title">Trang chủ mặc định</string>
-    <string name="settings_theme_settings_title">Cài đặt giao diện</string>
-    <string name="settings_theme_settings_summary">Tùy chỉnh giao diện</string>
+    <string name="settings_theme_settings_title">Giao diện</string>
     <string name="settings_about_title">Giới thiệu ứng dụng</string>
     <string name="backup_title">Sao lưu &amp; khôi phục</string>
     <string name="backup_location">Vị trí sao lưu</string>
@@ -330,7 +330,8 @@
     <string name="settings_section_playback_interface">Giao diện phát nhạc</string>
     <string name="settings_circular_artwork_title">Ảnh bìa hình tròn</string>
     <string name="settings_cover_shape_title">Hình dạng ảnh bìa</string>
-    <string name="settings_cover_shape_default">Thích ứng</string>
+    <string name="settings_playback_style_default">Mặc định</string>
+    <string name="settings_allow_rectangular_artwork">Cho phép ảnh bìa hình chữ nhật</string>
     <string name="settings_cover_shape_rounded">Hình vuông</string>
     <string name="settings_cover_shape_circle">Hình tròn</string>
     <string name="settings_cover_shape_immersive">Toàn màn hình</string>
@@ -344,6 +345,9 @@
     <string name="settings_dynamic_flow_style_title">Kiểu nền chuyển động</string>
     <string name="settings_dynamic_flow_light">Nền chuyển động sáng</string>
     <string name="settings_dynamic_flow_dark">Nền chuyển động tối</string>
+    <string name="settings_immersive_background_style">Kiểu nền</string>
+    <string name="settings_playback_color_light">Sáng</string>
+    <string name="settings_playback_color_dark">Tối</string>
     <string name="settings_dynamic_flow_adaptive">Thích ứng</string>
     <string name="settings_dynamic_color_title">Màu sắc động</string>
     <string name="settings_dynamic_color_summary">Điều chỉnh màu sắc ứng dụng theo nguồn màu đã chọn</string>

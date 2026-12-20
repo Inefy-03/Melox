@@ -96,7 +96,7 @@ class PlayerResponsiveLayoutTest {
     fun immersivePortraitRetainsTheCommonArtworkCenterWhenItsLargerCoverOverlapsLyrics() {
         val slotTop = 120f
         for (height in listOf(300, 600)) {
-            val shared = compactArtworkLayout(height.dp, 330.dp, 28.dp)
+            val shared = compactArtworkLayout(height.dp, 330.dp)
             val center = slotTop + (shared.artworkTop + shared.artworkHeight / 2f).value
             val artwork = immersiveArtworkFrame(
                 viewport = Rect(0f, 0f, 400f, slotTop + height + 100f),

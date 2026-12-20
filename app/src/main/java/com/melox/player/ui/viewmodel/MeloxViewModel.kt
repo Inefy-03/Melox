@@ -12,7 +12,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melox.player.model.CoverShape
-import com.melox.player.data.lyrics.LyricReadings
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.data.library.AlbumGroup
@@ -50,9 +49,10 @@ import com.melox.player.data.playlist.removePlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.TransientAudioFocusBehavior
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.model.DefaultHomePage
+import com.melox.player.model.BottomBarTab
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.LyricsFormatPriority
@@ -330,8 +330,6 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
         .distinctUntilChanged()
 
-    private val lyricReadings = LyricReadings { meloxApplication.assets.open("readings/$it") }
-
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val lyricsState: StateFlow<LyricsUiState> = lyricsRequests
         .resolveLyricsStates(lyricsRepository::load)
@@ -341,7 +339,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         .mapLatest { (state, auto) ->
             if (!auto || state !is LyricsUiState.Available) return@mapLatest state
             try {
-                state.copy(document = lyricReadings.annotate(state.document))
+                state.copy(document = meloxApplication.lyricReadings.annotate(state.document))
             } catch (_: java.io.IOException) {
                 state
             }
@@ -422,6 +420,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playbackController.setPlaybackSpeed(initialSettings.playbackSpeed)
         playbackController.setAutoExtendSleepTimer(initialSettings.autoExtendSleepTimer)
         playbackController.setPlaybackPauseFade(initialSettings.playbackPauseFade)
+        playbackController.setPreviousTrackRestarts(initialSettings.previousTrackRestarts)
         viewModelScope.launch {
             playlists.value = playlistRepository.load()
             playlistsLoaded.value = true
@@ -582,8 +581,32 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowArtworkLyrics(enabled) }
     }
 
+    fun setArtworkLyricTextSize(sizeSp: Int) {
+        viewModelScope.launch { settingsRepository.setArtworkLyricTextSize(sizeSp) }
+    }
+
+    fun setShowNotificationLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowNotificationLyrics(enabled) }
+    }
+
     fun setShowDesktopLyrics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowDesktopLyrics(enabled) }
+    }
+
+    fun setDesktopLyricsDisplay(display: DesktopLyricsDisplay) {
+        viewModelScope.launch { settingsRepository.setDesktopLyricsDisplay(display) }
+    }
+
+    fun setHideDesktopLyricsWhenPaused(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideDesktopLyricsWhenPaused(enabled) }
+    }
+
+    fun setHideDesktopLyricsWithoutLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideDesktopLyricsWithoutLyrics(enabled) }
+    }
+
+    fun setKeepPlayerScreenOn(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setKeepPlayerScreenOn(enabled) }
     }
 
     fun setDesktopLyricsLocked(locked: Boolean) {
@@ -684,6 +707,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.setLyricsFormatPriority(priority)
         }
+    }
+
+    fun setBottomBarOrder(order: List<BottomBarTab>) {
+        viewModelScope.launch { settingsRepository.setBottomBarOrder(order) }
+    }
+
+    fun setBottomBarItemCount(count: Int) {
+        viewModelScope.launch { settingsRepository.setBottomBarItemCount(count) }
     }
 
     fun setBottomBarStyle(bottomBarStyle: BottomBarStyle) {
@@ -840,7 +871,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         librarySaveQueue.enqueue(allLibraryTracks.value, invalidate = true)
     }
 
-    fun setDefaultHomePage(defaultHomePage: DefaultHomePage) {
+    fun setDefaultHomePage(defaultHomePage: BottomBarTab) {
         viewModelScope.launch {
             settingsRepository.setDefaultHomePage(defaultHomePage)
         }
@@ -1462,6 +1493,15 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoPlayOnStart(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoPlayOnStart(enabled) }
+    }
+
+    fun setPreviousTrackRestarts(enabled: Boolean) {
+        playbackController.setPreviousTrackRestarts(enabled)
+        viewModelScope.launch { settingsRepository.setPreviousTrackRestarts(enabled) }
+    }
+
+    fun setStartPlaybackFromBeginning(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setStartPlaybackFromBeginning(enabled) }
     }
 
     fun setTerminateOnTaskRemoved(enabled: Boolean) {

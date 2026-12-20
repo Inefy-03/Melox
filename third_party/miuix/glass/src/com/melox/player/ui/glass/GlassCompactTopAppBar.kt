@@ -37,6 +37,7 @@ internal fun GlassCompactTopAppBar(
     titleColor: Color,
     titleAlpha: () -> Float,
     subtitle: String,
+    subtitleColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     scrollBehavior: ScrollBehavior?,
     defaultWindowInsetsPadding: Boolean,
     navigationIcon: @Composable () -> Unit,
@@ -110,7 +111,7 @@ internal fun GlassCompactTopAppBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(subtitle, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.subtitle,
+            Text(subtitle, color = subtitleColor, style = MiuixTheme.textStyles.subtitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box { bottomContent() }
             if (expandedContent != null) {

@@ -733,7 +733,7 @@ private fun HomeRecommendationCard(
             color = informationColor,
             contentColor = Color.White,
         ),
-        pressFeedbackType = PressFeedbackType.Sink,
+        pressFeedbackType = PressFeedbackType.Tilt,
         onClick = onClick,
     ) {
         Box(

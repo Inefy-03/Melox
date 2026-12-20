@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
 import com.melox.player.ui.component.PageScaffold
@@ -14,6 +15,7 @@ import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.refreshFixedWallpaperSample
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun PlayerPage(
@@ -23,6 +25,8 @@ internal fun PlayerPage(
     useSmallTopAppBar: Boolean,
     isRootPage: Boolean = true,
     hasAlphabetIndex: Boolean = false,
+    subtitle: String = "",
+    subtitleVisible: Boolean = true,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
@@ -37,6 +41,10 @@ internal fun PlayerPage(
                 if (!isRootPage) {
                     TopAppBar(
                         title = title,
+                        subtitle = subtitle,
+                        subtitleColor = if (subtitleVisible) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else Color.Transparent,
                         scrollBehavior = scrollBehavior,
                         navigationIcon = navigationIcon,
                         actions = actions,
@@ -45,6 +53,10 @@ internal fun PlayerPage(
                 } else if (useSmallTopAppBar) {
                     SmallTopAppBar(
                         title = title,
+                        subtitle = subtitle,
+                        subtitleColor = if (subtitleVisible) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else Color.Transparent,
                         inlineTitleEnabled = !replaceTitle,
                         modifier = Modifier,
                         navigationIcon = navigationIcon,
@@ -55,6 +67,10 @@ internal fun PlayerPage(
                 } else {
                     TopAppBar(
                         title = title,
+                        subtitle = subtitle,
+                        subtitleColor = if (subtitleVisible) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else Color.Transparent,
                         modifier = Modifier,
                         navigationIcon = navigationIcon,
                         actions = actions,

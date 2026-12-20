@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1432,6 +1433,14 @@ fun MeloxApp(
                         } else {
                             musicTitle
                         },
+                        // Keep the measured subtitle line while selection mode changes the title.
+                        // Hiding its color preserves the title baseline and list position.
+                        subtitle = pluralStringResource(
+                            R.plurals.short_song_count,
+                            uiState.tracks.size,
+                            uiState.tracks.size,
+                        ),
+                        subtitleVisible = !songsSelectionMode,
                         outerPadding = outerPadding,
                         scrollBehavior = songsScrollBehavior,
                         useSmallTopAppBar = useSmallTopAppBar,

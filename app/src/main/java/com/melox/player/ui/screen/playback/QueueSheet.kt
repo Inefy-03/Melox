@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.melox.player.R
 import com.melox.player.data.library.displayArtistName
@@ -73,6 +72,7 @@ import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.basic.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.BottomSheetHeaderButton
 import com.melox.player.ui.component.OverlayDialog
@@ -84,8 +84,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 private val QueueArtworkSize = 48.dp
 private val QueueArtworkCornerRadius = 6.dp
 private val QueueRowHeight = QueueArtworkSize + 16.dp
-private val QueuePositionRowHeight = 16.dp
-private val QueueTitlePositionSpacing = 6.dp
 private val QueueCurrentInset = 16.dp
 private val QueueRowPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
 private val QueuePlacement = spring<IntOffset>()
@@ -93,26 +91,49 @@ private val QueueActionEnter = fadeIn(animationSpec = GlassMotion.navShowHide())
 private val QueueActionExit = fadeOut(animationSpec = GlassMotion.navShowHide())
 
 @Composable
-private fun QueueSheetPosition(position: String, modifier: Modifier = Modifier) {
+private fun QueueSheetHeader(
+    title: String,
+    position: String,
+    startAction: @Composable () -> Unit,
+    endAction: @Composable () -> Unit,
+) {
     Layout(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         content = {
+            Box { startAction() }
+            Box { endAction() }
+            Text(
+                text = title,
+                fontSize = MiuixTheme.textStyles.title4.fontSize,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
             Text(
                 text = position,
-                modifier = Modifier.fillMaxWidth(),
-                style = MiuixTheme.textStyles.footnote1,
+                style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
-                lineHeight = QueuePositionRowHeight.value.sp,
             )
         },
     ) { measurables, constraints ->
-        val positionText = measurables.single().measure(Constraints(maxWidth = constraints.maxWidth))
-        // Keep the default header alignment while reserving space for larger text.
-        val overlap = QueuePositionRowHeight.roundToPx().coerceAtMost(positionText.height)
-        val height = QueueTitlePositionSpacing.roundToPx() + positionText.height - overlap
-        layout(constraints.maxWidth, height) {
-            positionText.placeRelative(0, -overlap)
+        val width = constraints.maxWidth
+        val start = measurables[0].measure(Constraints(maxWidth = width))
+        val end = measurables[1].measure(Constraints(maxWidth = width))
+        val reservedWidth = 2 * maxOf(start.width, end.width)
+        val textConstraints = Constraints(maxWidth = (width - reservedWidth).coerceAtLeast(0))
+        val titleText = measurables[2].measure(textConstraints)
+        val positionText = measurables[3].measure(textConstraints)
+        val titleRowHeight = maxOf(start.height, end.height, titleText.height)
+        val titleTop = (titleRowHeight - titleText.height) / 2
+        val positionTop = titleTop + titleText.height
+        val height = maxOf(titleRowHeight, positionTop + positionText.height) +
+            TopAppBarDefaults.SubtitleBottomPadding.roundToPx()
+        layout(width, height) {
+            start.placeRelative(0, (titleRowHeight - start.height) / 2)
+            end.placeRelative(width - end.width, (titleRowHeight - end.height) / 2)
+            titleText.placeRelative((width - titleText.width) / 2, titleTop)
+            positionText.placeRelative((width - positionText.width) / 2, positionTop)
         }
     }
 }
@@ -390,65 +411,67 @@ internal fun QueueSheet(
     val itemCount = draftQueue.size
     OverlayBottomSheet(
         show = show,
-        title = stringResource(R.string.playback_queue),
         insideMargin = DpSize(0.dp, 0.dp),
-        startAction = {
-            BottomSheetHeaderButton(
-                onClick = onDismiss,
-                modifier = Modifier.padding(start = 12.dp),
-                progressiveHeader = true,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
-                    modifier = Modifier.size(28.dp),
-                    contentDescription = stringResource(R.string.close),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                )
-            }
-        },
-        endAction = {
-            val currentTrackAvailable = displayedCurrentIndex in draftQueue.indices
-            val queueNotEmpty = queue.isNotEmpty()
-            Row(
-                modifier = Modifier.padding(end = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BottomSheetHeaderButton(
-                    onClick = {
-                        if (displayedCurrentIndex in draftQueue.indices) {
-                            queueCoroutineScope.launch {
-                                queueListState.animateScrollToItem(displayedCurrentIndex, currentOffset)
-                            }
-                        }
-                    },
-                    enabled = currentTrackAvailable,
-                    progressiveHeader = true,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_locate_current_track),
-                        modifier = Modifier.size(28.dp),
-                        contentDescription = stringResource(R.string.locate_current_track),
-                        tint = if (currentTrackAvailable) LocalContentColor.current
-                        else MiuixTheme.colorScheme.disabledOnSurface,
-                    )
-                }
-                BottomSheetHeaderButton(
-                    onClick = { showClearConfirm = true },
-                    enabled = queueNotEmpty,
-                    progressiveHeader = true,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
-                        modifier = Modifier.size(28.dp),
-                        contentDescription = stringResource(R.string.clear_queue),
-                        tint = if (queueNotEmpty) LocalContentColor.current
-                        else MiuixTheme.colorScheme.disabledOnSurface,
-                    )
-                }
-            }
-        },
         headerBottomContent = {
-            QueueSheetPosition("${(displayedCurrentIndex + 1).coerceAtLeast(0)} / $itemCount")
+            QueueSheetHeader(
+                title = stringResource(R.string.playback_queue),
+                position = "${(displayedCurrentIndex + 1).coerceAtLeast(0)} / $itemCount",
+                startAction = {
+                    BottomSheetHeaderButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.padding(start = 12.dp),
+                        progressiveHeader = true,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                            modifier = Modifier.size(28.dp),
+                            contentDescription = stringResource(R.string.close),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+                endAction = {
+                    val currentTrackAvailable = displayedCurrentIndex in draftQueue.indices
+                    val queueNotEmpty = queue.isNotEmpty()
+                    Row(
+                        modifier = Modifier.padding(end = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BottomSheetHeaderButton(
+                            onClick = {
+                                if (displayedCurrentIndex in draftQueue.indices) {
+                                    queueCoroutineScope.launch {
+                                        queueListState.animateScrollToItem(displayedCurrentIndex, currentOffset)
+                                    }
+                                }
+                            },
+                            enabled = currentTrackAvailable,
+                            progressiveHeader = true,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_locate_current_track),
+                                modifier = Modifier.size(28.dp),
+                                contentDescription = stringResource(R.string.locate_current_track),
+                                tint = if (currentTrackAvailable) LocalContentColor.current
+                                else MiuixTheme.colorScheme.disabledOnSurface,
+                            )
+                        }
+                        BottomSheetHeaderButton(
+                            onClick = { showClearConfirm = true },
+                            enabled = queueNotEmpty,
+                            progressiveHeader = true,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                                modifier = Modifier.size(28.dp),
+                                contentDescription = stringResource(R.string.clear_queue),
+                                tint = if (queueNotEmpty) LocalContentColor.current
+                                else MiuixTheme.colorScheme.disabledOnSurface,
+                            )
+                        }
+                    }
+                },
+            )
         },
         enableWindowDim = true,
         onDismissRequest = onDismiss,

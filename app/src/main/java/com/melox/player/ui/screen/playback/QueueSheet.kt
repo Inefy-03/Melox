@@ -60,6 +60,7 @@ import androidx.compose.ui.zIndex
 import com.melox.player.R
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.PlaybackQueueItem
+import com.melox.player.ui.component.library.LocalAllowRectangularSongListArtwork
 import com.melox.player.ui.component.library.TrackArtwork
 import java.io.Serializable
 import kotlinx.coroutines.launch
@@ -658,6 +659,7 @@ private fun QueueSheetRow(
                     fileSizeBytes = item.fileSizeBytes,
                     size = QueueArtworkSize,
                     cornerRadius = QueueArtworkCornerRadius,
+                    allowRectangular = LocalAllowRectangularSongListArtwork.current,
                 )
                 Spacer(Modifier.width(4.dp))
             }

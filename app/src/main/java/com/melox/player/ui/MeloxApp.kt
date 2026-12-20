@@ -235,6 +235,7 @@ import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.rememberPlaybackContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.theme.isInDarkTheme
+import com.melox.player.ui.component.library.LocalAllowRectangularSongListArtwork
 import com.melox.player.ui.component.library.LocalSongListArtworkVisible
 import com.melox.player.ui.component.library.LocalTrackMutationActions
 import com.melox.player.ui.component.library.TrackMutationActions
@@ -1969,6 +1970,7 @@ fun MeloxApp(
                 customBackgroundBlurPreview ?: settings.customBackgroundBlurPercent,
             ),
             LocalSongListArtworkVisible provides settings.showSongListArtwork,
+            LocalAllowRectangularSongListArtwork provides settings.allowRectangularSongListArtwork,
             LocalSongListFileNameVisible provides settings.showSongListFileName,
             LocalSongListDurationVisible provides settings.showSongListDuration,
             LocalCustomBackgroundDimAlpha provides
@@ -2326,6 +2328,8 @@ fun MeloxApp(
                                                             onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,
                                                             onShowSongListArtworkChange =
                                                                 viewModel::setShowSongListArtwork,
+                                                            onAllowRectangularSongListArtworkChange =
+                                                                viewModel::setAllowRectangularSongListArtwork,
                                                             onShowSongListFileNameChange =
                                                                 viewModel::setShowSongListFileName,
                                                             onShowSongListDurationChange =

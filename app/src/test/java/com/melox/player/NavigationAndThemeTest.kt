@@ -359,6 +359,7 @@ class NavigationAndThemeTest {
         assertEquals(BottomBarStyle.GLASS, settings.bottomBarStyle)
         assertFalse(settings.dynamicColorEnabled)
         assertTrue(settings.showSongListArtwork)
+        assertTrue(settings.allowRectangularSongListArtwork)
         assertTrue(settings.showSongListDuration)
         assertFalse(settings.circularArtwork)
         assertFalse(settings.showSongListFileName)

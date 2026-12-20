@@ -266,6 +266,7 @@ data class AppSettings(
     val allowRectangularImmersiveArtwork: Boolean = true,
     val immersiveBackgroundStyle: PlaybackColorStyle = PlaybackColorStyle.ADAPTIVE,
     val showSongListArtwork: Boolean = true,
+    val allowRectangularSongListArtwork: Boolean = true,
     val coverShape: CoverShape = CoverShape.DEFAULT,
     val artworkFlipAnimation: Boolean = true,
     val showSongListFileName: Boolean = false,

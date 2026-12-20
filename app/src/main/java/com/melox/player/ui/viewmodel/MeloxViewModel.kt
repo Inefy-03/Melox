@@ -516,6 +516,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setAllowRectangularSongListArtwork(allowed: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAllowRectangularSongListArtwork(allowed)
+        }
+    }
+
     fun setCircularArtwork(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setCircularArtwork(enabled)

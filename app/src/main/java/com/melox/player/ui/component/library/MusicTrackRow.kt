@@ -67,6 +67,7 @@ enum class MusicTrackDescriptionMode {
 }
 
 internal val LocalSongListArtworkVisible = compositionLocalOf { true }
+internal val LocalAllowRectangularSongListArtwork = compositionLocalOf { true }
 internal val LocalSongListFileNameVisible = compositionLocalOf { false }
 internal val LocalSongListDurationVisible = compositionLocalOf { true }
 
@@ -147,6 +148,7 @@ fun MusicTrackRow(
                 enabled = enabled,
                 descriptionOverride = descriptionOverride,
                 showArtwork = LocalSongListArtworkVisible.current,
+                allowRectangularArtwork = LocalAllowRectangularSongListArtwork.current,
                 titleOverride = title,
             )
         }
@@ -265,6 +267,7 @@ private fun RowScope.MusicTrackLeadingContent(
     descriptionOverride: String? = null,
     artworkContent: (@Composable () -> Unit)? = null,
     showArtwork: Boolean = true,
+    allowRectangularArtwork: Boolean = false,
     titleOverride: String? = null,
 ) {
     val title = titleOverride ?: track.title ?: stringResource(R.string.music_unknown_title)
@@ -326,6 +329,7 @@ private fun RowScope.MusicTrackLeadingContent(
             modifier = Modifier.alpha(contentAlpha),
             size = artworkSize,
             cornerRadius = artworkCornerRadius,
+            allowRectangular = allowRectangularArtwork,
         )
     } else if (artworkOverlayText != null) {
         Box(
@@ -343,6 +347,7 @@ private fun RowScope.MusicTrackLeadingContent(
                     .alpha(0.1f),
                 size = artworkSize,
                 cornerRadius = artworkCornerRadius,
+                allowRectangular = allowRectangularArtwork,
             )
             Text(
                 text = artworkOverlayText,

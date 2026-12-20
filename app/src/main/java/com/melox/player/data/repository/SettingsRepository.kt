@@ -191,6 +191,7 @@ class SettingsRepository(context: Context) {
                 ?.let { enumValueOrDefault(it, PlaybackColorStyle.ADAPTIVE) }
                 ?: PlaybackColorStyle.ADAPTIVE,
             showSongListArtwork = preferences[Keys.ShowSongListArtwork] ?: true,
+            allowRectangularSongListArtwork = preferences[Keys.AllowRectangularSongListArtwork] ?: true,
             coverShape = preferences[Keys.CoverShape]
                 ?.let { enumValueOrDefault(it, CoverShape.DEFAULT) }
                 ?: if (preferences[Keys.CircularArtwork] == true) {
@@ -579,6 +580,10 @@ class SettingsRepository(context: Context) {
 
     suspend fun setShowSongListArtwork(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowSongListArtwork] = enabled }
+    }
+
+    suspend fun setAllowRectangularSongListArtwork(allowed: Boolean) {
+        dataStore.edit { it[Keys.AllowRectangularSongListArtwork] = allowed }
     }
 
     suspend fun setCircularArtwork(enabled: Boolean) {
@@ -1049,6 +1054,7 @@ class SettingsRepository(context: Context) {
         val AllowRectangularImmersiveArtwork = booleanPreferencesKey("allow_rectangular_immersive_artwork")
         val ImmersiveBackgroundStyle = stringPreferencesKey("immersive_background_style")
         val ShowSongListArtwork = booleanPreferencesKey("show_song_list_artwork")
+        val AllowRectangularSongListArtwork = booleanPreferencesKey("allow_rectangular_song_list_artwork")
         val CircularArtwork = booleanPreferencesKey("circular_artwork")
         val CoverShape = stringPreferencesKey("cover_shape")
         val ArtworkFlipAnimation = booleanPreferencesKey("artwork_flip_animation")

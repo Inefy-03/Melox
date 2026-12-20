@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ fun TrackArtwork(
     size: Dp = ArtworkSize,
     cornerRadius: Dp = ArtworkCornerRadius,
     showLoadingBackground: Boolean = false,
+    allowRectangular: Boolean = false,
 ) {
     val artwork = rememberArtworkBitmapLoadState(
         contentUri = contentUri,
@@ -99,13 +101,19 @@ fun TrackArtwork(
     val bitmap = rememberRetainedArtworkBitmap(artwork)
 
     if (bitmap != null) {
+        val imageModifier = if (allowRectangular) {
+            Modifier.wrapContentSize().size(fittedArtworkSize(bitmap, size))
+        } else {
+            Modifier
+        }
         Image(
             bitmap = remember(bitmap) { bitmap.asImageBitmap() },
             contentDescription = null,
             modifier = modifier
                 .size(size)
+                .then(imageModifier)
                 .squircleClip(cornerRadius),
-            contentScale = ContentScale.Crop,
+            contentScale = if (allowRectangular) ContentScale.Fit else ContentScale.Crop,
             filterQuality = FilterQuality.High,
         )
     } else if (showLoadingBackground && artwork.isLoading) {

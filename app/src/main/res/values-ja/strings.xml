@@ -277,11 +277,12 @@
     <string name="backup_change_location">保存先を変更</string>
     <string name="backup_use_default_location">既定の保存先を使用</string>
     <string name="backup_section">バックアップ</string>
+    <string name="backup_summary">プレイリスト、再生統計、設定をバックアップ</string>
     <string name="backup_restore_section">復元</string>
     <string name="backup_restore_scope_title">復元するデータを選択</string>
     <string name="backup_settings">設定</string>
     <string name="backup_all">すべて</string>
-    <string name="backup_restore_confirm_message">選択したデータがバックアップの内容で上書きされます。</string>
+    <string name="backup_restore_confirm_message">選択したデータがバックアップの内容で上書きされます</string>
     <string name="backup_saved">バックアップが完了しました</string>
     <string name="backup_restored">復元が完了しました</string>
     <string name="backup_permission_denied">Downloads フォルダにバックアップを保存するには、ストレージへのアクセスを許可してください。</string>

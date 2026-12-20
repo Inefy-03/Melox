@@ -41,6 +41,7 @@ fun SettingsScreen(
     onOpenPlaybackBehavior: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenBackup: () -> Unit,
     onOpenScanSettings: () -> Unit,
     onOpenStatistics: () -> Unit,
     onOpenListeningStatistics: () -> Unit,
@@ -127,6 +128,10 @@ fun SettingsScreen(
         }
         item(key = "other") {
             SettingsCard {
+                ArrowPreference(
+                    title = stringResource(R.string.backup_title),
+                    onClick = onOpenBackup,
+                )
                 ArrowPreference(
                     title = stringResource(R.string.settings_about_title),
                     onClick = onOpenAbout,

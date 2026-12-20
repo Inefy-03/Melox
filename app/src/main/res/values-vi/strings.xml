@@ -286,11 +286,12 @@
     <string name="backup_change_location">Đổi vị trí sao lưu</string>
     <string name="backup_use_default_location">Dùng vị trí mặc định</string>
     <string name="backup_section">Sao lưu</string>
+    <string name="backup_summary">Sao lưu danh sách phát, thống kê nghe nhạc và cài đặt</string>
     <string name="backup_restore_section">Khôi phục</string>
     <string name="backup_restore_scope_title">Chọn dữ liệu cần khôi phục</string>
     <string name="backup_settings">Cài đặt</string>
     <string name="backup_all">Tất cả</string>
-    <string name="backup_restore_confirm_message">Thao tác này sẽ thay thế dữ liệu đã chọn bằng nội dung trong bản sao lưu.</string>
+    <string name="backup_restore_confirm_message">Thao tác này sẽ thay thế dữ liệu đã chọn bằng nội dung trong bản sao lưu</string>
     <string name="backup_saved">Sao lưu thành công</string>
     <string name="backup_restored">Khôi phục thành công</string>
     <string name="backup_permission_denied">Cần quyền truy cập bộ nhớ để lưu bản sao lưu vào thư mục Download.</string>

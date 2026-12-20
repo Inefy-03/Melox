@@ -277,11 +277,12 @@
     <string name="backup_change_location">更改備份位置</string>
     <string name="backup_use_default_location">使用預設位置</string>
     <string name="backup_section">備份</string>
+    <string name="backup_summary">備份播放清單、聆聽統計、設定項目</string>
     <string name="backup_restore_section">恢復</string>
     <string name="backup_restore_scope_title">選擇恢復內容</string>
     <string name="backup_settings">設定項</string>
     <string name="backup_all">全部</string>
-    <string name="backup_restore_confirm_message">備份檔案中的內容會覆蓋所選的目前資料。</string>
+    <string name="backup_restore_confirm_message">備份檔案中的內容會覆蓋所選的目前資料</string>
     <string name="backup_saved">備份成功</string>
     <string name="backup_restored">恢復成功</string>
     <string name="backup_permission_denied">儲存到 Download 資料夾需要儲存權限。</string>

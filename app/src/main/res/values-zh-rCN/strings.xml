@@ -277,11 +277,12 @@
     <string name="backup_change_location">更改备份位置</string>
     <string name="backup_use_default_location">使用默认位置</string>
     <string name="backup_section">备份</string>
+    <string name="backup_summary">备份歌单、听歌统计、设置项</string>
     <string name="backup_restore_section">恢复</string>
     <string name="backup_restore_scope_title">选择恢复内容</string>
     <string name="backup_settings">设置项</string>
     <string name="backup_all">全部</string>
-    <string name="backup_restore_confirm_message">备份文件中的内容会覆盖所选的当前数据。</string>
+    <string name="backup_restore_confirm_message">备份文件中的内容会覆盖所选的当前数据</string>
     <string name="backup_saved">备份成功</string>
     <string name="backup_restored">恢复成功</string>
     <string name="backup_permission_denied">保存到 Download 文件夹需要存储权限。</string>

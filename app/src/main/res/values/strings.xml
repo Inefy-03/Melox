@@ -292,11 +292,12 @@
     <string name="backup_change_location">Change backup location</string>
     <string name="backup_use_default_location">Use default location</string>
     <string name="backup_section">Backup</string>
+    <string name="backup_summary">Back up playlists, listening statistics, and settings</string>
     <string name="backup_restore_section">Restore</string>
     <string name="backup_restore_scope_title">Choose what to restore</string>
     <string name="backup_settings">Settings</string>
     <string name="backup_all">Everything</string>
-    <string name="backup_restore_confirm_message">This replaces the selected data with the contents of the backup.</string>
+    <string name="backup_restore_confirm_message">This replaces the selected data with the contents of the backup</string>
     <string name="backup_saved">Backup successful</string>
     <string name="backup_restored">Restore successful</string>
     <string name="backup_permission_denied">Storage access is required to save backups in Downloads.</string>

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -108,7 +114,7 @@ internal fun BackupScreen(
     }
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onBackup()
-        else Toast.makeText(context, R.string.backup_permission_denied, Toast.LENGTH_SHORT).show()
+        else showToast(context, R.string.backup_permission_denied, Toast.LENGTH_SHORT)
     }
     LaunchedEffect(state.location) {
         onCheckLocation()
@@ -180,6 +186,7 @@ internal fun BackupScreen(
                 PageCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = stringResource(R.string.backup_section),
+                        summary = stringResource(R.string.backup_summary),
                         enabled = !state.busy,
                         onClick = {
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && state.location.tree == null &&
@@ -206,19 +213,32 @@ internal fun BackupScreen(
         val dialogMargin = DialogDefaults.insideMargin
         OverlayDialog(
             show = state.restorePreview != null,
-            title = stringResource(R.string.backup_restore_scope_title),
             insideMargin = DpSize(0.dp, dialogMargin.height),
             onDismissRequest = onDismissDialog,
             onDismissFinished = { closingRestoreState = null },
         ) {
             Column(Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.backup_restore_scope_title),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = dialogMargin.width)
+                        .semantics { heading() },
+                    fontSize = MiuixTheme.textStyles.title4.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    color = DialogDefaults.titleColor(),
+                )
+                Text(
+                    text = stringResource(R.string.backup_restore_confirm_message),
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = dialogMargin.width,
+                        end = dialogMargin.width,
+                        bottom = TopAppBarDefaults.SubtitleBottomPadding,
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = stringResource(R.string.backup_restore_confirm_message),
-                        modifier = Modifier.padding(horizontal = dialogMargin.width).padding(bottom = 12.dp),
-                        style = MiuixTheme.textStyles.body2,
-                        color = DialogDefaults.summaryColor(),
-                    )
                     val scopes = BackupScope.entries.filter { it in preview?.scopes.orEmpty() }
                     val colors = DropdownDefaults.dialogDropdownColors()
                     Column(Modifier.selectableGroup()) {

@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -206,6 +207,7 @@ import com.melox.player.ui.screen.playback.playerHidesSystemNavigation
 import com.melox.player.ui.screen.playback.rememberImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playlist.PlaylistDetailScreen
 import com.melox.player.ui.screen.playlist.PlaylistLibraryScreen
+import com.melox.player.ui.screen.settings.BackupScreen
 import com.melox.player.ui.screen.settings.SettingsScreen
 import com.melox.player.ui.screen.settings.ScanMusicScreen
 import com.melox.player.ui.screen.settings.ListeningStatisticsScreen
@@ -292,7 +294,7 @@ fun MeloxApp(
     val context = LocalContext.current
     LaunchedEffect(viewModel, context) {
         viewModel.queueActionMessages.collect { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            showToast(context, message, Toast.LENGTH_SHORT)
         }
     }
     val resources = LocalResources.current
@@ -300,7 +302,7 @@ fun MeloxApp(
         viewModel.backupToasts.collect { toast ->
             val message = toast.count?.let { resources.getString(toast.message, it) }
                 ?: resources.getString(toast.message)
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            showToast(context, message, Toast.LENGTH_SHORT)
         }
     }
     val windowSize = adaptiveWindowSize()
@@ -313,45 +315,45 @@ fun MeloxApp(
     val playlistSaveErrorText = stringResource(R.string.playlist_save_error)
     LaunchedEffect(viewModel, playlistSaveErrorText) {
         viewModel.playlistSaveFailures.collectLatest {
-            Toast.makeText(context, playlistSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, playlistSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, hiddenFolderSaveErrorText) {
         viewModel.hiddenFolderSaveFailures.collectLatest {
-            Toast.makeText(context, hiddenFolderSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, hiddenFolderSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, hiddenTrackSaveErrorText) {
         viewModel.hiddenTrackSaveFailures.collectLatest {
-            Toast.makeText(context, hiddenTrackSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, hiddenTrackSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, libraryCacheSaveErrorText) {
         viewModel.libraryCacheSaveFailures.collectLatest {
-            Toast.makeText(context, libraryCacheSaveErrorText, Toast.LENGTH_LONG).show()
+            showToast(context, libraryCacheSaveErrorText, Toast.LENGTH_LONG)
         }
     }
     LaunchedEffect(compactPlayback.errorMessage) {
         if (compactPlayback.errorMessage != null) {
-            Toast.makeText(
+            showToast(
                 context,
                 playbackErrorText,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     LaunchedEffect(viewModel, scanNoChangesText) {
         viewModel.scanNoChangesEvents.collectLatest {
-            Toast.makeText(
+            showToast(
                 context,
                 scanNoChangesText,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     LaunchedEffect(viewModel, context) {
         viewModel.scanCompletionEvents.collectLatest { songCount ->
-            Toast.makeText(
+            showToast(
                 context,
                 context.resources.getQuantityString(
                     R.plurals.scan_complete,
@@ -359,7 +361,7 @@ fun MeloxApp(
                     songCount,
                 ),
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     val activity = remember(context) { context.findActivity() }
@@ -506,7 +508,6 @@ fun MeloxApp(
     var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
-        if (currentRoute == AppRoute.BACKUP) currentRoute = AppRoute.ROOT
     }
     var standaloneLibraryParent by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
     var sidebarEntryRoute by rememberSaveable { mutableStateOf<AppRoute?>(null) }
@@ -1577,6 +1578,7 @@ fun MeloxApp(
                                 currentRoute = AppRoute.LYRICS_SETTINGS
                             },
                             onOpenAbout = { currentRoute = AppRoute.ABOUT },
+                            onOpenBackup = { currentRoute = AppRoute.BACKUP },
                             onOpenPlaybackBehavior = { currentRoute = AppRoute.PLAYBACK_BEHAVIOR },
                             onOpenAudioOutput = { currentRoute = AppRoute.AUDIO_OUTPUT },
                             onOpenScanSettings = {
@@ -1634,7 +1636,7 @@ fun MeloxApp(
                 else -> listOf(root, AppNavDestination(standaloneLibraryParent, depth = 1))
             }
             when {
-                currentRoute == AppRoute.ROOT || currentRoute == AppRoute.BACKUP -> listOf(root)
+                currentRoute == AppRoute.ROOT -> listOf(root)
                 currentRoute == AppRoute.INTERNAL_STORAGE -> buildList {
                     addAll(libraryParentStack)
                     add(AppNavDestination(AppRoute.INTERNAL_STORAGE, contentKey = INTERNAL_STORAGE_ROOT, depth = size))
@@ -2475,7 +2477,23 @@ fun MeloxApp(
                                                         },
                                                     )
 
-                                                    AppRoute.BACKUP -> Unit
+                                                    AppRoute.BACKUP -> {
+                                                        val backupState by viewModel.backupState.collectAsStateWithLifecycle()
+                                                        BackupScreen(
+                                                            state = backupState,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            onBack = navigateBack,
+                                                            onSetLocation = { viewModel.setBackupLocation(it) },
+                                                            onCheckLocation = viewModel::refreshBackupLocation,
+                                                            onBackup = { viewModel.backup() },
+                                                            onPreviewRestore = { viewModel.previewRestore(it) },
+                                                            onRestore = viewModel::restoreBackup,
+                                                            onShareScanFolder = viewModel::grantBackupScanFolder,
+                                                            onPreviewCleanup = { viewModel.previewMissingSongs() },
+                                                            onCleanup = viewModel::clearMissingSongs,
+                                                            onDismissDialog = viewModel::dismissBackupDialog,
+                                                        )
+                                                    }
 
                                                     AppRoute.SPONSOR -> SponsorScreen(
                                                         bottomContentPadding = routeBottomPadding,
@@ -3089,11 +3107,11 @@ fun MeloxApp(
                             playlist != null &&
                             viewModel.addTracksToPlaylist(playlistId, tracks)
                         ) {
-                            Toast.makeText(
+                            showToast(
                                 context,
                                 resources.getString(R.string.playlist_added_to, playlist.name),
                                 Toast.LENGTH_SHORT,
-                            ).show()
+                            )
                             playlistPickerTracks = null
                             val onAdded = playlistPickerOnAdded
                             playlistPickerOnAdded = null

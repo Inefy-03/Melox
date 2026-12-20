@@ -67,7 +67,7 @@ internal class BackupStorage(context: Context) {
 
     fun save(archive: File, location: BackupLocation) {
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss", Locale.ROOT))
-        val name = "Melox-all-$timestamp-${UUID.randomUUID().toString().take(8)}.zip"
+        val name = "Melox-backup-$timestamp-${UUID.randomUUID().toString().take(8)}.zip"
         val tree = location.tree
         if (tree != null) {
             try {

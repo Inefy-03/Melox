@@ -46,7 +46,7 @@ internal enum class AppRoute {
     LYRICS_SETTINGS,
     LYRICS_INTERFACE,
     ABOUT,
-    BACKUP, // Keep the saved route readable while the backup screen is unavailable.
+    BACKUP,
     ALBUM_DETAIL,
     ARTIST_DETAIL,
     FOLDER_DETAIL,

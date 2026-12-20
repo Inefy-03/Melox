@@ -87,6 +87,7 @@ import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.TrackSelectionActions
+import com.melox.player.ui.component.library.UnindexedScrollBar
 import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.library.toggleTrackSelection
 import com.melox.player.ui.component.playlist.PlaylistNameDialog
@@ -598,6 +599,13 @@ fun PlaylistDetailScreen(
                     scrollBehavior = scrollBehavior,
                     modifier = Modifier
                         .align(Alignment.TopEnd),
+                )
+            } else if (selectionAllowed && displayedTracks.isNotEmpty()) {
+                UnindexedScrollBar(
+                    state = contentListState,
+                    contentPadding = padding,
+                    scrollBehavior = scrollBehavior,
+                    modifier = Modifier.align(Alignment.TopEnd),
                 )
             }
             MusicLocationAction(

@@ -1516,6 +1516,7 @@ fun MeloxApp(
                         MusicListScreen(
                             showLocateAction = !showingSearch,
                             showIndex = !showingSearch,
+                            showScrollBarWhenUnindexed = !showingSearch,
                             currentTrackContentUri = compactPlayback.currentItem?.contentUri,
                             miniPlayerTop = miniPlayerTop,
                             playerContentBounds = playerContentBounds,

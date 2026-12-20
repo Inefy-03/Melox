@@ -63,6 +63,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.melox.player.ui.component.library.UnindexedScrollBar
 
 @Composable
 fun AlbumLibraryScreen(
@@ -161,7 +162,8 @@ fun AlbumLibraryScreen(
             }
         }
 
-        if (showIndex && displayedAlbums.isNotEmpty() && supportsIndex && query.isBlank()) {
+        val showAlphabetIndex = showIndex && displayedAlbums.isNotEmpty() && supportsIndex && query.isBlank()
+        if (showAlphabetIndex) {
             AlphabetSideBar(
                 contentPadding = LocalPageAlphabetIndexPadding.current,
                 sectionIndexMap = sectionIndexMap,
@@ -177,6 +179,13 @@ fun AlbumLibraryScreen(
                 scrollBehavior = scrollBehavior,
                 modifier = Modifier
                     .align(Alignment.TopEnd),
+            )
+        } else if (showIndex && displayedAlbums.isNotEmpty() && query.isBlank()) {
+            UnindexedScrollBar(
+                state = gridState,
+                contentPadding = gridContentPadding,
+                scrollBehavior = scrollBehavior,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }

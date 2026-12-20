@@ -232,6 +232,30 @@ class NavigationAndThemeTest {
     }
 
     @Test
+    fun topBarReturnsOnlyTheVisibleListToTheTop() = kotlinx.coroutines.runBlocking {
+        val page = com.melox.player.ui.component.TopBarScrollContent()
+        page.bounds = androidx.compose.ui.geometry.Rect(0f, 0f, 600f, 800f)
+        val scrolledPages = mutableListOf<String>()
+        fun list(name: String, bounds: androidx.compose.ui.geometry.Rect) =
+            com.melox.player.ui.component.ScrollContentPosition(
+                androidx.compose.runtime.mutableStateOf({ 180f }),
+                androidx.compose.runtime.mutableStateOf({ true }),
+                scrollToTop = { scrolledPages.add(name) },
+            ).also { it.bounds = bounds }
+        val first = list("first", page.bounds)
+        val second = list("second", androidx.compose.ui.geometry.Rect(600f, 0f, 1200f, 800f))
+        page.lists[first] = first
+        page.lists[second] = second
+
+        assertEquals(true, page.scrollToTop())
+        first.bounds = androidx.compose.ui.geometry.Rect(-600f, 0f, 0f, 800f)
+        assertEquals(false, page.scrollToTop())
+        second.bounds = page.bounds
+        assertEquals(true, page.scrollToTop())
+        assertEquals(listOf("first", "second"), scrolledPages)
+    }
+
+    @Test
     fun clearingSearchRestoresTheOriginalViewportAfterQueryRefinement() {
         val position = com.melox.player.ui.component.library.SearchScrollPosition()
         assertEquals(null, position.update("", 42, 17))

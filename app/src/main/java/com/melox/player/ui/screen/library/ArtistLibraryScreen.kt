@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.melox.player.ui.component.library.UnindexedScrollBar
 
 @Composable
 fun ArtistLibraryScreen(
@@ -114,12 +115,12 @@ fun ArtistLibraryScreen(
             }
         }
 
-        if (
+        val showAlphabetIndex =
             showIndex &&
             displayedArtists.isNotEmpty() &&
             sortConfig.field == ArtistSortField.NAME &&
             query.isBlank()
-        ) {
+        if (showAlphabetIndex) {
             AlphabetSideBar(
                 contentPadding = LocalPageAlphabetIndexPadding.current,
                 sectionIndexMap = sectionIndexMap,
@@ -135,6 +136,13 @@ fun ArtistLibraryScreen(
                 scrollBehavior = scrollBehavior,
                 modifier = Modifier
                     .align(Alignment.TopEnd),
+            )
+        } else if (showIndex && displayedArtists.isNotEmpty() && query.isBlank()) {
+            UnindexedScrollBar(
+                state = listState,
+                contentPadding = contentPadding,
+                scrollBehavior = scrollBehavior,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }

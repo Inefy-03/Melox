@@ -1,5 +1,6 @@
 package com.melox.player.ui.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -45,11 +46,9 @@ internal fun SmallTopAppBar(
         { if (inlineTitleEnabled && navigation != null) 1f - navigation.titleAlpha() else 0f }
     }
     val indexTopBarHeight = LocalAlphabetIndexTopBarHeight.current
+    val titleScroll = rememberTopBarTitleScroll()
     val searchExpanded = LocalGlassSearchPage.current?.isExpanded == true
     val blurEnabled = LocalTopBarBlurSettings.current.blurEnabled
-    val contentModifier = Modifier
-        .glassSearchBarTransition(searchExpanded, blurEnabled) { 1f }
-        .stableTopAppBarContentInsets()
     val isContentScrolled = topBarContentScrolled(scrollBehavior)
     val obstructionStart = landscapeNavigation?.centerObstructionStart?.takeIf { secondary }
     val titleAlpha: () -> Float = {
@@ -57,6 +56,19 @@ internal fun SmallTopAppBar(
         val navigationAlpha = if (inlineTitleEnabled) 1f else navigationProgress ?: 1f
         val inlineTitle = shouldShowInlineTopBarTitle(title, titleColor.alpha, navigationProgress, inlineTitleEnabled)
         (glassTitleAlpha?.invoke() ?: if (inlineTitle) 1f else titleColor.alpha) * navigationAlpha
+    }
+    val contentModifier = Modifier
+        .glassSearchBarTransition(searchExpanded, blurEnabled) { 1f }
+        .stableTopAppBarContentInsets()
+        .doubleTapTitleToScroll(titleScroll, scrollBehavior) {
+            title.isNotEmpty() && titleAlpha() > 0f
+        }
+    val barBottomContent: @Composable () -> Unit = {
+        if (titleScroll == null) {
+            bottomContent()
+        } else {
+            Box(Modifier.onSizeChanged { titleScroll.bottomContentHeight = it.height }) { bottomContent() }
+        }
     }
     val barNavigationIcon: @Composable () -> Unit = { TopBarButtonHaptics { navigationIcon() } }
     val barActions: @Composable RowScope.() -> Unit = {
@@ -83,7 +95,7 @@ internal fun SmallTopAppBar(
             titleAlpha = titleAlpha,
             navigationIcon = barNavigationIcon,
             actions = barActions,
-            bottomContent = bottomContent,
+            bottomContent = barBottomContent,
         )
     } else {
         GlassTopAppBar(
@@ -106,7 +118,7 @@ internal fun SmallTopAppBar(
             titleAlpha = titleAlpha,
             navigationIcon = barNavigationIcon,
             actions = barActions,
-            bottomContent = bottomContent,
+            bottomContent = barBottomContent,
         )
     }
 }

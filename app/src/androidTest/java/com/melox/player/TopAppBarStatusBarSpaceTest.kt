@@ -1,10 +1,16 @@
 package com.melox.player
 
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -14,6 +20,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageScaffold
+import com.melox.player.ui.component.LazyColumn
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -49,6 +57,102 @@ class TopAppBarStatusBarSpaceTest {
 
     @Test
     fun smallBarRetainsItsBackgroundAndBoundsWhenStatusBarHides() = checkBar(small = true)
+
+    @Test
+    fun doubleTapLargeTitleReturnsThePageListToTheTop() = checkTitleDoubleTap(small = false)
+
+    @Test
+    fun doubleTapSmallTitleReturnsThePageListToTheTop() = checkTitleDoubleTap(small = true)
+
+    private fun checkTitleDoubleTap(small: Boolean) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val list = LazyListState(firstVisibleItemIndex = 20)
+        val ready = CountDownLatch(1)
+        val barBounds = AtomicReference(Rect.Zero)
+        val lowerBounds = AtomicReference(Rect.Zero)
+        lateinit var view: ComposeView
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme(colors = lightColorScheme()) {
+                            val behavior = MiuixScrollBehavior()
+                            PageScaffold(
+                                hasAlphabetIndex = true,
+                                topBar = {
+                                    val modifier = Modifier.onGloballyPositioned {
+                                        barBounds.set(it.boundsInRoot())
+                                    }
+                                    val bottom: @androidx.compose.runtime.Composable () -> Unit = {
+                                        Box(Modifier.fillMaxWidth().height(32.dp).onGloballyPositioned {
+                                            lowerBounds.set(it.boundsInRoot())
+                                        })
+                                    }
+                                    if (small) {
+                                        SmallTopAppBar("Songs", modifier, scrollBehavior = behavior, bottomContent = bottom)
+                                    } else {
+                                        TopAppBar("Songs", modifier, scrollBehavior = behavior, bottomContent = bottom)
+                                    }
+                                },
+                            ) { padding ->
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    state = list,
+                                    contentPadding = padding,
+                                ) {
+                                    items(100) { Box(Modifier.height(48.dp).fillMaxWidth()) }
+                                }
+                                SideEffect { ready.countDown() }
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue("Indexed page did not compose", ready.await(5, TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            val bar = barBounds.get()
+            val lower = lowerBounds.get()
+            val statusBar = ViewCompat.getRootWindowInsets(view)
+                ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            assertTrue("Title area did not measure", lower.top > bar.top + statusBar)
+            val titleY = (bar.top + statusBar + lower.top) / 2
+
+            fun tap(x: Float, y: Float) {
+                instrumentation.runOnMainSync {
+                    val time = SystemClock.uptimeMillis()
+                    listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+                        val event = MotionEvent.obtain(time, time, action, x, y, 0)
+                        event.source = InputDevice.SOURCE_TOUCHSCREEN
+                        try {
+                            view.dispatchTouchEvent(event)
+                        } finally {
+                            event.recycle()
+                        }
+                    }
+                }
+            }
+
+            tap(lower.center.x, lower.center.y)
+            SystemClock.sleep(80)
+            tap(lower.center.x, lower.center.y)
+            instrumentation.waitForIdleSync()
+            assertEquals(20, list.firstVisibleItemIndex)
+            SystemClock.sleep(android.view.ViewConfiguration.getDoubleTapTimeout().toLong())
+
+            tap(bar.center.x, titleY)
+            assertEquals(20, list.firstVisibleItemIndex)
+            SystemClock.sleep(80)
+            tap(bar.center.x, titleY)
+            val deadline = SystemClock.uptimeMillis() + 3_000L
+            while (list.firstVisibleItemIndex != 0 && SystemClock.uptimeMillis() < deadline) {
+                instrumentation.waitForIdleSync()
+                SystemClock.sleep(16)
+            }
+            assertEquals(0, list.firstVisibleItemIndex)
+            assertEquals(0, list.firstVisibleItemScrollOffset)
+        }
+    }
 
     @Test
     fun progressiveGlassBarMeasuresWithStaleCollapseOffset() {

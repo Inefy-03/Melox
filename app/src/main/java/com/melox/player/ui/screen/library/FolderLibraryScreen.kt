@@ -61,6 +61,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.melox.player.ui.component.library.UnindexedScrollBar
 
 @Composable
 fun FolderLibraryScreen(
@@ -157,11 +158,11 @@ fun FolderLibraryScreen(
             }
         }
 
-        if (
+        val showAlphabetIndex =
             showIndex &&
             displayedFolders.isNotEmpty() &&
             sortConfig.field == FolderSortField.NAME
-        ) {
+        if (showAlphabetIndex) {
             AlphabetSideBar(
                 contentPadding = LocalPageAlphabetIndexPadding.current,
                 sectionIndexMap = listSectionIndexMap,
@@ -177,6 +178,13 @@ fun FolderLibraryScreen(
                 scrollBehavior = scrollBehavior,
                 modifier = Modifier
                     .align(Alignment.TopEnd),
+            )
+        } else if (showIndex && displayedFolders.isNotEmpty()) {
+            UnindexedScrollBar(
+                state = listState,
+                contentPadding = contentPadding,
+                scrollBehavior = scrollBehavior,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -61,12 +64,16 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.RefreshState
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun MusicListScreen(
     onTrackClick: (List<MusicTrack>, Int) -> Unit,
@@ -94,6 +101,7 @@ fun MusicListScreen(
     contentPadding: PaddingValues = PaddingValues(),
     topContentSpacing: Dp = 12.dp,
     showIndex: Boolean = true,
+    showScrollBarWhenUnindexed: Boolean = false,
     selectionMode: Boolean = false,
     selectedTrackUris: Set<String> = emptySet(),
     onSelectionChange: ((Set<String>) -> Unit)? = null,
@@ -293,6 +301,18 @@ fun MusicListScreen(
                 scrollBehavior = scrollBehavior,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+            )
+        } else if (showScrollBarWhenUnindexed && displayedTracks.isNotEmpty()) {
+            VerticalScrollBar(
+                adapter = rememberScrollBarAdapter(listState),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .padding(end = contentPadding.calculateEndPadding(LocalLayoutDirection.current)),
+                trackPadding = LocalPageAlphabetIndexPadding.current.adjustPadding(
+                    bottom = { maxOf(it, contentPadding.calculateBottomPadding(), locateBottomPadding) },
+                ),
+                topAppBarScrollBehavior = scrollBehavior,
             )
         }
         if (showLocateAction) {

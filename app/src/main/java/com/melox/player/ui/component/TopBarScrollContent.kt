@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import com.melox.player.ui.component.library.syncAlphabetJumpTopBar
 import androidx.compose.foundation.lazy.LazyColumn as FoundationLazyColumn
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid as FoundationLazyVerticalGrid
 
@@ -23,18 +24,39 @@ internal class TopBarScrollContent {
     val lists = mutableStateMapOf<Any, ScrollContentPosition>()
     private val visibleList by derivedStateOf(referentialEqualityPolicy()) {
         lists.values.maxByOrNull {
-            val overlap = it.bounds.intersect(bounds)
-            overlap.width.coerceAtLeast(0f) * overlap.height.coerceAtLeast(0f)
+            visibleArea(it)
         }
     }
 
     val distance: Float? get() = visibleList?.distance?.value?.invoke()
     val canScrollBackward: Boolean? get() = visibleList?.canScrollBackward?.value?.invoke()
+
+    suspend fun scrollToTop(behavior: ScrollBehavior): Boolean {
+        val list = visibleList?.takeIf { visibleArea(it) > 0f } ?: return false
+        if (list.canScrollBackward.value()) {
+            syncAlphabetJumpTopBar(behavior.state, behavior.isPinned, canScrollBackward = true)
+            list.scrollToTop()
+        }
+        syncAlphabetJumpTopBar(behavior.state, behavior.isPinned, canScrollBackward = false)
+        return visibleList === list && visibleArea(list) > 0f
+    }
+
+    suspend fun scrollToTop(): Boolean {
+        val list = visibleList?.takeIf { visibleArea(it) > 0f } ?: return false
+        if (list.canScrollBackward.value()) list.scrollToTop()
+        return visibleList === list && visibleArea(list) > 0f
+    }
+
+    private fun visibleArea(list: ScrollContentPosition): Float {
+        val overlap = list.bounds.intersect(bounds)
+        return overlap.width.coerceAtLeast(0f) * overlap.height.coerceAtLeast(0f)
+    }
 }
 
 internal class ScrollContentPosition(
     val distance: State<() -> Float>,
     val canScrollBackward: State<() -> Boolean>,
+    val scrollToTop: suspend () -> Unit = {},
 ) {
     var bounds by mutableStateOf(Rect.Zero)
 }
@@ -42,11 +64,16 @@ internal class ScrollContentPosition(
 internal val LocalTopBarScrollContent = staticCompositionLocalOf<TopBarScrollContent?> { null }
 
 @Composable
-private fun Modifier.topBarScrollContent(canScrollBackward: () -> Boolean, distance: () -> Float): Modifier {
+private fun Modifier.topBarScrollContent(
+    scrollState: Any,
+    canScrollBackward: () -> Boolean,
+    scrollToTop: suspend () -> Unit,
+    distance: () -> Float,
+): Modifier {
     val owner = LocalTopBarScrollContent.current ?: return this
     val latest = rememberUpdatedState(distance)
     val latestCanScrollBackward = rememberUpdatedState(canScrollBackward)
-    val position = remember(owner) { ScrollContentPosition(latest, latestCanScrollBackward) }
+    val position = remember(owner, scrollState) { ScrollContentPosition(latest, latestCanScrollBackward, scrollToTop) }
     DisposableEffect(owner, position) {
         owner.lists[position] = position
         onDispose { owner.lists.remove(position) }
@@ -75,7 +102,11 @@ internal fun LazyColumn(
     overscrollEffect: OverscrollEffect? = androidx.compose.foundation.rememberOverscrollEffect(),
     content: LazyListScope.() -> Unit,
 ) = FoundationLazyColumn(
-    modifier.topBarScrollContent(canScrollBackward = { state.canScrollBackward }) { if (!state.canScrollBackward) 0f else if (state.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY else state.firstVisibleItemScrollOffset.toFloat() },
+    modifier.topBarScrollContent(
+        scrollState = state,
+        canScrollBackward = { state.canScrollBackward },
+        scrollToTop = { state.scrollToItem(0) },
+    ) { if (!state.canScrollBackward) 0f else if (state.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY else state.firstVisibleItemScrollOffset.toFloat() },
     state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment,
     flingBehavior, userScrollEnabled, overscrollEffect, content = content,
 )
@@ -94,7 +125,11 @@ internal fun LazyVerticalGrid(
     overscrollEffect: OverscrollEffect? = androidx.compose.foundation.rememberOverscrollEffect(),
     content: LazyGridScope.() -> Unit,
 ) = FoundationLazyVerticalGrid(
-    columns, modifier.topBarScrollContent(canScrollBackward = { state.canScrollBackward }) { if (!state.canScrollBackward) 0f else if (state.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY else state.firstVisibleItemScrollOffset.toFloat() },
+    columns, modifier.topBarScrollContent(
+        scrollState = state,
+        canScrollBackward = { state.canScrollBackward },
+        scrollToTop = { state.scrollToItem(0) },
+    ) { if (!state.canScrollBackward) 0f else if (state.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY else state.firstVisibleItemScrollOffset.toFloat() },
     state, contentPadding, reverseLayout, verticalArrangement, horizontalArrangement,
     flingBehavior, userScrollEnabled, overscrollEffect, content = content,
 )

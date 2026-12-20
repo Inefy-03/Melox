@@ -1,7 +1,5 @@
 package com.melox.player.ui.component.library
 
-import top.yukonga.miuix.kmp.icon.symbol.*
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,7 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,10 +50,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarState
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -65,11 +59,6 @@ internal val AlphabetSideBarWidth = 20.dp
 
 internal val AlphabetSections =
     listOf("0") + ('A'..'Z').map(Char::toString) + listOf("#")
-
-private sealed interface AlphabetSideBarItem {
-    data object ScrollTop : AlphabetSideBarItem
-    data class Section(val value: String) : AlphabetSideBarItem
-}
 
 @Composable
 fun AlphabetSideBar(
@@ -88,59 +77,35 @@ fun AlphabetSideBar(
     val density = LocalDensity.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val scope = rememberCoroutineScope()
-    val items = remember(sections) {
-        listOf<AlphabetSideBarItem>(AlphabetSideBarItem.ScrollTop) +
-            sections.map(AlphabetSideBarItem::Section)
-    }
     var scrollJob by remember { mutableStateOf<Job?>(null) }
-    var selectedItem by remember { mutableStateOf<AlphabetSideBarItem?>(null) }
-    var indicatorItem by remember { mutableStateOf<AlphabetSideBarItem?>(null) }
+    var selectedIndex by remember { mutableIntStateOf(-1) }
+    var indicatorSection by remember { mutableStateOf<String?>(null) }
     var indicatorVisible by remember { mutableStateOf(false) }
-    var lastSelectedIndex by remember { mutableIntStateOf(-1) }
     val currentItemCount by rememberUpdatedState(itemCount)
     val currentSectionIndexMap by rememberUpdatedState(sectionIndexMap)
-    val currentSections by rememberUpdatedState(sections)
     val currentIsAtTarget by rememberUpdatedState(isAtTarget)
     val currentCanScrollBackward by rememberUpdatedState(canScrollBackward)
-    val scrollTopVisible by remember {
-        derivedStateOf { currentItemCount > 0 && !currentIsAtTarget(0) }
-    }
-    val currentShowScrollTop by rememberUpdatedState(scrollTopVisible)
     val currentScrollToItem by rememberUpdatedState(scrollToItem)
     val currentScrollBehavior by rememberUpdatedState(scrollBehavior)
 
     LaunchedEffect(sectionIndexMap, itemCount, scrollStateKey) {
         scrollJob?.cancel()
         scrollJob = null
-        selectedItem = null
+        selectedIndex = -1
         indicatorVisible = false
-        lastSelectedIndex = -1
     }
 
-    fun targetIndex(item: AlphabetSideBarItem): Int = when (item) {
-        AlphabetSideBarItem.ScrollTop -> 0
-        is AlphabetSideBarItem.Section -> findAlphabetTargetIndex(
-            section = item.value,
-            sectionIndexMap = currentSectionIndexMap,
-            sections = currentSections,
-        )
-    }
-
-    fun updateSelection(
-        index: Int,
-        force: Boolean = false,
-    ) {
-        if (index !in items.indices || (!force && index == lastSelectedIndex)) return
-        val item = items[index]
-        if (item == AlphabetSideBarItem.ScrollTop && !currentShowScrollTop) return
-        lastSelectedIndex = index
-        selectedItem = item
-        indicatorItem = item
+    fun updateSelection(index: Int) {
+        if (index !in sections.indices || index == selectedIndex) return
+        val section = sections[index]
+        selectedIndex = index
+        indicatorSection = section
         indicatorVisible = true
 
         val maxIndex = currentItemCount - 1
         if (maxIndex < 0) return
-        val targetIndex = targetIndex(item).coerceIn(0, maxIndex)
+        val targetIndex = findAlphabetTargetIndex(section, currentSectionIndexMap, sections)
+            .coerceIn(0, maxIndex)
         scrollJob?.cancel()
         scrollJob = scope.launch {
             try {
@@ -164,19 +129,13 @@ fun AlphabetSideBar(
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
-    fun clearSelection() {
-        selectedItem = null
-        indicatorVisible = false
-        lastSelectedIndex = -1
-    }
-
     val preferredCellHeight = 15.dp
     BoxWithConstraints(modifier = modifier.padding(contentPadding).fillMaxHeight()) {
         if (maxHeight <= 0.dp || sections.isEmpty()) return@BoxWithConstraints
 
         val slotCount = (maxHeight / preferredCellHeight).toInt()
-        val ranges = remember(items.size, slotCount) {
-            listOf(0..0) + alphabetSectionRanges(sections.size, slotCount - 1)
+        val ranges = remember(sections.size, slotCount) {
+            alphabetSectionRanges(sections.size, slotCount)
         }
         val currentRanges by rememberUpdatedState(ranges)
         val cellSize = with(density) {
@@ -194,7 +153,7 @@ fun AlphabetSideBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AlphabetIndicator(
-                item = indicatorItem,
+                section = indicatorSection,
                 visible = indicatorVisible,
             )
             Box(modifier = Modifier.width(12.dp))
@@ -202,29 +161,18 @@ fun AlphabetSideBar(
                 modifier = Modifier
                     .width(AlphabetSideBarWidth)
                     .height(barHeight)
-                    .pointerInput(items, sectionIndexMap, scrollStateKey) {
+                    .pointerInput(sections, sectionIndexMap, scrollStateKey) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             down.consume()
-                            val downItemIndex = alphabetItemIndexAt(down.position.y, size.height, currentRanges)
                             var dragged = false
-                            var released = false
-                            if (downItemIndex != 0) {
-                                updateSelection(downItemIndex)
-                            } else if (currentShowScrollTop) {
-                                selectedItem = items[0]
-                                indicatorItem = items[0]
-                                indicatorVisible = true
-                            }
+                            updateSelection(alphabetItemIndexAt(down.position.y, size.height, currentRanges))
                             try {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                         ?: break
-                                    if (!change.pressed) {
-                                        released = true
-                                        break
-                                    }
+                                    if (!change.pressed) break
                                     change.consume()
                                     if (
                                         !dragged &&
@@ -233,36 +181,24 @@ fun AlphabetSideBar(
                                         dragged = true
                                     }
                                     if (dragged) {
-                                        updateSelection(
-                                            alphabetItemIndexAt(change.position.y, size.height, currentRanges)
-                                                .coerceAtLeast(1),
-                                        )
+                                        updateSelection(alphabetItemIndexAt(change.position.y, size.height, currentRanges))
                                     }
                                 }
                             } finally {
-                                if (
-                                    released &&
-                                    !dragged &&
-                                    downItemIndex == 0 &&
-                                    currentShowScrollTop
-                                ) {
-                                    updateSelection(0, force = true)
-                                }
-                                clearSelection()
+                                selectedIndex = -1
+                                indicatorVisible = false
                             }
                         }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                val selectedIndex = items.indexOf(selectedItem)
                 ranges.forEach { range ->
                     AlphabetCell(
-                        item = items[range.first].takeIf { range.first == range.last },
+                        section = sections[range.first].takeIf { range.first == range.last },
                         selected = selectedIndex in range,
                         size = cellSize,
                         textScale = textScale,
-                        showScrollTop = scrollTopVisible,
                     )
                 }
             }
@@ -282,11 +218,11 @@ internal fun syncAlphabetJumpTopBar(state: TopAppBarState, isPinned: Boolean, ca
 
 @Composable
 private fun AlphabetIndicator(
-    item: AlphabetSideBarItem?,
+    section: String?,
     visible: Boolean,
 ) {
     AnimatedVisibility(
-        visible = visible && item != null,
+        visible = visible && section != null,
         enter = fadeIn() + scaleIn(),
         exit = fadeOut() + scaleOut(),
     ) {
@@ -299,35 +235,21 @@ private fun AlphabetIndicator(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            when (item) {
-                AlphabetSideBarItem.ScrollTop -> Icon(
-                    imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .rotate(90f),
-                    tint = MiuixTheme.colorScheme.primary,
-                )
-
-                is AlphabetSideBarItem.Section -> AlphabetText(
-                    text = item.value,
-                    style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.Bold),
-                    color = MiuixTheme.colorScheme.primary,
-                )
-
-                null -> Unit
-            }
+            AlphabetText(
+                text = section.orEmpty(),
+                style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.Bold),
+                color = MiuixTheme.colorScheme.primary,
+            )
         }
     }
 }
 
 @Composable
 private fun AlphabetCell(
-    item: AlphabetSideBarItem?,
+    section: String?,
     selected: Boolean,
     size: Dp,
     textScale: Float,
-    showScrollTop: Boolean,
 ) {
     val selectedColor = if (MiuixTheme.colorScheme.surface.luminance() > 0.5f) {
         Color.Black
@@ -344,33 +266,16 @@ private fun AlphabetCell(
         modifier = Modifier.width(AlphabetSideBarWidth).height(size),
         contentAlignment = Alignment.Center,
     ) {
-        when (item) {
-            AlphabetSideBarItem.ScrollTop -> AnimatedVisibility(
-                visible = showScrollTop,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(12.dp.coerceAtMost(size))
-                        .rotate(90f),
-                    tint = cellColor,
+        AlphabetText(
+            text = section ?: "·",
+            style = MiuixTheme.textStyles.footnote2.let {
+                it.copy(
+                    fontSize = it.fontSize * textScale,
+                    lineHeight = if (it.lineHeight.isSpecified) it.lineHeight * textScale else it.lineHeight,
                 )
-            }
-
-            is AlphabetSideBarItem.Section, null -> AlphabetText(
-                text = item?.value ?: "·",
-                style = MiuixTheme.textStyles.footnote2.let {
-                    it.copy(
-                        fontSize = it.fontSize * textScale,
-                        lineHeight = if (it.lineHeight.isSpecified) it.lineHeight * textScale else it.lineHeight,
-                    )
-                },
-                color = cellColor,
-            )
-        }
+            },
+            color = cellColor,
+        )
     }
 }
 
@@ -383,24 +288,24 @@ private fun AlphabetText(text: String, style: TextStyle, color: Color) {
     }
 }
 
-// Item 0 belongs to ScrollTop. The first and last sections flank the letter range.
+// The first and last sections flank the letter range.
 internal fun alphabetSectionRanges(sectionCount: Int, slots: Int): List<IntRange> {
     if (slots >= sectionCount || sectionCount <= 5) {
-        return (1..sectionCount).map { it..it }
+        return (0 until sectionCount).map { it..it }
     }
 
-    val lastLetter = sectionCount - 1
+    val lastLetter = sectionCount - 2
     val visibleLetters = ((slots - 1) / 2).coerceAtLeast(2)
     return buildList {
-        add(1..1)
-        var previous = 1
+        add(0..0)
+        var previous = 0
         for (index in 0 until visibleLetters) {
-            val letter = 2 + (index * (lastLetter - 2f) / (visibleLetters - 1)).roundToInt()
+            val letter = 1 + (index * (lastLetter - 1f) / (visibleLetters - 1)).roundToInt()
             if (letter > previous + 1) add((previous + 1) until letter)
             add(letter..letter)
             previous = letter
         }
-        add(sectionCount..sectionCount)
+        add(sectionCount - 1..sectionCount - 1)
     }
 }
 

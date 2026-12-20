@@ -1,8 +1,10 @@
 package com.melox.player
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
@@ -46,6 +48,9 @@ import com.melox.player.ui.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBar as OfficialGlassNavigationBar
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationItem as OfficialGlassNavigationItem
 import com.melox.player.ui.glass.GlassNavigationItem
+import com.melox.player.data.repository.SettingsRepository
+import com.melox.player.model.BottomBarStyle
+import com.melox.player.model.BottomBarTab
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.GlassMenuHost
@@ -63,10 +68,65 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
+import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class NavigationBarInteractionTest {
     private data class MenuRoute(val detail: Boolean) : NavKey
+
+    @Test
+    fun removingTheSelectedFifthTabReturnsToTheDefaultTab() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val repository = SettingsRepository(context)
+        val original = repository.loadSettings()
+        val welcome = context.getSharedPreferences("welcome", Context.MODE_PRIVATE)
+        val welcomeCompleted = welcome.getBoolean("completed", false).takeIf { welcome.contains("completed") }
+
+        fun hasSelectedTab(node: AccessibilityNodeInfo?, label: String): Boolean {
+            if (node == null) return false
+            if (node.isSelected && (node.text?.toString() == label || node.contentDescription?.toString() == label)) {
+                return true
+            }
+            return (0 until node.childCount).any { hasSelectedTab(node.getChild(it), label) }
+        }
+
+        fun awaitSelectedTab(label: String) {
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            while (!hasSelectedTab(instrumentation.uiAutomation.rootInActiveWindow, label)) {
+                check(SystemClock.elapsedRealtime() < deadline) { "Tab was never selected: $label" }
+                SystemClock.sleep(16)
+            }
+        }
+
+        try {
+            welcome.edit().putBoolean("completed", true).apply()
+            repository.setBottomBarStyle(BottomBarStyle.NORMAL)
+            repository.setBottomBarItemCount(5)
+            repository.setBottomBarOrder(BottomBarTab.entries)
+            repository.setDefaultHomePage(BottomBarTab.PLAYLISTS)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var playlistsTitle: String
+                lateinit var homeTitle: String
+                scenario.onActivity {
+                    playlistsTitle = it.getString(R.string.home_playlists_title)
+                    homeTitle = it.getString(R.string.navigation_home)
+                }
+                awaitSelectedTab(playlistsTitle)
+                repository.setBottomBarItemCount(4)
+                awaitSelectedTab(homeTitle)
+            }
+        } finally {
+            repository.setBottomBarItemCount(original.bottomBarItemCount)
+            repository.setBottomBarOrder(original.bottomBarOrder)
+            repository.setDefaultHomePage(original.defaultHomePage)
+            repository.setBottomBarStyle(original.bottomBarStyle)
+            welcome.edit().apply {
+                if (welcomeCompleted == null) remove("completed")
+                else putBoolean("completed", welcomeCompleted)
+            }.apply()
+        }
+    }
 
     @Test
     fun iconDropdownOwnsPredictiveBackUntilItsPanelExits() {

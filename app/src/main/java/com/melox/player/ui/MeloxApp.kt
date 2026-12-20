@@ -409,8 +409,9 @@ fun MeloxApp(
         windowWidth
     }
     val visibleTabs = remember(settings.bottomBarOrder, settings.bottomBarItemCount) { settings.bottomBarOrder.take(settings.bottomBarItemCount) }
+    val rootPagerKey = remember(visibleTabs) { visibleTabs.map { it.name } }
     var lastRootTab by rememberSaveable { mutableStateOf(settings.defaultHomePage) }
-    val pagerState = key(visibleTabs) {
+    val pagerState = key(rootPagerKey) {
         rememberPagerState(
             initialPage = visibleTabs.indexOf(lastRootTab).takeIf { it >= 0 }
                 ?: visibleTabs.indexOf(settings.defaultHomePage),
@@ -2270,9 +2271,8 @@ fun MeloxApp(
                                             LocalSecondaryTopBar provides (route.route != AppRoute.ROOT),
                                         ) {
                                             if (route.route == AppRoute.ROOT) {
-                                                content(
-                                                    currentRootPadding,
-                                                )
+                                                // Replace the item provider together with its page count and keys.
+                                                key(rootPagerKey) { content(currentRootPadding) }
                                             } else {
                                                 val routeBottomPadding =
                                                     currentOuterPadding

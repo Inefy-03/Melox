@@ -64,11 +64,18 @@
     <string name="playlist_sort_action">プレイリストを並べ替え</string>
     <string name="playlist_sort_custom">手動</string>
     <string name="playlist_more_actions">プレイリストの操作</string>
+    <string name="playlist_export">エクスポート</string>
+    <string name="playlist_import">プレイリストをインポート</string>
+    <string name="playlist_export_txt_details">曲情報（TXT）</string>
+    <string name="playlist_export_success">プレイリストをエクスポートしました</string>
+    <string name="playlist_export_failed">プレイリストをエクスポートできませんでした</string>
+    <string name="playlist_import_result">%2$d 曲中 %1$d 曲をインポートしました</string>
+    <string name="playlist_import_failed">プレイリストをインポートできませんでした</string>
     <string name="playlist_add_collection">すべてプレイリストに追加</string>
     <plurals name="playlist_song_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
-    <plurals name="playlist_card_song_count">
+    <plurals name="short_song_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
 

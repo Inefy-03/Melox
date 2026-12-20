@@ -64,12 +64,20 @@
     <string name="playlist_sort_action">Sort playlist</string>
     <string name="playlist_sort_custom">Custom</string>
     <string name="playlist_more_actions">Playlist actions</string>
+    <string name="playlist_export">Export</string>
+    <string name="playlist_import">Import playlist</string>
+    <string name="playlist_export_txt_details">Song info (TXT)</string>
+    <string name="playlist_export_success">Playlist exported</string>
+    <string name="playlist_export_failed">Could not export playlist</string>
+    <string name="playlist_import_result">Imported %1$d of %2$d songs</string>
+    <string name="playlist_import_failed">Could not import playlist</string>
+    <string name="playlist_file_formats" translatable="false">M3U8 / M3U / TXT</string>
     <string name="playlist_add_collection">Add all to playlist</string>
     <plurals name="playlist_song_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
-    <plurals name="playlist_card_song_count">
+    <plurals name="short_song_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>

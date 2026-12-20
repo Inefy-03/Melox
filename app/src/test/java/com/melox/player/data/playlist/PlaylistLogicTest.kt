@@ -7,6 +7,7 @@ import com.melox.player.model.ResolvedPlaylistTrack
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.StringWriter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,74 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistLogicTest {
+    @Test
+    fun playlistFileRoundTripsAllFormatsWithUnicodePathsAndSongOrder() {
+        val first = track(1, "夜に駆ける", "content://media/first").copy(
+            folderPath = "/storage/emulated/0/Music",
+            fileName = "夜に駆ける.mp3",
+        )
+        val second = track(2, "Second", "content://media/second")
+        val tracks = listOf(second, first)
+        val references = listOf(second.contentUri, requireNotNull(playlistTrackPath(first)))
+        for (format in listOf(PlaylistFileFormat.M3U8, PlaylistFileFormat.M3U, PlaylistFileFormat.TXT)) {
+            val output = StringWriter()
+            writePlaylistFile(output, format, tracks, references)
+            assertEquals(format != PlaylistFileFormat.TXT, output.toString().startsWith("#EXTM3U"))
+            val imported = readPlaylistFile(
+                output.toString().byteInputStream(),
+                "Favorites.${format.extension}",
+                listOf(first, second),
+            )
+            assertEquals("Favorites", imported.name)
+            assertEquals(tracks, imported.tracks)
+            assertEquals(2, imported.referenceCount)
+        }
+    }
+
+    @Test
+    fun playlistSongDetailsExportUsesMetadataWithoutRequiringPaths() {
+        val tracks = listOf(
+            track(1, "夜に駆ける", "uri:1"),
+            track(2, "Unused", "uri:2").copy(title = null, artist = "  ", album = "New\nAlbum"),
+        )
+        val output = StringWriter()
+        writePlaylistFile(output, PlaylistFileFormat.TXT_DETAILS, tracks, emptyList())
+        assertEquals("夜に駆ける - Artist 1 - Album 1\n2.mp3 - New Album", output.toString())
+        assertThrows(IllegalArgumentException::class.java) {
+            readPlaylistFile(output.toString().byteInputStream(), "Favorites.songs.txt", tracks)
+        }
+    }
+
+    @Test
+    fun playlistImportUsesRelativePathsWithoutGuessingAmbiguousSongs() {
+        val first = track(1, "First", "content://media/first").copy(
+            folderPath = "/storage/emulated/0/Music/A",
+            fileName = "same.mp3",
+        )
+        val second = first.copy(id = 2, folderPath = "/storage/emulated/0/Music/B", contentUri = "content://media/second")
+        val input = "\uFEFF#EXTM3U\r\n#EXTINF:1,First\r\n../Music/A/same.mp3\r\nsame.mp3\r\nfile:///sdcard/Music/B/same.mp3"
+        val imported = readPlaylistFile(
+            input.byteInputStream(),
+            "Playlist.M3U8",
+            listOf(second, first),
+            directory = "/storage/emulated/0/Download",
+        )
+        assertEquals(listOf(first, second), imported.tracks)
+        assertEquals(3, imported.referenceCount)
+    }
+
+    @Test
+    fun playlistImportAcceptsLegacyTextEncodingsAndRejectsStreamingPlaylists() {
+        val song = track(1, "歌曲", "content://media/song").copy(fileName = "歌曲.mp3")
+        val utf16 = readPlaylistFile("歌曲.mp3".byteInputStream(Charsets.UTF_16), "Songs.txt", listOf(song))
+        val legacy = readPlaylistFile("歌曲.mp3".byteInputStream(charset("GB18030")), "Songs.m3u", listOf(song))
+        assertEquals(listOf(song), utf16.tracks)
+        assertEquals(listOf(song), legacy.tracks)
+        assertThrows(IllegalArgumentException::class.java) {
+            readPlaylistFile("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=30".byteInputStream(), "stream.m3u8", listOf(song))
+        }
+    }
+
     @Test
     fun artworkUsesPersistedCustomOrderInsteadOfAdditionTimes() = runBlocking {
         val playlist = playlist(

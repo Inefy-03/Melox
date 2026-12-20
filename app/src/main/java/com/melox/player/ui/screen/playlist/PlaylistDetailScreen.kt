@@ -5,6 +5,7 @@ import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.net.Uri
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.data.playlist.PlaylistFileFormat
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.musicSectionKey
 import com.melox.player.data.library.SongSearchFields
@@ -151,7 +153,7 @@ fun PlaylistDetailScreen(
                 } else {
                     R.string.playlist_custom_cover_failed
                 }
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                showToast(context, message, Toast.LENGTH_SHORT)
             }
         }
     }
@@ -172,6 +174,8 @@ fun PlaylistDetailScreen(
     val persistedDisplayedTracks = remember(resolvedTracks, sortConfig) {
         sortPlaylistTracks(resolvedTracks, sortConfig)
     }
+    val exportTracks = remember(persistedDisplayedTracks) { persistedDisplayedTracks.map { it.track } }
+    val exportPlaylist = rememberPlaylistExport(playlist.id, playlist.name, exportTracks)
     var selectedEntryIds by remember(playlist.id) {
         mutableStateOf<Set<String>>(emptySet())
     }
@@ -419,6 +423,7 @@ fun PlaylistDetailScreen(
                                         coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                     },
                                     onDelete = { showDelete = true },
+                                    onExport = exportPlaylist,
                                 )
                             },
                         )
@@ -686,13 +691,30 @@ private fun RowScope.PlaylistActionsButton(
     onRename: () -> Unit,
     onCustomCover: () -> Unit,
     onDelete: () -> Unit,
+    onExport: (PlaylistFileFormat) -> Unit,
 ) {
     OverlayIconDropdownMenu(
-        entry = DropdownEntry(listOf(
-            DropdownItem(text = stringResource(R.string.playlist_rename), onClick = onRename),
-            DropdownItem(text = stringResource(R.string.playlist_custom_cover), onClick = onCustomCover),
-            DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
-        )),
+        entries = listOf(
+            DropdownEntry(listOf(
+                DropdownItem(text = stringResource(R.string.playlist_rename), onClick = onRename),
+                DropdownItem(text = stringResource(R.string.playlist_custom_cover), onClick = onCustomCover),
+                DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
+            )),
+            DropdownEntry(listOf(
+                DropdownItem(
+                    text = stringResource(R.string.playlist_export),
+                    children = PlaylistFileFormat.entries.map { format ->
+                        DropdownItem(
+                            text = if (format == PlaylistFileFormat.TXT_DETAILS) {
+                                stringResource(R.string.playlist_export_txt_details)
+                            } else format.name,
+                            onClick = { onExport(format) },
+                        )
+                    },
+                ),
+            )),
+        ),
+        collapseOnSelection = true,
     ) {
         Icon(MiuixIcons.Symbol.More.toImageVector(), stringResource(R.string.playlist_more_actions), Modifier.topBarIconSize())
     }

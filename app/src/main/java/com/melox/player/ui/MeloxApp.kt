@@ -2732,6 +2732,8 @@ fun MeloxApp(
                                                     AppRoute.PLAYLISTS ->
                                                         PlaylistLibraryScreen(
                                                             playlists = playlistState.playlists,
+                                                            libraryTracks = uiState.tracks,
+                                                            onImportPlaylist = viewModel::createPlaylist,
                                                             loaded = playlistState.loaded,
                                                             onMovePlaylists = viewModel::movePlaylists,
                                                             landscape = windowWidth > windowHeight,

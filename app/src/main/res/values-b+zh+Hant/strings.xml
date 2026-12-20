@@ -64,11 +64,18 @@
     <string name="playlist_sort_action">播放清單排序</string>
     <string name="playlist_sort_custom">自訂</string>
     <string name="playlist_more_actions">播放清單操作</string>
+    <string name="playlist_export">匯出</string>
+    <string name="playlist_import">匯入播放清單</string>
+    <string name="playlist_export_txt_details">TXT 資訊</string>
+    <string name="playlist_export_success">播放清單已匯出</string>
+    <string name="playlist_export_failed">無法匯出播放清單</string>
+    <string name="playlist_import_result">已匯入 %1$d/%2$d 首歌曲</string>
+    <string name="playlist_import_failed">無法匯入播放清單</string>
     <string name="playlist_add_collection">全部新增到播放清單</string>
     <plurals name="playlist_song_count">
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
-    <plurals name="playlist_card_song_count">
+    <plurals name="short_song_count">
         <item quantity="other">%1$d首</item>
     </plurals>
 

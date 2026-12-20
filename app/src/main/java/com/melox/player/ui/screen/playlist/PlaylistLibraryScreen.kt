@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.LocalPlaylist
+import com.melox.player.model.MusicTrack
+import com.melox.player.ui.component.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.TopBarBackdrop
@@ -66,6 +70,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun PlaylistLibraryScreen(
     playlists: List<LocalPlaylist>,
     loaded: Boolean,
+    libraryTracks: List<MusicTrack>,
+    onImportPlaylist: (String, List<MusicTrack>) -> String?,
     landscape: Boolean,
     bottomContentPadding: Dp,
     onBack: () -> Unit,
@@ -74,6 +80,7 @@ fun PlaylistLibraryScreen(
     onMovePlaylists: (List<String>) -> Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val importPlaylist = rememberPlaylistImport(libraryTracks, onImportPlaylist)
     val layoutDirection = LocalLayoutDirection.current
     val gridState = rememberLazyGridState()
     var draftPlaylists by remember { mutableStateOf(playlists) }
@@ -120,10 +127,23 @@ fun PlaylistLibraryScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { if (draggedPlaylistId == null) onCreatePlaylist() }) {
+                        OverlayIconDropdownMenu(
+                            entry = DropdownEntry(listOf(
+                                DropdownItem(
+                                    text = stringResource(R.string.playlist_create_title),
+                                    onClick = onCreatePlaylist,
+                                ),
+                                DropdownItem(
+                                    text = stringResource(R.string.playlist_import),
+                                    summary = stringResource(R.string.playlist_file_formats),
+                                    onClick = importPlaylist,
+                                ),
+                            )),
+                            enabled = loaded && draggedPlaylistId == null,
+                        ) {
                             Icon(
-                                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
-                                contentDescription = stringResource(R.string.playlist_create),
+                                imageVector = MiuixIcons.Symbol.More.toImageVector(),
+                                contentDescription = stringResource(R.string.playlist_more_actions),
                                 modifier = Modifier.topBarIconSize(),
                             )
                         }

@@ -105,7 +105,7 @@ fun PlaylistGridItem(
                 )
                 Text(
                     text = pluralStringResource(
-                        R.plurals.playlist_card_song_count,
+                        R.plurals.short_song_count,
                         playlist.entries.size,
                         playlist.entries.size,
                     ),

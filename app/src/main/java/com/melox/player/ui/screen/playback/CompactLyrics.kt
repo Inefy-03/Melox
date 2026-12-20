@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,8 +47,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP
+import com.melox.player.model.ArtworkLyricTextSizeRange
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricsDocument
@@ -78,7 +79,6 @@ internal const val COMPACT_LYRIC_INACTIVE_ALPHA = 0.45f
 private val CompactLyricScrollEasing = Easing { 1f - (1f - it) * (1f - it) }
 private val CompactArtworkMotion = spring<Dp>(dampingRatio = 1f, stiffness = 350f)
 private val CompactLyricHorizontalEdgeFadeWidth = 6.dp
-private val ExpandedArtworkLyricsHeight = 64.dp
 
 internal fun compactLyricsDocument(lyrics: LyricsUiState, mediaId: String?): LyricsDocument? {
     val available = lyrics as? LyricsUiState.Available ?: return null
@@ -102,16 +102,21 @@ internal fun rememberCompactArtworkLyricsPresence(lyrics: LyricsUiState): Boolea
     return present
 }
 
-internal fun compactLyricAuxiliaryText(
+internal data class CompactLyricCaption(val lines: List<String>, val isPronunciation: Boolean)
+
+internal fun compactLyricCaptions(
     line: LyricLine,
     showTranslation: Boolean,
     showRomanization: Boolean,
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     appLanguageTag: String = "en",
-): List<String> = listOfNotNull(
-    if (showRomanization) lyricPhonetics(line).standaloneRomanization else null,
-    if (showTranslation) line.translationFor(translationLanguage, appLanguageTag) else null,
-).flatMap { caption -> caption.lines().map(String::trim).filter(String::isNotEmpty) }
+): List<CompactLyricCaption> = buildList {
+    if (showRomanization) lyricPhonetics(line).standaloneRomanization?.let { add(compactCaption(it, true)) }
+    if (showTranslation) line.translationFor(translationLanguage, appLanguageTag)?.let { add(compactCaption(it, false)) }
+}
+
+private fun compactCaption(text: String, isPronunciation: Boolean) =
+    CompactLyricCaption(text.lines().map(String::trim).filter(String::isNotEmpty), isPronunciation)
 
 internal fun compactLyricSingleLine(line: LyricLine): LyricLine {
     fun String.hasBreak() = '\n' in this || '\r' in this
@@ -119,13 +124,14 @@ internal fun compactLyricSingleLine(line: LyricLine): LyricLine {
     if (line.text?.hasBreak() != true && line.words.none { it.hasBreak() } &&
         line.romanizations.none { it.text.hasBreak() || it.words.any { word -> word.hasBreak() } }
     ) return line
-    fun String.singleLine() = replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ')
+    fun String.singleLine(preserveOffsets: Boolean = false) =
+        replace("\r\n", if (preserveOffsets) "\u200B " else " ").replace('\r', ' ').replace('\n', ' ')
     fun LyricWord.singleLine() = copy(
-        text = text.singleLine(),
+        text = text.singleLine(preserveOffsets = line.readings.isNotEmpty()),
         ruby = ruby.map { it.copy(text = it.text.singleLine()) },
     )
     return line.copy(
-        text = line.text?.singleLine(),
+        text = line.text?.singleLine(preserveOffsets = line.readings.isNotEmpty()),
         words = line.words.map { it.singleLine() },
         romanizations = line.romanizations.map { track ->
             track.copy(text = track.text.singleLine(), words = track.words.map { it.singleLine() })
@@ -263,36 +269,39 @@ internal data class CompactArtworkLayout(
     val artworkHeight: Dp,
     val lyricsTop: Dp,
     val lyricsHeight: Dp,
-) {
-    val hasSpaceForAuxiliaryLyrics: Boolean
-        get() = lyricsHeight >= ExpandedArtworkLyricsHeight
-}
+)
 
 internal fun compactArtworkLayout(
     height: Dp,
     preferredArtworkSize: Dp,
-    progressGap: Dp,
     reserveLyrics: Boolean = true,
+    captionHeight: Dp = (DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP * 4).dp,
 ): CompactArtworkLayout {
     val available = height.coerceAtLeast(0.dp)
-    if (!reserveLyrics) {
-        val artworkHeight = (preferredArtworkSize + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
-            .coerceIn(0.dp, available)
-        return CompactArtworkLayout((available - artworkHeight) / 2f, artworkHeight, available, 0.dp)
-    }
-    val artworkSize = minOf(preferredArtworkSize, available - 44.dp).coerceAtLeast(0.dp)
-    val artworkHeight = (artworkSize + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
-        .coerceAtMost(available)
-    val captionHeight = (if (available - artworkSize > 86.dp) ExpandedArtworkLyricsHeight else 24.dp)
-        .coerceAtMost(available)
-    // Anchor to playing artwork bounds so pause scaling cannot move the lyric region.
-    val playingInset = (artworkHeight - artworkSize) / 2f
-    val artworkTop = ((available - artworkSize - captionHeight) / 3f).coerceAtLeast(0.dp) - playingInset
-    val artworkBottom = artworkTop + artworkHeight - playingInset
-    val lyricsTop = ((artworkBottom + available + progressGap - captionHeight) / 2f)
-        .coerceIn(0.dp, available - captionHeight)
-    return CompactArtworkLayout(artworkTop, artworkHeight, lyricsTop, captionHeight)
+    // Keep the smaller viewport on layouts that previously used the 24 dp lyric slot.
+    val lyricHeight = if (available - preferredArtworkSize <= 86.dp) captionHeight / 2f else captionHeight
+    val reservedHeight = lyricHeight + 6.dp
+    val showLyrics = reserveLyrics && available > reservedHeight + 12.dp
+    val artworkArea = if (showLyrics) available - reservedHeight else available
+    val artworkHeight = (preferredArtworkSize + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
+        .coerceIn(0.dp, artworkArea)
+    return CompactArtworkLayout(
+        artworkTop = (artworkArea - artworkHeight) / 2f,
+        artworkHeight = artworkHeight,
+        lyricsTop = if (showLyrics) artworkArea + 6.dp else artworkArea,
+        lyricsHeight = if (showLyrics) lyricHeight else 0.dp,
+    )
 }
+
+internal fun compactArtworkLyricsHeight(lyricSizeSp: Int, hasTranslation: Boolean): TextUnit =
+    if (hasTranslation) {
+        // Interpolate the translated viewport from 72 to 160 at the ends of the size slider.
+        val progress = (lyricSizeSp - ArtworkLyricTextSizeRange.first).toFloat() /
+            (ArtworkLyricTextSizeRange.last - ArtworkLyricTextSizeRange.first)
+        (72f + 88f * progress).sp
+    } else {
+        (lyricSizeSp * 4).sp
+    }
 
 internal fun compactLyricLineHeight(style: TextStyle): TextUnit =
     if (style.lineHeight == TextUnit.Unspecified) style.fontSize * 1.4f else style.lineHeight
@@ -428,6 +437,7 @@ internal fun PortraitArtworkWithLyrics(
     lyrics: LyricsUiState,
     playback: PlaybackUiState,
     enabled: Boolean,
+    lyricTextSizeSp: Int,
     active: Boolean,
     showTranslation: Boolean,
     showRomanization: Boolean,
@@ -437,7 +447,6 @@ internal fun PortraitArtworkWithLyrics(
     lyricFontWeight: Int,
     contentWidth: Dp,
     preferredArtworkSize: Dp,
-    progressGap: Dp,
     color: Color,
     artworkContent: @Composable (Dp) -> Unit,
     modifier: Modifier = Modifier,
@@ -463,20 +472,21 @@ internal fun PortraitArtworkWithLyrics(
     val reserveLyrics = rememberCompactArtworkLyricsPresence(incomingLyrics)
     val presentationLyrics = if (lyricsVisible && !lyricsReady) LyricsUiState.Loading else incomingLyrics
     val displayedLyrics = rememberRetainedLyricDocument(presentationLyrics)
-    val lyricFontFamily = rememberLyricFontFamily(lyricFontWeight)
-    val primaryStyle = MiuixTheme.textStyles.footnote1.copy(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontFamily = lyricFontFamily,
-        fontWeight = FontWeight(lyricFontWeight.coerceIn(1, 1000)),
-        fontSynthesis = FontSynthesis.None,
-        lineHeightStyle = LyricLineHeightStyle,
-    )
-    val auxiliaryStyle = primaryStyle.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    val density = LocalDensity.current
+    val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
+    val document = displayedLyrics?.document
+    val hasTranslation = remember(document, showTranslation, translationLanguage, appLanguageTag) {
+        showTranslation && document?.lines?.any {
+            !it.isBackground && !it.translationFor(translationLanguage, appLanguageTag).isNullOrBlank()
+        } == true
+    }
+    val lyricFontScale = lyricTextSizeSp / LYRIC_PRIMARY_FONT_SIZE_SP
+    val typography = lyricTypography(lyricFontScale, lyricFontWeight)
+    val captionHeight = with(density) { compactArtworkLyricsHeight(lyricTextSizeSp, hasTranslation).toDp() }
     BoxWithConstraints(modifier = modifier) {
-        val geometry = compactArtworkLayout(maxHeight, preferredArtworkSize, progressGap)
+        val geometry = compactArtworkLayout(maxHeight, preferredArtworkSize, captionHeight = captionHeight)
         val artworkTarget = if (reserveLyrics) geometry else {
-            compactArtworkLayout(maxHeight, preferredArtworkSize, progressGap, reserveLyrics = false)
+            compactArtworkLayout(maxHeight, preferredArtworkSize, reserveLyrics = false)
         }
         val artworkTop by animateDpAsState(artworkTarget.artworkTop, CompactArtworkMotion,
             label = "compactArtworkTop")
@@ -502,7 +512,7 @@ internal fun PortraitArtworkWithLyrics(
             val currentDocument = target && frame == presentationLyrics
             val frameColor = rememberLyricFrameColor(color, immersiveLyricColor, currentDocument)
             val renderActive = active && currentDocument
-            if (document != null && lines.isNotEmpty()) {
+            if (document != null && lines.isNotEmpty() && geometry.lyricsHeight > 0.dp) {
                 var retainedPlayback by remember(frame) { mutableStateOf(playbackSample()) }
                 val renderPlayback = if (currentDocument) {
                     playbackSample().also { sample -> SideEffect { retainedPlayback = sample } }
@@ -528,17 +538,17 @@ internal fun PortraitArtworkWithLyrics(
                 }
                 CompactLyricsViewport(
                     lines, renderPlayback, renderTime, renderActive, previewing,
-                    primaryStyle, auxiliaryStyle,
+                    typography, lyricFontScale,
                     frameDemand = frameDemand,
-                    showTranslation = showTranslation && geometry.hasSpaceForAuxiliaryLyrics,
-                    showRomanization = showRomanization && geometry.hasSpaceForAuxiliaryLyrics,
+                    showTranslation = showTranslation,
+                    showRomanization = showRomanization,
                     centered = centerLyrics,
                     animationMode = animationMode,
                     color = frameColor,
                     displayStarts = displayStarts,
                     translationLanguage = translationLanguage,
                     activeLyricAlpha = activeLyricAlpha,
-                    verticalFadeHeight = if (geometry.hasSpaceForAuxiliaryLyrics) 12.dp else 6.dp,
+                    verticalFadeHeight = if (hasTranslation) 12.dp else 6.dp,
                     modifier = Modifier.fillMaxWidth().height(geometry.lyricsHeight),
                 )
             }
@@ -553,8 +563,8 @@ private fun CompactLyricsViewport(
     time: () -> Long,
     active: Boolean,
     previewing: Boolean,
-    primaryStyle: TextStyle,
-    auxiliaryStyle: TextStyle,
+    typography: LyricTypography,
+    lyricFontScale: Float,
     showTranslation: Boolean,
     showRomanization: Boolean,
     centered: Boolean,
@@ -587,11 +597,13 @@ private fun CompactLyricsViewport(
     val density = LocalDensity.current
     val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
     val visibleRows = (focus - 2).coerceAtLeast(0)..(focus + 2).coerceAtMost(lines.lastIndex)
-    val inlineStyle = auxiliaryStyle.copy(fontSize = 11.sp)
+    val primaryStyle = typography.primary
+    val inlineStyle = inlineLyricReadingStyle(typography.romanization, lyricFontScale)
+    val captionGap = (LYRIC_TRANSLATION_GAP_DP * lyricFontScale).dp
     val auxiliary = remember(lines, visibleRows, showTranslation, showRomanization, translationLanguage,
         appLanguageTag) {
         visibleRows.map { row ->
-            compactLyricAuxiliaryText(lines[row], showTranslation, showRomanization, translationLanguage, appLanguageTag)
+            compactLyricCaptions(lines[row], showTranslation, showRomanization, translationLanguage, appLanguageTag)
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)
@@ -599,16 +611,21 @@ private fun CompactLyricsViewport(
         key(row) {
             val line = lines[row]
             val captions = auxiliary[row - visibleRows.first]
-            remember(line, captions, primaryStyle, auxiliaryStyle, showRomanization, density, measurer) {
+            remember(line, captions, typography, inlineStyle, captionGap, showRomanization, density, measurer) {
                 val singleLine = compactLyricSingleLine(line)
                 val original = singleLine.animationWords().joinToString("") {
                     it.text + if (it.hasTrailingSpace) " " else ""
                 }
                 val primaryHeight = measurer.measure(original, primaryStyle.copy(lineHeightStyle = LyricLineHeightStyle),
                     softWrap = false).size.height
-                val auxiliaryHeight = captions.sumOf { caption ->
-                    measurer.measure(caption, auxiliaryStyle.copy(lineHeightStyle = LyricLineHeightStyle),
-                        softWrap = false).size.height
+                val auxiliaryHeight = with(density) {
+                    captions.sumOf { caption ->
+                        val style = if (caption.isPronunciation) typography.romanization else typography.translation
+                        captionGap.roundToPx() + caption.lines.sumOf { text ->
+                            val measuredHeight = measurer.measure(text, style, softWrap = false).size.height
+                            maxOf(measuredHeight, compactLyricLineHeight(style).roundToPx())
+                        }
+                    }
                 }
                 val annotationHeight = if (showRomanization) {
                     compactLyricAnnotationHeight(singleLine, primaryStyle, inlineStyle, measurer)
@@ -674,9 +691,13 @@ private fun CompactLyricsViewport(
                             artworkFrameDemand = frameDemand,
                             previewing = previewing,
                             resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)
-                        auxiliary[localRow].forEach { text ->
-                            CompactAuxiliaryLine(line, text, auxiliaryStyle, auxiliaryColor, time, focused, centered,
-                                previewing, frameDemand)
+                        auxiliary[localRow].forEach { caption ->
+                            Spacer(Modifier.height(captionGap))
+                            val style = if (caption.isPronunciation) typography.romanization else typography.translation
+                            caption.lines.forEach { text ->
+                                CompactAuxiliaryLine(line, text, style, auxiliaryColor, time, focused, centered,
+                                    previewing, frameDemand)
+                            }
                         }
                     }
                 }

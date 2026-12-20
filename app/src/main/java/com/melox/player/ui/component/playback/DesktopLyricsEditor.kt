@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +70,7 @@ import com.melox.player.ui.component.IconButton
 import com.melox.player.ui.screen.playback.AnimatedPlayPauseButton
 import com.melox.player.ui.theme.MeloxTheme
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -76,8 +79,11 @@ import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Background
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.layout.DialogDefaults
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -126,6 +132,9 @@ internal class DesktopLyricsEditor(
     onColorChange: (Int) -> Unit,
     onSizeChange: (Int) -> Unit,
     onLock: () -> Unit,
+    onDisableLyrics: () -> Unit,
+    onShowTranslationChange: (Boolean) -> Unit,
+    onAutoReadingChange: (Boolean) -> Unit,
     onPrevious: () -> Boolean,
     onTogglePlayback: () -> Unit,
     onNext: () -> Boolean,
@@ -202,7 +211,8 @@ internal class DesktopLyricsEditor(
                     )
                     if (!show) onClose()
                 }
-                MeloxTheme(settings()) {
+                val appSettings = settings()
+                MeloxTheme(appSettings) {
                     DesktopLyricsEditorContent(
                         modifier = Modifier.graphicsLayer { alpha = opacity.value },
                         show = show,
@@ -214,6 +224,11 @@ internal class DesktopLyricsEditor(
                         onColorChange = onColorChange,
                         onSizeChange = onSizeChange,
                         onLock = onLock,
+                        onDisableLyrics = onDisableLyrics,
+                        showTranslation = appSettings.showDesktopLyricsTranslation,
+                        autoReading = appSettings.autoDesktopLyricsReading,
+                        onShowTranslationChange = onShowTranslationChange,
+                        onAutoReadingChange = onAutoReadingChange,
                         onPrevious = onPrevious,
                         onTogglePlayback = onTogglePlayback,
                         onNext = onNext,
@@ -306,17 +321,24 @@ private fun DesktopLyricsEditorContent(
     onColorChange: (Int) -> Unit,
     onSizeChange: (Int) -> Unit,
     onLock: () -> Unit,
+    onDisableLyrics: () -> Unit,
+    showTranslation: Boolean,
+    autoReading: Boolean,
+    onShowTranslationChange: (Boolean) -> Unit,
+    onAutoReadingChange: (Boolean) -> Unit,
     onPrevious: () -> Boolean,
     onTogglePlayback: () -> Unit,
     onNext: () -> Boolean,
     onCompactHeightChange: (Int) -> Unit,
 ) {
     var paletteVisible by remember { mutableStateOf(false) }
+    var lyricsOptionsVisible by remember { mutableStateOf(false) }
     var textColor by remember { mutableStateOf(Color(initialArgb)) }
     var sizeSp by remember { mutableIntStateOf(initialSizeSp) }
     val paletteExpanded = show && paletteVisible
+    val lyricsOptionsExpanded = show && lyricsOptionsVisible
     val panelHeight by animateIntAsState(
-        targetValue = (if (paletteExpanded) expandedHeight else compactHeight).coerceAtLeast(1),
+        targetValue = (if (paletteExpanded || lyricsOptionsExpanded) expandedHeight else compactHeight).coerceAtLeast(1),
         animationSpec = tween(PALETTE_MOTION_MS, easing = FastOutSlowInEasing),
         label = "desktopLyricsPanelHeight",
     )
@@ -343,18 +365,11 @@ private fun DesktopLyricsEditorContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                IconButton(
+                DesktopLyricsCornerButton(
+                    icon = MiuixIcons.Symbol.Lock.toImageVector(),
+                    description = R.string.lyrics_desktop_lock,
                     onClick = onLock,
-                    minWidth = headerButtonSize,
-                    minHeight = headerButtonSize,
-                    glassEnabled = false,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Lock.toImageVector(),
-                        contentDescription = stringResource(R.string.lyrics_desktop_lock),
-                        modifier = Modifier.size(EditorIconSize),
-                    )
-                }
+                )
                 Text(
                     text = playback.title ?: stringResource(
                         if (playback.hasItem) R.string.music_unknown_title else R.string.no_track_selected,
@@ -367,20 +382,52 @@ private fun DesktopLyricsEditorContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                IconButton(
-                    onClick = { paletteVisible = !paletteVisible },
-                    minWidth = headerButtonSize,
-                    minHeight = headerButtonSize,
-                    glassEnabled = false,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Background.toImageVector(),
-                        contentDescription = stringResource(R.string.lyrics_desktop_text_color),
-                        modifier = Modifier.size(EditorIconSize),
-                    )
-                }
+                DesktopLyricsCornerButton(
+                    icon = MiuixIcons.Symbol.Background.toImageVector(),
+                    description = R.string.lyrics_desktop_text_color,
+                    onClick = {
+                        paletteVisible = !paletteVisible
+                        lyricsOptionsVisible = false
+                    },
+                )
             }
-            DesktopLyricsControls(playback, onPrevious, onTogglePlayback, onNext)
+            DesktopLyricsControls(
+                playback = playback,
+                onDisableLyrics = onDisableLyrics,
+                onPrevious = onPrevious,
+                onTogglePlayback = onTogglePlayback,
+                onNext = onNext,
+                onToggleLyricsOptions = {
+                    lyricsOptionsVisible = !lyricsOptionsVisible
+                    paletteVisible = false
+                },
+            )
+        }
+        AnimatedVisibility(
+            visible = lyricsOptionsExpanded,
+            enter = fadeIn(tween(PALETTE_MOTION_MS)) +
+                expandVertically(tween(PALETTE_MOTION_MS, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(PALETTE_MOTION_MS)) +
+                shrinkVertically(tween(PALETTE_MOTION_MS, easing = FastOutSlowInEasing)),
+        ) {
+            val optionMargin = PaddingValues(
+                top = BasicComponentDefaults.InsideMargin.calculateTopPadding(),
+                bottom = BasicComponentDefaults.InsideMargin.calculateBottomPadding(),
+            )
+            Column(Modifier.padding(top = 8.dp)) {
+                SwitchPreference(
+                    insideMargin = optionMargin,
+                    title = stringResource(R.string.lyrics_translation),
+                    checked = showTranslation,
+                    onCheckedChange = onShowTranslationChange,
+                )
+                SwitchPreference(
+                    insideMargin = optionMargin,
+                    title = stringResource(R.string.lyrics_reading_auto),
+                    checked = autoReading,
+                    onCheckedChange = onAutoReadingChange,
+                )
+            }
         }
         AnimatedVisibility(
             visible = paletteExpanded,
@@ -447,18 +494,25 @@ private fun DesktopLyricsEditorSection(
 @Composable
 private fun DesktopLyricsControls(
     playback: DesktopLyricsEditorPlayback,
+    onDisableLyrics: () -> Unit,
     onPrevious: () -> Boolean,
     onTogglePlayback: () -> Unit,
     onNext: () -> Boolean,
+    onToggleLyricsOptions: () -> Unit,
 ) {
     val tint = if (playback.hasItem) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface
     val buttonSize = 32.dp
     val sideIconSize = EditorIconSize - 8.dp
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        DesktopLyricsCornerButton(
+            icon = MiuixIcons.Symbol.Close1.toImageVector(),
+            description = R.string.lyrics_desktop_close,
+            onClick = onDisableLyrics,
+        )
         PlayerTrackSkipButton(
             direction = -1,
             tint = tint,
@@ -482,6 +536,23 @@ private fun DesktopLyricsControls(
             touchSize = buttonSize,
             onClick = onNext,
             enabled = playback.hasItem,
+        )
+        DesktopLyricsCornerButton(
+            icon = MiuixIcons.Symbol.Translate.toImageVector(),
+            description = R.string.lyrics_translation_open,
+            onClick = onToggleLyricsOptions,
+        )
+    }
+}
+
+@Composable
+private fun DesktopLyricsCornerButton(icon: ImageVector, @StringRes description: Int, onClick: () -> Unit) {
+    val size = GlassTopAppBarDefaults.ButtonSize
+    IconButton(onClick = onClick, minWidth = size, minHeight = size, glassEnabled = false) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(description),
+            modifier = Modifier.size(EditorIconSize),
         )
     }
 }

@@ -5,21 +5,26 @@ import android.content.ComponentCallbacks2
 import android.util.Log
 import com.melox.player.data.backup.BackupRepository
 import com.melox.player.data.backup.RESTORE_JOURNAL_DIRECTORY
+import com.melox.player.data.lyrics.LyricReadings
 import com.melox.player.data.playback.ListeningStatisticsStore
 import com.melox.player.data.repository.PlaylistRepository
 import com.melox.player.data.repository.LyricsRepository
 import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.memory.FairMemoryManager
+import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.component.library.trimArtworkMemoryCache
 import com.melox.player.ui.component.playback.trimBlurredArtworkMemoryCache
 import com.melox.player.ui.locale.setAppLanguage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 
 class MeloxApplication : Application() {
     internal val listeningStatistics by lazy { ListeningStatisticsStore(this) }
     internal val playlistRepository by lazy { PlaylistRepository(this) }
     internal val lyricsRepository by lazy { LyricsRepository(this) }
+    internal val lyricReadings by lazy { LyricReadings { assets.open("readings/$it") } }
+    internal val playbackUiVisibility = MutableStateFlow(PlaybackUiVisibility.BACKGROUND)
     internal val settingsRepository by lazy { SettingsRepository(this) }
     internal val backupRepository by lazy { BackupRepository(this, playlistRepository, settingsRepository) { listeningStatistics } }
     internal var checkpointListening: (() -> Unit)? = null

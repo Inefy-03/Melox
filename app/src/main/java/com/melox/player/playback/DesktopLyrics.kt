@@ -1,17 +1,15 @@
 package com.melox.player.playback
 
+import android.animation.ValueAnimator
 import android.app.AppOpsManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.Build
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Log
-import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
@@ -19,27 +17,23 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.TextView
+import android.view.animation.DecelerateInterpolator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.animation.doOnEnd
 import androidx.media3.common.Player
 import com.melox.player.R
-import com.melox.player.data.repository.LyricsRepository
-import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.model.AppSettings
 import com.melox.player.model.LyricsDocument
 import com.melox.player.ui.component.playback.DesktopLyricsEditor
 import com.melox.player.ui.component.playback.DesktopLyricsEditorPlayback
-import kotlinx.coroutines.CancellationException
+import com.melox.player.ui.locale.currentAppLanguage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -48,22 +42,25 @@ internal class DesktopLyrics(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settingsRepository: SettingsRepository,
-    private val repository: LyricsRepository,
+    private val onPermissionChanged: () -> Unit,
     private val playbackRequested: () -> Boolean,
     private val requestPlayback: (Boolean) -> Unit,
 ) {
-    private var settings = AppSettings()
+    private var settings by mutableStateOf(AppSettings())
     private var player: Player? = null
-    private var request: LyricsRequest? = null
     private var document: LyricsDocument? = null
-    private var loadJob: Job? = null
-    private var tickJob: Job? = null
-    private var window: TextView? = null
+    private var hasTimedLyrics = false
+    private var visibility = PlaybackUiVisibility.BACKGROUND
+    private var window: DesktopLyricView? = null
+    private var windowAnimator: ValueAnimator? = null
+    private var windowVisibility = 0f
+    private var windowTargetVisible = false
     private var manager: WindowManager? = null
     private var windowParams: WindowManager.LayoutParams? = null
     private var editor: DesktopLyricsEditor? = null
     private var editorPlayback by mutableStateOf(DesktopLyricsEditorPlayback())
     private var lockPending = false
+    private var closePending = false
     private var previewArgb: Int? = null
     private var colorWriteJob: Job? = null
     private var previewSizeSp: Int? = null
@@ -78,7 +75,7 @@ internal class DesktopLyrics(
     private var released = false
     private val appOps = context.getSystemService(AppOpsManager::class.java)
     private val overlayPermissionListener = AppOpsManager.OnOpChangedListener { _, _ ->
-        scope.launch { updatePlayer(player) }
+        scope.launch { onPermissionChanged() }
     }
 
     fun updateSettings(settings: AppSettings) {
@@ -96,121 +93,83 @@ internal class DesktopLyrics(
         }
         this.settings = settings
         if (settings.desktopLyricsLocked) lockPending = false
+        if (!settings.showDesktopLyrics) closePending = false
         if (previewArgb == settings.desktopLyricsTextArgb) previewArgb = null
         if (previewSizeSp == settings.desktopLyricsTextSizeSp) previewSizeSp = null
         if (pendingTopOffsetDp == settings.desktopLyricsTopOffsetDp) pendingTopOffsetDp = null
         if (isLocked) closeEditor()
         updateWindowStyle()
-        updatePlayer(player)
     }
 
-    fun refresh(contentUri: String) {
-        if (request?.contentUri == contentUri) updatePlayer(player, refresh = true)
+    fun canShowOverlay(): Boolean = !closePending && settings.showDesktopLyrics && Settings.canDrawOverlays(context)
+
+    fun updateVisibility(visibility: PlaybackUiVisibility) {
+        this.visibility = visibility
+        render()
     }
 
-    fun updatePlayer(player: Player?) = updatePlayer(player, refresh = false)
-
-    private fun updatePlayer(player: Player?, refresh: Boolean) {
-        if (released) return
+    fun updateLyrics(player: Player?, document: LyricsDocument?) {
         this.player = player
-        if (editor != null) updateEditorPlayback()
-        val target = if (settings.showDesktopLyrics && Settings.canDrawOverlays(context)) {
-            player?.currentMediaItem?.toPlaybackQueueItem()?.takeIf { it.contentUri.isNotEmpty() }?.let { item ->
-                LyricsRequest(
-                    mediaId = item.mediaId,
-                    contentUri = item.contentUri,
-                    fileName = null,
-                    folderPath = null,
-                    durationMs = item.durationMs.takeIf { it > 0 } ?: player.duration.coerceAtLeast(0L),
-                    sourcePriority = settings.lyricsSourcePriority,
-                    formatPriority = settings.lyricsFormatPriority,
-                )
-            }
-        } else null
-        if (refresh || target != request) {
-            if (target != request) document = null
-            request = target
-            loadJob?.cancel()
-            loadJob = target?.let {
-                scope.launch {
-                    document = withContext(Dispatchers.IO) {
-                        try {
-                            repository.loadForPlayback(target, refresh)
-                        } catch (exception: CancellationException) {
-                            throw exception
-                        } catch (exception: Exception) {
-                            Log.w(TAG, "Unable to load desktop lyrics", exception)
-                            null
-                        }
-                    }
-                    updateDisplay()
-                }
-            }
+        if (this.document !== document) {
+            this.document = document
+            hasTimedLyrics = document?.lines?.any { !it.isBackground && it.hasWordTiming } == true
         }
-        updateDisplay()
+        if (editor != null) updateEditorPlayback()
+        render()
     }
 
     fun onConfigurationChanged() {
         removeWindow()
-        updateDisplay()
+        render()
     }
 
     fun release() {
         released = true
         if (settings.showDesktopLyrics) appOps.stopWatchingMode(overlayPermissionListener)
         player = null
-        loadJob?.cancel()
-        tickJob?.cancel()
         removeWindow()
     }
 
-    private fun updateDisplay() {
-        val shouldShow = !released && settings.showDesktopLyrics && Settings.canDrawOverlays(context)
-        if (shouldShow) renderLine() else removeWindow()
-
-        if (!shouldShow || player?.isPlaying != true || document == null) {
-            tickJob?.cancel()
-            tickJob = null
+    private fun render() {
+        val active = player
+        val item = active?.currentMediaItem
+        val playing = active?.playbackState != Player.STATE_ENDED && playbackRequested()
+        if (released || !Settings.canDrawOverlays(context)) {
+            removeWindow()
             return
         }
-        if (tickJob?.isActive != true) {
-            tickJob = scope.launch {
-                while (isActive) {
-                    delay(100L)
-                    renderLine()
-                }
+        if (item == null || !canShowOverlay() ||
+            !settings.allowsDesktopLyrics(visibility, playing, hasLyrics = document != null)
+        ) {
+            animateWindowVisibility(false)
+            return
+        }
+        val position = active.currentPosition
+        val lyric = document?.let { current ->
+            current.activePlaybackLyric(position, settings.lyricAdvanceEnabled)
+                ?: current.lines.getOrNull(current.visualLineIndex(position))
+                    ?.takeIf { !it.isBackground && it.displayText.isNotBlank() }
+        }
+        val title = item.mediaMetadata.title?.takeIf(CharSequence::isNotBlank)?.toString()
+            ?: context.getString(R.string.lyrics_unavailable)
+        val translation = if (settings.showDesktopLyricsTranslation && lyric != null) {
+            val language = currentAppLanguage(context).languageTag.ifEmpty {
+                context.resources.configuration.locales[0].toLanguageTag()
             }
-        }
+            lyric.translationFor(settings.lyricsTranslationLanguage, language)
+        } else null
+        val animateWords = lyric != null && settings.lyricAnimationMode.usesWordAnimation(lyric.hasWordTiming, hasTimedLyrics)
+        val view = window ?: showWindow() ?: return
+        view.show(
+            DesktopLyricContent(title, lyric?.forDesktopLyrics(settings.autoDesktopLyricsReading), translation, animateWords),
+            active,
+        )
+        animateWindowVisibility(true)
     }
 
-    private fun renderLine() {
-        val currentPlayer = player
-        val position = currentPlayer?.currentPosition ?: 0L
-        val lyric = document?.let { currentDocument ->
-            val index = currentDocument.visualLineIndex(position)
-            currentDocument.lines.getOrNull(index)?.takeUnless { it.isBackground }?.displayText
-                ?: currentDocument.playbackFrame(position).anchorLineIndices
-                    .firstNotNullOfOrNull { lineIndex ->
-                        currentDocument.lines.getOrNull(lineIndex)
-                            ?.takeIf { !it.isBackground && position >= it.startTimeMs }
-                            ?.displayText
-                    }
-        }?.takeIf(String::isNotBlank)
-        val item = currentPlayer?.currentMediaItem ?: currentPlayer
-            ?.takeIf { it.mediaItemCount > 0 }?.getMediaItemAt(0)
-        val text = if (item == null) "" else {
-            lyric ?: item.mediaMetadata.title?.takeIf(CharSequence::isNotBlank)
-                ?: context.getString(R.string.lyrics_unavailable)
-        }
-        val currentWindow = window
-        if (currentWindow == null) showWindow(text)
-        else if (!TextUtils.equals(currentWindow.text, text)) currentWindow.text = text
-    }
-
-    private fun showWindow(line: CharSequence) {
-        if (!Settings.canDrawOverlays(context)) return
+    private fun showWindow(): DesktopLyricView? {
         val display = context.getSystemService(DisplayManager::class.java)
-            .getDisplay(Display.DEFAULT_DISPLAY) ?: return
+            .getDisplay(Display.DEFAULT_DISPLAY) ?: return null
         val displayContext = context.createDisplayContext(display)
         val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         val windowContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -220,15 +179,7 @@ internal class DesktopLyrics(
         val density = windowContext.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).roundToInt()
         val (width, height) = availableSize(windowManager, windowContext)
-        val view = TextView(windowContext).apply {
-            text = line
-            typeface = Typeface.DEFAULT
-            gravity = Gravity.CENTER
-            maxLines = 2
-            minimumHeight = dp(48)
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(24), dp(8), dp(24), dp(8))
-            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        val view = DesktopLyricView(windowContext) { settings }.apply {
             contentDescription = windowContext.getString(R.string.lyrics_desktop_edit)
         }
         val params = WindowManager.LayoutParams(
@@ -261,7 +212,16 @@ internal class DesktopLyrics(
             updatePosition()
         }
         view.addOnLayoutChangeListener { _, _, top, _, bottom, _, previousTop, _, previousBottom ->
-            if (bottom - top != previousBottom - previousTop) editor?.updateLyricHeight(bottom - top)
+            if (bottom - top != previousBottom - previousTop) {
+                val currentEditor = editor
+                if (currentEditor != null) currentEditor.updateLyricHeight(bottom - top)
+                else if (window === view) {
+                    val previousY = params.y
+                    val restingTop = pendingTopOffsetDp ?: settings.desktopLyricsTopOffsetDp
+                    positionWindow(restingTop?.let(::dp) ?: defaultY)
+                    if (params.y != previousY) updatePosition()
+                }
+            }
         }
         view.setOnClickListener {
             if (!isLocked && editor == null && Settings.canDrawOverlays(context)) {
@@ -281,6 +241,13 @@ internal class DesktopLyrics(
                         onColorChange = ::previewColor,
                         onSizeChange = ::previewSize,
                         onLock = ::lock,
+                        onDisableLyrics = ::disableLyrics,
+                        onShowTranslationChange = { enabled ->
+                            writeDisplaySetting { settingsRepository.setShowDesktopLyricsTranslation(enabled) }
+                        },
+                        onAutoReadingChange = { enabled ->
+                            writeDisplaySetting { settingsRepository.setAutoDesktopLyricsReading(enabled) }
+                        },
                         onPrevious = { skip(-1) },
                         onTogglePlayback = {
                             requestPlayback(!playbackRequested())
@@ -341,6 +308,7 @@ internal class DesktopLyrics(
             manager = windowManager
             window = view
             windowParams = params
+            return view
         } catch (exception: WindowManager.BadTokenException) {
             Log.w(TAG, "Unable to attach desktop lyrics window", exception)
         } catch (exception: WindowManager.InvalidDisplayException) {
@@ -348,6 +316,8 @@ internal class DesktopLyrics(
         } catch (exception: SecurityException) {
             Log.w(TAG, "Unable to attach desktop lyrics window", exception)
         }
+        view.release()
+        return null
     }
 
     private fun updateEditorPlayback() {
@@ -366,6 +336,30 @@ internal class DesktopLyrics(
         requestPlayback(true)
         updateEditorPlayback()
         return true
+    }
+
+    private fun disableLyrics() {
+        closePending = true
+        animateWindowVisibility(false)
+        scope.launch {
+            try {
+                settingsRepository.setShowDesktopLyrics(false)
+            } catch (exception: IOException) {
+                closePending = false
+                render()
+                Log.w(TAG, "Unable to turn off desktop lyrics", exception)
+            }
+        }
+    }
+
+    private fun writeDisplaySetting(write: suspend () -> Unit) {
+        scope.launch {
+            try {
+                write()
+            } catch (exception: IOException) {
+                Log.w(TAG, "Unable to save the lyric display setting", exception)
+            }
+        }
     }
 
     private fun lock() {
@@ -423,18 +417,53 @@ internal class DesktopLyrics(
         }
     }
 
-    private fun applyWindowStyle(view: TextView, params: WindowManager.LayoutParams) {
+    private fun applyWindowStyle(view: DesktopLyricView, params: WindowManager.LayoutParams) {
         val argb = previewArgb ?: settings.desktopLyricsTextArgb
         val opacity = Color.alpha(argb) / 255f
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, (previewSizeSp ?: settings.desktopLyricsTextSizeSp).toFloat())
-        view.setTextColor(argb or 0xff000000.toInt())
-        view.alpha = if (isLocked) 1f else opacity
-        view.isClickable = !isLocked
-        view.importantForAccessibility = if (isLocked) View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        view.setTextStyle(previewSizeSp ?: settings.desktopLyricsTextSizeSp, argb or 0xff000000.toInt())
+        val touchable = !isLocked && windowTargetVisible
+        view.isClickable = touchable
+        view.importantForAccessibility = if (!touchable) View.IMPORTANT_FOR_ACCESSIBILITY_NO
         else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        params.flags = if (isLocked) params.flags or passThrough else params.flags and passThrough.inv()
-        params.alpha = if (isLocked) minOf(opacity, touchThroughOpacityLimit) else 1f
+        params.flags = if (touchable) params.flags and passThrough.inv() else params.flags or passThrough
+        params.alpha = if (touchable) 1f else minOf(opacity, touchThroughOpacityLimit)
+        applyWindowAnimationFrame(view)
+    }
+
+    private fun applyWindowAnimationFrame(view: DesktopLyricView) {
+        val opacity = Color.alpha(previewArgb ?: settings.desktopLyricsTextArgb) / 255f
+        view.alpha = windowVisibility * if (isLocked || !windowTargetVisible) 1f else opacity
+        view.scaleX = HIDDEN_WINDOW_SCALE + (1f - HIDDEN_WINDOW_SCALE) * windowVisibility
+        view.scaleY = view.scaleX
+    }
+
+    private fun animateWindowVisibility(visible: Boolean) {
+        val view = window ?: return
+        if (visible == windowTargetVisible) return
+        windowTargetVisible = visible
+        val previousAnimator = windowAnimator
+        windowAnimator = null
+        previousAnimator?.cancel()
+        if (!visible) closeEditor()
+        updateWindowStyle()
+        if (window !== view) return
+        val target = if (visible) 1f else 0f
+        val animator = ValueAnimator.ofFloat(windowVisibility, target)
+        windowAnimator = animator
+        animator.duration = (if (visible) 200L else 160L)
+        animator.interpolator = DecelerateInterpolator()
+        animator.addUpdateListener {
+            windowVisibility = it.animatedValue as Float
+            applyWindowAnimationFrame(view)
+        }
+        animator.doOnEnd {
+            if (windowAnimator === animator) {
+                windowAnimator = null
+                if (!windowTargetVisible) removeWindow()
+            }
+        }
+        animator.start()
     }
 
     private fun updateWindowStyle() {
@@ -454,10 +483,16 @@ internal class DesktopLyrics(
     private fun removeWindow() {
         closeEditor()
         val view = window ?: return
+        val animator = windowAnimator
+        windowAnimator = null
+        animator?.cancel()
+        windowTargetVisible = false
+        windowVisibility = 0f
         window = null
         windowParams = null
         val windowManager = manager
         manager = null
+        view.release()
         try {
             windowManager?.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
@@ -485,5 +520,6 @@ internal class DesktopLyrics(
 
     private companion object {
         const val TAG = "DesktopLyrics"
+        const val HIDDEN_WINDOW_SCALE = 0.92f
     }
 }

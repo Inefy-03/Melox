@@ -34,7 +34,7 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
     private val japanese by lazy { dictionary("ja.dat").use(::JapaneseDictionary) }
     private val cantonese by lazy { dictionary("yue.dat").use(::CantoneseDictionary) }
 
-    suspend fun annotate(document: LyricsDocument): LyricsDocument {
+    suspend fun annotate(document: LyricsDocument, preferSourcePronunciation: Boolean = true): LyricsDocument {
         // Untagged Han-only lines inherit Japanese only when kana dominate the distinct CJK lines.
         // Refrain repeats should not turn a borrowed phrase into a document language hint.
         val distinctLines = document.lines.asSequence().map { it.displayText }.distinct()
@@ -60,8 +60,9 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
             if (line.words.isNotEmpty() && line.text != null &&
                 text != line.words.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trimEnd()
             ) return@map line
-            if (text.isBlank() || text.length > 2048 || line.readings.isNotEmpty() ||
-                line.words.any { it.ruby.isNotEmpty() } || line.romanizations.any { it.words.isNotEmpty() }
+            if (text.isBlank() || text.length > 2048 || line.readings.isNotEmpty()) return@map line
+            if (preferSourcePronunciation &&
+                (line.words.any { it.ruby.isNotEmpty() } || line.romanizations.any { it.words.isNotEmpty() })
             ) return@map line
             val supplied = line.romanizations.singleOrNull()
             val language = (supplied?.language?.takeIf { it.startsWith("yue") || it.startsWith("ja") }

@@ -2,6 +2,7 @@ package com.melox.player
 
 import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.data.lyrics.LyricReadings
+import com.melox.player.playback.forDesktopLyrics
 import com.melox.player.ui.screen.playback.lyricPhonetics
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -15,6 +16,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsParserTest {
+    @Test
+    fun desktopReadingsReplaceSuppliedTracksAndRetainOriginalWordTiming() = runBlocking {
+        val engine = LyricReadings { File("src/main/assets/readings", it).inputStream() }
+        val document = LyricsParser.parse("""
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xml:lang="ja">
+            <body><div><p begin="1s" end="3s"><span begin="1s" end="3s">二人</span>
+            <span ttm:role="x-roman"><span begin="1s" end="3s">supplied</span></span></p></div></body></tt>
+        """.trimIndent(), LyricsSource.SIDECAR)!!
+        val original = document.lines.single()
+        assertEquals("supplied", lyricPhonetics(original).words.single())
+        val desktop = engine.annotate(document, preferSourcePronunciation = false).lines.single()
+            .forDesktopLyrics(showReadings = true)
+        assertEquals("futari", lyricPhonetics(desktop).words.filterNotNull().joinToString(""))
+        assertEquals(original.words, desktop.words)
+        assertFalse(lyricPhonetics(original.forDesktopLyrics(showReadings = true)).hasText)
+        assertFalse(lyricPhonetics(desktop.forDesktopLyrics(showReadings = false)).hasText)
+    }
+
     @Test
     fun automaticReadingsKeepSuppliedTimingAndSkipBothDictionaries() = runBlocking {
         val engine = LyricReadings { error("Unexpected dictionary access: $it") }

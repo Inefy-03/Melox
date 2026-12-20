@@ -2,6 +2,10 @@ package com.melox.player.playback
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.melox.player.model.AppSettings
+import com.melox.player.model.LyricAuxiliaryText
+import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
 import org.junit.Assert.assertArrayEquals
@@ -11,6 +15,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackArtworkMetadataTest {
+    @Test
+    fun notificationLyricIsAvailableInBothSystemTitleFields() {
+        val song = MediaMetadata.Builder().setTitle("Song").setArtist("Artist")
+            .setArtworkData(byteArrayOf(1, 2, 3), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+        val active = song.withNotificationLyric(NotificationLyricText("Current line", null))
+        assertEquals("Current line", active.title)
+        assertEquals("Current line", active.displayTitle)
+        assertEquals("Artist", active.subtitle)
+        assertEquals(song.artist, active.artist)
+        assertArrayEquals(song.artworkData, active.artworkData)
+        assertEquals("Song", song.title)
+    }
+
+    @Test
+    fun notificationTranslationUsesTheLyricsPageSettingsAndReplacesTheArtistFields() {
+        val song = MediaMetadata.Builder().setTitle("Song").setArtist("Artist").setSubtitle("Subtitle").build()
+        val line = LyricLine("main", 1_000, 2_000, "Current line", emptyList(), null,
+            translations = listOf(LyricAuxiliaryText("译文", "zh"), LyricAuxiliaryText("Translation", "en")))
+        val settings = AppSettings(
+            showLyricsTranslation = true,
+            showDesktopLyricsTranslation = false,
+            lyricsTranslationLanguage = LyricsTranslationLanguage.CHINESE,
+        )
+        val translated = song.withNotificationLyric(line.forNotification(settings, "en"))
+        assertEquals("Current line", translated.title)
+        assertEquals("译文", translated.artist)
+        assertEquals("译文", translated.subtitle)
+
+        val originalArtist = song.withNotificationLyric(
+            line.forNotification(settings.copy(showLyricsTranslation = false, showDesktopLyricsTranslation = true), "en"),
+        )
+        assertEquals("Artist", originalArtist.artist)
+        assertEquals("Subtitle", originalArtist.subtitle)
+    }
+
     @Test
     fun artistPictureDoesNotSatisfyPlaybackCoverFallback() {
         val metadata = MediaMetadata.Builder()

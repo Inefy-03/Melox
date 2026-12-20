@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.MeloxApp
 import com.melox.player.ui.WelcomeScreen
@@ -62,6 +63,33 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** Hosts the single Compose hierarchy for the player. */
 class MainActivity : AppCompatActivity() {
     private val viewModel: MeloxViewModel by viewModels()
+    private var started = false
+    private var playbackPageVisible = false
+
+    override fun onStart() {
+        super.onStart()
+        started = true
+        publishPlaybackUiVisibility()
+    }
+
+    override fun onStop() {
+        started = false
+        publishPlaybackUiVisibility()
+        super.onStop()
+    }
+
+    internal fun setPlaybackPageVisible(visible: Boolean) {
+        playbackPageVisible = visible
+        if (started) publishPlaybackUiVisibility()
+    }
+
+    private fun publishPlaybackUiVisibility() {
+        (application as MeloxApplication).playbackUiVisibility.value = when {
+            !started -> PlaybackUiVisibility.BACKGROUND
+            playbackPageVisible -> PlaybackUiVisibility.PLAYER
+            else -> PlaybackUiVisibility.APP
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

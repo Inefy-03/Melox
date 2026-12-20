@@ -212,6 +212,7 @@ internal fun FullPlayerScreen(
     autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
+    artworkLyricTextSizeSp: Int,
     onLyricFontScaleChange: (Float) -> Unit,
     onLyricFontWeightChange: (Int) -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
@@ -1410,6 +1411,7 @@ internal fun FullPlayerScreen(
                                                 playback = playback,
                                                 playbackSample = { playbackState.value },
                                                 enabled = showArtworkLyrics,
+                                                lyricTextSizeSp = artworkLyricTextSizeSp,
                                                 lyricsVisible = !immersiveMode,
                                                 active = playerActive &&
                                                     (pagerState.currentPage == 0 || pagerState.targetPage == 0),
@@ -1421,8 +1423,6 @@ internal fun FullPlayerScreen(
                                                 lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                                 lyricFontWeight = displayedLyricFontWeight,
                                                 preferredArtworkSize = artworkSize,
-                                                progressGap = spacing.artworkToProgress +
-                                                    PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
                                                 contentWidth = artworkContentWidth,
                                                 color = emphasisControlColor,
                                                 previewPositionMs = artworkLyricPreview,

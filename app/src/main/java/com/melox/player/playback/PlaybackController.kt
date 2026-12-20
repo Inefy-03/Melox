@@ -77,6 +77,7 @@ class PlaybackController(context: Context) {
     private val queueProjection = PlaybackQueueProjection()
     private var timerCommandSerial = 0L
     private var timerCommandPending = false
+    private var previousTrackRestarts = false
 
     private val trackDirection = TrackChangeDirectionState()
     private var playbackIteration = 0L
@@ -418,7 +419,17 @@ class PlaybackController(context: Context) {
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs.coerceAtLeast(0L)) }
 
-    fun previous() = skipTrack(-1)
+    fun setPreviousTrackRestarts(enabled: Boolean) {
+        previousTrackRestarts = enabled
+    }
+
+    fun previous(): Boolean {
+        if (previousTrackRestarts && state.value.positionMs > 5_000L) {
+            seekTo(0L)
+            return true
+        }
+        return skipTrack(-1)
+    }
 
     fun next() = skipTrack(1)
 

@@ -117,13 +117,6 @@ enum class NavigationTransitionStyle {
     AOSP,
 }
 
-/** Selects the root destination shown after settings finish loading at app startup. */
-enum class DefaultHomePage {
-    HOME,
-    SONGS,
-    LIBRARY,
-}
-
 /** Selects whether embedded or sidecar lyrics are attempted first. */
 enum class LyricsSourcePriority {
     EMBEDDED,
@@ -135,6 +128,15 @@ enum class LyricsFormatPriority(val format: LyricsFormat) {
     LRC(LyricsFormat.LRC),
     TTML(LyricsFormat.TTML),
 }
+
+enum class DesktopLyricsDisplay {
+    ALWAYS,
+    HIDE_ON_PLAYER,
+    HIDE_IN_APP,
+}
+
+internal val ArtworkLyricTextSizeRange = 12..24
+internal const val DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP = 16
 
 enum class LyricAnimationMode {
     CURRENT_LINE,
@@ -206,6 +208,47 @@ enum class TransientAudioFocusBehavior {
 
 internal const val DEFAULT_REPLAY_GAIN_ENABLED = true
 
+enum class BottomBarTab {
+    HOME,
+    SONGS,
+    LIBRARY,
+    SETTINGS,
+    PLAYLISTS,
+    ALBUMS,
+    ARTISTS,
+    FOLDERS,
+}
+
+internal const val VISIBLE_BOTTOM_BAR_TABS = 4
+
+internal fun List<BottomBarTab>.hasRequiredBottomBarEntry(count: Int = VISIBLE_BOTTOM_BAR_TABS): Boolean =
+    take(count).any { it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS }
+
+internal fun normalizeBottomBarOrder(tabs: List<BottomBarTab>, count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> {
+    val order = (tabs + BottomBarTab.entries).distinct()
+    if (order.hasRequiredBottomBarEntry(count)) return order
+    return order.toMutableList().apply {
+        remove(BottomBarTab.HOME)
+        add(VISIBLE_BOTTOM_BAR_TABS - 1, BottomBarTab.HOME)
+    }
+}
+
+internal fun parseBottomBarOrder(stored: String?, count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> = normalizeBottomBarOrder(
+    stored?.split(',').orEmpty().mapNotNull { name -> BottomBarTab.entries.firstOrNull { it.name == name } },
+)
+
+internal fun List<BottomBarTab>.defaultHomePageChoices(count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> =
+    take(count).filterNot { it == BottomBarTab.SETTINGS }
+
+internal fun resolveDefaultHomePage(
+    stored: String?,
+    order: List<BottomBarTab>,
+    count: Int = VISIBLE_BOTTOM_BAR_TABS,
+): BottomBarTab {
+    val choices = order.defaultHomePageChoices(count)
+    return choices.firstOrNull { it.name == stored } ?: choices.first()
+}
+
 /** User-controlled preferences stored by the settings repository. */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -237,6 +280,8 @@ data class AppSettings(
     val equalizerGains: List<Float> = List(10) { 0f },
     val replayGainEnabled: Boolean = DEFAULT_REPLAY_GAIN_ENABLED,
     val autoPlayOnStart: Boolean = false,
+    val previousTrackRestarts: Boolean = false,
+    val startPlaybackFromBeginning: Boolean = false,
     val terminateOnTaskRemoved: Boolean = false,
     val showNotificationPlaybackModeButton: Boolean = true,
     val showNotificationCloseButton: Boolean = true,
@@ -254,7 +299,15 @@ data class AppSettings(
     val lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     val showMiniPlayerLyrics: Boolean = true,
     val showArtworkLyrics: Boolean = false,
+    val artworkLyricTextSizeSp: Int = DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP,
+    val showNotificationLyrics: Boolean = false,
     val showDesktopLyrics: Boolean = false,
+    val showDesktopLyricsTranslation: Boolean = true,
+    val autoDesktopLyricsReading: Boolean = true,
+    val desktopLyricsDisplay: DesktopLyricsDisplay = DesktopLyricsDisplay.ALWAYS,
+    val hideDesktopLyricsWhenPaused: Boolean = false,
+    val hideDesktopLyricsWithoutLyrics: Boolean = false,
+    val keepPlayerScreenOn: Boolean = false,
     val desktopLyricsLocked: Boolean = false,
     val desktopLyricsTextArgb: Int = -1,
     val desktopLyricsTextSizeSp: Int = 18,
@@ -269,6 +322,8 @@ data class AppSettings(
         LyricsFormatPriority.LRC,
     val blurEnabled: Boolean = true,
     val smallPlayerBar: Boolean = false,
+    val bottomBarOrder: List<BottomBarTab> = BottomBarTab.entries,
+    val bottomBarItemCount: Int = VISIBLE_BOTTOM_BAR_TABS,
     val immersiveMode: Boolean = false,
     val hideStatusBar: Boolean = false,
     val navigationRailExpanded: Boolean = true,
@@ -294,7 +349,7 @@ data class AppSettings(
     val folderSortDescending: Boolean = false,
     val folderTrackSortConfigs: Map<String, MusicSortConfig> = emptyMap(),
     val playlistSortConfigs: Map<String, PlaylistSortConfig> = emptyMap(),
-    val defaultHomePage: DefaultHomePage = DefaultHomePage.HOME,
+    val defaultHomePage: BottomBarTab = BottomBarTab.HOME,
     val selectedBottomBarStyle: BottomBarStyle? = null,
 ) {
     /** Backwards-compatible derived flag; only the circular shape crops playback artwork. */

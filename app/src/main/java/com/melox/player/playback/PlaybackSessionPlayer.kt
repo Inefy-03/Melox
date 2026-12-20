@@ -14,6 +14,13 @@ import org.json.JSONObject
 private const val MAX_LRC_CHARS = 32_000
 private val lineBreaks = Regex("[\\r\\n]+")
 
+internal fun MediaMetadata.withNotificationLyric(text: NotificationLyricText): MediaMetadata = buildUpon()
+    .setTitle(text.primary)
+    .setDisplayTitle(text.primary)
+    .setArtist(text.translation ?: artist)
+    .setSubtitle(text.translation ?: subtitle ?: artist)
+    .build()
+
 internal fun colorOsLineLrc(lines: List<LyricLine>): String? {
     val lrc = StringBuilder()
     for (line in lines) {
@@ -33,14 +40,25 @@ internal fun colorOsLineLrc(lines: List<LyricLine>): String? {
 }
 
 @OptIn(UnstableApi::class)
-internal class ColorOsLyricsPlayer(player: Player, private val packageName: String) :
+internal class PlaybackSessionPlayer(player: Player, private val packageName: String) :
     ForwardingSimpleBasePlayer(player) {
     private var lyrics: TrackLyrics? = null
     private var omitExtras = false
+    private var notificationLyric: NotificationLyric? = null
 
     fun setPlaybackPlayer(player: Player) = setPlayer(player)
 
-    fun publishLyrics(item: MediaItem?, lineLrc: String?) {
+    fun publishNotificationLyric(item: MediaItem?, text: NotificationLyricText?): Boolean {
+        val next = if (item != null && text != null) {
+            NotificationLyric(item.mediaId, item.localConfiguration?.uri, text)
+        } else null
+        if (next == notificationLyric) return false
+        notificationLyric = next
+        invalidateState()
+        return true
+    }
+
+    fun publishColorOsLyrics(item: MediaItem?, lineLrc: String?) {
         val previous = lyrics
         if (item == null && previous == null) return
         if (previous != null && item != null && previous.matches(item) && previous.lineLrc == lineLrc) return
@@ -62,10 +80,19 @@ internal class ColorOsLyricsPlayer(player: Player, private val packageName: Stri
         val metadata = when {
             omitExtras -> base.buildUpon().setExtras(null).build()
             currentLyrics != null -> currentLyrics.metadata(base, packageName)
-            else -> return state
+            else -> base
         }
-        return state.buildUpon().setPlaylist(state.timeline, state.currentTracks, metadata).build()
+        val lyric = notificationLyric?.takeIf {
+            it.mediaId == item.mediaId && it.uri == item.localConfiguration?.uri
+        }
+        // Some system media panels read TITLE while others prefer DISPLAY_TITLE.
+        // The timeline still carries each track's original title for the in-app queue and player.
+        val displayedMetadata = lyric?.let { metadata.withNotificationLyric(it.text) } ?: metadata
+        if (displayedMetadata === base) return state
+        return state.buildUpon().setPlaylist(state.timeline, state.currentTracks, displayedMetadata).build()
     }
+
+    private data class NotificationLyric(val mediaId: String, val uri: Uri?, val text: NotificationLyricText)
 
     private class TrackLyrics(
         private val mediaId: String,

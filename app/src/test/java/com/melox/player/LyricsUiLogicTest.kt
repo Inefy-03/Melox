@@ -3,6 +3,8 @@ package com.melox.player
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.migrateLegacyLyricFontScale
 import com.melox.player.data.repository.normalizeLyricFontWeight
+import com.melox.player.model.AppSettings
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
@@ -10,6 +12,10 @@ import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.LyricsUiState
+import com.melox.player.playback.PlaybackUiVisibility
+import com.melox.player.playback.activePlaybackLyric
+import com.melox.player.playback.allowsDesktopLyrics
+import com.melox.player.playback.hasReadablePlaybackLyrics
 import com.melox.player.ui.component.playback.DesktopLyricsEditorPlacement
 import com.melox.player.ui.component.playback.placeDesktopLyricsEditor
 import com.melox.player.ui.screen.playback.LYRICS_MANUAL_FOLLOW_RESUME_DELAY_MS
@@ -62,6 +68,45 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsUiLogicTest {
+    @Test
+    fun desktopLyricsHonorScreenPauseAndEmptyTrackSettingsTogether() {
+        val settings = AppSettings(
+            showDesktopLyrics = true,
+            hideDesktopLyricsWhenPaused = true,
+            hideDesktopLyricsWithoutLyrics = true,
+        )
+        val visibleByMode = mapOf(
+            DesktopLyricsDisplay.ALWAYS to PlaybackUiVisibility.entries.toSet(),
+            DesktopLyricsDisplay.HIDE_ON_PLAYER to setOf(PlaybackUiVisibility.APP, PlaybackUiVisibility.BACKGROUND),
+            DesktopLyricsDisplay.HIDE_IN_APP to setOf(PlaybackUiVisibility.BACKGROUND),
+        )
+        for ((mode, allowedScreens) in visibleByMode) {
+            val scoped = settings.copy(desktopLyricsDisplay = mode)
+            for (screen in PlaybackUiVisibility.entries) {
+                assertEquals(screen in allowedScreens, scoped.allowsDesktopLyrics(screen, true, true))
+                assertFalse(scoped.allowsDesktopLyrics(screen, false, true))
+                assertFalse(scoped.allowsDesktopLyrics(screen, true, false))
+            }
+        }
+        assertFalse(AppSettings().allowsDesktopLyrics(PlaybackUiVisibility.BACKGROUND, true, true))
+    }
+
+    @Test
+    fun playbackSurfacesSelectTimedPrimaryLyricsAndRecognizeInstrumentals() {
+        val background = LyricLine("backing", 500, 2500, "Backing", emptyList(), null, isBackground = true)
+        val first = LyricLine("main", 1000, 2000, "First", emptyList(), null)
+        val second = LyricLine("main", 3000, 4200, "Second", emptyList(), null)
+        val lyrics = LyricsDocument(listOf(background, first, second), LyricsFormat.TTML, LyricsSource.EMBEDDED)
+        assertTrue(lyrics.hasReadablePlaybackLyrics())
+        assertFalse(lyrics.copy(metadata = mapOf("instrumental" to listOf("true"))).hasReadablePlaybackLyrics())
+        assertFalse(lyrics.copy(lines = listOf(background)).hasReadablePlaybackLyrics())
+        assertEquals(null, lyrics.activePlaybackLyric(500))
+        assertEquals(first, lyrics.activePlaybackLyric(1000))
+        assertEquals(null, lyrics.activePlaybackLyric(2000))
+        assertEquals(second, lyrics.activePlaybackLyric(3000))
+        assertEquals(null, lyrics.activePlaybackLyric(4200))
+    }
+
     @Test
     fun desktopLyricsEditorAvoidsExpandedPaletteAndRestoresTheRestingAnchor() {
         assertEquals(

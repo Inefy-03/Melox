@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricReading
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricInterlude
 import com.melox.player.model.LyricAuxiliaryText
@@ -15,6 +16,7 @@ import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
+import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.screen.playback.LyricPlaybackClock
@@ -31,7 +33,8 @@ import com.melox.player.ui.screen.playback.lyricBlurRadiusTarget
 import com.melox.player.ui.screen.playback.visibility
 import com.melox.player.ui.screen.playback.compactLyricsDocument
 import com.melox.player.ui.screen.playback.compactPrimaryLines
-import com.melox.player.ui.screen.playback.compactLyricAuxiliaryText
+import com.melox.player.ui.screen.playback.compactLyricCaptions
+import com.melox.player.ui.screen.playback.compactArtworkLyricsHeight
 import com.melox.player.ui.screen.playback.compactLyricSingleLine
 import com.melox.player.ui.screen.playback.lyricPhonetics
 import com.melox.player.ui.screen.playback.compactLyricRowCenters
@@ -42,8 +45,6 @@ import com.melox.player.ui.screen.playback.CompactLyricScroll
 import com.melox.player.ui.screen.playback.MiniLyricFrameDemand
 import com.melox.player.ui.screen.playback.forMiniLyricClock
 import com.melox.player.ui.screen.playback.compactArtworkLayout
-import com.melox.player.ui.screen.playback.PLAYER_ARTWORK_CONTAINER_EXPANSION
-import com.melox.player.ui.screen.playback.PLAYER_ARTWORK_PLAYING_PADDING
 import com.melox.player.ui.screen.playback.PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION
 import com.melox.player.ui.screen.playback.lyricPlaybackPositionMs
 import com.melox.player.ui.screen.playback.stabilizedLyricPlaybackPositionMs
@@ -61,6 +62,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricPlaybackClockTest {
+    private fun compactLyricAuxiliaryText(
+        line: LyricLine,
+        showTranslation: Boolean,
+        showRomanization: Boolean,
+        translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
+        appLanguageTag: String = "en",
+    ): List<String> = compactLyricCaptions(line, showTranslation, showRomanization, translationLanguage, appLanguageTag)
+        .flatMap { it.lines }
+
     @Test
     fun waitingDotsUseOnlyLongVocalGapsAndFollowSeeking() {
         fun timed(start: Long, end: Long) = LyricLine("main", start, end, null,
@@ -487,6 +497,16 @@ class LyricPlaybackClockTest {
     }
 
     @Test
+    fun compactReadingsKeepTheirOriginalTextRangeAfterFlatteningNewlines() {
+        val line = LyricLine("main", 1_000, 2_000, "君\r\n二人", emptyList(), null,
+            readings = listOf(LyricReading(3, 5, "futari")))
+        val flattened = compactLyricSingleLine(line)
+        val reading = flattened.readings.single()
+        assertEquals("二人", flattened.displayText.substring(reading.start, reading.end))
+        assertFalse(flattened.displayText.contains('\n'))
+    }
+
+    @Test
     fun compactVisibleWindowPreservesVariableHeightCentersDuringFractionalScrolls() {
         val heights = listOf(20f, 52f, 36f, 68f, 20f, 44f, 84f, 36f, 20f)
         val global = compactLyricRowCenters(heights, 6f)
@@ -589,45 +609,46 @@ class LyricPlaybackClockTest {
     }
 
     @Test
-    fun portraitLyricsRespectSpaceBudgetAndPlayingArtworkBounds() {
-        val geometry = compactArtworkLayout(600.dp, 330.dp, 28.dp)
-        val playingInset = (PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION -
-            PLAYER_ARTWORK_CONTAINER_EXPANSION) / 2f + PLAYER_ARTWORK_PLAYING_PADDING
-        val artworkBottom = geometry.artworkTop + geometry.artworkHeight - playingInset
-        val lyricCenter = geometry.lyricsTop + geometry.lyricsHeight / 2f
-        assertEquals((artworkBottom.value + 628f) / 2f, lyricCenter.value, 0.001f)
+    fun portraitLyricsReserveSpaceBelowTheCoverBasedOnSizeAndTranslation() {
+        val geometry = compactArtworkLayout(600.dp, 330.dp)
         assertEquals(64.dp, geometry.lyricsHeight)
         assertEquals(330.dp + PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION, geometry.artworkHeight)
-        assertTrue(geometry.artworkTop < (600.dp - geometry.artworkHeight) / 2f)
-        assertTrue(geometry.lyricsTop >= artworkBottom)
-        assertTrue(geometry.lyricsTop + geometry.lyricsHeight <= 600.dp)
+        assertEquals(265.dp, geometry.artworkTop + geometry.artworkHeight / 2f)
+        assertEquals(6.dp, geometry.lyricsTop - (geometry.artworkTop + geometry.artworkHeight + geometry.artworkTop))
+        assertEquals(600.dp, geometry.lyricsTop + geometry.lyricsHeight)
 
-        val withoutLyrics = compactArtworkLayout(600.dp, 330.dp, 28.dp, reserveLyrics = false)
-        assertEquals(300.dp, withoutLyrics.artworkTop + withoutLyrics.artworkHeight / 2f)
-        assertTrue(withoutLyrics.artworkTop > geometry.artworkTop)
+        val smallText = compactArtworkLayout(600.dp, 330.dp,
+            captionHeight = compactArtworkLyricsHeight(12, false).value.dp)
+        val largeText = compactArtworkLayout(600.dp, 330.dp,
+            captionHeight = compactArtworkLyricsHeight(24, false).value.dp)
+        val translated = compactArtworkLayout(600.dp, 330.dp,
+            captionHeight = compactArtworkLyricsHeight(24, true).value.dp)
+        assertEquals(48.dp, smallText.lyricsHeight)
+        assertEquals(96.dp, largeText.lyricsHeight)
+        assertEquals(72f, compactArtworkLyricsHeight(12, true).value, 0f)
+        assertEquals(160.dp, translated.lyricsHeight)
+        assertTrue(translated.artworkTop < largeText.artworkTop)
+        assertTrue(largeText.artworkTop < smallText.artworkTop)
+    }
+
+    @Test
+    fun portraitLyricReservationFitsShortAndEmptyCoverSlots() {
+        val small = compactArtworkLayout(300.dp, 330.dp,
+            captionHeight = compactArtworkLyricsHeight(24, true).value.dp)
+        assertEquals(214.dp, small.artworkHeight)
+        assertEquals(220.dp, small.lyricsTop)
+        assertEquals(80.dp, small.lyricsHeight)
+        assertEquals(300.dp, small.lyricsTop + small.lyricsHeight)
+        assertEquals(32.dp, compactArtworkLayout(416.dp, 330.dp).lyricsHeight)
+        assertEquals(64.dp, compactArtworkLayout(417.dp, 330.dp).lyricsHeight)
+
+        val withoutLyrics = compactArtworkLayout(300.dp, 330.dp, reserveLyrics = false)
+        assertEquals(150.dp, withoutLyrics.artworkTop + withoutLyrics.artworkHeight / 2f)
         assertEquals(0.dp, withoutLyrics.lyricsHeight)
-        assertEquals(fitPlayerArtworkSize(330.dp, 600.dp),
-            withoutLyrics.artworkHeight - PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
-
-        val compact = compactArtworkLayout(416.dp, 330.dp, 28.dp)
-        assertEquals(24.dp, compact.lyricsHeight)
-        assertFalse(compact.hasSpaceForAuxiliaryLyrics)
-        val expanded = compactArtworkLayout(417.dp, 330.dp, 28.dp)
-        assertEquals(64.dp, expanded.lyricsHeight)
-        assertTrue(expanded.hasSpaceForAuxiliaryLyrics)
-
-        val small = compactArtworkLayout(300.dp, 330.dp, 28.dp)
-        assertEquals(24.dp, small.lyricsHeight)
-        assertTrue(small.artworkHeight < geometry.artworkHeight)
-        assertTrue(small.lyricsTop + small.lyricsHeight <= 300.dp)
-        val smallWithoutLyrics = compactArtworkLayout(300.dp, 330.dp, 28.dp, reserveLyrics = false)
-        assertEquals(150.dp, smallWithoutLyrics.artworkTop + smallWithoutLyrics.artworkHeight / 2f)
         assertEquals(fitPlayerArtworkSize(330.dp, 300.dp),
-            smallWithoutLyrics.artworkHeight - PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
-        val empty = compactArtworkLayout(0.dp, 330.dp, 28.dp)
-        assertEquals(0.dp, empty.artworkHeight)
-        assertEquals(0.dp, empty.lyricsHeight)
-        assertEquals(0.dp, empty.lyricsTop)
+            withoutLyrics.artworkHeight - PLAYER_ARTWORK_VERTICAL_FOOTPRINT_EXPANSION)
+        assertEquals(0.dp, compactArtworkLayout(46.dp, 330.dp).lyricsHeight)
+        assertEquals(0.dp, compactArtworkLayout(0.dp, 330.dp).artworkHeight)
     }
 
     @Test

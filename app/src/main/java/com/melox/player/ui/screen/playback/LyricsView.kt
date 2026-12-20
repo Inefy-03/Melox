@@ -158,6 +158,7 @@ internal const val LYRIC_PRIMARY_FONT_SIZE_SP = 24f
 internal const val LYRIC_PRIMARY_LINE_HEIGHT_SP = 28f
 internal const val LYRIC_ROMANIZATION_FONT_SIZE_SP = 14f
 internal const val LYRIC_ROMANIZATION_LINE_HEIGHT_SP = 16f
+internal const val LYRIC_INLINE_READING_FONT_SIZE_SP = 12f
 internal const val LYRIC_TRANSLATION_FONT_SIZE_SP = 16f
 internal const val LYRIC_TRANSLATION_LINE_HEIGHT_SP = 22f
 internal const val LYRIC_TRANSLATION_GAP_DP = 2f
@@ -597,7 +598,7 @@ private class LyricPageLayout(
     val hasAnnotations by lazy { phonetics.any { it.hasAnnotations } }
     val hasTimedWords by lazy { document.lines.any { it.words.isNotEmpty() } }
     val cache = PreparedLyricLineCache(
-        romanization.copy(fontSize = (12f * normal.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP).sp),
+        inlineLyricReadingStyle(romanization, normal.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP),
         document.language ?: language,
     )
 }
@@ -605,17 +606,11 @@ private class LyricPageLayout(
 private val LocalLyricPage = staticCompositionLocalOf<LyricPageLayout?> { null }
 
 @Composable
-private fun rememberLyricPage(
-    document: LyricsDocument,
+internal fun lyricTypography(
     lyricFontScale: Float,
     lyricFontWeight: Int,
-): LyricPageLayout {
-    val shared = LocalLyricPage.current
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val fontResolver = LocalFontFamilyResolver.current
-    val localeList = LocalLocaleList.current
-    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    duet: Boolean = false,
+): LyricTypography {
     val lyricFontFamily = rememberLyricFontFamily(lyricFontWeight)
     val normalTextStyle = MiuixTheme.textStyles.title3.copy(
         fontSize = (LYRIC_PRIMARY_FONT_SIZE_SP * lyricFontScale).sp,
@@ -625,7 +620,7 @@ private fun rememberLyricPage(
         fontSynthesis = FontSynthesis.None,
         textDirection = TextDirection.Content,
         textMotion = TextMotion.Animated,
-        textAlign = if (document.isDuet) TextAlign.Left else TextAlign.Start,
+        textAlign = if (duet) TextAlign.Left else TextAlign.Start,
         lineHeightStyle = LyricLineHeightStyle,
     )
     val translationTextStyle = MiuixTheme.textStyles.body1.copy(
@@ -642,6 +637,28 @@ private fun rememberLyricPage(
         fontSize = (LYRIC_ROMANIZATION_FONT_SIZE_SP * lyricFontScale).sp,
         lineHeight = (LYRIC_ROMANIZATION_LINE_HEIGHT_SP * lyricFontScale).sp,
     )
+    return LyricTypography(normalTextStyle, translationTextStyle, romanizationTextStyle)
+}
+
+internal data class LyricTypography(val primary: TextStyle, val translation: TextStyle, val romanization: TextStyle)
+
+internal fun inlineLyricReadingStyle(style: TextStyle, scale: Float): TextStyle =
+    style.copy(fontSize = (LYRIC_INLINE_READING_FONT_SIZE_SP * scale).sp)
+
+@Composable
+private fun rememberLyricPage(
+    document: LyricsDocument,
+    lyricFontScale: Float,
+    lyricFontWeight: Int,
+): LyricPageLayout {
+    val shared = LocalLyricPage.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val fontResolver = LocalFontFamilyResolver.current
+    val localeList = LocalLocaleList.current
+    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    val (normalTextStyle, translationTextStyle, romanizationTextStyle) =
+        lyricTypography(lyricFontScale, lyricFontWeight, document.isDuet)
     // Retain the outgoing page's own cache across a track crossfade.
     return remember(document, normalTextStyle, romanizationTextStyle, density, layoutDirection,
         fontResolver, localeList, language) {
@@ -2086,6 +2103,54 @@ internal fun CompactTimedLyricLine(
                 }
             },
     )
+}
+
+@Composable
+internal fun DesktopSyncedLyricLine(
+    line: LyricLine,
+    translation: String?,
+    animateWords: Boolean,
+    typography: LyricTypography,
+    color: Color,
+    currentTime: () -> Long,
+) {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val measurer = rememberTextMeasurer()
+    val primaryStyle = typography.primary
+    val scale = primaryStyle.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP
+    val phoneticStyle = inlineLyricReadingStyle(typography.romanization, scale)
+    val cache = remember(phoneticStyle, density, direction) { PreparedLyricLineCache(phoneticStyle) }
+    val fullyVisible = remember { mutableFloatStateOf(1f) }
+    val captionMotion = remember { LyricTranslationMotion(true) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = with(density) { maxWidth.toPx() }
+        val prepared = remember(line, animateWords, cache, width, measurer, primaryStyle, color) {
+            cache.prepare(line, width, measurer, primaryStyle, color, density, direction,
+                wordEffects = animateWords, includeInlinePhonetics = line.readings.isNotEmpty())
+        }
+        TimedLyricLine(
+            activeOpacityLimit = 1f,
+            line = line,
+            translation = translation,
+            prepared = prepared,
+            usesWordProgress = animateWords,
+            primaryTextAlpha = fullyVisible,
+            usePlaybackProgress = animateWords,
+            translationAlpha = lyricTranslationAlpha(1f),
+            activeAlpha = fullyVisible,
+            currentTimeProvider = currentTime,
+            onLivePositionDrawn = null,
+            normalTextStyle = primaryStyle,
+            translationTextStyle = typography.translation,
+            romanizationTextStyle = typography.romanization,
+            emphasisColor = color,
+            alignmentProgress = fullyVisible,
+            lineAlignment = null,
+            translationMotion = captionMotion,
+            romanizationMotion = captionMotion,
+        )
+    }
 }
 
 @Composable

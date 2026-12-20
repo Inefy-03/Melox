@@ -117,6 +117,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricInterlude
@@ -854,6 +855,7 @@ internal fun LyricsView(
         if (index == centeredWaitingIndex) waitAnchorFromNextTop else measuredFirstLineBottom(index)
     var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var placedWaitingIndex by remember(document) { mutableStateOf<Int?>(null) }
+    var lyricsOverscrollOffset by remember(document) { mutableFloatStateOf(0f) }
     fun precedingRowShift(index: Int, waitingIndex: Int?): Int =
         if (waitingIndex != null && index < waitingIndex) waitHeightPx else 0
     val focusLineIndex = playbackFrame.value.anchorIndex
@@ -1370,6 +1372,7 @@ internal fun LyricsView(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                .overScrollVertical(onOffsetChanged = { lyricsOverscrollOffset = it })
                 .graphicsLayer {
                     alpha = if (hasPositionedInitialFocus) 1f else 0f
                 }
@@ -1386,6 +1389,7 @@ internal fun LyricsView(
                         }
                     },
                 contentPadding = listContentPadding,
+                overscrollEffect = null,
             ) {
                 itemsIndexed(
                     items = document.lines,
@@ -1609,7 +1613,8 @@ internal fun LyricsView(
                             val next = layout.visibleItemsInfo.firstOrNull { it.index == nextIndex }
                                 ?: return@onDrawBehind
                             val reserve = (layout.viewportSize.height - size.height) / 2f
-                            val top = next.offset - layout.viewportStartOffset - reserve + rowMotion.offset(nextIndex)
+                            val top = next.offset - layout.viewportStartOffset - reserve +
+                                rowMotion.offset(nextIndex) + lyricsOverscrollOffset
                             val time = lyricTimeProvider()
                             val transition = waitingDots.transition?.takeIf { it.incoming == waiting }
                             val visibility = minOf(waiting.visibility(time), transition?.enterAlpha() ?: 1f)

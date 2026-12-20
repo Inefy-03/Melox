@@ -1,6 +1,5 @@
 package com.melox.player.ui.screen.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,13 +27,13 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.model.BottomBarTab
-import com.melox.player.model.VISIBLE_BOTTOM_BAR_TABS
-import com.melox.player.model.hasRequiredBottomBarEntry
+import com.melox.player.model.settingsEntryCandidates
+import com.melox.player.model.resolveSettingsEntryPage
 import com.melox.player.ui.component.Icon
-import com.melox.player.ui.component.showToast
 import com.melox.player.ui.component.OverlayDropdownPreference
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.library.ExternalAudioAction
+import com.melox.player.ui.navigationLabelRes
 import com.melox.player.ui.rootNavigationItems
 import sh.calvin.reorderable.ReorderableColumn
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -58,6 +56,7 @@ internal fun ContentSettingsScreen(
     onBack: () -> Unit,
     onBottomBarOrderChange: (List<BottomBarTab>) -> Unit,
     onBottomBarItemCountChange: (Int) -> Unit,
+    onSettingsEntryPageChange: (BottomBarTab?) -> Unit,
     onShowMusicTagEditorChange: (Boolean) -> Unit,
     onShowLyricoEditorChange: (Boolean) -> Unit,
     onShowLunaBeatEditorChange: (Boolean) -> Unit,
@@ -90,7 +89,12 @@ internal fun ContentSettingsScreen(
             SmallTitle(text = stringResource(R.string.settings_bottom_bar_management))
         }
         item(key = "bottom_bar_order") {
-            val countOptions = listOf(4, 5)
+            val countOptions = (2..5).toList()
+            val visibleTabs = settings.bottomBarOrder.take(settings.bottomBarItemCount)
+            val settingsEntryVisible = visibleTabs.none {
+                it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS
+            }
+            val settingsEntryOptions = settingsEntryCandidates(visibleTabs)
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 OverlayDropdownPreference(
                     title = stringResource(R.string.settings_bottom_bar_item_count),
@@ -98,6 +102,18 @@ internal fun ContentSettingsScreen(
                     selectedIndex = countOptions.indexOf(settings.bottomBarItemCount),
                     onSelectedIndexChange = { countOptions.getOrNull(it)?.let(onBottomBarItemCountChange) },
                 )
+                if (settingsEntryVisible && settingsEntryOptions.isNotEmpty()) {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.settings_bottom_bar_settings_entry),
+                        items = settingsEntryOptions.map { stringResource(it.navigationLabelRes) },
+                        selectedIndex = settingsEntryOptions.indexOf(
+                            resolveSettingsEntryPage(settings.settingsEntryPage, visibleTabs),
+                        ).coerceAtLeast(0),
+                        onSelectedIndexChange = { index ->
+                            settingsEntryOptions.getOrNull(index)?.let(onSettingsEntryPageChange)
+                        },
+                    )
+                }
             }
         }
         item(key = "bottom_bar_order_list") {
@@ -185,17 +201,12 @@ private fun BottomBarOrder(
     }
     val order = pendingOrder ?: savedOrder
     val items = rootNavigationItems(order)
-    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val moveUp = stringResource(R.string.settings_bottom_bar_move_up)
     val moveDown = stringResource(R.string.settings_bottom_bar_move_down)
     val dragLabel = stringResource(R.string.settings_bottom_bar_reorder)
     fun move(from: Int, to: Int): Boolean {
         val next = order.toMutableList().apply { add(to, removeAt(from)) }
-        if (!next.hasRequiredBottomBarEntry()) {
-            showToast(context, R.string.settings_bottom_bar_requires_home_or_settings, Toast.LENGTH_SHORT)
-            return false
-        }
         pendingOrder = next
         onOrderChange(next)
         return true

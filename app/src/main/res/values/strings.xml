@@ -532,6 +532,7 @@
     <string name="settings_bottom_bar_management">Bottom bar management</string>
     <string name="settings_bottom_bar_item_count">Bottom bar item count</string>
     <string name="settings_bottom_bar_item_count_value">%1$d items</string>
+    <string name="settings_bottom_bar_settings_entry">Settings entry</string>
     <string name="settings_bottom_bar_requires_home_or_settings">Keep Home or Settings in the bottom bar</string>
     <string name="settings_bottom_bar_reorder">Drag to reorder</string>
     <string name="settings_bottom_bar_move_up">Move up</string>

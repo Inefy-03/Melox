@@ -75,6 +75,8 @@ fun PlaylistLibraryScreen(
     landscape: Boolean,
     bottomContentPadding: Dp,
     onBack: (() -> Unit)?,
+    showSettingsEntry: Boolean = false,
+    onOpenSettings: () -> Unit = {},
     onCreatePlaylist: () -> Unit,
     onPlaylistClick: (LocalPlaylist) -> Unit,
     onMovePlaylists: (List<String>) -> Boolean,
@@ -118,12 +120,22 @@ fun PlaylistLibraryScreen(
                     title = stringResource(R.string.home_playlists_title),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        if (onBack != null) IconButton(onClick = { if (draggedPlaylistId == null) onBack() }) {
-                            Icon(
-                                imageVector = navigationBackIcon(),
-                                contentDescription = stringResource(R.string.back),
-                                modifier = Modifier.topBarIconSize(),
-                            )
+                        if (onBack != null) {
+                            IconButton(onClick = { if (draggedPlaylistId == null) onBack() }) {
+                                Icon(
+                                    imageVector = navigationBackIcon(),
+                                    contentDescription = stringResource(R.string.back),
+                                    modifier = Modifier.topBarIconSize(),
+                                )
+                            }
+                        } else if (showSettingsEntry) {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    imageVector = MiuixIcons.Symbol.Settings.toImageVector(),
+                                    contentDescription = stringResource(R.string.navigation_settings),
+                                    modifier = Modifier.topBarIconSize(),
+                                )
+                            }
                         }
                     },
                     actions = {

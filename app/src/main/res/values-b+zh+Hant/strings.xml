@@ -509,6 +509,7 @@
     <string name="settings_lyrics_entry_title">歌詞</string>
     <string name="settings_content_title">內容</string>
     <string name="settings_bottom_bar_management">底欄管理</string>
+    <string name="settings_bottom_bar_settings_entry">設定入口</string>
     <string name="settings_bottom_bar_requires_home_or_settings">底欄至少保留首頁或設定</string>
     <string name="settings_bottom_bar_reorder">拖曳排序</string>
     <string name="settings_bottom_bar_move_up">上移</string>

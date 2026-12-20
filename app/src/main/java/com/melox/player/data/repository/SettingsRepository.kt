@@ -51,10 +51,13 @@ import com.melox.player.model.availableBottomBarStyle
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.VISIBLE_BOTTOM_BAR_TABS
+import com.melox.player.model.MIN_BOTTOM_BAR_TABS
+import com.melox.player.model.MAX_BOTTOM_BAR_TABS
 import com.melox.player.model.normalizeBottomBarOrder
 import com.melox.player.model.parseBottomBarOrder
 import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.model.resolveDefaultHomePage
+import com.melox.player.model.resolveSettingsEntryPage
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackColorStyle
@@ -149,8 +152,10 @@ class SettingsRepository(context: Context) {
     }
 
     private fun decodeSettings(preferences: Preferences): AppSettings {
-        val bottomBarItemCount = (preferences[Keys.BottomBarItemCount] ?: VISIBLE_BOTTOM_BAR_TABS).coerceIn(4, 5)
+        val bottomBarItemCount = (preferences[Keys.BottomBarItemCount] ?: VISIBLE_BOTTOM_BAR_TABS)
+            .coerceIn(MIN_BOTTOM_BAR_TABS, MAX_BOTTOM_BAR_TABS)
         val bottomBarOrder = parseBottomBarOrder(preferences[Keys.BottomBarOrder], bottomBarItemCount)
+        val visibleBottomBarTabs = bottomBarOrder.take(bottomBarItemCount)
         return AppSettings(
             themeMode = preferences[Keys.ThemeMode]
                 ?.let { storedValue ->
@@ -286,6 +291,9 @@ class SettingsRepository(context: Context) {
                 ?: LyricsFormatPriority.LRC,
             bottomBarOrder = bottomBarOrder,
             bottomBarItemCount = bottomBarItemCount,
+            settingsEntryPage = preferences[Keys.SettingsEntryPage]
+                ?.let { stored -> BottomBarTab.entries.firstOrNull { it.name == stored } }
+                ?.let { resolveSettingsEntryPage(it, visibleBottomBarTabs) },
             selectedBottomBarStyle = resolveStoredNavigationStyle(
                 stored = preferences[Keys.NavigationBarStyle],
                 legacyStyle = preferences[Keys.BottomBarStyle],
@@ -860,7 +868,7 @@ class SettingsRepository(context: Context) {
     }
 
     suspend fun setBottomBarItemCount(count: Int) {
-        val normalizedCount = count.coerceIn(4, 5)
+        val normalizedCount = count.coerceIn(MIN_BOTTOM_BAR_TABS, MAX_BOTTOM_BAR_TABS)
         dataStore.edit { preferences ->
             val order = normalizeBottomBarOrder(parseBottomBarOrder(preferences[Keys.BottomBarOrder]), normalizedCount)
             preferences[Keys.BottomBarItemCount] = normalizedCount
@@ -868,6 +876,21 @@ class SettingsRepository(context: Context) {
             preferences[Keys.DefaultHomePage] = resolveDefaultHomePage(
                 preferences[Keys.DefaultHomePage], order, normalizedCount,
             ).name
+        }
+    }
+
+    suspend fun setSettingsEntryPage(page: BottomBarTab?) {
+        dataStore.edit { preferences ->
+            if (page == null) {
+                preferences.remove(Keys.SettingsEntryPage)
+            } else {
+                val count = (preferences[Keys.BottomBarItemCount] ?: VISIBLE_BOTTOM_BAR_TABS)
+                    .coerceIn(MIN_BOTTOM_BAR_TABS, MAX_BOTTOM_BAR_TABS)
+                val visible = parseBottomBarOrder(preferences[Keys.BottomBarOrder], count).take(count)
+                resolveSettingsEntryPage(page, visible)?.let { resolved ->
+                    preferences[Keys.SettingsEntryPage] = resolved.name
+                }
+            }
         }
     }
 
@@ -974,7 +997,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setDefaultHomePage(defaultHomePage: BottomBarTab) {
         dataStore.edit { preferences ->
-            val count = (preferences[Keys.BottomBarItemCount] ?: 4).coerceIn(4, 5)
+            val count = (preferences[Keys.BottomBarItemCount] ?: VISIBLE_BOTTOM_BAR_TABS)
+                .coerceIn(MIN_BOTTOM_BAR_TABS, MAX_BOTTOM_BAR_TABS)
             val choices = parseBottomBarOrder(preferences[Keys.BottomBarOrder], count).defaultHomePageChoices(count)
             if (defaultHomePage in choices) preferences[Keys.DefaultHomePage] = defaultHomePage.name
         }
@@ -1138,6 +1162,7 @@ class SettingsRepository(context: Context) {
         val BlockedFolderPaths = stringSetPreferencesKey("blocked_folder_paths")
         val HiddenTrackUris = stringSetPreferencesKey("hidden_track_uris")
         val DefaultHomePage = stringPreferencesKey("default_home_page")
+        val SettingsEntryPage = stringPreferencesKey("settings_entry_page")
         val BottomBarItemCount = intPreferencesKey("bottom_bar_item_count")
         val MusicSortField = intPreferencesKey("music_sort_field")
         val MusicSortDescending = booleanPreferencesKey("music_sort_descending")

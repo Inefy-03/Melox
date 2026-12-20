@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.model.BottomBarStyle
+import com.melox.player.model.BottomBarTab
 import com.melox.player.model.CoverShape
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.NavigationTransitionStyle
@@ -56,6 +57,22 @@ class MeloxInstrumentedTest {
             repository.setShowSongListFileName(true)
             repository.setBlurEnabled(false)
             repository.setBottomBarStyle(BottomBarStyle.LIQUID_GLASS)
+            repository.setBottomBarOrder(
+                listOf(
+                    BottomBarTab.SONGS,
+                    BottomBarTab.LIBRARY,
+                    BottomBarTab.PLAYLISTS,
+                    BottomBarTab.HOME,
+                    BottomBarTab.SETTINGS,
+                ),
+            )
+            repository.setBottomBarItemCount(2)
+            repository.setSettingsEntryPage(BottomBarTab.SONGS)
+            for (count in 2..5) {
+                repository.setBottomBarItemCount(count)
+                assertEquals(count, repository.loadSettings().bottomBarItemCount)
+            }
+            repository.setBottomBarItemCount(2)
             repository.setPredictiveBackEnabled(true)
             repository.setNavigationTransitionStyle(NavigationTransitionStyle.AOSP)
 
@@ -74,6 +91,8 @@ class MeloxInstrumentedTest {
             assertEquals(true, restored.showSongListFileName)
             assertEquals(false, restored.blurEnabled)
             assertEquals(BottomBarStyle.LIQUID_GLASS, restored.bottomBarStyle)
+            assertEquals(2, restored.bottomBarItemCount)
+            assertEquals(BottomBarTab.SONGS, restored.settingsEntryPage)
             assertEquals(true, restored.predictiveBackEnabled)
             assertEquals(
                 NavigationTransitionStyle.AOSP,
@@ -95,6 +114,9 @@ class MeloxInstrumentedTest {
             repository.setShowSongListFileName(original.showSongListFileName)
             repository.setBlurEnabled(original.blurEnabled)
             repository.setBottomBarStyle(original.bottomBarStyle)
+            repository.setBottomBarOrder(original.bottomBarOrder)
+            repository.setBottomBarItemCount(original.bottomBarItemCount)
+            repository.setSettingsEntryPage(original.settingsEntryPage)
             repository.setPredictiveBackEnabled(original.predictiveBackEnabled)
             repository.setNavigationTransitionStyle(original.navigationTransitionStyle)
         }

@@ -735,6 +735,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setBottomBarItemCount(count) }
     }
 
+    fun setSettingsEntryPage(page: BottomBarTab?) {
+        viewModelScope.launch { settingsRepository.setSettingsEntryPage(page) }
+    }
+
     fun setBottomBarStyle(bottomBarStyle: BottomBarStyle) {
         viewModelScope.launch {
             settingsRepository.setBottomBarStyle(bottomBarStyle)

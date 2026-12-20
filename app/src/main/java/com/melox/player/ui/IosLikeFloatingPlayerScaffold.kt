@@ -158,9 +158,12 @@ internal fun IosLikeFloatingPlayerScaffold(
                     portraitReferenceWidth = portraitReferenceWidth,
                 )
                 val safeBarWidth = (maxWidth - FLOATING_NAVIGATION_BAR_SHADOW_PADDING * 2).coerceAtLeast(0.dp)
-                val barWidth = rememberIosLikeNavigationBarWidth(
-                    items = navigationItems, maxWidth = minOf(availableBarWidth, safeBarWidth),
-                )
+                val maxBarWidth = minOf(availableBarWidth, safeBarWidth)
+                val barWidth = if (ordinaryPortrait) {
+                    maxBarWidth
+                } else {
+                    rememberIosLikeNavigationBarWidth(items = navigationItems, maxWidth = maxBarWidth)
+                }
                 Column(
                     modifier = Modifier.width(
                         barWidth + FLOATING_NAVIGATION_BAR_SHADOW_PADDING * 2,

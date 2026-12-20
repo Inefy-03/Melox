@@ -290,8 +290,13 @@ fun LiquidGlassNavigationBar(
     val tabsCount = items.size
     val resolvedSelectedIndex = selectedIndex.coerceIn(0, tabsCount - 1)
 
-    var tabWidthPx by remember { mutableFloatStateOf(0f) }
     var totalWidthPx by remember { mutableFloatStateOf(0f) }
+    val tabWidthPx by remember(tabsCount, density) {
+        derivedStateOf {
+            val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
+            (contentWidthPx / tabsCount).coerceAtLeast(0f)
+        }
+    }
 
     val offsetAnimation = remember { Animatable(0f) }
     val rubberBandPx = with(density) { 4.dp.toPx() }
@@ -492,11 +497,7 @@ fun LiquidGlassNavigationBar(
                 Row(
                     modifier = Modifier
                         .selectableGroup()
-                        .onSizeChanged { coords ->
-                            totalWidthPx = coords.width.toFloat()
-                            val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
-                            tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
-                        }
+                        .onSizeChanged { totalWidthPx = it.width.toFloat() }
                         .graphicsLayer { translationX = panelOffset }
                         .dropShadow(
                             shape = pillShape,

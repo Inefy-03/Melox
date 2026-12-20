@@ -220,18 +220,11 @@ enum class BottomBarTab {
 }
 
 internal const val VISIBLE_BOTTOM_BAR_TABS = 4
+internal const val MIN_BOTTOM_BAR_TABS = 2
+internal const val MAX_BOTTOM_BAR_TABS = 5
 
-internal fun List<BottomBarTab>.hasRequiredBottomBarEntry(count: Int = VISIBLE_BOTTOM_BAR_TABS): Boolean =
-    take(count).any { it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS }
-
-internal fun normalizeBottomBarOrder(tabs: List<BottomBarTab>, count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> {
-    val order = (tabs + BottomBarTab.entries).distinct()
-    if (order.hasRequiredBottomBarEntry(count)) return order
-    return order.toMutableList().apply {
-        remove(BottomBarTab.HOME)
-        add(VISIBLE_BOTTOM_BAR_TABS - 1, BottomBarTab.HOME)
-    }
-}
+internal fun normalizeBottomBarOrder(tabs: List<BottomBarTab>, count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> =
+    (tabs + BottomBarTab.entries).distinct()
 
 internal fun parseBottomBarOrder(stored: String?, count: Int = VISIBLE_BOTTOM_BAR_TABS): List<BottomBarTab> = normalizeBottomBarOrder(
     stored?.split(',').orEmpty().mapNotNull { name -> BottomBarTab.entries.firstOrNull { it.name == name } },
@@ -247,6 +240,17 @@ internal fun resolveDefaultHomePage(
 ): BottomBarTab {
     val choices = order.defaultHomePageChoices(count)
     return choices.firstOrNull { it.name == stored } ?: choices.first()
+}
+
+internal fun settingsEntryCandidates(visibleTabs: List<BottomBarTab>): List<BottomBarTab> =
+    visibleTabs.filterNot { it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS }
+
+internal fun resolveSettingsEntryPage(
+    stored: BottomBarTab?,
+    visibleTabs: List<BottomBarTab>,
+): BottomBarTab? {
+    val candidates = settingsEntryCandidates(visibleTabs)
+    return candidates.firstOrNull { it == stored } ?: candidates.firstOrNull()
 }
 
 /** User-controlled preferences stored by the settings repository. */
@@ -327,6 +331,7 @@ data class AppSettings(
     val smallPlayerBar: Boolean = false,
     val bottomBarOrder: List<BottomBarTab> = BottomBarTab.entries,
     val bottomBarItemCount: Int = VISIBLE_BOTTOM_BAR_TABS,
+    val settingsEntryPage: BottomBarTab? = null,
     val immersiveMode: Boolean = false,
     val hideStatusBar: Boolean = false,
     val navigationRailExpanded: Boolean = true,

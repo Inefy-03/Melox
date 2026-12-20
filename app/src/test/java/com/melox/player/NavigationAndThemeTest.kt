@@ -13,7 +13,8 @@ import com.melox.player.model.AppSettings
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.defaultHomePageChoices
-import com.melox.player.model.hasRequiredBottomBarEntry
+import com.melox.player.model.resolveSettingsEntryPage
+import com.melox.player.model.settingsEntryCandidates
 import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.parseBottomBarOrder
 import com.melox.player.model.DynamicColorSource
@@ -64,18 +65,27 @@ class NavigationAndThemeTest {
         assertEquals(reordered, parseBottomBarOrder(reordered.joinToString(",") { it.name }))
 
         val hiddenHomeAndSettings = listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS)
-        assertFalse(hiddenHomeAndSettings.hasRequiredBottomBarEntry())
-        assertEquals(BottomBarTab.HOME, parseBottomBarOrder("PLAYLISTS,ALBUMS,ARTISTS,FOLDERS").get(3))
+        assertEquals(hiddenHomeAndSettings, parseBottomBarOrder("PLAYLISTS,ALBUMS,ARTISTS,FOLDERS").take(4))
         val settingsOnly = parseBottomBarOrder("SETTINGS,PLAYLISTS,ARTISTS,FOLDERS")
-        assertTrue(settingsOnly.hasRequiredBottomBarEntry())
         assertEquals(listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS), settingsOnly.defaultHomePageChoices())
         assertEquals(BottomBarTab.ARTISTS, resolveDefaultHomePage("ARTISTS", settingsOnly))
         assertEquals(BottomBarTab.PLAYLISTS, resolveDefaultHomePage("HOME", settingsOnly))
         assertEquals(BottomBarTab.PLAYLISTS, resolveDefaultHomePage("SETTINGS", settingsOnly))
-
         val repaired = parseBottomBarOrder("RETIRED,SONGS,SONGS")
         assertEquals(listOf(BottomBarTab.SONGS, BottomBarTab.HOME, BottomBarTab.LIBRARY, BottomBarTab.SETTINGS), repaired.take(4))
         assertEquals(BottomBarTab.entries.size, repaired.size)
+    }
+
+    @Test
+    fun settingsEntryCanUseAnyVisibleLibraryCategoryTab() {
+        val categoryTabs = listOf(BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS)
+        val libraryTabs = listOf(BottomBarTab.LIBRARY) + categoryTabs
+
+        assertEquals(libraryTabs, settingsEntryCandidates(libraryTabs))
+        for (tab in categoryTabs) {
+            assertEquals(tab, resolveSettingsEntryPage(tab, libraryTabs))
+        }
+        assertEquals(BottomBarTab.ARTISTS, resolveSettingsEntryPage(BottomBarTab.ALBUMS, categoryTabs.drop(1)))
     }
 
     @Test

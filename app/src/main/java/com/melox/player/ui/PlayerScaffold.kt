@@ -157,9 +157,8 @@ private const val NAVIGATION_EXIT_DURATION_MILLIS = 240
 private const val NAVIGATION_FADE_IN_DURATION_MILLIS = 180
 private const val NAVIGATION_FADE_OUT_DURATION_MILLIS = 140
 
-@Composable
-internal fun rootNavigationItems(tabs: List<BottomBarTab>): List<NavigationItem> = tabs.map { tab ->
-    val label = stringResource(when (tab) {
+internal val BottomBarTab.navigationLabelRes: Int
+    get() = when (this) {
         BottomBarTab.HOME -> R.string.navigation_home
         BottomBarTab.SONGS -> R.string.navigation_music
         BottomBarTab.LIBRARY -> R.string.navigation_library
@@ -168,7 +167,11 @@ internal fun rootNavigationItems(tabs: List<BottomBarTab>): List<NavigationItem>
         BottomBarTab.ALBUMS -> R.string.navigation_albums
         BottomBarTab.ARTISTS -> R.string.navigation_artists
         BottomBarTab.FOLDERS -> R.string.navigation_folders
-    })
+    }
+
+@Composable
+internal fun rootNavigationItems(tabs: List<BottomBarTab>): List<NavigationItem> = tabs.map { tab ->
+    val label = stringResource(tab.navigationLabelRes)
     val icon = remember(tab) {
         when (tab) {
             BottomBarTab.HOME -> MiuixIcons.Symbol.HomeScreen.toImageVector()

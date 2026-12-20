@@ -3,6 +3,11 @@ package com.melox.player.optimization
 import com.melox.player.data.library.MusicLibraryCacheAccess
 import com.melox.player.data.library.MusicLibrarySaveQueue
 import com.melox.player.data.library.MusicLibraryUpdates
+import com.melox.player.data.library.MusicLibrarySnapshotCodec
+import com.melox.player.data.repository.enrichSortedTracks
+import com.melox.player.model.AudioQuality
+import com.melox.player.model.resolveAudioQuality
+import java.io.ByteArrayOutputStream
 import com.melox.player.data.repository.hasReusableDocumentProperties
 import com.melox.player.data.repository.stableDocumentTrackId
 import com.melox.player.model.MusicTrack
@@ -25,6 +30,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryConsistencyOptimizationTest {
+    @Test
+    fun interruptedScanResumesPendingQualityAndKeepsLaterEditsAndDeletes() = runBlocking {
+        val indexed = listOf(track(1), track(2).copy(audioPropertiesScanned = false), track(3))
+        val snapshot = ByteArrayOutputStream()
+        MusicLibrarySnapshotCodec.write(snapshot, indexed)
+        val restored = MusicLibrarySnapshotCodec.read(snapshot.toByteArray().inputStream())
+        assertNull(restored[1].resolveAudioQuality())
+        val edits = MusicLibraryUpdates()
+        val revision = edits.revision
+        val edited = restored[1].copy(title = "New", titleSortKey = "new")
+        edits.acceptTagRefresh(edited, edits.beginTagRefresh(edited.contentUri))
+        edits.delete(restored.last().contentUri)
+        val detailed = restored.enrichSortedTracks(read = {
+            assertEquals(2L, it.id)
+            it.copy(sampleRateHz = 96_000, bitDepth = 24, audioPropertiesScanned = true)
+        })
+        val result = edits.reconcile(detailed, revision)
+        assertEquals(listOf("New", "Track 1"), result.map { it.title })
+        assertEquals(AudioQuality.HI_RES, result.first().resolveAudioQuality())
+        assertEquals(AudioQuality.SQ, result.last().resolveAudioQuality())
+    }
+
     @Test
     fun failedScanRollbackPreservesDeletionAndNewTags() {
         val updates = MusicLibraryUpdates()

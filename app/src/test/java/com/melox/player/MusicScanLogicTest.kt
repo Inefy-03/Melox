@@ -1,6 +1,10 @@
 package com.melox.player
 
 import com.melox.player.data.repository.customFolderPrefixForDocumentId
+import com.melox.player.data.repository.enrichSortedTracks
+import com.melox.player.data.repository.discoverDocumentTracks
+import com.melox.player.model.MusicTrack
+import kotlinx.coroutines.runBlocking
 import com.melox.player.data.repository.customFolderScopeForDocumentId
 import com.melox.player.data.repository.customFolderScopeMatches
 import com.melox.player.data.repository.exactLyricsSidecarCandidates
@@ -25,6 +29,54 @@ import org.junit.Test
 import top.yukonga.miuix.kmp.basic.RefreshState
 
 class MusicScanLogicTest {
+    @Test
+    fun scanReadsOnlyPendingFilesAndKeepsPreviewStableWhenTagsReorderSongs() = runBlocking {
+        val preview = List(24) { i ->
+            val title = ('A' + i).toString()
+            MusicTrack(i.toLong(), title, null, null, durationMs = 1000L, dateAddedEpochSeconds = 1L,
+                dateModifiedEpochSeconds = 2L, fileName = null, fileSizeBytes = 100L,
+                contentUri = "media/$i", titleSectionKey = title, titleSortKey = title,
+                audioPropertiesScanned = i % 3 == 0)
+        }
+        val reads = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+        val pending = preview[1].copy(durationMs = 0L)
+        val documents = listOf(pending)
+        assertEquals(documents, documents.discoverDocumentTracks(false) { error("Premature metadata read") })
+        assertTrue(documents.discoverDocumentTracks(true) { it.copy(durationMs = 59_999L) }.isEmpty())
+        val minute = pending.copy(durationMs = 60_000L, audioPropertiesScanned = true)
+        assertEquals(listOf(minute), documents.discoverDocumentTracks(true) { minute })
+        assertEquals(listOf(minute), listOf(minute).discoverDocumentTracks(true) { error("Reopened cached track") })
+        val result = preview.enrichSortedTracks(read = { track ->
+            reads.add(track.id)
+            track.copy(title = "A", titleSortKey = "A", audioPropertiesScanned = true)
+        })
+        assertEquals(preview.filterNot { it.audioPropertiesScanned }.map { it.id }, reads.sorted())
+        assertEquals("B", preview[1].title)
+        assertEquals(preview.size, result.size)
+        assertEquals(result.sortedWith(compareBy(MusicTrack::titleSortKey, MusicTrack::contentUri)), result)
+        assertTrue(result.all { it.audioPropertiesScanned })
+        assertEquals(result, result.enrichSortedTracks(read = { error("Unchanged file reopened") }))
+    }
+
+    @Test
+    fun detailReadsPublishQualityInBoundedBatches() = runBlocking {
+        val tracks = List(130) { index ->
+            MusicTrack(index.toLong(), "Track $index", null, null, durationMs = 120_000L,
+                dateAddedEpochSeconds = 1L, dateModifiedEpochSeconds = 2L, fileName = "$index.flac",
+                fileSizeBytes = 100L, contentUri = "media/$index", titleSectionKey = "T",
+                titleSortKey = "%03d".format(index), audioPropertiesScanned = false)
+        }
+        val batches = mutableListOf<List<MusicTrack>>()
+        val result = tracks.enrichSortedTracks(
+            read = { it.copy(sampleRateHz = 96_000, bitDepth = 24, audioPropertiesScanned = true) },
+            onBatch = { batches += it },
+        )
+        assertEquals(2, batches.size)
+        assertEquals(128, batches.first().count(MusicTrack::audioPropertiesScanned))
+        assertEquals(130, batches.last().count(MusicTrack::audioPropertiesScanned))
+        assertTrue(result.all(MusicTrack::audioPropertiesScanned))
+    }
+
     @Test
     fun startupScanAndLaterNonGestureScansNeverRequestIndicatorExpansion() {
         val statuses = listOf(

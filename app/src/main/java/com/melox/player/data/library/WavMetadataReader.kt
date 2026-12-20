@@ -16,6 +16,12 @@ internal data class WavMetadata(
     val hasPictures: Boolean,
 )
 
+internal fun needsWavProbe(header: ByteArray, count: Int): Boolean =
+    count < 12 || (header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&
+        header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte() &&
+        header[8] == 'W'.code.toByte() && header[9] == 'A'.code.toByte() &&
+        header[10] == 'V'.code.toByte() && header[11] == 'E'.code.toByte())
+
 internal fun ContentResolver.readWavMetadata(contentUri: String): WavMetadata? = runCatching {
     openInputStream(contentUri.toUri())?.use { readWavMetadata(it) }
 }.getOrNull()
@@ -27,9 +33,7 @@ internal fun readWavMetadata(stream: InputStream, artistImage: Boolean = false):
     val header = ByteArray(12)
     try {
         input.readFully(header)
-        if (String(header, 0, 4, Charsets.US_ASCII) != "RIFF" ||
-            String(header, 8, 4, Charsets.US_ASCII) != "WAVE"
-        ) return null
+        if (!needsWavProbe(header, header.size)) return null
         var remaining = header.uint32le(4) - 4
         val chunk = ByteArray(8)
         var count = 0

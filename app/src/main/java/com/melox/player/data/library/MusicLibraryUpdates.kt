@@ -37,6 +37,7 @@ internal class MusicLibraryUpdates {
     }
 
     fun reconcile(tracks: List<MusicTrack>, sinceRevision: Long): List<MusicTrack> {
+        if (deletedUris.isEmpty() && (tags.isEmpty() || revision <= sinceRevision)) return tracks
         var changedTags = false
         val retained = tracks.filterNot { it.contentUri in deletedUris }.map { track ->
             val update = tags[track.contentUri]

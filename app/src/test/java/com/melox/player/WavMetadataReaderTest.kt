@@ -4,6 +4,8 @@ import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import com.melox.player.data.library.MusicLibrarySnapshotCodec
 import com.melox.player.data.library.readWavMetadata
+import com.melox.player.data.library.needsWavProbe
+import com.melox.player.data.library.headerBitDepth
 import com.melox.player.model.MusicTrack
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -15,6 +17,32 @@ import org.junit.Test
 
 @UnstableApi
 class WavMetadataReaderTest {
+    @Test
+    fun scanRecognizesStreamInfoAndPcmButDefersAmbiguousHeaders() {
+        // Prefixes from 44.1 kHz mono files encoded by FFmpeg.
+        val flac16 = "664c6143000000221200120000047a0004e30ac440f000002274b4f27f6fef491b0bc750e9d56eee4d33".hexBytes()
+        val flac24 = "664c6143000000221200120000047b0004e40ac44170000022746507f57c27b9bc65417702d7e8de2c7e".hexBytes()
+        val pcm = "524946462e45000057415645666d7420100000000100010044ac000088580100020010004c4953541a00".hexBytes()
+        val extended = "52494646ba67000057415645666d742028000000feff010044ac0000cc04020003001800160018000400".hexBytes()
+        assertEquals(16, headerBitDepth(flac16, 42))
+        assertEquals(24, headerBitDepth(flac24, 42))
+        assertEquals(16, headerBitDepth(pcm, 42))
+        assertNull(headerBitDepth(extended, 42))
+        val pcm24 = extended + "00000100000000001000800000aa00389b71".hexBytes()
+        assertEquals(24, headerBitDepth(pcm24, pcm24.size))
+        pcm24[38] = 20
+        assertNull(headerBitDepth(pcm24, pcm24.size))
+        pcm24[38] = 24
+        pcm24[44] = 3
+        assertNull(headerBitDepth(pcm24, pcm24.size))
+        assertNull(headerBitDepth(flac24, 21))
+        assertNull(headerBitDepth(pcm, 12))
+        flac16[4] = 4
+        assertNull(headerBitDepth(flac16, 42))
+        pcm[20] = 3
+        assertNull(headerBitDepth(pcm, 42))
+    }
+
     @Test
     fun suppliedWavFilesExposeOnlyTheirActualTagsAndCover() {
         val directory = System.getenv("MELOX_WAV_REGRESSION_DIR")
@@ -43,6 +71,10 @@ class WavMetadataReaderTest {
 
     @Test
     fun malformedAndNonWavInputsReturnNoMetadata() {
+        assertTrue(needsWavProbe("RIFF1234WAVE".toByteArray(), 12))
+        assertTrue(needsWavProbe(ByteArray(12), 3))
+        assertFalse(needsWavProbe("RIFF1234AVI ".toByteArray(), 12))
+        assertFalse(needsWavProbe("fLaC12345678".toByteArray(), 12))
         assertNull(readWavMetadata(byteArrayOf(1, 2).inputStream()))
         assertNull(readWavMetadata(ByteArray(32).inputStream()))
         val malformed = "52494646140000005741564569643320ffffffff".hexBytes()

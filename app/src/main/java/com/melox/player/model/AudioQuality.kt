@@ -10,6 +10,9 @@ enum class AudioQuality {
 }
 
 internal fun MusicTrack.resolveAudioQuality(): AudioQuality? {
+    if (!audioPropertiesScanned && sampleRateHz == null && bitDepth == null && bitrateBitsPerSecond == null) {
+        return null
+    }
     val extension = fileName
         ?.substringAfterLast('.', missingDelimiterValue = "")
         ?.lowercase(Locale.ROOT)

@@ -165,6 +165,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableSleepTimerSelectionSeconds = MutableStateFlow(initialSettings.sleepTimerSeconds)
     val sleepTimerSelectionSeconds: StateFlow<Int> = mutableSleepTimerSelectionSeconds
     private var scanJob: Job? = null
+    private var audioDetailsJob: Job? = null
     private val hasInitialAudioPermission = hasAudioPermission()
     private val loadedSettings = settingsRepository.settings
         .map { settings -> LoadedSettings(value = settings, loaded = true) }
@@ -1273,6 +1274,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 if (previousScan != null) {
                     previousScan.cancelAndJoin()
                 }
+                audioDetailsJob?.cancelAndJoin()
                 librarySaveQueue.clear()
                 if (hasAudioPermission()) {
                     startMusicScan(restoreCachedTracks = false, refreshAfterRestore = true, settingsOverride = restored)
@@ -1503,6 +1505,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMusicLibrary() {
         if (scanJob?.isActive == true) return
+        audioDetailsJob?.cancel()
         libraryUpdates.clear()
         playbackController.clear()
         allLibraryTracks.value = emptyList()
@@ -1534,6 +1537,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
         // Publish loading before launch so an empty initial list can never render as confirmed empty.
         scanStatus.value = ScanStatus.Scanning
+        audioDetailsJob?.cancel()
         scanJob = viewModelScope.launch {
             val scanRevision = libraryUpdates.revision
             val settings = settingsOverride ?: loadedSettings.value.value
@@ -1551,6 +1555,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             if (cachedTracks != null) {
                 allLibraryTracks.value = libraryUpdates.reconcile(cachedTracks, scanRevision)
                 if (!refreshAfterRestore) {
+                    completeAudioDetails(allLibraryTracks.value, scanRevision)
                     scanStatus.value = ScanStatus.Success(allLibraryTracks.value.size)
                     scanGeneration.value += 1L
                     return@launch
@@ -1563,7 +1568,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
             val previousTracks = allLibraryTracks.value
             try {
-                val scannedTracks = musicRepository.scanMusic(
+                val scannedTracks = musicRepository.discoverMusic(
                     previousTracks = previousTracks,
                     refreshAudioProperties = false,
                     customFolderUris = settings.customFolderUris,
@@ -1581,6 +1586,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                     librarySaveQueue.enqueue(retainedTracks)
                 }
                 scanStatus.value = ScanStatus.Success(retainedTracks.size)
+                completeAudioDetails(retainedTracks, scanRevision)
                 scanGeneration.value += 1L
                 if (shouldEmitScanCompletion(libraryChanged, notifyUser)) {
                     val visibleCount = withContext(Dispatchers.Default) {
@@ -1596,12 +1602,39 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             } catch (exception: Exception) {
                 // A failed refresh keeps the last successful list visible.
                 allLibraryTracks.value = libraryUpdates.reconcile(previousTracks, scanRevision)
+                completeAudioDetails(allLibraryTracks.value, scanRevision)
                 if (libraryUpdates.revision > scanRevision) {
                     librarySaveQueue.enqueue(allLibraryTracks.value)
                 }
                 scanStatus.value = ScanStatus.Error(
                     exception.message.orEmpty(),
                 )
+            }
+        }
+    }
+
+    private fun completeAudioDetails(tracks: List<MusicTrack>, scanRevision: Long) {
+        audioDetailsJob = viewModelScope.launch {
+            val detailed = try {
+                musicRepository.completeAudioDetails(tracks) { batch ->
+                    withContext(Dispatchers.Main.immediate) {
+                        val retained = libraryUpdates.reconcile(batch, scanRevision)
+                        if (retained != allLibraryTracks.value) {
+                            allLibraryTracks.value = retained
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("MeloxViewModel", "Audio details remain pending", failure)
+                return@launch
+            }
+            if (detailed === tracks) return@launch
+            val retained = libraryUpdates.reconcile(detailed, scanRevision)
+            if (retained != allLibraryTracks.value) {
+                allLibraryTracks.value = retained
+                librarySaveQueue.enqueue(retained)
             }
         }
     }

@@ -218,7 +218,7 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.ui)
     implementation(libs.reorderable)
-    implementation(libs.taglib)
+    implementation(files("../third_party/taglib/taglib-scan.aar"))
     implementation(libs.tinypinyin)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

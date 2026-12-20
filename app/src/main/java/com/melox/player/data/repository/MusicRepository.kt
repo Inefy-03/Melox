@@ -1,6 +1,5 @@
 package com.melox.player.data.repository
 
-import android.content.ContentUris
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -14,7 +13,6 @@ import com.melox.player.data.library.MusicLibrarySnapshotCodec
 import com.melox.player.data.library.MusicLibraryCacheAccess
 import com.melox.player.data.library.createMusicSortKeys
 import com.melox.player.data.library.hasReusableAudioProperties
-import com.melox.player.data.library.isWavSource
 import com.melox.player.data.library.normalizeMusicFolderPath
 import com.melox.player.data.library.withRefreshedTags
 import com.melox.player.model.MusicTrack
@@ -32,6 +30,7 @@ class MusicRepository(context: Context) {
     private val applicationContext = context.applicationContext
     private val contentResolver = applicationContext.contentResolver
     private val audioPropertiesReader = AudioPropertiesReader(contentResolver)
+    private val detailReaders = Dispatchers.IO.limitedParallelism(2)
     private val snapshotFile by lazy {
         AtomicFile(
             applicationContext.noBackupFilesDir.resolve(SNAPSHOT_FILE_NAME),
@@ -56,21 +55,19 @@ class MusicRepository(context: Context) {
                 null
             }
         }
-        if (cached == null) {
-            if (readFailed) cacheAccess.writeBack(revision) { snapshotFile.delete(); true }
-            return@withContext null
-        }
-        val refreshed = cached.map { track ->
-            if (!track.audioPropertiesScanned && isWavSource(track.fileName, track.mimeType)) {
-                enrichTrack(track)
-            } else track
-        }
-        if (refreshed != cached) cacheAccess.writeBack(revision) { writeCachedMusic(refreshed) }
-        refreshed
+        if (readFailed) cacheAccess.writeBack(revision) { snapshotFile.delete(); true }
+        cached
     }
 
-    /** Returns MediaStore music rows ordered by title without blocking the caller's dispatcher. */
-    suspend fun scanMusic(
+    suspend fun completeAudioDetails(
+        tracks: List<MusicTrack>,
+        onBatch: suspend (List<MusicTrack>) -> Unit = {},
+    ): List<MusicTrack> = withContext(detailReaders) {
+        tracks.enrichSortedTracks(::enrichTrack, onBatch)
+    }
+
+    /** Establish membership before doing any optional file reads. */
+    suspend fun discoverMusic(
         previousTracks: List<MusicTrack> = emptyList(),
         refreshAudioProperties: Boolean = false,
         onlyTrackId: Long? = null,
@@ -81,7 +78,7 @@ class MusicRepository(context: Context) {
         val previousTracksByUri = previousTracks.associateBy(MusicTrack::contentUri)
         val customFolderScopes = customFolderUris.mapNotNull(::customFolderScope)
         val collections = externalAudioCollections()
-        var indexedTracks = queryIndexedTracks(
+        var sortedTracks = queryIndexedTracks(
             collections = collections,
             previousTracksByUri = previousTracksByUri,
             refreshAudioProperties = refreshAudioProperties,
@@ -89,28 +86,21 @@ class MusicRepository(context: Context) {
             customFolderUrisPresent = customFolderUris.isNotEmpty(),
             customFolderScopes = customFolderScopes,
             skipShortAudio = skipShortAudio,
-        )
-
-        if (onlyTrackId == null) {
-            onInitialTracks(indexedTracks.sortedForLibrary())
-        }
-
-        val customDocuments = if (onlyTrackId == null) {
-            val discovery = CustomFolderAudioDiscovery(contentResolver)
-            customFolderUris.flatMap(discovery::enumerate)
-        } else {
-            emptyList()
-        }
-        if (customDocuments.isNotEmpty()) {
-            val indexedKeys = indexedTracks.mapTo(HashSet(), MusicTrack::audioFileIdentity)
+        ).sortedForLibrary()
+        if (onlyTrackId != null || customFolderUris.isEmpty()) return@withContext sortedTracks
+        onInitialTracks(sortedTracks)
+        val discovery = CustomFolderAudioDiscovery(contentResolver)
+        val customDocuments = customFolderUris.flatMap(discovery::enumerate)
+        if (customDocuments.isEmpty()) return@withContext sortedTracks
+        val directDocuments = run {
+            val indexedKeys = sortedTracks.mapTo(HashSet(), MusicTrack::audioFileIdentity)
             val missingDocuments = customDocuments.filterNot { document ->
                 document.audioFileIdentity() in indexedKeys
             }
-            requestMediaStoreIndexing(
-                missingDocuments.mapNotNull(CustomFolderAudioDocument::scannerPath),
-            )
-            if (missingDocuments.any { it.scannerPath != null }) {
-                indexedTracks = queryIndexedTracks(
+            val paths = missingDocuments.mapNotNull(CustomFolderAudioDocument::scannerPath)
+            if (paths.isEmpty()) missingDocuments else {
+                requestMediaStoreIndexing(paths)
+                sortedTracks = queryIndexedTracks(
                     collections = collections,
                     previousTracksByUri = previousTracksByUri,
                     refreshAudioProperties = refreshAudioProperties,
@@ -118,21 +108,21 @@ class MusicRepository(context: Context) {
                     customFolderUrisPresent = true,
                     customFolderScopes = customFolderScopes,
                     skipShortAudio = skipShortAudio,
-                )
+                ).sortedForLibrary()
+                indexedKeys.clear()
+                sortedTracks.mapTo(indexedKeys, MusicTrack::audioFileIdentity)
+                customDocuments.filterNot { it.audioFileIdentity() in indexedKeys }
             }
         }
 
-        val enrichedIndexedTracks = indexedTracks.map(::enrichTrack)
-        val indexedKeys = enrichedIndexedTracks.mapTo(HashSet(), MusicTrack::audioFileIdentity)
-        val directDocumentTracks = customDocuments
-            .asSequence()
-            .filterNot { it.audioFileIdentity() in indexedKeys }
-            .map { document ->
-                createDocumentTrack(document, previousTracksByUri, refreshAudioProperties)
-            }
-            .filter { track -> !skipShortAudio || track.durationMs >= MIN_AUDIO_DURATION_MS }
-            .toList()
-        (enrichedIndexedTracks + directDocumentTracks)
+        if (directDocuments.isEmpty()) return@withContext sortedTracks
+        val candidates = directDocuments.map { document ->
+            createDocumentTrack(document, previousTracksByUri, refreshAudioProperties)
+        }
+        val directDocumentTracks = withContext(detailReaders) {
+            candidates.discoverDocumentTracks(skipShortAudio, ::enrichTrack)
+        }
+        (sortedTracks + directDocumentTracks)
             .distinctBy(MusicTrack::contentUri)
             .sortedForLibrary()
     }
@@ -153,7 +143,7 @@ class MusicRepository(context: Context) {
             val discovery = CustomFolderAudioDiscovery(contentResolver)
             val directTracks = folders.flatMap(discovery::enumerate)
                 .filterNot { it.audioFileIdentity() in indexedKeys }
-                .map { createDocumentTrack(it, cached, refreshAudioProperties = false) }
+                .map { enrichTrack(createDocumentTrack(it, cached, refreshAudioProperties = false)) }
             (indexed + directTracks).distinctBy(MusicTrack::contentUri)
         }
 
@@ -203,6 +193,8 @@ class MusicRepository(context: Context) {
         val tracks = mutableListOf<MusicTrack>()
         val seenContentUris = HashSet<String>()
         collections.forEach { mediaCollection ->
+            // MediaStore collection URIs have no query or fragment and end in /media.
+            val uriPrefix = mediaCollection.uri.toString() + "/"
             val cursor = readScanSource(mediaCollection.volumeName) {
                 contentResolver.query(
                     mediaCollection.uri,
@@ -237,7 +229,7 @@ class MusicRepository(context: Context) {
                         .getLong(dateModifiedColumn)
                         .coerceAtLeast(0L)
                     val fileSizeBytes = cursor.getLong(fileSizeColumn).coerceAtLeast(0L)
-                    val contentUri = ContentUris.withAppendedId(mediaCollection.uri, id).toString()
+                    val contentUri = uriPrefix + id
                     if (!seenContentUris.add(contentUri)) continue
                     val rawFolderPath = cursor.getString(folderColumnIndex)
                     if (customFolderUrisPresent &&
@@ -267,7 +259,8 @@ class MusicRepository(context: Context) {
                     val mediaStoreTrack = cursor.getInt(trackColumn).takeIf { it > 0 }
                     val title = reusableTrack?.title
                         ?: cursor.getString(titleColumn).metadataOrNull()
-                    val titleSortKeys = createMusicSortKeys(title)
+                    val titleSortKeys = if (reusableTrack != null && title == reusableTrack.title) null
+                        else createMusicSortKeys(title)
                     tracks.add(
                         MusicTrack(
                             id = trackId,
@@ -298,8 +291,8 @@ class MusicRepository(context: Context) {
                             folderPath = normalizedFolderPath,
                             fileSizeBytes = fileSizeBytes,
                             contentUri = contentUri,
-                            titleSectionKey = titleSortKeys.section,
-                            titleSortKey = titleSortKeys.value,
+                            titleSectionKey = titleSortKeys?.section ?: checkNotNull(reusableTrack).titleSectionKey,
+                            titleSortKey = titleSortKeys?.value ?: checkNotNull(reusableTrack).titleSortKey,
                             mimeType = cursor.getString(mimeTypeColumn).metadataOrNull(),
                             bitrateBitsPerSecond = reusableTrack?.bitrateBitsPerSecond,
                             sampleRateHz = reusableTrack?.sampleRateHz,
@@ -318,7 +311,7 @@ class MusicRepository(context: Context) {
         if (track.audioPropertiesScanned) return track
         val audioProperties = audioPropertiesReader.read(track.contentUri)
         val title = audioProperties?.title ?: track.title
-        val titleSortKeys = createMusicSortKeys(title)
+        val titleSortKeys = if (title == track.title) null else createMusicSortKeys(title)
         return track.copy(
             title = title,
             artist = audioProperties?.artist ?: track.artist,
@@ -328,8 +321,8 @@ class MusicRepository(context: Context) {
             trackNumber = audioProperties?.trackNumber ?: track.trackNumber,
             discNumber = audioProperties?.discNumber ?: track.discNumber,
             durationMs = audioProperties?.durationMs ?: track.durationMs,
-            titleSectionKey = titleSortKeys.section,
-            titleSortKey = titleSortKeys.value,
+            titleSectionKey = titleSortKeys?.section ?: track.titleSectionKey,
+            titleSortKey = titleSortKeys?.value ?: track.titleSortKey,
             bitrateBitsPerSecond = audioProperties?.bitrateBitsPerSecond,
             sampleRateHz = audioProperties?.sampleRateHz,
             channelCount = audioProperties?.channelCount,
@@ -361,23 +354,21 @@ class MusicRepository(context: Context) {
         val fileTitle = document.displayName.substringBeforeLast('.', document.displayName)
             .metadataOrNull()
         val titleSortKeys = createMusicSortKeys(fileTitle)
-        return enrichTrack(
-            MusicTrack(
-                id = stableDocumentTrackId(uriString),
-                title = fileTitle,
-                artist = null,
-                album = null,
-                durationMs = 0L,
-                dateAddedEpochSeconds = document.dateModifiedEpochSeconds,
-                dateModifiedEpochSeconds = document.dateModifiedEpochSeconds,
-                fileName = document.displayName,
-                fileSizeBytes = document.fileSizeBytes,
-                contentUri = uriString,
-                titleSectionKey = titleSortKeys.section,
-                titleSortKey = titleSortKeys.value,
-                folderPath = document.folderPath,
-                mimeType = document.mimeType,
-            ),
+        return MusicTrack(
+            id = stableDocumentTrackId(uriString),
+            title = fileTitle,
+            artist = null,
+            album = null,
+            durationMs = 0L,
+            dateAddedEpochSeconds = document.dateModifiedEpochSeconds,
+            dateModifiedEpochSeconds = document.dateModifiedEpochSeconds,
+            fileName = document.displayName,
+            fileSizeBytes = document.fileSizeBytes,
+            contentUri = uriString,
+            titleSectionKey = titleSortKeys.section,
+            titleSortKey = titleSortKeys.value,
+            folderPath = document.folderPath,
+            mimeType = document.mimeType,
         )
     }
 
@@ -492,7 +483,6 @@ class MusicRepository(context: Context) {
         private const val MEDIASTORE_DISC_FACTOR = 1_000
         private const val MEDIA_SCANNER_BATCH_SIZE = 32
         private const val MEDIA_SCANNER_TIMEOUT_MS = 15_000L
-        private const val MIN_AUDIO_DURATION_MS = 60_000L
         private const val LEGACY_EXTERNAL_VOLUME = "external"
     }
 }
@@ -502,10 +492,7 @@ private data class MediaStoreCollection(
     val uri: Uri,
 )
 
-private fun List<MusicTrack>.sortedForLibrary(): List<MusicTrack> = sortedWith(
-    compareBy<MusicTrack>(MusicTrack::titleSortKey)
-        .thenBy(MusicTrack::contentUri),
-)
+private fun List<MusicTrack>.sortedForLibrary(): List<MusicTrack> = sortedWith(libraryOrder)
 
 private fun MusicTrack.audioFileIdentity(): String {
     val volumeName = Uri.parse(contentUri).pathSegments.firstOrNull().orEmpty()

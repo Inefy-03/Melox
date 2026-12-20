@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.net.Uri
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,7 +89,7 @@ internal fun MainBackgroundScreen(
                 importingImage = true
                 try {
                     if (!onImageChange(uri)) {
-                        Toast.makeText(context, R.string.settings_custom_background_failed, Toast.LENGTH_SHORT).show()
+                        showToast(context, R.string.settings_custom_background_failed, Toast.LENGTH_SHORT)
                     }
                 } finally {
                     importingImage = false
@@ -241,7 +242,7 @@ internal fun MainBackgroundScreen(
                             if (onDeleteImage()) {
                                 showDeleteDialog = false
                             } else {
-                                Toast.makeText(context, R.string.settings_background_delete_failed, Toast.LENGTH_SHORT).show()
+                                showToast(context, R.string.settings_background_delete_failed, Toast.LENGTH_SHORT)
                             }
                         } finally {
                             deletingImage = false

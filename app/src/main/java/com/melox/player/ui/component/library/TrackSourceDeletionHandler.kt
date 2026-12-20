@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.provider.DocumentsContract
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +50,7 @@ internal fun rememberTrackSourceDeletionHandler(
     }
     val fail = {
         clearPending()
-        Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+        showToast(context, failedMessage, Toast.LENGTH_SHORT)
     }
     val senderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -129,7 +130,7 @@ internal fun rememberTrackSourceDeletionHandler(
                 } else {
                     documentAccessRequested = true
                     awaitingApproval = true
-                    Toast.makeText(context, writeAccessMessage, Toast.LENGTH_LONG).show()
+                    showToast(context, writeAccessMessage, Toast.LENGTH_LONG)
                     try {
                         documentLauncher.launch(result.uri)
                     } catch (_: Exception) {

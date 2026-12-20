@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -152,7 +153,7 @@ fun TrackActionsOverlay(
                         } else {
                             R.string.salt_audio_analyzer_not_found
                         }
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        showToast(context, message, Toast.LENGTH_SHORT)
                     }
                     return@open
                 }
@@ -168,7 +169,7 @@ fun TrackActionsOverlay(
                 pendingExternalEditTrackId = selectedTrack.id
                 onDismiss()
             } else {
-                Toast.makeText(
+                showToast(
                     context,
                     if (context.hasExternalEditor(editorKind)) {
                         externalEditorUnavailableMessage
@@ -176,7 +177,7 @@ fun TrackActionsOverlay(
                         notFoundMessage
                     },
                     Toast.LENGTH_SHORT,
-                ).show()
+                )
             }
         }
     val navigationBarBottomPadding = WindowInsets.navigationBars
@@ -391,7 +392,7 @@ fun TrackActionsOverlay(
                             if (shareTrackFile(context, selectedTrack, shareTitle)) {
                                 onDismiss()
                             } else {
-                                Toast.makeText(context, R.string.music_share_failed, Toast.LENGTH_SHORT).show()
+                                showToast(context, R.string.music_share_failed, Toast.LENGTH_SHORT)
                             }
                         },
                     )

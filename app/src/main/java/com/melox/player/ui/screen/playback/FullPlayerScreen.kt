@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -480,11 +481,11 @@ internal fun FullPlayerScreen(
         val enabled = !immersiveMode
         onImmersiveModeChange(enabled)
         if (enabled) {
-            Toast.makeText(
+            showToast(
                 context,
                 R.string.settings_immersive_mode_title,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     var displayedShowLyricsTranslation by remember {

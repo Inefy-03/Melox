@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -36,9 +37,9 @@ internal fun AudioEffectPreferences(
         try {
             effectLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.playback_audio_effect_unavailable, Toast.LENGTH_SHORT).show()
+            showToast(context, R.string.playback_audio_effect_unavailable, Toast.LENGTH_SHORT)
         } catch (_: SecurityException) {
-            Toast.makeText(context, R.string.playback_audio_effect_unavailable, Toast.LENGTH_SHORT).show()
+            showToast(context, R.string.playback_audio_effect_unavailable, Toast.LENGTH_SHORT)
         }
     }
     val miSoundIntent = remember {

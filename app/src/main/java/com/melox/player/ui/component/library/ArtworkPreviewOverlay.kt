@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
@@ -309,7 +310,7 @@ internal fun ArtworkPreviewOverlay(
     val asset by produceState<ArtworkPreviewFile?>(null, request.contentUri) {
         value = readArtworkPreviewFile(context.applicationContext, request.contentUri, request.title)
         if (value == null) {
-            Toast.makeText(context, R.string.artwork_unavailable, Toast.LENGTH_SHORT).show()
+            showToast(context, R.string.artwork_unavailable, Toast.LENGTH_SHORT)
         }
     }
     val saveToGallery: () -> Unit = {
@@ -318,8 +319,8 @@ internal fun ArtworkPreviewOverlay(
             scope.launch {
                 val saved = saveArtworkToGallery(context.applicationContext, original)
                 busy = false
-                Toast.makeText(context, if (saved) R.string.artwork_saved else
-                    R.string.artwork_export_failed, Toast.LENGTH_SHORT).show()
+                showToast(context, if (saved) R.string.artwork_saved else
+                    R.string.artwork_export_failed, Toast.LENGTH_SHORT)
             }
         }
     }
@@ -327,7 +328,7 @@ internal fun ArtworkPreviewOverlay(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) saveToGallery() else {
-            Toast.makeText(context, R.string.artwork_save_permission_denied, Toast.LENGTH_SHORT).show()
+            showToast(context, R.string.artwork_save_permission_denied, Toast.LENGTH_SHORT)
         }
     }
     TrackRootOverlayBackdrop(visible.value)
@@ -588,7 +589,7 @@ internal fun ArtworkPreviewOverlay(
                                         context.startActivity(Intent.createChooser(intent,
                                             shareTitle))
                                     }.onFailure {
-                                        Toast.makeText(context, R.string.artwork_export_failed, Toast.LENGTH_SHORT).show()
+                                        showToast(context, R.string.artwork_export_failed, Toast.LENGTH_SHORT)
                                     }
                                 }
                             }) {

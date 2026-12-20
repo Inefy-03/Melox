@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -217,7 +218,7 @@ internal fun LyricsSettingsScreen(
                                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()),
                                 )
                             } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, R.string.lyrics_desktop_permission_unavailable, Toast.LENGTH_SHORT).show()
+                                showToast(context, R.string.lyrics_desktop_permission_unavailable, Toast.LENGTH_SHORT)
                             }
                         }
                     },

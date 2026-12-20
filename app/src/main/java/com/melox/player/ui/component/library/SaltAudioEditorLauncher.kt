@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,7 +42,7 @@ internal fun rememberSaltAudioEditorLauncher(
     val context = LocalContext.current
     var pendingTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
     var awaitingWriteAccess by rememberSaveable { mutableStateOf<Intent?>(null) }
-    val showError: (Int) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    val showError: (Int) -> Unit = { showToast(context, it, Toast.LENGTH_SHORT) }
     val showUnavailable = {
         showError(
             if (context.hasExternalEditor(ExternalAudioAction.SaltAudioEditor)) {

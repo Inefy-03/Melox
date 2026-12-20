@@ -29,6 +29,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -40,6 +41,8 @@ internal fun PlaybackBehaviorScreen(
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
     onAutoPlayOnStartChange: (Boolean) -> Unit,
+    onPreviousTrackRestartsChange: (Boolean) -> Unit,
+    onStartPlaybackFromBeginningChange: (Boolean) -> Unit,
     onTerminateOnTaskRemovedChange: (Boolean) -> Unit,
     onShowNotificationPlaybackModeButtonChange: (Boolean) -> Unit,
     onShowNotificationCloseButtonChange: (Boolean) -> Unit,
@@ -48,6 +51,12 @@ internal fun PlaybackBehaviorScreen(
     var autoPlay by remember(settings.autoPlayOnStart) { mutableStateOf(settings.autoPlayOnStart) }
     var terminate by remember(settings.terminateOnTaskRemoved) {
         mutableStateOf(settings.terminateOnTaskRemoved)
+    }
+    var previousTrackRestarts by remember(settings.previousTrackRestarts) {
+        mutableStateOf(settings.previousTrackRestarts)
+    }
+    var startPlaybackFromBeginning by remember(settings.startPlaybackFromBeginning) {
+        mutableStateOf(settings.startPlaybackFromBeginning)
     }
     var showNotificationPlaybackModeButton by remember(
         settings.showNotificationPlaybackModeButton,
@@ -93,6 +102,9 @@ internal fun PlaybackBehaviorScreen(
                 overscrollEffect = null,
             ) {
                 item(key = "auto_play") {
+                    SmallTitle(text = stringResource(R.string.settings_playback_controls_section))
+                }
+                item(key = "auto_play_card") {
                     PageCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         SwitchPreference(
                             title = stringResource(R.string.settings_auto_play_title),
@@ -101,6 +113,24 @@ internal fun PlaybackBehaviorScreen(
                             onCheckedChange = {
                                 autoPlay = it
                                 onAutoPlayOnStartChange(it)
+                            },
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_previous_track_restarts_title),
+                            summary = stringResource(R.string.settings_previous_track_restarts_summary),
+                            checked = previousTrackRestarts,
+                            onCheckedChange = {
+                                previousTrackRestarts = it
+                                onPreviousTrackRestartsChange(it)
+                            },
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_start_from_beginning_title),
+                            summary = stringResource(R.string.settings_start_from_beginning_summary),
+                            checked = startPlaybackFromBeginning,
+                            onCheckedChange = {
+                                startPlaybackFromBeginning = it
+                                onStartPlaybackFromBeginningChange(it)
                             },
                         )
                     }
@@ -123,10 +153,15 @@ internal fun PlaybackBehaviorScreen(
                     }
                 }
                 item(key = "notification_buttons") {
+                    SmallTitle(
+                        text = stringResource(R.string.settings_notification_buttons_section),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+                item(key = "notification_buttons_card") {
                     PageCard(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 12.dp),
+                            .padding(horizontal = 12.dp),
                     ) {
                         SwitchPreference(
                             title = stringResource(R.string.settings_notification_playback_mode_button_title),

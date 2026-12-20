@@ -11,6 +11,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import com.melox.player.model.AppSettings
 import com.melox.player.model.BottomBarStyle
+import com.melox.player.model.BottomBarTab
+import com.melox.player.model.defaultHomePageChoices
+import com.melox.player.model.hasRequiredBottomBarEntry
+import com.melox.player.model.resolveDefaultHomePage
+import com.melox.player.model.parseBottomBarOrder
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
@@ -30,6 +35,7 @@ import com.melox.player.ui.navigation.predictiveBackHandlerEnabled
 import com.melox.player.ui.requiredAudioPermission
 import com.melox.player.ui.resolveBottomBarStyle
 import com.melox.player.ui.rootPagerUserScrollEnabled
+import com.melox.player.ui.secondaryBottomBarTabs
 import com.melox.player.ui.shouldShowNavigation
 import com.melox.player.ui.shouldTriggerTabSwitchHaptic
 import com.melox.player.ui.shouldUseNavigationRail
@@ -48,6 +54,46 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class NavigationAndThemeTest {
+    @Test
+    fun bottomBarOrderLoadsExistingDefaultsAndRestoresReorderedPageIdentities() {
+        assertEquals(BottomBarTab.entries, parseBottomBarOrder(null))
+
+        val reordered = parseBottomBarOrder("PLAYLISTS,ALBUMS,ARTISTS,HOME,SETTINGS,FOLDERS,LIBRARY,SONGS")
+        assertEquals(listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.HOME),
+            reordered.take(4))
+        assertEquals(reordered, parseBottomBarOrder(reordered.joinToString(",") { it.name }))
+
+        val hiddenHomeAndSettings = listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS)
+        assertFalse(hiddenHomeAndSettings.hasRequiredBottomBarEntry())
+        assertEquals(BottomBarTab.HOME, parseBottomBarOrder("PLAYLISTS,ALBUMS,ARTISTS,FOLDERS").get(3))
+        val settingsOnly = parseBottomBarOrder("SETTINGS,PLAYLISTS,ARTISTS,FOLDERS")
+        assertTrue(settingsOnly.hasRequiredBottomBarEntry())
+        assertEquals(listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS), settingsOnly.defaultHomePageChoices())
+        assertEquals(BottomBarTab.ARTISTS, resolveDefaultHomePage("ARTISTS", settingsOnly))
+        assertEquals(BottomBarTab.PLAYLISTS, resolveDefaultHomePage("HOME", settingsOnly))
+        assertEquals(BottomBarTab.PLAYLISTS, resolveDefaultHomePage("SETTINGS", settingsOnly))
+
+        val repaired = parseBottomBarOrder("RETIRED,SONGS,SONGS")
+        assertEquals(listOf(BottomBarTab.SONGS, BottomBarTab.HOME, BottomBarTab.LIBRARY, BottomBarTab.SETTINGS), repaired.take(4))
+        assertEquals(BottomBarTab.entries.size, repaired.size)
+    }
+
+    @Test
+    fun landscapeSecondaryPagesFollowVisiblePageOrderAndRemoveDuplicates() {
+        assertEquals(
+            listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS),
+            secondaryBottomBarTabs(listOf(BottomBarTab.HOME, BottomBarTab.LIBRARY, BottomBarTab.SETTINGS, BottomBarTab.SONGS)),
+        )
+        assertEquals(
+            listOf(BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS),
+            secondaryBottomBarTabs(listOf(BottomBarTab.HOME, BottomBarTab.PLAYLISTS, BottomBarTab.LIBRARY, BottomBarTab.SETTINGS)),
+        )
+        assertEquals(
+            listOf(BottomBarTab.PLAYLISTS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS),
+            secondaryBottomBarTabs(listOf(BottomBarTab.HOME, BottomBarTab.SONGS, BottomBarTab.SETTINGS, BottomBarTab.LIBRARY, BottomBarTab.ALBUMS)),
+        )
+    }
+
     @Test
     fun filledMusicIconPreservesTheSymbolOuterContourAndFillsBothNotes() {
         val original = MiuixIcons.Symbol.Music1.toImageVector().root[0] as VectorPath
@@ -269,10 +315,10 @@ class NavigationAndThemeTest {
 
     @Test
     fun rootPagerYieldsAllActiveRecommendationGestures() {
-        assertFalse(rootPagerUserScrollEnabled(selectedPage = 0, homeRecommendationGestureActive = true))
-        assertTrue(rootPagerUserScrollEnabled(selectedPage = 0, homeRecommendationGestureActive = false))
-        assertTrue(rootPagerUserScrollEnabled(selectedPage = 1, homeRecommendationGestureActive = true))
-        assertTrue(rootPagerUserScrollEnabled(selectedPage = 1, homeRecommendationGestureActive = false))
+        assertFalse(rootPagerUserScrollEnabled(selectedTab = BottomBarTab.HOME, homeRecommendationGestureActive = true))
+        assertTrue(rootPagerUserScrollEnabled(selectedTab = BottomBarTab.HOME, homeRecommendationGestureActive = false))
+        assertTrue(rootPagerUserScrollEnabled(selectedTab = BottomBarTab.SONGS, homeRecommendationGestureActive = true))
+        assertTrue(rootPagerUserScrollEnabled(selectedTab = BottomBarTab.SONGS, homeRecommendationGestureActive = false))
     }
 
     @Test

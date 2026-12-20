@@ -10,14 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import com.melox.player.ui.component.adjustPadding
-import com.melox.player.ui.component.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
@@ -26,9 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,24 +30,18 @@ import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
 import com.melox.player.model.AppSettings
+import com.melox.player.model.ArtworkLyricTextSizeRange
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
-import com.melox.player.ui.component.TopAppBar
-import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageCard as Card
-import com.melox.player.ui.component.Icon
-import com.melox.player.ui.component.IconButton
-import com.melox.player.ui.component.PageScaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import com.melox.player.ui.component.navigationBackIcon
-import com.melox.player.ui.component.topBarIconSize
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import com.melox.player.ui.component.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import com.melox.player.ui.component.overScrollVertical
-import com.melox.player.ui.component.library.ExternalAudioAction
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.melox.player.ui.screen.playback.TappableSliderPreference
+import kotlin.math.roundToInt
 
 @Composable
 internal fun LyricsSettingsScreen(
@@ -69,13 +55,13 @@ internal fun LyricsSettingsScreen(
     onOpenLyricsInterface: () -> Unit,
     onShowMiniPlayerLyricsChange: (Boolean) -> Unit,
     onShowArtworkLyricsChange: (Boolean) -> Unit,
+    onArtworkLyricTextSizeChange: (Int) -> Unit,
+    onShowNotificationLyricsChange: (Boolean) -> Unit,
     onShowDesktopLyricsChange: (Boolean) -> Unit,
+    onDesktopLyricsDisplayChange: (DesktopLyricsDisplay) -> Unit,
+    onHideDesktopLyricsWhenPausedChange: (Boolean) -> Unit,
+    onHideDesktopLyricsWithoutLyricsChange: (Boolean) -> Unit,
     onDesktopLyricsLockedChange: (Boolean) -> Unit,
-    onShowMusicTagEditorChange: (Boolean) -> Unit,
-    onShowLyricoEditorChange: (Boolean) -> Unit,
-    onShowLunaBeatEditorChange: (Boolean) -> Unit,
-    onShowSaltAudioEditorChange: (Boolean) -> Unit,
-    onShowSaltAudioAnalyzerChange: (Boolean) -> Unit,
 ) {
     var sourcePriority by remember(settings.lyricsSourcePriority) {
         mutableStateOf(settings.lyricsSourcePriority)
@@ -89,6 +75,9 @@ internal fun LyricsSettingsScreen(
     var showArtworkLyrics by remember(settings.showArtworkLyrics) {
         mutableStateOf(settings.showArtworkLyrics)
     }
+    var artworkLyricTextSizeSp by remember(settings.artworkLyricTextSizeSp) {
+        mutableIntStateOf(settings.artworkLyricTextSizeSp)
+    }
     val context = LocalContext.current
     var canDrawOverlays by remember(context) { mutableStateOf(Settings.canDrawOverlays(context)) }
     LifecycleResumeEffect(context) {
@@ -99,22 +88,7 @@ internal fun LyricsSettingsScreen(
         canDrawOverlays = Settings.canDrawOverlays(context)
         if (canDrawOverlays) onShowDesktopLyricsChange(true)
     }
-    var showMusicTagEditor by remember(settings.showMusicTagEditor) {
-        mutableStateOf(settings.showMusicTagEditor)
-    }
-    var showLyricoEditor by remember(settings.showLyricoEditor) {
-        mutableStateOf(settings.showLyricoEditor)
-    }
-    var showLunaBeatEditor by remember(settings.showLunaBeatEditor) {
-        mutableStateOf(settings.showLunaBeatEditor)
-    }
-    var showSaltAudioEditor by remember(settings.showSaltAudioEditor) {
-        mutableStateOf(settings.showSaltAudioEditor)
-    }
-    var showSaltAudioAnalyzer by remember(settings.showSaltAudioAnalyzer) {
-        mutableStateOf(settings.showSaltAudioAnalyzer)
-    }
-    LyricsSettingsPage(
+    PreferenceListPage(
         titleRes = R.string.settings_lyrics_title,
         bottomContentPadding = bottomContentPadding,
         listState = listState,
@@ -205,6 +179,33 @@ internal fun LyricsSettingsScreen(
                         onShowArtworkLyricsChange(it)
                     },
                 )
+                AnimatedVisibility(visible = showArtworkLyrics) {
+                    val sizes = ArtworkLyricTextSizeRange
+                    TappableSliderPreference(
+                        title = stringResource(R.string.lyrics_artwork_text_size),
+                        valueText = stringResource(R.string.lyrics_size_value, artworkLyricTextSizeSp),
+                        value = artworkLyricTextSizeSp.toFloat(),
+                        valueRange = sizes.first.toFloat()..sizes.last.toFloat(),
+                        steps = sizes.last - sizes.first - 1,
+                        onValueChange = { artworkLyricTextSizeSp = it.roundToInt() },
+                        onValueChangeFinished = { onArtworkLyricTextSizeChange(artworkLyricTextSizeSp) },
+                    )
+                }
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_notification),
+                    checked = settings.showNotificationLyrics,
+                    onCheckedChange = onShowNotificationLyricsChange,
+                )
+            }
+        }
+        item(key = "desktop_lyrics_title") {
+            SmallTitle(
+                text = stringResource(R.string.lyrics_desktop),
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        item(key = "desktop_lyrics") {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 SwitchPreference(
                     title = stringResource(R.string.lyrics_desktop),
                     checked = settings.showDesktopLyrics && canDrawOverlays,
@@ -224,79 +225,43 @@ internal fun LyricsSettingsScreen(
                     },
                 )
                 AnimatedVisibility(settings.showDesktopLyrics && canDrawOverlays) {
-                    SwitchPreference(
-                        title = stringResource(R.string.lyrics_desktop_lock),
-                        checked = settings.desktopLyricsLocked,
-                        onCheckedChange = onDesktopLyricsLockedChange,
-                    )
+                    Column {
+                        val displayModes = DesktopLyricsDisplay.entries
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.lyrics_desktop_display),
+                            items = displayModes.map { mode ->
+                                stringResource(
+                                    when (mode) {
+                                        DesktopLyricsDisplay.ALWAYS -> R.string.lyrics_desktop_display_always
+                                        DesktopLyricsDisplay.HIDE_ON_PLAYER -> R.string.lyrics_desktop_hide_on_player
+                                        DesktopLyricsDisplay.HIDE_IN_APP -> R.string.lyrics_desktop_hide_in_app
+                                    },
+                                )
+                            },
+                            selectedIndex = settings.desktopLyricsDisplay.ordinal,
+                            onSelectedIndexChange = { index -> displayModes.getOrNull(index)?.let(onDesktopLyricsDisplayChange) },
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.lyrics_desktop_hide_when_paused),
+                            checked = settings.hideDesktopLyricsWhenPaused,
+                            onCheckedChange = onHideDesktopLyricsWhenPausedChange,
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.lyrics_desktop_hide_without_lyrics),
+                            checked = settings.hideDesktopLyricsWithoutLyrics,
+                            onCheckedChange = onHideDesktopLyricsWithoutLyricsChange,
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.lyrics_desktop_lock),
+                            checked = settings.desktopLyricsLocked,
+                            onCheckedChange = onDesktopLyricsLockedChange,
+                        )
+                    }
                 }
             }
         }
-        item(key = "lyrics_editor_menu_title") {
-            SmallTitle(
-                text = stringResource(R.string.song_menu_management),
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        item(key = "lyrics_editor_menu") {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                SwitchPreference(
-                    title = stringResource(R.string.lyrics_editor_music_tag),
-                    startAction = { SongMenuOptionIcon(ExternalAudioAction.MusicTagEditor) },
-                    checked = showMusicTagEditor,
-                    onCheckedChange = {
-                        showMusicTagEditor = it
-                        onShowMusicTagEditorChange(it)
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.lyrics_editor_lyrico),
-                    startAction = { SongMenuOptionIcon(ExternalAudioAction.Lyrico) },
-                    checked = showLyricoEditor,
-                    onCheckedChange = {
-                        showLyricoEditor = it
-                        onShowLyricoEditorChange(it)
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.lyrics_editor_luna_beat),
-                    startAction = { SongMenuOptionIcon(ExternalAudioAction.LunaBeat) },
-                    checked = showLunaBeatEditor,
-                    onCheckedChange = {
-                        showLunaBeatEditor = it
-                        onShowLunaBeatEditorChange(it)
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.lyrics_editor_salt_audio_editor),
-                    startAction = { SongMenuOptionIcon(ExternalAudioAction.SaltAudioEditor) },
-                    checked = showSaltAudioEditor,
-                    onCheckedChange = {
-                        showSaltAudioEditor = it
-                        onShowSaltAudioEditorChange(it)
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.lyrics_editor_salt_audio_analyzer),
-                    startAction = { SongMenuOptionIcon(ExternalAudioAction.SaltAudioAnalyzer) },
-                    checked = showSaltAudioAnalyzer,
-                    onCheckedChange = {
-                        showSaltAudioAnalyzer = it
-                        onShowSaltAudioAnalyzerChange(it)
-                    },
-                )
-            }
-        }
-    }
-}
 
-@Composable
-private fun SongMenuOptionIcon(action: ExternalAudioAction) {
-    Icon(
-        painter = painterResource(action.iconRes),
-        contentDescription = null,
-        tint = Color.Unspecified,
-    )
+    }
 }
 
 @Composable
@@ -343,7 +308,7 @@ internal fun LyricsInterfaceSettingsScreen(
     var hideControls by remember(settings.hideControlsOnLyrics) {
         mutableStateOf(settings.hideControlsOnLyrics)
     }
-    LyricsSettingsPage(
+    PreferenceListPage(
         titleRes = R.string.settings_lyrics_interface_title,
         bottomContentPadding = bottomContentPadding,
         listState = listState,
@@ -418,54 +383,6 @@ internal fun LyricsInterfaceSettingsScreen(
                     onShowLyricsRomanizationChange(it)
                 },
                 modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun LyricsSettingsPage(
-    @StringRes titleRes: Int,
-    bottomContentPadding: Dp,
-    listState: LazyListState,
-    scrollBehavior: ScrollBehavior,
-    onBack: () -> Unit,
-    content: LazyListScope.() -> Unit,
-) {
-    PageScaffold(
-        topBar = {
-            TopBarBackdrop {
-                TopAppBar(
-                    title = stringResource(titleRes),
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = navigationBackIcon(),
-                                contentDescription = stringResource(R.string.back),
-                                modifier = Modifier.topBarIconSize(),
-                            )
-                        }
-                    },
-                )
-            }
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollVertical(scrollBehavior = scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                state = listState,
-                contentPadding = padding.adjustPadding(
-                    top = { it + 12.dp },
-                    bottom = { maxOf(it, bottomContentPadding) + 16.dp },
-                ),
-                overscrollEffect = null,
-                content = content,
             )
         }
     }

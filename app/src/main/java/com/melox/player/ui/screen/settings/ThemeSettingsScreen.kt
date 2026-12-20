@@ -72,6 +72,7 @@ fun ThemeSettingsScreen(
     onDynamicFlowStyleChange: (DynamicFlowStyle) -> Unit,
     onCoverShapeChange: (CoverShape) -> Unit,
     onArtworkFlipAnimationChange: (Boolean) -> Unit,
+    onKeepPlayerScreenOnChange: (Boolean) -> Unit,
     onShowSongListArtworkChange: (Boolean) -> Unit,
     onShowSongListFileNameChange: (Boolean) -> Unit,
     onShowSongListDurationChange: (Boolean) -> Unit,
@@ -411,6 +412,11 @@ fun ThemeSettingsScreen(
                                 )
                             }
                         }
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_keep_player_screen_on),
+                            checked = settings.keepPlayerScreenOn,
+                            onCheckedChange = onKeepPlayerScreenOnChange,
+                        )
                     }
                 }
                 item {

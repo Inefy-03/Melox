@@ -664,9 +664,9 @@ internal fun PlayerSheetArtworkOverlay(
                 modifier = Modifier,
                 contentScale = if (squareClip) ContentScale.Crop else ContentScale.Fit,
                 useSquircleClip = true,
-                drawArtworkShadow = true,
+                drawArtworkShadow = !immersiveLyricsArtwork,
                 artworkAlpha = if (artworkBlend.isPlaceholder) placeholderArtworkAlpha else 1f,
-                artworkShadowAlpha = progress,
+                artworkShadowAlpha = if (immersiveLyricsArtwork) 0f else progress,
                 artworkShadowBlurRadius = if (lyricsArtwork) {
                     shadowBlurRadius * (source.width / target.width)
                 } else shadowBlurRadius,
@@ -710,7 +710,7 @@ internal fun PlayerSheetArtworkOverlay(
                         modifier = Modifier.fillMaxSize()
                             .playbackArtworkShadow(
                                 localCornerRadius,
-                                progress,
+                                if (immersiveLyricsArtwork) 0f else progress,
                                 circular = circularArtwork,
                                 blurRadius = shadowBlurRadius,
                             )
@@ -744,7 +744,8 @@ internal fun PlayerSheetArtworkOverlay(
                                     progress * placeholderArtworkAlpha
                                 } else {
                                     progress
-                                } * if (lyricsArtwork) frame.alpha else 1f,
+                                } * (if (lyricsArtwork) frame.alpha else 1f) *
+                                    (if (immersiveLyricsArtwork) 0f else 1f),
                                 circular = circularArtwork,
                                 blurRadius = shadowBlurRadius,
                             )

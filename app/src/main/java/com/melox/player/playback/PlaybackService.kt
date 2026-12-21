@@ -1,7 +1,10 @@
  package com.melox.player.playback
 
 import android.app.PendingIntent
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -14,6 +17,8 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -48,10 +53,13 @@ import com.melox.player.model.SleepTimerState
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.effectiveThemeMode
 import com.melox.player.ui.locale.currentAppLanguage
+import com.melox.player.widget.PlaybackWidgetProvider
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -106,6 +114,11 @@ private val COLOR_OS_BRANDS = setOf("oppo", "oneplus", "realme")
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
+    private val widgetCommands = ArrayDeque<WidgetPlaybackCommand>()
+    private val widgetQueueReady = CompletableDeferred<Unit>()
+    private var widgetCommandJob: Job? = null
+    private var widgetBootstrapForeground = false
+    private var widgetStartId = 0
     private val listeningStore get() = (application as MeloxApplication).listeningStatistics
     private var listeningRecordingGeneration = -1L
     private val listeningRecorder by lazy {
@@ -248,6 +261,14 @@ class PlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (player !== activePlayer) return
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_MEDIA_METADATA_CHANGED,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_TIMELINE_CHANGED,
+                )
+            ) publishPlaybackWidget(player)
             updatePlaybackLyrics()
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
                 events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
@@ -684,6 +705,7 @@ class PlaybackService : MediaSessionService() {
         replayGain.select(player.currentMediaItem?.toPlaybackQueueItem())
         prefetchReplayGain(player)
         scheduleArtworkUpdate(player)
+        publishPlaybackWidget(player)
         (application as MeloxApplication).fairMemoryManager.savePlayback = ::saveMemoryCheckpoint
         serviceScope.launch {
             while (isActive) {
@@ -696,6 +718,115 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(
         controllerInfo: MediaSession.ControllerInfo,
     ): MediaSession? = mediaSession
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action != WidgetPlaybackCommand.ACTION) return super.onStartCommand(intent, flags, startId)
+        val command = WidgetPlaybackCommand.take(intent) ?: run {
+            if (!widgetBootstrapForeground && !isPlaybackOngoing()) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        val session = checkNotNull(mediaSession)
+        if (!isPlaybackOngoing() && !widgetBootstrapForeground) {
+            // Audio focus must be requested after foreground promotion, including on a cold start.
+            try {
+                startWidgetForeground(session)
+            } catch (failure: RuntimeException) {
+                Log.w("PlaybackService", "Could not promote widget playback to the foreground", failure)
+                stopSelfResult(startId)
+                return START_NOT_STICKY
+            }
+        }
+        if (session !in sessions) addSession(session)
+        widgetStartId = startId
+        widgetCommands.addLast(command)
+        if (widgetCommandJob?.isActive != true) {
+            widgetCommandJob = serviceScope.launch {
+                try {
+                    widgetQueueReady.await()
+                    while (!isClosing && widgetCommands.isNotEmpty()) handleWidgetCommand(widgetCommands.removeFirst())
+                } finally {
+                    widgetCommands.clear()
+                    if (widgetBootstrapForeground) {
+                        widgetBootstrapForeground = false
+                        if (!isPlaybackOngoing() && activePlayer?.playWhenReady != true) {
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                            stopSelfResult(widgetStartId)
+                        }
+                        triggerNotificationUpdate()
+                    }
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startWidgetForeground(session: MediaSession) {
+        val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(
+                channel,
+                getString(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
+        val notification = NotificationCompat.Builder(this, channel)
+            .setSmallIcon(R.drawable.ic_notification_melox)
+            .setContentTitle(session.player.currentMediaItem?.mediaMetadata?.title ?: getString(R.string.app_name))
+            .setContentIntent(session.sessionActivity)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+        ServiceCompat.startForeground(
+            this,
+            DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+            notification,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            else 0,
+        )
+        widgetBootstrapForeground = true
+    }
+
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): ListenableFuture<Void?> =
+        if (widgetBootstrapForeground && !startInForegroundRequired) Futures.immediateVoidFuture()
+        else super.onUpdateNotificationAsync(session, startInForegroundRequired)
+
+    private fun handleWidgetCommand(command: WidgetPlaybackCommand) {
+        val player = activePlayer?.takeIf { it.mediaItemCount > 0 } ?: return
+        when (command) {
+            WidgetPlaybackCommand.TOGGLE -> {
+                if (!player.playWhenReady ||
+                    player.playbackState == Player.STATE_ENDED ||
+                    playbackVolumeFade?.hasPendingPause == true
+                ) playFromWidget(player)
+                else requestPlaybackIntent(player, false)
+            }
+            WidgetPlaybackCommand.PLAY -> playFromWidget(player)
+            WidgetPlaybackCommand.PAUSE -> requestPlaybackIntent(player, false)
+            WidgetPlaybackCommand.PREVIOUS, WidgetPlaybackCommand.NEXT -> {
+                val previous = command == WidgetPlaybackCommand.PREVIOUS
+                if (previous && playbackLyricsSettings.previousTrackRestarts &&
+                    player.currentPosition > PREVIOUS_TRACK_RESTART_POSITION_MS
+                ) {
+                    player.seekTo(0L)
+                    return
+                }
+                val index = player.adjacentMediaItemIndex(if (previous) -1 else 1) ?: return
+                player.seekToDefaultPosition(index)
+                playFromWidget(player)
+            }
+        }
+    }
+
+    private fun playFromWidget(player: Player) {
+        if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+        val alreadyPlaying = player.playWhenReady
+        requestPlaybackIntent(player, true)
+        if (alreadyPlaying && player.playWhenReady) playbackAudioFocus.onPlaybackIntentChanged(true)
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val terminate = runBlocking(Dispatchers.IO) {
@@ -710,6 +841,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        PlaybackWidgetProvider.publishPaused(this)
         (application as MeloxApplication).checkpointListening = null
         trackTransitions.release()
         sessionLyricsJob?.cancel()
@@ -894,7 +1026,14 @@ class PlaybackService : MediaSessionService() {
 
     private fun setSessionPlaybackPlayer(player: Player) {
         sessionPlayer.setPlaybackPlayer(player)
+        publishPlaybackWidget(player)
         updateSessionLyrics()
+    }
+
+    private fun publishPlaybackWidget(player: Player) {
+        if (!isClosing && (!snapshotRestorePending || player.currentMediaItem != null)) {
+            PlaybackWidgetProvider.publish(this, player)
+        }
     }
 
     private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer, incomingGain: Float) {
@@ -1126,6 +1265,7 @@ class PlaybackService : MediaSessionService() {
         snapshotRestoreSeed = null
         player.removePlaybackContentUris(hiddenQueueContentUris + deferredRemovedContentUris)
         deferredRemovedContentUris.clear()
+        publishPlaybackWidget(player)
         scheduleSnapshotWrite(player, immediate = true)
         deferredHighPrecisionOutput?.let { enabled ->
             deferredHighPrecisionOutput = null
@@ -1136,6 +1276,7 @@ class PlaybackService : MediaSessionService() {
             activePlayer?.setPlaybackSpeed(speed)
         }
         updateSessionExtras()
+        widgetQueueReady.complete(Unit)
     }
 
     private fun scheduleSnapshotWrite(
@@ -1339,6 +1480,7 @@ class PlaybackService : MediaSessionService() {
     private fun closeApplication() {
         if (isClosing) return
         isClosing = true
+        PlaybackWidgetProvider.publishPaused(this)
         flushListening()
         Process.killProcess(Process.myPid())
     }
@@ -1369,6 +1511,7 @@ class PlaybackService : MediaSessionService() {
                 player.seekToDefaultPosition(targetIndex)
             }
             if (player.shouldPersistCurrentSnapshot()) persistSnapshotBlocking(player)
+            PlaybackWidgetProvider.publish(this, player)
         }
         flushListening()
         Process.killProcess(Process.myPid())

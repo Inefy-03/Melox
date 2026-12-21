@@ -5,4 +5,7 @@
     <color name="app_surface">#FFF7F7F7</color>
     <color name="artwork_placeholder_background">#FFFFFFFF</color>
     <color name="artwork_placeholder_icon">#99000000</color>
+    <color name="playback_widget_surface">#FFF5F7F9</color>
+    <color name="playback_widget_content">#FF191919</color>
+    <color name="playback_widget_secondary">#FF5C5C5C</color>
 </resources>

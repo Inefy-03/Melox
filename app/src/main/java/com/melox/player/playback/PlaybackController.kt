@@ -424,7 +424,7 @@ class PlaybackController(context: Context) {
     }
 
     fun previous(): Boolean {
-        if (previousTrackRestarts && state.value.positionMs > 5_000L) {
+        if (previousTrackRestarts && state.value.positionMs > PREVIOUS_TRACK_RESTART_POSITION_MS) {
             seekTo(0L)
             return true
         }
@@ -857,6 +857,8 @@ internal fun queueInsertionSourceOrders(
     val first = queue.maxOfOrNull(PlaybackQueueItem::sourceOrder)?.plus(1.0) ?: 0.0
     return List(count) { first + it }
 }
+
+internal const val PREVIOUS_TRACK_RESTART_POSITION_MS = 5_000L
 
 internal fun Player.adjacentMediaItemIndex(offset: Int): Int? {
     if (mediaItemCount <= 0) return null

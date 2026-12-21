@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews inflates framework ImageButtons, which read android:tint. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageButton
+        android:id="@+id/widget_previous"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@null"
+        android:contentDescription="@string/previous_track"
+        android:enabled="false"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_widget_previous"
+        android:tint="@color/playback_widget_content" />
+
+    <ImageButton
+        android:id="@+id/widget_play_pause"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@null"
+        android:contentDescription="@string/play"
+        android:enabled="false"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_player_play"
+        android:tint="@color/playback_widget_content" />
+
+    <ImageButton
+        android:id="@+id/widget_next"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@null"
+        android:contentDescription="@string/next_track"
+        android:enabled="false"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_widget_next"
+        android:tint="@color/playback_widget_content" />
+</LinearLayout>

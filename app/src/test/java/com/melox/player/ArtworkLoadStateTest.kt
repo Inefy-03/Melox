@@ -5,16 +5,49 @@ import androidx.compose.runtime.mutableStateOf
 import com.melox.player.ui.component.library.ArtworkLoadResult
 import com.melox.player.ui.component.library.rememberArtworkLoad
 import com.melox.player.ui.component.library.rememberRetainedArtworkValue
+import com.melox.player.widget.WidgetArtworkSelection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArtworkLoadStateTest {
+    @Test
+    fun widgetKeepsTheReadyCoverWhileTheNextTrackLoadsAndClearsConfirmedMissingArtwork() {
+        val artwork = WidgetArtworkSelection<String, String>()
+        val first = checkNotNull(artwork.select("a"))
+        assertTrue(artwork.complete(first, "cover a"))
+
+        val next = checkNotNull(artwork.select("b"))
+        assertEquals("cover a", artwork.visible)
+        assertNull(artwork.select("b"))
+        assertTrue(artwork.complete(next, null))
+        assertNull(artwork.visible)
+    }
+
+    @Test
+    fun widgetDiscardsLateCoverResultsAcrossRapidSkipsAndClearedPlayback() {
+        val artwork = WidgetArtworkSelection<String, String>()
+        val first = checkNotNull(artwork.select("a"))
+        val second = checkNotNull(artwork.select("b"))
+        val latest = checkNotNull(artwork.select("a"))
+        assertFalse(artwork.complete(first, "obsolete a"))
+        assertFalse(artwork.complete(second, "obsolete b"))
+        assertTrue(artwork.complete(latest, "cover a"))
+        assertEquals("cover a", artwork.visible)
+
+        artwork.select(null)
+        assertNull(artwork.visible)
+        assertFalse(artwork.complete(latest, "late a"))
+        assertNull(artwork.visible)
+    }
+
     @Test
     fun confirmedMissingArtworkClearsTheRetainedImageBeforeAnotherReload() = runBlocking {
         val result = mutableStateOf<ArtworkLoadResult<String?>?>(ArtworkLoadResult("old-cover"))

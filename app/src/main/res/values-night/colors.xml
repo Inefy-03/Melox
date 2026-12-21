@@ -3,4 +3,7 @@
     <color name="app_surface">#FF000000</color>
     <color name="artwork_placeholder_background">#FF242424</color>
     <color name="artwork_placeholder_icon">#80FFFFFF</color>
+    <color name="playback_widget_surface">#FF121417</color>
+    <color name="playback_widget_content">#FFF5F5F5</color>
+    <color name="playback_widget_secondary">#FFB8B8B8</color>
 </resources>

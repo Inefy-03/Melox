@@ -274,6 +274,11 @@ internal class MiniPlaybackSnapshotStore(context: Context) {
         null
     }
 
+    // The widget can read while the service is writing. Leave AtomicFile's staging file alone.
+    fun loadCommitted(): PlaybackSnapshot? = runCatching {
+        atomicFile.baseFile.inputStream().use(PlaybackSnapshotCodec::read)
+    }.getOrNull()
+
     fun save(snapshot: PlaybackSnapshot) {
         val preview = snapshot.toStartupPlaybackPreview()
         if (preview == null) {

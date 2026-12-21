@@ -145,9 +145,8 @@ class PlaybackService : MediaSessionService() {
         )
     }
     private var playbackLyricsSettings = AppSettings()
-    private var lockscreenLyricsSettings: AppSettings? = null
-    private var lockscreenLyricsRequest: LyricsRequest? = null
-    private var lockscreenLyricsJob: Job? = null
+    private var sessionLyricsRequest: LyricsRequest? = null
+    private var sessionLyricsJob: Job? = null
     private val deckReplayGains = mutableMapOf<Player, PlaybackReplayGain>()
     private val deckStemMixers = mutableMapOf<Player, TransitionStemMixer>()
     private val deckFloatOutputs = mutableMapOf<Player, Boolean>()
@@ -282,7 +281,7 @@ class PlaybackService : MediaSessionService() {
                 events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
             ) {
                 if (player.mediaItemCount == 0) setFloatOutputActive(false)
-                updateLockscreenLyrics()
+                updateSessionLyrics()
                 scheduleArtworkUpdate(player)
             }
             if (events.containsAny(
@@ -451,7 +450,7 @@ class PlaybackService : MediaSessionService() {
             ACTION_REFRESH_PLAYBACK_LYRICS -> {
                 args.getString(EXTRA_LYRICS_CONTENT_URI)?.let { contentUri ->
                     updatePlaybackLyrics(refreshContentUri = contentUri)
-                    updateLockscreenLyrics(refreshContentUri = contentUri)
+                    updateSessionLyrics(refreshContentUri = contentUri)
                 }
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
@@ -553,7 +552,9 @@ class PlaybackService : MediaSessionService() {
         snapshotRestorePending = true
         PlaybackModeMemory.set(startupSnapshot?.playbackMode ?: PlaybackMode.ORDER)
         val player = createPlayer(highPrecisionOutput)
-        sessionPlayer = PlaybackSessionPlayer(player, packageName)
+        val publishColorOsMetadata = Build.VERSION.SDK_INT >= 36 &&
+            (Build.BRAND.lowercase() in COLOR_OS_BRANDS || Build.MANUFACTURER.lowercase() in COLOR_OS_BRANDS)
+        sessionPlayer = PlaybackSessionPlayer(player, packageName, publishColorOsMetadata)
         activePlayer = player
         playbackLyricsSettings = startupSettings
         desktopLyrics.updateSettings(startupSettings)
@@ -582,25 +583,19 @@ class PlaybackService : MediaSessionService() {
             },
         )
         updatePlaybackLyrics()
-        if (Build.VERSION.SDK_INT >= 36 &&
-            (Build.BRAND.lowercase() in COLOR_OS_BRANDS || Build.MANUFACTURER.lowercase() in COLOR_OS_BRANDS)
-        ) {
-            lockscreenLyricsSettings = startupSettings
-        }
         serviceScope.launch {
             (application as MeloxApplication).playbackUiVisibility.collect(desktopLyrics::updateVisibility)
         }
         serviceScope.launch {
             settingsRepository.settings.collect { settings ->
+                val previous = playbackLyricsSettings
                 playbackLyricsSettings = settings
                 desktopLyrics.updateSettings(settings)
                 updatePlaybackLyrics()
-                val previous = lockscreenLyricsSettings ?: return@collect
                 if (settings.lyricsSourcePriority != previous.lyricsSourcePriority ||
                     settings.lyricsFormatPriority != previous.lyricsFormatPriority
                 ) {
-                    lockscreenLyricsSettings = settings
-                    updateLockscreenLyrics()
+                    updateSessionLyrics()
                 }
             }
         }
@@ -717,7 +712,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         (application as MeloxApplication).checkpointListening = null
         trackTransitions.release()
-        lockscreenLyricsJob?.cancel()
+        sessionLyricsJob?.cancel()
         desktopLyrics.release()
         flushListening()
         updateAudioEffectSession(C.AUDIO_SESSION_ID_UNSET)
@@ -857,8 +852,8 @@ class PlaybackService : MediaSessionService() {
         playbackLyrics.update(activePlayer, playbackLyricsSettings, desktopLyrics.canShowOverlay(), refreshContentUri)
     }
 
-    private fun updateLockscreenLyrics(refreshContentUri: String? = null) {
-        val settings = lockscreenLyricsSettings ?: return
+    private fun updateSessionLyrics(refreshContentUri: String? = null) {
+        val settings = playbackLyricsSettings
         val player = activePlayer ?: return
         val item = player.currentMediaItem
         val track = item?.toPlaybackQueueItem()?.takeIf { it.contentUri.isNotEmpty() }
@@ -875,31 +870,31 @@ class PlaybackService : MediaSessionService() {
                 formatPriority = settings.lyricsFormatPriority,
             )
         }
-        val previous = lockscreenLyricsRequest
+        val previous = sessionLyricsRequest
         if (refreshContentUri == null && request == previous) return
-        lockscreenLyricsRequest = request
-        lockscreenLyricsJob?.cancel()
+        sessionLyricsRequest = request
+        sessionLyricsJob?.cancel()
         if (request?.mediaId != previous?.mediaId || request?.contentUri != previous?.contentUri) {
-            sessionPlayer.publishColorOsLyrics(null, null)
+            sessionPlayer.publishSessionLyrics(null, null)
         }
-        lockscreenLyricsJob = if (request == null) null else serviceScope.launch {
+        sessionLyricsJob = if (request == null) null else serviceScope.launch {
             val lineLrc = try {
                 withContext(Dispatchers.IO) {
-                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.lines?.let(::colorOsLineLrc)
+                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.lines?.let(::sessionLineLrc)
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
-                Log.w("PlaybackService", "Unable to load lock screen lyrics", exception)
+                Log.w("PlaybackService", "Unable to load media session lyrics", exception)
                 return@launch
             }
-            sessionPlayer.publishColorOsLyrics(item, lineLrc)
+            sessionPlayer.publishSessionLyrics(item, lineLrc)
         }
     }
 
     private fun setSessionPlaybackPlayer(player: Player) {
         sessionPlayer.setPlaybackPlayer(player)
-        updateLockscreenLyrics()
+        updateSessionLyrics()
     }
 
     private fun promoteTransitionDeck(outgoing: ExoPlayer, incoming: ExoPlayer, incomingGain: Float) {

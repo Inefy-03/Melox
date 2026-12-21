@@ -2,9 +2,12 @@ package com.melox.player.playback
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.AppSettings
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricsFormat
+import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
@@ -15,6 +18,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackArtworkMetadataTest {
+    @Test
+    fun mediaSessionLyricsKeepLineTimestampsAndFlattenMultilineText() {
+        val first = LyricLine("first", 370, 1000, "First line\ncontinued", emptyList(), null)
+        val second = LyricLine("second", 63_225, 64_000, "Second line", emptyList(), null)
+
+        assertEquals("[00:00.370]First line continued\n[01:03.225]Second line\n", sessionLineLrc(listOf(first, second)))
+    }
+
+    @Test
+    fun mediaSessionCanPublishLyricsFromWordTimedTtml() {
+        val document = requireNotNull(LyricsParser.parse(
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml"><body><div>
+              <p begin="1.250s" end="2.5s"><span begin="1.250s" end="1.7s">Hello</span> <span begin="1.7s" end="2.5s">world</span></p>
+            </div></body></tt>
+            """.trimIndent(),
+            source = LyricsSource.SIDECAR,
+            preferredFormat = LyricsFormat.TTML,
+        ))
+
+        assertEquals("[00:01.250]Hello world\n", sessionLineLrc(document.lines))
+    }
+
     @Test
     fun notificationLyricIsAvailableInBothSystemTitleFields() {
         val song = MediaMetadata.Builder().setTitle("Song").setArtist("Artist")

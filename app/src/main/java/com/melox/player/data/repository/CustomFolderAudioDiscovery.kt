@@ -29,7 +29,7 @@ internal data class CustomFolderAudioDocument(
 internal class CustomFolderAudioDiscovery(
     private val contentResolver: ContentResolver,
 ) {
-    fun enumerate(treeUriString: String): List<CustomFolderAudioDocument> {
+    fun enumerate(treeUriString: String, onlyDirectoryId: String? = null): List<CustomFolderAudioDocument> {
         val treeUri = runCatching { Uri.parse(treeUriString) }
             .getOrNull()
             ?.takeIf { uri -> DocumentsContract.isTreeUri(uri) }
@@ -37,7 +37,7 @@ internal class CustomFolderAudioDiscovery(
         val rootDocumentId = runCatching {
             DocumentsContract.getTreeDocumentId(treeUri)
         }.getOrThrow()
-        val pendingDirectories = ArrayDeque<String>().apply { add(rootDocumentId) }
+        val pendingDirectories = ArrayDeque<String>().apply { add(onlyDirectoryId ?: rootDocumentId) }
         val seenDocumentIds = HashSet<String>()
         val documents = mutableListOf<CustomFolderAudioDocument>()
 
@@ -77,7 +77,7 @@ internal class CustomFolderAudioDiscovery(
                     val displayName = cursor.getString(nameColumn)?.trim().orEmpty()
                     val mimeType = cursor.getString(mimeColumn)
                     if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        pendingDirectories.add(documentId)
+                        if (onlyDirectoryId == null) pendingDirectories.add(documentId)
                         continue
                     }
                     if (!isSupportedAudioDocument(displayName, mimeType)) continue

@@ -67,18 +67,28 @@ class MusicRepository(context: Context) {
     }
 
     /** Establish membership before doing any optional file reads. */
-    suspend fun discoverMusic(
+    internal suspend fun discoverMusic(
         previousTracks: List<MusicTrack> = emptyList(),
         refreshAudioProperties: Boolean = false,
         onlyTrackId: Long? = null,
         customFolderUris: List<String> = emptyList(),
         skipShortAudio: Boolean = false,
+        onlyFolder: LocalMusicFolder? = null,
         onInitialTracks: suspend (List<MusicTrack>) -> Unit = {},
     ): List<MusicTrack> = withContext(Dispatchers.IO) {
         val previousTracksByUri = previousTracks.associateBy(MusicTrack::contentUri)
         val customFolderScopes = customFolderUris.mapNotNull(::customFolderScope)
-        val collections = externalAudioCollections()
-        var sortedTracks = queryIndexedTracks(
+        val collections = externalAudioCollections().filter {
+            onlyFolder == null || it.volumeName.equals(onlyFolder.scope.volumeName, ignoreCase = true)
+        }
+        check(collections.isNotEmpty()) { "Music storage volume is unavailable" }
+
+        val foldersToRead = if (onlyFolder == null) customFolderUris else customFolderUris.filter { uri ->
+            customFolderScope(uri)?.let(onlyFolder::isWithin) == true
+        }.take(1)
+        check(customFolderUris.isEmpty() || foldersToRead.isNotEmpty()) { "Music folder is outside the scan scope" }
+
+        fun queryFolderTracks() = queryIndexedTracks(
             collections = collections,
             previousTracksByUri = previousTracksByUri,
             refreshAudioProperties = refreshAudioProperties,
@@ -86,33 +96,33 @@ class MusicRepository(context: Context) {
             customFolderUrisPresent = customFolderUris.isNotEmpty(),
             customFolderScopes = customFolderScopes,
             skipShortAudio = skipShortAudio,
+            onlyFolder = onlyFolder,
         ).sortedForLibrary()
-        if (onlyTrackId != null || customFolderUris.isEmpty()) return@withContext sortedTracks
-        onInitialTracks(sortedTracks)
+
+        var sortedTracks = queryFolderTracks()
+        if (onlyTrackId != null || foldersToRead.isEmpty()) return@withContext sortedTracks
+        if (onlyFolder == null) onInitialTracks(sortedTracks)
         val discovery = CustomFolderAudioDiscovery(contentResolver)
-        val customDocuments = customFolderUris.flatMap(discovery::enumerate)
-        if (customDocuments.isEmpty()) return@withContext sortedTracks
-        val directDocuments = run {
-            val indexedKeys = sortedTracks.mapTo(HashSet(), MusicTrack::audioFileIdentity)
-            val missingDocuments = customDocuments.filterNot { document ->
-                document.audioFileIdentity() in indexedKeys
-            }
-            val paths = missingDocuments.mapNotNull(CustomFolderAudioDocument::scannerPath)
-            if (paths.isEmpty()) missingDocuments else {
-                requestMediaStoreIndexing(paths)
-                sortedTracks = queryIndexedTracks(
-                    collections = collections,
-                    previousTracksByUri = previousTracksByUri,
-                    refreshAudioProperties = refreshAudioProperties,
-                    onlyTrackId = onlyTrackId,
-                    customFolderUrisPresent = true,
-                    customFolderScopes = customFolderScopes,
-                    skipShortAudio = skipShortAudio,
-                ).sortedForLibrary()
-                indexedKeys.clear()
-                sortedTracks.mapTo(indexedKeys, MusicTrack::audioFileIdentity)
-                customDocuments.filterNot { it.audioFileIdentity() in indexedKeys }
-            }
+        val customDocuments = foldersToRead.flatMap { uri ->
+            discovery.enumerate(uri, onlyDirectoryId = onlyFolder?.documentId)
+        }
+        val documentKeys = if (onlyFolder != null) {
+            customDocuments.mapTo(HashSet()) { it.audioFileIdentity() }
+        } else null
+
+        fun filterIndexedTracks(tracks: List<MusicTrack>): List<MusicTrack> =
+            documentKeys?.let { keys -> tracks.filter { it.audioFileIdentity() in keys } } ?: tracks
+
+        sortedTracks = filterIndexedTracks(sortedTracks)
+        val indexedKeys = sortedTracks.mapTo(HashSet(), MusicTrack::audioFileIdentity)
+        val missingDocuments = customDocuments.filterNot { it.audioFileIdentity() in indexedKeys }
+        val paths = missingDocuments.mapNotNull(CustomFolderAudioDocument::scannerPath)
+        val directDocuments = if (paths.isEmpty()) missingDocuments else {
+            requestMediaStoreIndexing(paths)
+            sortedTracks = filterIndexedTracks(queryFolderTracks())
+            indexedKeys.clear()
+            sortedTracks.mapTo(indexedKeys, MusicTrack::audioFileIdentity)
+            customDocuments.filterNot { it.audioFileIdentity() in indexedKeys }
         }
 
         if (directDocuments.isEmpty()) return@withContext sortedTracks
@@ -155,6 +165,7 @@ class MusicRepository(context: Context) {
         customFolderUrisPresent: Boolean,
         customFolderScopes: List<CustomFolderScope>,
         skipShortAudio: Boolean,
+        onlyFolder: LocalMusicFolder? = null,
     ): List<MusicTrack> {
         val albumArtistColumn = MediaStore.Audio.AudioColumns.ALBUM_ARTIST
             .takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }
@@ -181,11 +192,27 @@ class MusicRepository(context: Context) {
             add(MediaStore.Audio.Media.SIZE)
             add(MediaStore.Audio.Media.MIME_TYPE)
         }.toTypedArray()
+        val modernPaths = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val selection = buildList {
+            if (onlyFolder != null) {
+                if (modernPaths) add("($folderColumn LIKE ? ESCAPE '!' OR $folderColumn LIKE ? ESCAPE '!')")
+                else add("($folderColumn LIKE ? ESCAPE '!' AND $folderColumn NOT LIKE ? ESCAPE '!')")
+            }
             if (skipShortAudio) add("${MediaStore.Audio.Media.DURATION} >= ?")
             if (onlyTrackId != null) add("${MediaStore.Audio.Media._ID} = ?")
         }.takeIf(List<String>::isNotEmpty)?.joinToString(" AND ")
         val selectionArgs = buildList {
+            if (onlyFolder != null) {
+                if (modernPaths) {
+                    val relative = onlyFolder.scope.folderPrefix.trim('/').escapeFolderLike()
+                    add("$relative/")
+                    add(relative)
+                } else {
+                    val literal = onlyFolder.path.escapeFolderLike()
+                    add("$literal/%")
+                    add("$literal/%/%")
+                }
+            }
             if (skipShortAudio) add(MIN_AUDIO_DURATION_MS.toString())
             onlyTrackId?.let { add(it.toString()) }
         }.takeIf(List<String>::isNotEmpty)?.toTypedArray()
@@ -232,7 +259,7 @@ class MusicRepository(context: Context) {
                     val contentUri = uriPrefix + id
                     if (!seenContentUris.add(contentUri)) continue
                     val rawFolderPath = cursor.getString(folderColumnIndex)
-                    if (customFolderUrisPresent &&
+                    if (onlyFolder == null && customFolderUrisPresent &&
                         customFolderScopes.none { scope ->
                             customFolderScopeMatches(
                                 scope = scope,
@@ -245,8 +272,12 @@ class MusicRepository(context: Context) {
                     ) continue
                     val normalizedFolderPath = normalizeMusicFolderPath(
                         rawPath = rawFolderPath,
-                        includesFileName = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q,
-                    )
+                        includesFileName = !modernPaths,
+                    ) ?: "/".takeIf { onlyFolder != null && modernPaths && rawFolderPath?.trim('/') == "" }
+                    if (onlyFolder != null) {
+                        val exactFolder = if (modernPaths) onlyFolder.scope.folderPrefix else onlyFolder.path
+                        if (!exactFolder.equals(normalizedFolderPath, ignoreCase = true)) continue
+                    }
                     val reusableTrack = previousTracksByUri[contentUri]?.takeIf { previousTrack ->
                         !refreshAudioProperties &&
                             previousTrack.hasReusableAudioProperties(
@@ -517,7 +548,7 @@ internal fun stableMediaStoreTrackId(volumeName: String, mediaStoreId: Long): Lo
     return SECONDARY_ID_MARKER or hash
 }
 
-private fun customFolderScope(uriString: String): CustomFolderScope? {
+internal fun customFolderScope(uriString: String): CustomFolderScope? {
     val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
     if (uri.authority != EXTERNAL_STORAGE_DOCUMENTS_AUTHORITY) return null
     val documentId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
@@ -558,6 +589,8 @@ internal fun customFolderPrefixForDocumentId(
         null
     }
 }
+
+private fun String.escapeFolderLike(): String = replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 internal fun folderMatchesPrefix(
     rawPath: String?,

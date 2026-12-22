@@ -102,6 +102,7 @@ fun FolderDetailScreen(
     onBreadcrumbClick: (Int) -> Unit = {},
     onBlockFolder: (String) -> Unit = {},
     scanStatus: ScanStatus = ScanStatus.Success(folder.tracks.size),
+    onRefresh: (() -> Unit)? = null,
 ) {
     val searchDraft = remember(folder.key) { TextFieldState() }
     var searchVisible by rememberSaveable(folder.key) { mutableStateOf(false) }
@@ -332,6 +333,7 @@ fun FolderDetailScreen(
                     showSaltAudioAnalyzer = showSaltAudioAnalyzer,
                     scrollBehavior = scrollBehavior,
                     listState = listState,
+                    onRefresh = if (showingResults) null else onRefresh,
                     topContentSpacing = if (breadcrumbItems.isNotEmpty()) 4.dp else 12.dp,
                     contentPadding = padding.adjustPadding(
                         bottom = { maxOf(it, bottomContentPadding) },

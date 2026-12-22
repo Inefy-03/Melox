@@ -1,5 +1,6 @@
 package com.melox.player.data.repository
 
+import com.melox.player.data.library.fullMusicFolderPath
 import com.melox.player.data.library.hasReusableAudioProperties
 import com.melox.player.model.MusicTrack
 import java.io.IOException
@@ -20,6 +21,49 @@ internal suspend fun List<MusicTrack>.discoverDocumentTracks(
 } else this
 
 internal val libraryOrder = compareBy<MusicTrack>(MusicTrack::titleSortKey).thenBy(MusicTrack::contentUri)
+
+internal class LocalMusicFolder private constructor(
+    val path: String,
+    val documentId: String,
+    val scope: CustomFolderScope,
+) {
+    fun isWithin(parent: CustomFolderScope): Boolean =
+        scope.volumeName.equals(parent.volumeName, ignoreCase = true) &&
+            (path.equals(parent.legacyFolderPrefix, ignoreCase = true) ||
+                path.startsWith("${parent.legacyFolderPrefix}/", ignoreCase = true))
+
+    fun merge(library: List<MusicTrack>, scanned: List<MusicTrack>): List<MusicTrack> {
+        val scannedUris = scanned.mapTo(HashSet(), MusicTrack::contentUri)
+        return (library.filterNot { track ->
+            track.contentUri in scannedUris ||
+                canonicalSharedStoragePath(fullMusicFolderPath(track)).equals(path, ignoreCase = true)
+        } + scanned).sortedWith(libraryOrder)
+    }
+
+    companion object {
+        fun fromPath(path: String, sdkInt: Int): LocalMusicFolder? {
+            val storagePath = canonicalSharedStoragePath(path) ?: return null
+            if (!storagePath.startsWith("/storage/")) return null
+            val segments = storagePath.removePrefix("/storage/").trimEnd('/').split('/')
+            if (segments.any { it.isBlank() || it == "." || it == ".." }) return null
+            val primary = segments.take(2) == listOf("emulated", "0")
+            val volume = if (primary) "primary" else segments.first()
+            if (!primary && volume in setOf("emulated", "self", "primary")) return null
+            val relative = segments.drop(if (primary) 2 else 1).joinToString("/")
+            val documentId = "$volume:$relative"
+            val scope = customFolderScopeForDocumentId(documentId, sdkInt) ?: return null
+            return LocalMusicFolder(scope.legacyFolderPrefix, documentId, scope)
+        }
+    }
+}
+
+private fun canonicalSharedStoragePath(path: String?): String? {
+    val normalized = path?.trimEnd('/') ?: return null
+    val alias = listOf("/sdcard", "/mnt/sdcard", "/storage/self/primary").firstOrNull {
+        normalized == it || normalized.startsWith("$it/")
+    }
+    return if (alias == null) normalized else "/storage/emulated/0" + normalized.removePrefix(alias)
+}
 
 /** The published preview stays immutable. At most two readers share the caller's IO dispatcher. */
 private const val DETAIL_BATCH_SIZE = 64

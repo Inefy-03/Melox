@@ -374,6 +374,11 @@ fun MeloxApp(
             )
         }
     }
+    LaunchedEffect(viewModel, context) {
+        viewModel.folderScanFailures.collectLatest {
+            showToast(context, R.string.music_scan_failed, Toast.LENGTH_SHORT)
+        }
+    }
     val activity = remember(context) { context.findActivity() }
     val systemDark = isSystemInDarkTheme()
     val isDark = isInDarkTheme(settings.themeMode)
@@ -752,22 +757,30 @@ fun MeloxApp(
             }
     }
 
+    var pendingScanFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val scan: (String?) -> Unit = { folder ->
+        if (folder == null) viewModel.scanMusic() else viewModel.scanMusicFolder(folder)
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) {
-            viewModel.scanMusic()
+        val folder = pendingScanFolder
+        pendingScanFolder = null
+        if (granted) scan(folder) else viewModel.markPermissionRequired()
+    }
+
+    val startManualScan: (String?) -> Unit = { folder ->
+        if (context.hasPermission(audioPermission)) {
+            scan(folder)
         } else {
-            viewModel.markPermissionRequired()
+            pendingScanFolder = folder
+            permissionLauncher.launch(audioPermission)
         }
     }
 
-    val startManualScan: () -> Unit = {
-        if (context.hasPermission(audioPermission)) {
-            viewModel.scanMusic()
-        } else {
-            permissionLauncher.launch(audioPermission)
-        }
+    val refreshFolder: (String?) -> (() -> Unit)? = { path ->
+        path?.takeIf { settings.songListPullToRefresh && viewModel.canScanMusicFolder(it, settings.customFolderUris) }
+            ?.let { folder -> { startManualScan(folder) } }
     }
 
     val playbackArtworkColor = if (
@@ -2513,7 +2526,7 @@ fun MeloxApp(
                                                             onOpenHiddenSongs = {
                                                                 currentRoute = AppRoute.HIDDEN_SONGS
                                                             },
-                                                            onStartScan = startManualScan,
+                                                            onStartScan = { startManualScan(null) },
                                                             onClearMusicLibrary =
                                                                 viewModel::clearMusicLibrary,
                                                         )
@@ -2783,6 +2796,8 @@ fun MeloxApp(
                                                                 playerContentBounds = playerContentBounds,
                                                                 onShufflePlay = viewModel::shuffleTracks,
                                                                 folder = it,
+                                                                onRefresh = refreshFolder(it.path),
+                                                                scanStatus = uiState.scanStatus,
                                                                 sortConfig = settings.folderTrackSortConfigs[it.key]
                                                                     ?: MusicSortConfig(),
                                                                 onSortConfigChange = { config ->
@@ -2860,6 +2875,7 @@ fun MeloxApp(
                                                                 playerContentBounds = playerContentBounds,
                                                                 onShufflePlay = viewModel::shuffleTracks,
                                                                 folder = it,
+                                                                onRefresh = refreshFolder(it.path),
                                                                 sortConfig = songSortConfig,
                                                                 onSortConfigChange = { config ->
                                                                     viewModel.setFolderTrackSortConfig(it.key, config)

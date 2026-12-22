@@ -29,6 +29,8 @@ import com.melox.player.data.library.normalizeHiddenFolderPath
 import com.melox.player.data.library.normalizedHiddenFolderPaths
 import com.melox.player.data.library.visibleMusicTracks
 import com.melox.player.data.repository.MusicRepository
+import com.melox.player.data.repository.LocalMusicFolder
+import com.melox.player.data.repository.customFolderScope
 import com.melox.player.data.repository.CustomBackgroundRepository
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.MeloxApplication
@@ -226,6 +228,8 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     val scanCompletionEvents: SharedFlow<Int> = mutableScanCompletionEvents.asSharedFlow()
     private val mutableScanNoChangesEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val scanNoChangesEvents: SharedFlow<Unit> = mutableScanNoChangesEvents.asSharedFlow()
+    private val mutableFolderScanFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val folderScanFailures: SharedFlow<Unit> = mutableFolderScanFailures.asSharedFlow()
     private val mutableQueueActionMessages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val queueActionMessages = mutableQueueActionMessages.asSharedFlow()
     private val playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
@@ -1588,11 +1592,37 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun canScanMusicFolder(path: String?, customFolderUris: List<String>): Boolean {
+        val folder = path?.let { LocalMusicFolder.fromPath(it, Build.VERSION.SDK_INT) } ?: return false
+        return customFolderUris.isEmpty() ||
+            customFolderUris.any { uri -> customFolderScope(uri)?.let(folder::isWithin) == true }
+    }
+
+    fun scanMusicFolder(path: String) {
+        val settings = loadedSettings.value.value
+        if (!canScanMusicFolder(path, settings.customFolderUris)) {
+            mutableFolderScanFailures.tryEmit(Unit)
+            return
+        }
+        if (!hasAudioPermission()) {
+            markPermissionRequired()
+            return
+        }
+        startMusicScan(
+            restoreCachedTracks = false,
+            refreshAfterRestore = true,
+            notifyUser = true,
+            settingsOverride = settings,
+            onlyFolder = LocalMusicFolder.fromPath(path, Build.VERSION.SDK_INT) ?: return,
+        )
+    }
+
     private fun startMusicScan(
         restoreCachedTracks: Boolean,
         refreshAfterRestore: Boolean,
         notifyUser: Boolean = false,
         settingsOverride: AppSettings? = null,
+        onlyFolder: LocalMusicFolder? = null,
     ) {
         // The UI invokes commands on the main thread, so this debounces repeated scan taps.
         if (scanJob?.isActive == true) return
@@ -1635,13 +1665,15 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                     refreshAudioProperties = false,
                     customFolderUris = settings.customFolderUris,
                     skipShortAudio = settings.skipShortAudio,
+                    onlyFolder = onlyFolder,
                     onInitialTracks = { initialTracks ->
                         withContext(Dispatchers.Main.immediate) {
                             allLibraryTracks.value = libraryUpdates.reconcile(initialTracks, scanRevision)
                         }
                     },
                 )
-                val retainedTracks = libraryUpdates.reconcile(scannedTracks, scanRevision)
+                val updatedTracks = onlyFolder?.merge(allLibraryTracks.value, scannedTracks) ?: scannedTracks
+                val retainedTracks = libraryUpdates.reconcile(updatedTracks, scanRevision)
                 val libraryChanged = retainedTracks != previousTracks
                 allLibraryTracks.value = retainedTracks
                 if (libraryChanged) {
@@ -1652,7 +1684,8 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 scanGeneration.value += 1L
                 if (shouldEmitScanCompletion(libraryChanged, notifyUser)) {
                     val visibleCount = withContext(Dispatchers.Default) {
-                        visibleMusicTracks(retainedTracks, hiddenFolderPaths.value, hiddenTrackUris.value).size
+                        val completedTracks = if (onlyFolder == null) retainedTracks else scannedTracks
+                        visibleMusicTracks(completedTracks, hiddenFolderPaths.value, hiddenTrackUris.value).size
                     }
                     mutableScanCompletionEvents.emit(visibleCount)
                 }
@@ -1663,7 +1696,11 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancellation
             } catch (exception: Exception) {
                 // A failed refresh keeps the last successful list visible.
-                allLibraryTracks.value = libraryUpdates.reconcile(previousTracks, scanRevision)
+                if (onlyFolder == null) {
+                    allLibraryTracks.value = libraryUpdates.reconcile(previousTracks, scanRevision)
+                } else {
+                    mutableFolderScanFailures.tryEmit(Unit)
+                }
                 completeAudioDetails(allLibraryTracks.value, scanRevision)
                 if (libraryUpdates.revision > scanRevision) {
                     librarySaveQueue.enqueue(allLibraryTracks.value)

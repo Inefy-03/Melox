@@ -1,5 +1,6 @@
 package com.melox.player
 
+import com.melox.player.data.repository.LocalMusicFolder
 import com.melox.player.data.repository.customFolderPrefixForDocumentId
 import com.melox.player.data.repository.enrichSortedTracks
 import com.melox.player.data.repository.discoverDocumentTracks
@@ -29,6 +30,35 @@ import org.junit.Test
 import top.yukonga.miuix.kmp.basic.RefreshState
 
 class MusicScanLogicTest {
+    @Test
+    fun folderRefreshReplacesOnlyDirectMembersAndDeduplicatesMovedUris() {
+        fun track(id: Long, path: String, volume: String = "external_primary") = MusicTrack(
+            id = id, title = "Track $id", artist = null, album = null,
+            durationMs = 120_000, dateAddedEpochSeconds = 1, dateModifiedEpochSeconds = 2,
+            fileName = "$id.flac", fileSizeBytes = 100, contentUri = "content://media/$volume/audio/media/$id",
+            titleSectionKey = "T", titleSortKey = "$id", folderPath = path,
+        )
+        val removed = track(1, "/Music/A")
+        val edited = track(2, "/Music/A")
+        val child = track(3, "/Music/A/Child")
+        val sibling = track(4, "/Music/AB")
+        val otherVolume = track(5, "/Music/A", volume = "abcd-0000")
+        val moved = track(6, "/Music/B")
+        val added = track(7, "/Music/A")
+        val folder = checkNotNull(LocalMusicFolder.fromPath("/sdcard/Music/A", sdkInt = 37))
+        val library = listOf(removed, edited, child, sibling, otherVolume, moved)
+        val updated = edited.copy(dateModifiedEpochSeconds = 3)
+        val movedIntoFolder = moved.copy(folderPath = "/Music/A")
+        assertEquals(
+            listOf(updated, child, sibling, otherVolume, movedIntoFolder, added),
+            folder.merge(library, listOf(added, movedIntoFolder, updated)),
+        )
+        assertEquals(listOf(child, sibling, otherVolume, moved), folder.merge(library, emptyList()))
+        assertTrue(folder.isWithin(checkNotNull(customFolderScopeForDocumentId("primary:Music", 37))))
+        assertFalse(folder.isWithin(checkNotNull(customFolderScopeForDocumentId("primary:Music/AB", 37))))
+        assertFalse(folder.isWithin(checkNotNull(customFolderScopeForDocumentId("ABCD-0000:Music", 37))))
+    }
+
     @Test
     fun scanReadsOnlyPendingFilesAndKeepsPreviewStableWhenTagsReorderSongs() = runBlocking {
         val preview = List(24) { i ->

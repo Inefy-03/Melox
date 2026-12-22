@@ -1,5 +1,7 @@
 package com.melox.player
 
+import com.melox.player.data.library.canUseSharedFolderArtwork
+import com.melox.player.data.library.folderArtworkCandidateNames
 import com.melox.player.ui.component.library.artworkCacheFileStem
 import com.melox.player.ui.component.library.createArtworkCacheKey
 import com.melox.player.ui.component.library.fitArtworkDimensions
@@ -18,6 +20,7 @@ import com.melox.player.ui.component.playback.scaledDynamicFlowTimeMs
 import java.nio.file.Files
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -143,13 +146,29 @@ class ArtworkLogicTest {
     }
 
     @Test
+    fun folderArtworkUsesPreferredNamesAndRequiresOneKnownAlbumInMultiTrackFolders() {
+        assertEquals(
+            listOf("COVER.JPG", "folder.png", "front.jpeg"),
+            folderArtworkCandidateNames(listOf("front.jpeg", "folder.png", "COVER.JPG", "unrelated.jpg")),
+        )
+        assertEquals(emptyList<String>(), folderArtworkCandidateNames(listOf("Cover.jpg", "cover.jpg")))
+        val album = "album" to "artist"
+        assertTrue(canUseSharedFolderArtwork(sequenceOf(null)))
+        assertTrue(canUseSharedFolderArtwork(sequenceOf(album, album)))
+        assertFalse(canUseSharedFolderArtwork(sequenceOf(album, "other" to "artist")))
+        assertFalse(canUseSharedFolderArtwork(sequenceOf(album, "album" to "other")))
+        assertFalse(canUseSharedFolderArtwork(sequenceOf(album, null)))
+        assertFalse(canUseSharedFolderArtwork(emptySequence()))
+    }
+
+    @Test
     fun legacyArtworkCacheKeyChangesOnlyTheSchema() {
         val source = "content://music/8|keep"
         val current = createArtworkCacheKey(source, 2L, 3L, 48)
-        assertEquals("7|48|2|3|$source", legacyArtworkCacheKey(current))
-        assertEquals("artist|7|48|2|3|$source", legacyArtworkCacheKey("artist|$current"))
+        assertEquals("8|48|2|3|$source", legacyArtworkCacheKey(current))
+        assertEquals("artist|8|48|2|3|$source", legacyArtworkCacheKey("artist|$current"))
         assertEquals(
-            "7|48|2|3|$source|playback-blur|2|128|25",
+            "8|48|2|3|$source|playback-blur|2|128|25",
             legacyArtworkCacheKey("$current|playback-blur|2|128|25"),
         )
         assertNull(legacyArtworkCacheKey("placeholder:48"))

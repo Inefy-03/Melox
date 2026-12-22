@@ -19,6 +19,7 @@ import com.melox.player.ui.component.library.currentPlaceholderArtworkPalette
 import com.melox.player.ui.component.library.getArtworkBitmapFromMemoryCache
 import com.melox.player.ui.component.library.loadArtworkBitmap
 import com.melox.player.ui.component.library.loadArtworkBitmapFromCache
+import com.melox.player.ui.component.library.folderAwareArtworkLayerKey
 import com.melox.player.ui.component.library.loadCachedArtworkDerivative
 import com.melox.player.ui.component.library.loadPlaceholderArtworkBitmap
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
@@ -198,7 +199,8 @@ private suspend fun loadFirstPlaybackBackground(
         palette = placeholderPalette,
         targetSizePx = PLAYBACK_BACKGROUND_BLUR_SIZE_PX,
     )
-    val layerKey = if (embeddedArtwork == null) placeholderKey else blurredCacheKey
+    val layerKey = if (embeddedArtwork == null) placeholderKey
+        else folderAwareArtworkLayerKey(blurredCacheKey, embeddedArtwork)
     val blurredArtwork = artwork?.let { source ->
         loadCachedArtworkDerivative(
             context = context,
@@ -277,7 +279,7 @@ private suspend fun loadPlaybackArtworkResource(
     val blurredCacheKey = if (usesPlaceholderArtwork) {
         "$baseBlurredCacheKey-${placeholderPalette.cacheKey}"
     } else {
-        baseBlurredCacheKey
+        folderAwareArtworkLayerKey(baseBlurredCacheKey, checkNotNull(embeddedArtwork))
     }
     val flow = if (includeBackgroundColor && artwork != null) withContext(Dispatchers.Default) {
         val dark = embeddedArtwork?.takeIf { classifyArtwork }?.let { embedded ->

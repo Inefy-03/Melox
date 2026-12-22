@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
-import com.melox.player.data.library.readEmbeddedArtwork
+import com.melox.player.data.library.readTrackArtwork
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,12 +31,12 @@ internal suspend fun readArtworkPreviewFile(
     title: String?,
 ): ArtworkPreviewFile? = withContext(Dispatchers.IO) {
     try {
-        val (bytes, bounds) = readEmbeddedArtwork(context, contentUri) { open ->
+        val (bytes, bounds) = readTrackArtwork(context, contentUri) { open ->
             val data = open().use { it.readBytes() }
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(data, 0, data.size, options)
             (data to options).takeIf { options.outWidth > 0 && options.outHeight > 0 }
-        } ?: return@withContext null
+        }.image ?: return@withContext null
         val mime = bounds.outMimeType ?: return@withContext null
         val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "img"
         val directory = File(context.cacheDir, "shared_artwork").apply { mkdirs() }

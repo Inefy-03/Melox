@@ -44,8 +44,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.melox.player.data.library.PlaceholderArtworkPalette
-import com.melox.player.data.library.probeMp4FileType
-import com.melox.player.data.library.readEmbeddedArtwork
+import com.melox.player.data.library.readTrackArtwork
 import com.melox.player.data.library.renderPlaceholderArtwork
 import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.playback.ArtworkFlipLayer
@@ -733,6 +732,9 @@ internal suspend fun loadFullPlayerArtworkBitmap(
     }
 }
 
+internal fun folderAwareArtworkLayerKey(key: String, artwork: Bitmap): String =
+    if (ArtworkCache.isFolderBitmap(artwork)) "$key|folder-artwork|${System.identityHashCode(artwork)}" else key
+
 /** Stores a derived artwork bitmap in the same bounded cache under a caller-owned key. */
 internal suspend fun loadCachedArtworkDerivative(
     context: Context,
@@ -745,12 +747,13 @@ internal suspend fun loadCachedArtworkDerivative(
     when (val result = ArtworkCache.getOrLoad(
         context = context.applicationContext,
         key = cacheKey,
+        useDiskCache = !cacheKey.contains("|folder-artwork|"),
         sourceUri = sourceUri,
         foreground = foreground,
         prefetch = prefetch,
     ) {
         createBitmap()
-            ?.let(ArtworkExtractionResult::Loaded)
+            ?.let { ArtworkExtractionResult.Loaded(it) }
             ?: ArtworkExtractionResult.Failed
     }) {
         is ArtworkResult.Loaded -> result.bitmap
@@ -828,10 +831,11 @@ private fun loadArtworkThumbnail(
     artistImage: Boolean = false,
 ): ArtworkExtractionResult {
     return try {
-        readEmbeddedArtwork(context, contentUri, artistImage) { open ->
+        val read = readTrackArtwork(context, contentUri, artistImage) { open ->
             decodeSampledBitmap(open, targetSizePx.coerceAtLeast(1))
-        }?.let(ArtworkExtractionResult::Loaded)
-            ?: ArtworkExtractionResult.Missing
+        }
+        read.image?.let { ArtworkExtractionResult.Loaded(it, fromFolder = read.usedFolderLookup) }
+            ?: if (read.usedFolderLookup) ArtworkExtractionResult.FolderMissing else ArtworkExtractionResult.Missing
     } catch (_: Exception) {
         ArtworkExtractionResult.Failed
     } catch (_: OutOfMemoryError) {
@@ -901,7 +905,9 @@ private sealed interface ArtworkResult {
 }
 
 private sealed interface ArtworkExtractionResult {
-    data class Loaded(val bitmap: Bitmap) : ArtworkExtractionResult
+    data class Loaded(val bitmap: Bitmap, val fromFolder: Boolean = false) : ArtworkExtractionResult
+
+    data object FolderMissing : ArtworkExtractionResult
 
     data object Missing : ArtworkExtractionResult
 
@@ -962,11 +968,13 @@ private object ArtworkCache {
             maximumValue = 64L * 1024L,
         ).toInt()
 
-    private val cache = object : LruCache<String, Bitmap>(maxSizeKilobytes) {
-        override fun sizeOf(key: String, value: Bitmap): Int =
-            (value.byteCount / 1024).coerceAtLeast(1)
+    private data class CachedBitmap(val bitmap: Bitmap, val expiresAt: Long)
+    private val cache = object : LruCache<String, CachedBitmap>(maxSizeKilobytes) {
+        override fun sizeOf(key: String, value: CachedBitmap): Int =
+            (value.bitmap.byteCount / 1024).coerceAtLeast(1)
     }
-    private val missingKeys = LruCache<String, Boolean>(MAX_MEMORY_MISSING_ENTRIES)
+    private val missingKeys = LruCache<String, Long>(MAX_MEMORY_MISSING_ENTRIES)
+    private val folderBitmaps = java.util.WeakHashMap<Bitmap, Unit>()
     private class Request(
         val priority: ArtworkDecodeLimiter.Request,
         val result: Deferred<ArtworkResult>,
@@ -1001,9 +1009,22 @@ private object ArtworkCache {
         }
     }
 
-    fun get(key: String): ArtworkResult? =
-        cache.get(key)?.let(ArtworkResult::Loaded)
-            ?: if (missingKeys.get(key) == true) ArtworkResult.Missing else null
+    @Synchronized
+    fun get(key: String): ArtworkResult? {
+        val now = SystemClock.elapsedRealtime()
+        cache.get(key)?.let { entry ->
+            if (now < entry.expiresAt) return ArtworkResult.Loaded(entry.bitmap)
+            cache.remove(key)
+        }
+        missingKeys.get(key)?.let { expiresAt ->
+            if (now < expiresAt) return ArtworkResult.Missing
+            missingKeys.remove(key)
+        }
+        return null
+    }
+
+    @Synchronized
+    fun isFolderBitmap(bitmap: Bitmap): Boolean = bitmap in folderBitmaps
 
     fun getCached(
         context: Context,
@@ -1039,17 +1060,20 @@ private object ArtworkCache {
             }
             withContext(artworkWorkers) {
                 decodeLimiter.decodeAndWrite(priority, load = {
-                    val result = when (val extracted = loader()) {
+                    val extracted = loader()
+                    val fromFolder = extracted == ArtworkExtractionResult.FolderMissing ||
+                        (extracted is ArtworkExtractionResult.Loaded && extracted.fromFolder)
+                    val result = when (extracted) {
                         is ArtworkExtractionResult.Loaded -> ArtworkResult.Loaded(extracted.bitmap)
-                        ArtworkExtractionResult.Missing -> ArtworkResult.Missing
+                        ArtworkExtractionResult.Missing, ArtworkExtractionResult.FolderMissing -> ArtworkResult.Missing
                         ArtworkExtractionResult.Failed -> {
                             ready.complete(ArtworkResult.Missing)
                             return@decodeAndWrite null
                         }
                     }
-                    remember(key, result)
+                    remember(key, result, fromFolder)
                     ready.complete(result)
-                    result.takeIf { useDiskCache }
+                    result.takeIf { useDiskCache && !fromFolder }
                 }) { result -> ArtworkDiskCache.put(context, key, result) }
             }
         }
@@ -1067,11 +1091,13 @@ private object ArtworkCache {
     }
 
     @Synchronized
-    private fun remember(key: String, result: ArtworkResult) {
+    private fun remember(key: String, result: ArtworkResult, fromFolder: Boolean = false) {
+        if (fromFolder && result is ArtworkResult.Loaded) folderBitmaps[result.bitmap] = Unit
         if (!canRetainArtworkInMemory()) return
+        val expiresAt = if (fromFolder) SystemClock.elapsedRealtime() + FOLDER_ARTWORK_TTL_MS else Long.MAX_VALUE
         when (result) {
-            is ArtworkResult.Loaded -> cache.put(key, result.bitmap)
-            ArtworkResult.Missing -> missingKeys.put(key, true)
+            is ArtworkResult.Loaded -> cache.put(key, CachedBitmap(result.bitmap, expiresAt))
+            ArtworkResult.Missing -> missingKeys.put(key, expiresAt)
         }
     }
 }
@@ -1126,15 +1152,11 @@ private object ArtworkDiskCache {
             missingFile.touchIfStale()
             return ArtworkResult.Missing
         }
-        val source = sourceUri?.takeIf(String::isNotBlank) ?: return null
+        if (sourceUri.isNullOrBlank()) return null
         val legacyKey = legacyArtworkCacheKey(key) ?: return null
         val legacyFile = directory.resolve("${artworkCacheFileStem(legacyKey)}.png")
         if (!legacyFile.hasBitmapFile()) return null
-        // Only the MP4 reader changed. Check the actual header, since a URI or extension can lie.
-        val canReuse = runCatching {
-            context.contentResolver.openInputStream(source.toUri())?.use(::probeMp4FileType) == false
-        }.getOrDefault(false)
-        if (!canReuse) return null
+        // Reuse embedded images from the prior schema. Its missing markers predate folder artwork.
         val bitmap = legacyFile.readBitmap() ?: return null
         // Adopt the PNG without re-encoding it. If another reader won, keep that entry.
         runCatching { Files.move(legacyFile.toPath(), artworkFile.toPath()) }
@@ -1223,8 +1245,9 @@ private object ArtworkDiskCache {
     }
 }
 
-private const val ARTWORK_CACHE_SCHEMA_VERSION = 8
-private const val LEGACY_ARTWORK_CACHE_SCHEMA_VERSION = 7
+private const val ARTWORK_CACHE_SCHEMA_VERSION = 9
+private const val LEGACY_ARTWORK_CACHE_SCHEMA_VERSION = 8
+private const val FOLDER_ARTWORK_TTL_MS = 30_000L
 private const val ARTWORK_DISK_CACHE_DIRECTORY = "artwork_thumbnails_v2"
 private const val MAX_MEMORY_MISSING_ENTRIES = 10_000
 private const val MAX_DISK_CACHE_ENTRIES = 20_000

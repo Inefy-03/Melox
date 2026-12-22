@@ -8,7 +8,7 @@ import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.melox.player.data.library.coverPicturePriority
-import com.melox.player.data.library.readEmbeddedArtwork
+import com.melox.player.data.library.readTrackArtwork
 import com.melox.player.data.library.renderPlaceholderArtwork
 import com.melox.player.model.PlaybackQueueItem
 import java.io.ByteArrayOutputStream
@@ -63,7 +63,7 @@ internal fun needsPlaybackArtwork(
 ): Boolean = placeholderDark?.let { it != currentDark } ?: !hasCoverArtwork
 
 internal fun Context.loadPlaybackArtworkData(contentUri: String): ByteArray? =
-    readEmbeddedArtwork(this, contentUri, decode = ::decodePlaybackArtwork)?.toArtworkData()
+    readTrackArtwork(this, contentUri, decode = ::decodePlaybackArtwork).image?.toArtworkData()
 
 internal fun Context.loadPlaybackPlaceholderData(dark: Boolean): ByteArray? {
     val configuration = Configuration(resources.configuration)

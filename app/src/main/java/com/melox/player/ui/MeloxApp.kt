@@ -1117,25 +1117,26 @@ fun MeloxApp(
                         if (!overview) {
                             val sortIcon = if (split) MiuixIcons.Symbol.Sort1.toImageVector()
                             else MiuixIcons.Symbol.Tune.toImageVector()
-                            if (canSearch) {
-                                val searchLabel = when (section) {
-                                    LIBRARY_ARTISTS_TAB_INDEX -> stringResource(R.string.artist_search_hint)
-                                    else -> stringResource(R.string.album_search_hint)
-                                }
-                                val toggleSearch = {
-                                    librarySearchVisible = !librarySearchVisible
-                                    librarySearchFocused = librarySearchVisible
-                                }
-                                val searchInBottomBar = publishLibraryBottomSearchAction(
-                                    visible = librarySearchVisible,
-                                    contentDescription = searchLabel,
-                                    bottomActionActive = libraryPageActive,
-                                    onClick = toggleSearch,
-                                )
-                                if (!searchInBottomBar) {
-                                    LibrarySearchButton(librarySearchVisible, searchLabel, toggleSearch)
-                                }
+                            val searchLabel = when (section) {
+                                LIBRARY_ARTISTS_TAB_INDEX -> stringResource(R.string.artist_search_hint)
+                                else -> stringResource(R.string.album_search_hint)
                             }
+                            val toggleSearch = {
+                                librarySearchVisible = !librarySearchVisible
+                                librarySearchFocused = librarySearchVisible
+                            }
+                            val searchInBottomBar = canSearch && publishLibraryBottomSearchAction(
+                                visible = librarySearchVisible,
+                                contentDescription = searchLabel,
+                                bottomActionActive = libraryPageActive,
+                                onClick = toggleSearch,
+                            )
+                            LibrarySearchButton(
+                                visible = librarySearchVisible,
+                                contentDescription = searchLabel,
+                                onClick = toggleSearch,
+                                available = canSearch && !searchInBottomBar,
+                            )
                             when (section) {
                                 LIBRARY_ARTISTS_TAB_INDEX -> ArtistSortButton(
                                     config = artistSortConfig,
@@ -1592,24 +1593,24 @@ fun MeloxApp(
                         useSmallTopAppBar = useSmallTopAppBar,
                         hasAlphabetIndex = true,
                         navigationIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (settingsEntryVisible && settingsEntryPage == BottomBarTab.SONGS && !songsSelectionMode) {
-                                    SettingsEntryButton(onClick = ::openSettingsFromShortcut)
-                                }
-                                SelectionNavigationIconAnimatedContent(
-                                    selectionMode = songsSelectionMode,
-                                    onCloseSelection = {
-                                        selectedSongUris = emptySet()
-                                        songsSelectionMode = false
-                                    },
-                                    defaultNavigationIcon = {
+                            SelectionNavigationIconAnimatedContent(
+                                selectionMode = songsSelectionMode,
+                                onCloseSelection = {
+                                    selectedSongUris = emptySet()
+                                    songsSelectionMode = false
+                                },
+                                defaultNavigationIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (settingsEntryVisible && settingsEntryPage == BottomBarTab.SONGS) {
+                                            SettingsEntryButton(onClick = ::openSettingsFromShortcut)
+                                        }
                                         ShufflePlayButton(
                                             enabled = musicPresentation.items.isNotEmpty(),
                                             onClick = { viewModel.shuffleTracks(musicPresentation.items) },
                                         )
-                                    },
-                                )
-                            }
+                                    }
+                                },
+                            )
                         },
                         actions = {
                             val toggleSearch = {
@@ -1637,9 +1638,11 @@ fun MeloxApp(
                                     )
                                 },
                                 defaultActions = {
-                                    if (!searchInBottomBar) {
-                                        LibrarySearchButton(visible = songSearchVisible, onClick = toggleSearch)
-                                    }
+                                    LibrarySearchButton(
+                                        visible = songSearchVisible,
+                                        onClick = toggleSearch,
+                                        available = !searchInBottomBar,
+                                    )
                                     MusicSortButton(
                                         config = musicSortConfig,
                                         onConfigChange = { config ->

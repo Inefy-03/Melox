@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -29,11 +31,13 @@ import androidx.core.view.drawToBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.melox.player.ui.component.IconButton
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.LazyColumn
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,10 +63,10 @@ class TopAppBarStatusBarSpaceTest {
     fun smallBarRetainsItsBackgroundAndBoundsWhenStatusBarHides() = checkBar(small = true)
 
     @Test
-    fun doubleTapLargeTitleReturnsThePageListToTheTop() = checkTitleDoubleTap(small = false)
+    fun largeBarDoubleTapScrollsOnlyFromTheTitleArea() = checkTitleDoubleTap(small = false)
 
     @Test
-    fun doubleTapSmallTitleReturnsThePageListToTheTop() = checkTitleDoubleTap(small = true)
+    fun smallBarDoubleTapScrollsOnlyFromTheTitleArea() = checkTitleDoubleTap(small = true)
 
     private fun checkTitleDoubleTap(small: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -70,6 +74,10 @@ class TopAppBarStatusBarSpaceTest {
         val ready = CountDownLatch(1)
         val barBounds = AtomicReference(Rect.Zero)
         val lowerBounds = AtomicReference(Rect.Zero)
+        val navigationBounds = AtomicReference(Rect.Zero)
+        val actionBounds = AtomicReference(Rect.Zero)
+        val navigationClicks = AtomicInteger()
+        val actionClicks = AtomicInteger()
         lateinit var view: ComposeView
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -83,15 +91,37 @@ class TopAppBarStatusBarSpaceTest {
                                     val modifier = Modifier.onGloballyPositioned {
                                         barBounds.set(it.boundsInRoot())
                                     }
-                                    val bottom: @androidx.compose.runtime.Composable () -> Unit = {
+                                    val bottom: @Composable () -> Unit = {
                                         Box(Modifier.fillMaxWidth().height(32.dp).onGloballyPositioned {
                                             lowerBounds.set(it.boundsInRoot())
                                         })
                                     }
+                                    val navigation: @Composable () -> Unit = {
+                                        IconButton(
+                                            onClick = { navigationClicks.incrementAndGet() },
+                                            modifier = Modifier.onGloballyPositioned {
+                                                navigationBounds.set(it.boundsInRoot())
+                                            },
+                                        ) { Box(Modifier.size(24.dp)) }
+                                    }
+                                    val action: @Composable () -> Unit = {
+                                        IconButton(
+                                            onClick = { actionClicks.incrementAndGet() },
+                                            modifier = Modifier.onGloballyPositioned {
+                                                actionBounds.set(it.boundsInRoot())
+                                            },
+                                        ) { Box(Modifier.size(24.dp)) }
+                                    }
                                     if (small) {
-                                        SmallTopAppBar("Songs", modifier, scrollBehavior = behavior, bottomContent = bottom)
+                                        SmallTopAppBar(
+                                            "Songs", modifier, navigationIcon = navigation, actions = { action() },
+                                            scrollBehavior = behavior, bottomContent = bottom,
+                                        )
                                     } else {
-                                        TopAppBar("Songs", modifier, scrollBehavior = behavior, bottomContent = bottom)
+                                        TopAppBar(
+                                            "Songs", modifier, navigationIcon = navigation, actions = { action() },
+                                            scrollBehavior = behavior, bottomContent = bottom,
+                                        )
                                     }
                                 },
                             ) { padding ->
@@ -131,6 +161,17 @@ class TopAppBarStatusBarSpaceTest {
                         }
                     }
                 }
+            }
+
+            for ((bounds, clicks) in listOf(navigationBounds to navigationClicks, actionBounds to actionClicks)) {
+                val button = bounds.get()
+                assertTrue("Top bar button did not measure", button.width > 0f && button.height > 0f)
+                tap(button.center.x, button.center.y)
+                SystemClock.sleep(80)
+                tap(button.center.x, button.center.y)
+                instrumentation.waitForIdleSync()
+                assertEquals("Both taps should activate the button", 2, clicks.get())
+                assertEquals("A button double tap must leave the list in place", 20, list.firstVisibleItemIndex)
             }
 
             tap(lower.center.x, lower.center.y)

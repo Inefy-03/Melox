@@ -42,6 +42,7 @@ internal fun IconButton(
     glassEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val buttonModifier = modifier.glassTopBarButtonTransition()
     val hapticFeedback = LocalHapticFeedback.current
     val topBarButtonHaptics = LocalTopBarButtonHaptics.current
     val onClickWithHaptic = {
@@ -54,15 +55,15 @@ internal fun IconButton(
     if (glassEnabled && !holdDownState && LocalIndication.current is MiuixIndication) {
         if (topBarButtonHaptics) {
             if (enabled) {
-                MiuixGlassIconButton(onClick = onClickWithHaptic, modifier = modifier, content = content)
+                MiuixGlassIconButton(onClick = onClickWithHaptic, modifier = buttonModifier, content = content)
             } else {
-                DisabledGlassTopBarButton(modifier, content)
+                DisabledGlassTopBarButton(buttonModifier, content)
             }
             return
         }
         com.melox.player.ui.glass.GlassIconButton(
             onClick = onClickWithHaptic,
-            modifier = modifier,
+            modifier = buttonModifier,
             enabled = enabled,
             content = content,
             size = maxOf(minHeight, minWidth),
@@ -73,7 +74,7 @@ internal fun IconButton(
     }
     MiuixIconButton(
         onClick = onClickWithHaptic,
-        modifier = modifier,
+        modifier = buttonModifier,
         enabled = enabled,
         holdDownState = holdDownState,
         backgroundColor = backgroundColor,

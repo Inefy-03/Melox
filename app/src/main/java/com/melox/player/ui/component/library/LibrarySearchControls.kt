@@ -23,6 +23,7 @@ import com.melox.player.data.library.SearchMatch
 import com.melox.player.data.library.rankSearchResults
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
+import com.melox.player.ui.component.GlassTopBarButtonVisibility
 import com.melox.player.ui.component.LocalGlassSearchPage
 import com.melox.player.ui.component.publishBottomSearchAction
 import com.melox.player.ui.component.registerGlassSearchSession
@@ -103,16 +104,18 @@ internal fun LibrarySearchButton(
     visible: Boolean,
     contentDescription: String = stringResource(R.string.music_search_hint),
     onClick: () -> Unit,
+    available: Boolean = true,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = true,
-        holdDownState = visible,
-    ) {
-        Icon(
-            imageVector = MiuixIcons.Symbol.Search.toImageVector(),
-            contentDescription = contentDescription,
-        )
+    GlassTopBarButtonVisibility(available) {
+        IconButton(
+            onClick = onClick,
+            holdDownState = visible,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+                contentDescription = contentDescription,
+            )
+        }
     }
 }
 

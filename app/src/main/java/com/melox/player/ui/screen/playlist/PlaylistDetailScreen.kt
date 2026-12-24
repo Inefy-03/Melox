@@ -411,9 +411,11 @@ fun PlaylistDetailScreen(
                                 )
                             },
                             defaultActions = {
-                                if (!searchInBottomBar) {
-                                    LibrarySearchButton(visible = searchVisible, onClick = toggleSearch)
-                                }
+                                LibrarySearchButton(
+                                    visible = searchVisible,
+                                    onClick = toggleSearch,
+                                    available = !searchInBottomBar,
+                                )
                                 PlaylistSortButton(
                                     config = sortConfig,
                                     onConfigChange = onSortConfigChange,

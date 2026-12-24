@@ -234,9 +234,11 @@ fun FolderDetailScreen(
                                 )
                             },
                             defaultActions = {
-                                if (canSearch && !searchInBottomBar) {
-                                    LibrarySearchButton(visible = searchVisible, onClick = toggleSearch)
-                                }
+                                LibrarySearchButton(
+                                    visible = searchVisible,
+                                    onClick = toggleSearch,
+                                    available = canSearch && !searchInBottomBar,
+                                )
                                 if (showSongActions) {
                                     MusicSortButton(config = sortConfig, onConfigChange = onSortConfigChange)
                                 }

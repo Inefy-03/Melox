@@ -2,13 +2,6 @@ package com.melox.player.ui.component.library
 
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,20 +10,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.QueueInsertion
+import com.melox.player.ui.component.GlassTopBarButtonVisibility
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import com.melox.player.ui.component.OverlayIconDropdownMenu
 import com.melox.player.ui.component.topBarIconSize
-import com.melox.player.ui.glass.GlassShadows
-import com.melox.player.ui.glass.popupShadowOutsets
-import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -48,7 +37,6 @@ fun SelectionNavigationIconAnimatedContent(
         selectionMode = selectionMode,
         modifier = modifier,
         contentAlignment = Alignment.CenterStart,
-        label = "TopBarSelectionNavigationIcon",
     ) { selectionActive ->
         if (selectionActive) {
             IconButton(onClick = onCloseSelection) {
@@ -75,7 +63,6 @@ fun SelectionActionsAnimatedContent(
         selectionMode = selectionMode,
         modifier = modifier,
         contentAlignment = Alignment.CenterEnd,
-        label = "TopBarSelectionActions",
     ) { selectionActive ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (selectionActive) selectionActions() else defaultActions()
@@ -88,35 +75,11 @@ private fun SelectionTopBarContent(
     selectionMode: Boolean,
     modifier: Modifier,
     contentAlignment: Alignment,
-    label: String,
     content: @Composable (Boolean) -> Unit,
 ) {
-    val density = LocalDensity.current
-    val shadowOutsets = remember(density) { with(density) { popupShadowOutsets(GlassShadows.Regular) } }
-    AnimatedContent(
-        targetState = selectionMode,
-        modifier = modifier,
-        contentAlignment = contentAlignment,
-        transitionSpec = {
-            (EnterTransition.None togetherWith ExitTransition.None).using(SizeTransform(clip = false))
-        },
-        label = label,
-    ) { selectionActive ->
-        val visibility = transition.animateFloat(
-            transitionSpec = { GlassMotion.navShowHide() },
-            label = "TopBarSelectionVisibility",
-        ) { if (it == EnterExitState.Visible) 1f else 0f }
-        Box(
-            modifier = Modifier.graphicsLayer {
-                val fraction = visibility.value.coerceIn(0f, 1f)
-                outsets = shadowOutsets
-                alpha = fraction
-                scaleX = fraction
-                scaleY = fraction
-            },
-        ) {
-            content(selectionActive)
-        }
+    Box(modifier = modifier, contentAlignment = contentAlignment) {
+        GlassTopBarButtonVisibility(!selectionMode) { content(false) }
+        GlassTopBarButtonVisibility(selectionMode) { content(true) }
     }
 }
 

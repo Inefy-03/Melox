@@ -92,7 +92,8 @@ internal fun GlassMenuHost(
                 if (topBarIcon) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 setExpanded(!expanded)
             },
-            modifier = modifier.glassPopupAnchor(anchor, cornerRadius = buttonSize / 2, floating = true),
+            modifier = modifier.glassTopBarButtonTransition()
+                .glassPopupAnchor(anchor, cornerRadius = buttonSize / 2, floating = true),
             backdrop = LocalPageSurfaceBackdrop.current.takeUnless { topBarIcon },
         ) {
             Box(Modifier.glassPopupAnchorContent(anchor)) { content() }

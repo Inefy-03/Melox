@@ -77,9 +77,17 @@ internal fun TopAppBar(
             progressiveBlur = LocalTopBarBlurSettings.current.blurEnabled,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             titleAlpha = { (glassTitleAlpha?.invoke() ?: titleColor.alpha) },
-            navigationIcon = { TopBarButtonHaptics { navigationIcon() } },
+            navigationIcon = {
+                TopBarButtonHaptics {
+                    Box(Modifier.excludeTopBarControlsFromTitleTap(titleScroll)) { navigationIcon() }
+                }
+            },
             actions = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { TopBarButtonHaptics { actions() } }
+                Row(
+                    modifier = Modifier.excludeTopBarControlsFromTitleTap(titleScroll),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { TopBarButtonHaptics { actions() } }
             },
             bottomContent = {
                 if (indexTopBarHeight == null) {

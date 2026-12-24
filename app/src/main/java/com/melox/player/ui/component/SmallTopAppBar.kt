@@ -71,11 +71,17 @@ internal fun SmallTopAppBar(
             Box(Modifier.onSizeChanged { titleScroll.bottomContentHeight = it.height }) { bottomContent() }
         }
     }
-    val barNavigationIcon: @Composable () -> Unit = { TopBarButtonHaptics { navigationIcon() } }
-    val barActions: @Composable RowScope.() -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TopBarButtonHaptics { actions() }
+    val barNavigationIcon: @Composable () -> Unit = {
+        TopBarButtonHaptics {
+            Box(Modifier.excludeTopBarControlsFromTitleTap(titleScroll)) { navigationIcon() }
         }
+    }
+    val barActions: @Composable RowScope.() -> Unit = {
+        Row(
+            modifier = Modifier.excludeTopBarControlsFromTitleTap(titleScroll),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { TopBarButtonHaptics { actions() } }
     }
     if (expandedContent == null) {
         MiuixGlassTopAppBar(

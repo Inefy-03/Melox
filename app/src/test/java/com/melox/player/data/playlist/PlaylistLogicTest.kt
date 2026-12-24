@@ -74,6 +74,58 @@ class PlaylistLogicTest {
     }
 
     @Test
+    fun playlistImportRematchesMovedFilesButLeavesAmbiguousAndMissingReferencesUnbound() {
+        val first = track(1, "First", "uri:1").copy(
+            folderPath = "/storage/emulated/0/Music/A",
+            fileName = "same.mp3",
+            durationMs = 180_000,
+        )
+        val second = first.copy(id = 2, title = "Second", contentUri = "uri:2", durationMs = 210_000,
+            folderPath = "/storage/ABCD/Library/A")
+        val third = first.copy(id = 3, contentUri = "uri:3", folderPath = "/storage/emulated/0/Music/B")
+        val imported = readPlaylistFile(
+            """
+            #EXTM3U
+            /storage/OLD/music/b/SAME.mp3
+            /old/A/same.mp3
+            #EXTINF:210,Second
+            C:\old\A\same.mp3
+            /old/Unknown/missing.mp3
+            /storage/emulated/0/Music/A/same.mp3
+            """.trimIndent().byteInputStream(),
+            "Moved.m3u8",
+            listOf(first, second, third),
+        )
+        assertEquals(listOf(third, second, first), imported.tracks)
+        assertEquals(5, imported.referenceCount)
+        assertEquals(1, imported.ambiguousCount)
+        assertEquals(1, imported.missingCount)
+    }
+
+    @Test
+    fun playlistImportDoesNotGuessFromAnUnrelatedAbsolutePathOrRemoteUrl() {
+        val song = track(1, "First", "uri:1").copy(
+            folderPath = "/storage/emulated/0/Music/A",
+            fileName = "same.mp3",
+            durationMs = 180_000,
+        )
+        val imported = readPlaylistFile(
+            """
+            /old/unrelated/same.mp3
+            #EXTINF:180,First
+            https://example.invalid/A/same.mp3
+            #EXTINF:180,First
+            /old/unrelated/same.mp3
+            """.trimIndent().byteInputStream(),
+            "Moved.m3u8",
+            listOf(song),
+        )
+        assertEquals(listOf(song), imported.tracks)
+        assertEquals(2, imported.missingCount)
+        assertEquals(0, imported.ambiguousCount)
+    }
+
+    @Test
     fun playlistImportAcceptsLegacyTextEncodingsAndRejectsStreamingPlaylists() {
         val song = track(1, "歌曲", "content://media/song").copy(fileName = "歌曲.mp3")
         val utf16 = readPlaylistFile("歌曲.mp3".byteInputStream(Charsets.UTF_16), "Songs.txt", listOf(song))
@@ -83,6 +135,22 @@ class PlaylistLogicTest {
         assertThrows(IllegalArgumentException::class.java) {
             readPlaylistFile("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=30".byteInputStream(), "stream.m3u8", listOf(song))
         }
+    }
+
+    @Test
+    fun replacingAPlaylistRetainsItsIdentityAndUsesImportedOrder() {
+        val first = track(1, "First", "uri:1")
+        val second = track(2, "Second", "uri:2")
+        val third = track(3, "Third", "uri:3")
+        val original = playlist(entries = listOf(entry("first", first), entry("second", second)))
+            .copy(customCoverRevision = 4)
+        val updated = second.copy(title = "Updated")
+        val replaced = replacePlaylistTracks(original, listOf(third, updated, third), nowEpochMillis = 50) { "third" }
+        assertEquals(original.id, replaced.id)
+        assertEquals(original.customCoverRevision, replaced.customCoverRevision)
+        assertEquals(listOf("third", "second"), replaced.entries.map { it.id })
+        assertEquals(listOf(third, updated), replaced.entries.map { it.trackSnapshot })
+        assertEquals(50L, replaced.updatedAtEpochMillis)
     }
 
     @Test

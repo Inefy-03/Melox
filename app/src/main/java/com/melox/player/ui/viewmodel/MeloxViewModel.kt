@@ -48,6 +48,7 @@ import com.melox.player.data.playlist.addTracksToPlaylist
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSaveQueue
 import com.melox.player.data.playlist.removePlaylistEntries
+import com.melox.player.data.playlist.replacePlaylistTracks
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
@@ -988,6 +989,25 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playlists.value = listOf(playlist) + playlists.value
         persistPlaylists()
         return playlistId
+    }
+
+    fun importPlaylist(name: String, tracks: List<MusicTrack>, replacing: LocalPlaylist?): Boolean {
+        if (replacing == null) return createPlaylist(name, tracks) != null
+        if (!canEditPlaylists) return false
+        val current = playlists.value
+        val index = current.indexOf(replacing)
+        if (index < 0) return false
+
+        playlists.value = current.toMutableList().apply {
+            set(index, replacePlaylistTracks(
+                playlist = replacing,
+                tracks = tracks,
+                nowEpochMillis = System.currentTimeMillis().coerceAtLeast(0L),
+                newEntryId = { UUID.randomUUID().toString() },
+            ))
+        }
+        persistPlaylists()
+        return true
     }
 
     fun renamePlaylist(playlistId: String, name: String): Boolean {

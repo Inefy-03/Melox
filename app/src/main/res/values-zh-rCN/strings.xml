@@ -69,7 +69,10 @@
     <string name="playlist_export_txt_details">TXT信息</string>
     <string name="playlist_export_success">歌单已导出</string>
     <string name="playlist_export_failed">无法导出歌单</string>
-    <string name="playlist_import_result">已导入 %1$d/%2$d 首歌曲</string>
+    <string name="playlist_import_result">已导入 %1$d 首 · %2$d 首匹配不唯一 · %3$d 首未找到</string>
+    <string name="playlist_import_replace_title">替换歌单内容？</string>
+    <string name="playlist_import_replace_summary">「%1$s」有 %2$d 条记录。要用导入的 %3$d 首歌曲替换吗？</string>
+    <string name="playlist_import_replace">替换</string>
     <string name="playlist_import_failed">无法导入歌单</string>
     <string name="playlist_add_collection">全部添加到歌单</string>
     <plurals name="playlist_song_count">

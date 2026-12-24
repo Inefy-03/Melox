@@ -70,7 +70,10 @@
     <string name="playlist_export_txt_details">Thông tin bài hát (TXT)</string>
     <string name="playlist_export_success">Đã xuất danh sách phát</string>
     <string name="playlist_export_failed">Không thể xuất danh sách phát</string>
-    <string name="playlist_import_result">Đã nhập %1$d/%2$d bài hát</string>
+    <string name="playlist_import_result">Đã nhập %1$d bài · %2$d bài có nhiều kết quả · Không tìm thấy %3$d bài</string>
+    <string name="playlist_import_replace_title">Thay nội dung danh sách phát?</string>
+    <string name="playlist_import_replace_summary">Danh sách “%1$s” có %2$d mục. Thay bằng %3$d bài đã nhập?</string>
+    <string name="playlist_import_replace">Thay thế</string>
     <string name="playlist_import_failed">Không thể nhập danh sách phát</string>
     <string name="playlist_add_collection">Thêm tất cả vào danh sách phát</string>
     <plurals name="playlist_song_count">

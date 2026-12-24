@@ -1397,7 +1397,7 @@ fun MeloxApp(
             PlaylistLibraryScreen(
                 playlists = playlistState.playlists,
                 libraryTracks = uiState.tracks,
-                onImportPlaylist = viewModel::createPlaylist,
+                onImportPlaylist = viewModel::importPlaylist,
                 loaded = playlistState.loaded,
                 onMovePlaylists = viewModel::movePlaylists,
                 landscape = windowWidth > windowHeight,

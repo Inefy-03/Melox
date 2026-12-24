@@ -13,15 +13,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.melox.player.R
+import com.melox.player.data.playlist.ImportedPlaylist
 import com.melox.player.data.playlist.PlaylistFileFormat
 import com.melox.player.data.playlist.playlistTrackPath
 import com.melox.player.data.playlist.readPlaylistFile
 import com.melox.player.data.playlist.writePlaylistFile
+import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
+import com.melox.player.ui.component.OverlayDialog
+import com.melox.player.ui.component.OverlayDialogActions
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,11 +37,32 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun rememberPlaylistImport(
     tracks: List<MusicTrack>,
-    onImport: (String, List<MusicTrack>) -> String?,
+    playlists: List<LocalPlaylist>,
+    onImport: (String, List<MusicTrack>, LocalPlaylist?) -> Boolean,
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var confirmation by remember { mutableStateOf<Pair<ImportedPlaylist, LocalPlaylist>?>(null) }
+    var showConfirmation by remember { mutableStateOf(false) }
+    val currentPlaylists by rememberUpdatedState(playlists)
+    val currentOnImport by rememberUpdatedState(onImport)
+
+    fun report(playlist: ImportedPlaylist) {
+        showToast(
+            context,
+            context.resources.getString(
+                R.string.playlist_import_result, playlist.tracks.size, playlist.ambiguousCount, playlist.missingCount,
+            ),
+            Toast.LENGTH_SHORT,
+        )
+    }
+
+    fun import(playlist: ImportedPlaylist, replacing: LocalPlaylist? = null) {
+        if (currentOnImport(playlist.name, playlist.tracks, replacing)) report(playlist)
+        else showToast(context, R.string.playlist_import_failed, Toast.LENGTH_SHORT)
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
@@ -56,13 +84,15 @@ internal fun rememberPlaylistImport(
                     } else null
                     checkNotNull(resolver.openInputStream(uri)).use { readPlaylistFile(it, name, tracks, directory) }
                 }
-                check(playlist.referenceCount == 0 || playlist.tracks.isNotEmpty())
-                check(onImport(playlist.name, playlist.tracks) != null)
-                showToast(
-                    context,
-                    context.getString(R.string.playlist_import_result, playlist.tracks.size, playlist.referenceCount),
-                    Toast.LENGTH_SHORT,
-                )
+                val existing = currentPlaylists.singleOrNull { it.name.equals(playlist.name, ignoreCase = true) }
+                when {
+                    playlist.referenceCount > 0 && playlist.tracks.isEmpty() -> report(playlist)
+                    existing != null -> {
+                        confirmation = playlist to existing
+                        showConfirmation = true
+                    }
+                    else -> import(playlist)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -72,8 +102,32 @@ internal fun rememberPlaylistImport(
             }
         }
     }
+    val (imported, existing) = confirmation ?: (null to null)
+    OverlayDialog(
+        show = showConfirmation,
+        title = stringResource(R.string.playlist_import_replace_title),
+        summary = if (imported != null && existing != null) {
+            stringResource(R.string.playlist_import_replace_summary, existing.name, existing.entries.size, imported.tracks.size)
+        } else null,
+        onDismissRequest = { showConfirmation = false },
+        onDismissFinished = { confirmation = null },
+    ) {
+        OverlayDialogActions(
+            dismissText = stringResource(R.string.clear_queue_confirm_cancel),
+            confirmText = stringResource(R.string.playlist_import_replace),
+            onDismiss = { showConfirmation = false },
+            confirmRole = GlassDialogButtonRole.Destructive,
+            onConfirm = {
+                if (showConfirmation && imported != null && existing != null) {
+                    showConfirmation = false
+                    import(imported, existing)
+                }
+            },
+        )
+    }
+
     return {
-        if (!busy) runCatching { picker.launch(arrayOf("*/*")) }.onFailure {
+        if (!busy && !showConfirmation) runCatching { picker.launch(arrayOf("*/*")) }.onFailure {
             showToast(context, R.string.playlist_import_failed, Toast.LENGTH_SHORT)
         }
     }

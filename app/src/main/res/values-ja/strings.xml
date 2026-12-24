@@ -69,7 +69,10 @@
     <string name="playlist_export_txt_details">曲情報（TXT）</string>
     <string name="playlist_export_success">プレイリストをエクスポートしました</string>
     <string name="playlist_export_failed">プレイリストをエクスポートできませんでした</string>
-    <string name="playlist_import_result">%2$d 曲中 %1$d 曲をインポートしました</string>
+    <string name="playlist_import_result">%1$d 曲をインポート · %2$d 曲は候補が複数 · %3$d 曲が見つかりません</string>
+    <string name="playlist_import_replace_title">プレイリストの内容を置き換えますか？</string>
+    <string name="playlist_import_replace_summary">「%1$s」の %2$d 曲をインポートした %3$d 曲で置き換えますか？</string>
+    <string name="playlist_import_replace">置き換える</string>
     <string name="playlist_import_failed">プレイリストをインポートできませんでした</string>
     <string name="playlist_add_collection">すべてプレイリストに追加</string>
     <plurals name="playlist_song_count">

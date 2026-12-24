@@ -138,6 +138,20 @@ internal fun addTracksToPlaylist(
     )
 }
 
+internal fun replacePlaylistTracks(
+    playlist: LocalPlaylist,
+    tracks: List<MusicTrack>,
+    nowEpochMillis: Long,
+    newEntryId: () -> String,
+): LocalPlaylist {
+    val previous = playlist.entries.associateBy { it.trackSnapshot.contentUri }
+    val entries = tracks.distinctBy(MusicTrack::contentUri).map { track ->
+        previous[track.contentUri]?.copy(trackSnapshot = track)
+            ?: PlaylistTrackEntry(newEntryId(), nowEpochMillis, track)
+    }
+    return playlist.copy(entries = entries, updatedAtEpochMillis = nowEpochMillis)
+}
+
 internal fun removePlaylistEntries(
     playlist: LocalPlaylist,
     entryIds: Set<String>,

@@ -71,7 +71,10 @@
     <string name="playlist_export_txt_details">Song info (TXT)</string>
     <string name="playlist_export_success">Playlist exported</string>
     <string name="playlist_export_failed">Could not export playlist</string>
-    <string name="playlist_import_result">Imported %1$d of %2$d songs</string>
+    <string name="playlist_import_result">Imported %1$d songs · %2$d ambiguous · %3$d not found</string>
+    <string name="playlist_import_replace_title">Replace playlist contents?</string>
+    <string name="playlist_import_replace_summary">“%1$s” has %2$d entries. Replace them with %3$d imported songs?</string>
+    <string name="playlist_import_replace">Replace</string>
     <string name="playlist_import_failed">Could not import playlist</string>
     <string name="playlist_file_formats" translatable="false">M3U8 / M3U / TXT</string>
     <string name="playlist_add_collection">Add all to playlist</string>

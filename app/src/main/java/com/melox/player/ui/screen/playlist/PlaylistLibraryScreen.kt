@@ -71,7 +71,7 @@ fun PlaylistLibraryScreen(
     playlists: List<LocalPlaylist>,
     loaded: Boolean,
     libraryTracks: List<MusicTrack>,
-    onImportPlaylist: (String, List<MusicTrack>) -> String?,
+    onImportPlaylist: (String, List<MusicTrack>, LocalPlaylist?) -> Boolean,
     landscape: Boolean,
     bottomContentPadding: Dp,
     onBack: (() -> Unit)?,
@@ -82,7 +82,6 @@ fun PlaylistLibraryScreen(
     onMovePlaylists: (List<String>) -> Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val importPlaylist = rememberPlaylistImport(libraryTracks, onImportPlaylist)
     val layoutDirection = LocalLayoutDirection.current
     val gridState = rememberLazyGridState()
     var draftPlaylists by remember { mutableStateOf(playlists) }
@@ -139,6 +138,7 @@ fun PlaylistLibraryScreen(
                         }
                     },
                     actions = {
+                        val importPlaylist = rememberPlaylistImport(libraryTracks, playlists, onImportPlaylist)
                         OverlayIconDropdownMenu(
                             entry = DropdownEntry(listOf(
                                 DropdownItem(

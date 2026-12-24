@@ -428,6 +428,8 @@ internal fun PlaybackSpeedSelector(
         valueText = stringResource(R.string.playback_speed_value, playbackSpeed),
         valueRange = 0.25f..3f,
         steps = PLAYBACK_SPEED_VALUES.size - 2,
+        showKeyPoints = true,
+        keyPoints = listOf(1f),
         onTitleClick = { if (playbackSpeed != 1f) onPlaybackSpeedChange(1f) },
         onTitleClickLabel = stringResource(R.string.playback_speed_reset),
     )
@@ -451,6 +453,7 @@ internal fun AudioPlaybackPreferences(
         AudioEffectPreferences(audioSessionId = audioSessionId, onOpenEqualizer = onOpenEqualizer)
         SwitchPreference(
             title = stringResource(R.string.playback_high_precision_output),
+            summary = stringResource(R.string.playback_high_precision_output_summary),
             checked = highPrecisionOutput,
             onCheckedChange = onHighPrecisionOutputChange,
         )

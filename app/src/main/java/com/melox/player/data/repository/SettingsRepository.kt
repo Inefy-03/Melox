@@ -302,6 +302,7 @@ class SettingsRepository(context: Context) {
             blurEnabled = preferences[Keys.BlurEnabled] ?: true,
             smallPlayerBar = preferences[Keys.SmallPlayerBar] ?: false,
             immersiveMode = preferences[Keys.ImmersiveMode] ?: false,
+            hideBottomBarOnSecondary = preferences[Keys.HideBottomBarOnSecondary] ?: true,
             hideStatusBar = preferences[Keys.HideStatusBar] ?: false,
             navigationRailExpanded = preferences[Keys.NavigationRailExpanded] ?: true,
             predictiveBackEnabled = preferences[Keys.PredictiveBackEnabled] ?: true,
@@ -921,6 +922,12 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setHideBottomBarOnSecondary(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.HideBottomBarOnSecondary] = enabled
+        }
+    }
+
     suspend fun setHideStatusBar(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.HideStatusBar] = enabled
@@ -1150,6 +1157,7 @@ class SettingsRepository(context: Context) {
         val NavigationRailExpanded = booleanPreferencesKey("navigation_rail_expanded")
         val SmallPlayerBar = booleanPreferencesKey("small_player_bar")
         val ImmersiveMode = booleanPreferencesKey("immersive_mode")
+        val HideBottomBarOnSecondary = booleanPreferencesKey("hide_bottom_bar_on_secondary")
         val HideStatusBar = booleanPreferencesKey("hide_status_bar")
         val LiquidGlass = booleanPreferencesKey("liquid_glass")
         val PredictiveBackEnabled = booleanPreferencesKey("predictive_back_enabled")

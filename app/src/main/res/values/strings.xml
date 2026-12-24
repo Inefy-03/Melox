@@ -248,6 +248,7 @@
     <string name="settings_section_appearance">Main screen</string>
     <string name="settings_immersive_mode_title">Immersive mode</string>
     <string name="settings_immersive_mode_summary">Hide the status bar and simplify the player. Long-press Play/Pause in the player to toggle this mode</string>
+    <string name="settings_hide_bottom_bar_on_secondary">Hide bottom bar on secondary pages</string>
     <string name="settings_hide_status_bar_title">Hide status bar</string>
     <string name="player_immersive_mode_enable">Enable immersive mode</string>
     <string name="player_immersive_mode_disable">Disable immersive mode</string>

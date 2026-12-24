@@ -16,6 +16,8 @@ import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.component.FixedPageBackgroundHost
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.liquid.LiquidGlassNavigationBar
+import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
+import top.yukonga.miuix.kmp.upstream.glass.glassNavigationRailBottomInsets
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -26,6 +28,14 @@ internal val FloatingNavigationRailInset = 76.dp
 
 internal val LocalFloatingNavigationRailInset = staticCompositionLocalOf { 0.dp }
 internal val LocalOriginalNavigationRailInsets = staticCompositionLocalOf<WindowInsets?> { null }
+
+// The mini player supplies part of the shared bottom clearance itself.
+internal fun landscapeMiniPlayerBottomInsets(railBottomInsets: WindowInsets): WindowInsets =
+    railBottomInsets.exclude(WindowInsets(bottom = FLOATING_MINI_PLAYER_BOTTOM_PADDING))
+
+@Composable
+internal fun Modifier.landscapeMiniPlayerInsets(): Modifier =
+    windowInsetsPadding(landscapeMiniPlayerBottomInsets(glassNavigationRailBottomInsets()))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,7 +57,14 @@ internal fun LandscapeFloatingPlayerScaffold(
             Scaffold(
                 modifier = Modifier.fillMaxSize(), containerColor = Color.Transparent,
                 bottomBar = {
-                    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = if (showNavigation) FloatingNavigationRailInset else 0.dp).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(start = if (showNavigation) FloatingNavigationRailInset else 0.dp)
+                            .landscapeMiniPlayerInsets()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                             miniPlayer(MiniPlayerChrome(
                                 style = BottomBarStyle.LIQUID_GLASS, backdrop = backdrop,

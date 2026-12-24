@@ -61,6 +61,7 @@ fun ThemeSettingsScreen(
     onBack: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onImmersiveModeChange: (Boolean) -> Unit,
+    onHideBottomBarOnSecondaryChange: (Boolean) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
@@ -86,6 +87,9 @@ fun ThemeSettingsScreen(
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var immersiveModeChecked by remember(settings.immersiveMode) {
         mutableStateOf(settings.immersiveMode)
+    }
+    var hideBottomBarOnSecondaryChecked by remember(settings.hideBottomBarOnSecondary) {
+        mutableStateOf(settings.hideBottomBarOnSecondary)
     }
     var hideStatusBarChecked by remember(settings.hideStatusBar) {
         mutableStateOf(settings.hideStatusBar)
@@ -235,6 +239,16 @@ fun ThemeSettingsScreen(
                                     onSmallPlayerBarChange(checked)
                                 },
                                 title = stringResource(R.string.settings_small_player_bar_title),
+                            )
+                        }
+                        if (!landscape && size.width <= size.height) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_hide_bottom_bar_on_secondary),
+                                checked = hideBottomBarOnSecondaryChecked,
+                                onCheckedChange = { checked ->
+                                    hideBottomBarOnSecondaryChecked = checked
+                                    onHideBottomBarOnSecondaryChange(checked)
+                                },
                             )
                         }
                         SwitchPreference(

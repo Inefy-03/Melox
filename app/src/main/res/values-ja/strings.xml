@@ -236,6 +236,7 @@
     <string name="settings_section_appearance">メイン画面</string>
     <string name="settings_immersive_mode_title">没入モード</string>
     <string name="settings_immersive_mode_summary">ステータスバーを隠し、プレーヤーの表示をシンプルにします。プレーヤーの再生・一時停止ボタンを長押しすると切り替えられます</string>
+    <string name="settings_hide_bottom_bar_on_secondary">下層ページで下部バーを隠す</string>
     <string name="settings_hide_status_bar_title">ステータスバーを隠す</string>
     <string name="player_immersive_mode_enable">没入モードをオンにする</string>
     <string name="player_immersive_mode_disable">没入モードをオフにする</string>

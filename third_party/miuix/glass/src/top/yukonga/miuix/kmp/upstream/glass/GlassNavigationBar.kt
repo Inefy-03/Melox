@@ -134,6 +134,15 @@ object GlassNavigationBarDefaults {
     /** Minimum height; wrapped captions can make the bar taller. */
     val Height: Dp = 54.dp
 
+    /** Maximum width per item in a width-limited capsule. */
+    val MaxItemWidth: Dp = 82.dp
+
+    /** Maximum total width of a width-limited capsule. */
+    val MaxWidth: Dp = 344.dp
+
+    /** Maximum capsule width for [itemCount] equal slots, excluding trailing actions and window insets. */
+    fun maxWidth(itemCount: Int): Dp = minOf(MaxWidth, ContentPaddingHorizontal * 2 + MaxItemWidth * itemCount)
+
     /** Space between the glass capsule and an optional trailing action. */
     val ActionSpacing: Dp = 12.dp
 
@@ -230,6 +239,7 @@ object GlassNavigationBarDefaults {
  * @param indicatorColor Fill of the capsule behind the selected destination.
  * @param selectedColor Tint of the selected icon and label.
  * @param unselectedColor Tint of the unselected icons and labels, without additional dimming.
+ * @param capsuleMaxWidth Maximum capsule width, excluding the trailing action.
  * @param trailingAction Optional independent action outside the glass capsule. It owns its size
  *   and material, and shares the bar's show/hide transition. Adding or removing it animates its
  *   size, opacity and reserved space. Use [GlassIconButton] for a round action.
@@ -254,6 +264,7 @@ fun GlassNavigationBar(
     indicatorPressedColor: Color = GlassNavigationBarDefaults.indicatorPressedColor(),
     selectedColor: Color = if (MiuixTheme.isDynamicColor) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground,
     unselectedColor: Color = MiuixTheme.colorScheme.onBackground,
+    capsuleMaxWidth: Dp = Dp.Unspecified,
     trailingAction: (@Composable () -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
@@ -402,6 +413,7 @@ fun GlassNavigationBar(
                 val blurPx = ((1f - visibility) * GlassMotion.NAV_HIDE_BLUR_DP).dp.toPx()
                 renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
             },
+        capsuleMaxWidth = capsuleMaxWidth,
         trailingAction = wrappedTrailingAction,
     ) {
         Box(

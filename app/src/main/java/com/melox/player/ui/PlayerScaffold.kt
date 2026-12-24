@@ -647,8 +647,9 @@ internal fun shouldShowNavigation(
     landscape: Boolean,
     requestedBottomBarStyle: BottomBarStyle,
     renderedBottomBarStyle: BottomBarStyle = requestedBottomBarStyle,
-): Boolean = requestedBottomBarStyle == BottomBarStyle.GLASS || currentRouteIsRoot &&
-    (!landscape || requestedBottomBarStyle == BottomBarStyle.NORMAL ||
+    hideBottomBarOnSecondary: Boolean = true,
+): Boolean = (currentRouteIsRoot || !hideBottomBarOnSecondary) &&
+    (!landscape || requestedBottomBarStyle == BottomBarStyle.GLASS || requestedBottomBarStyle == BottomBarStyle.NORMAL ||
         renderedBottomBarStyle != BottomBarStyle.NORMAL)
 
 private val PLAYER_NORMAL_MINI_PLAYER_INTERNAL_PADDING = 6.dp

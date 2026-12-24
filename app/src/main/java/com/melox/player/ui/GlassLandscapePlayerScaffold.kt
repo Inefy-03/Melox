@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -135,8 +134,8 @@ internal fun GlassLandscapePlayerScaffold(
                         Modifier.fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(navigation.overlayInsets.asPaddingValues())
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .landscapeMiniPlayerInsets()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {

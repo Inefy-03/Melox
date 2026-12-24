@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.component.library.playbackArtworkCornerRadius
 import com.melox.player.ui.component.library.playbackArtworkShadowBounds
@@ -126,6 +127,32 @@ class PlayerSheetLogicTest {
             ),
             0.0001f,
         )
+    }
+
+    @Test
+    fun playbackSpeedMarkerKeepsEveryStepSelectable() {
+        val width = 580
+        val height = 30
+        for (reverseDirection in listOf(false, true)) {
+            PLAYBACK_SPEED_VALUES.forEachIndexed { index, speed ->
+                val fraction = index.toFloat() / PLAYBACK_SPEED_VALUES.lastIndex
+                val visualFraction = if (reverseDirection) 1f - fraction else fraction
+                assertEquals(
+                    speed,
+                    sliderValueAtPosition(
+                        positionX = height / 2f + (width - height) * visualFraction,
+                        width = width,
+                        height = height,
+                        valueRange = 0.25f..3f,
+                        steps = PLAYBACK_SPEED_VALUES.size - 2,
+                        keyPoints = listOf(1f),
+                        magnetThreshold = 0.02f,
+                        reverseDirection = reverseDirection,
+                    ),
+                    0.0001f,
+                )
+            }
+        }
     }
 
     @Test

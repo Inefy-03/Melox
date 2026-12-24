@@ -2032,14 +2032,16 @@ fun MeloxApp(
             ) {
             val bottomSheetBackdrop = rememberBlurBackdrop(opaqueContent = opaqueRoot)
             val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
+        val currentRouteIsRoot = !showEqualizer && currentRoute == AppRoute.ROOT
         val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS &&
             !landscape && settings.bottomBarItemCount <= 4
+        val useCurrentBottomSearch = useBottomSearch &&
+            (currentRouteIsRoot || !settings.hideBottomBarOnSecondary)
             // Overlay content is composed by the root popup host.
             CompositionLocalProvider(
                 LocalGlassMenus provides glassMenus,
                 LocalBottomSheetBlurBackdrop provides bottomSheetBackdrop,
                 LocalRootOverlayBackdropConsumers provides overlayBackdropConsumers,
-            LocalBottomSearchActions provides bottomSearchActions.takeIf { useBottomSearch },
             ) {
                 Scaffold(
                     modifier = Modifier.customPageBackground(),
@@ -2057,11 +2059,11 @@ fun MeloxApp(
                 ) {
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {
-                        useBottomSearch && it.owner == searchDestination && it.active.value
+                        useCurrentBottomSearch && it.owner == searchDestination && it.active.value
                     }
                     val searchDestinationKey = searchDestination to navigationPresentationPage.takeIf { currentRoute == AppRoute.ROOT }
                     var preparedSearchDestination by remember { mutableStateOf<Pair<String?, Int?>?>(null) }
-                    val destinationHasSearch = !showEqualizer && useBottomSearch && when (currentRoute) {
+                    val destinationHasSearch = !showEqualizer && useCurrentBottomSearch && when (currentRoute) {
                         AppRoute.ROOT -> when (navigationPresentationTab) {
                             BottomBarTab.SONGS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS -> true
                             BottomBarTab.LIBRARY -> settings.librarySplitView &&
@@ -2080,7 +2082,7 @@ fun MeloxApp(
                     if (currentSearchAction != null || !destinationHasSearch) {
                         SideEffect { preparedSearchDestination = searchDestinationKey }
                     }
-                    val pageNavigationHideMotion = if (!showEqualizer && currentRoute == AppRoute.ROOT) null
+                    val pageNavigationHideMotion = if (currentRouteIsRoot) null
                         else secondaryPageEnterMotion(settings.navigationTransitionStyle)
                     val sidebarSelection = selectedSidebarShortcut(desiredNavBackStack, sidebarRoutes)
                     val pageScaffoldContent: @Composable () -> Unit = {
@@ -2125,7 +2127,8 @@ fun MeloxApp(
                             },
                             navigationHideMotion = pageNavigationHideMotion,
                             showNavigation = shouldShowNavigation(
-                                currentRouteIsRoot = !showEqualizer && currentRoute == AppRoute.ROOT,
+                                currentRouteIsRoot = currentRouteIsRoot,
+                                hideBottomBarOnSecondary = settings.hideBottomBarOnSecondary,
                                 landscape = landscape,
                                 requestedBottomBarStyle = requestedBottomBarStyle,
                                 renderedBottomBarStyle = resolveBottomBarStyle(
@@ -2135,7 +2138,9 @@ fun MeloxApp(
                             ),
                             showNavigationRailOnSecondary =
                                 landscape &&
-                                    (requestedBottomBarStyle == BottomBarStyle.NORMAL || requestedBottomBarStyle == BottomBarStyle.LIQUID_GLASS),
+                                    (requestedBottomBarStyle == BottomBarStyle.NORMAL ||
+                                        requestedBottomBarStyle == BottomBarStyle.LIQUID_GLASS ||
+                                        requestedBottomBarStyle == BottomBarStyle.GLASS),
                             persistedNavigationRailExpanded = settings.navigationRailExpanded,
                             onNavigationRailExpandedChange = viewModel::setNavigationRailExpanded,
                             bottomBarStyle = renderedBottomBarStyle,
@@ -2308,6 +2313,10 @@ fun MeloxApp(
                                         }
                                         CompositionLocalProvider(
                                             LocalBottomSearchOwner provides route.entryContentKey(),
+                                            LocalBottomSearchActions provides bottomSearchActions.takeIf {
+                                                useBottomSearch &&
+                                                    (route.route == AppRoute.ROOT || !settings.hideBottomBarOnSecondary)
+                                            },
                                             LocalSecondaryTopBar provides (route.route != AppRoute.ROOT),
                                         ) {
                                             if (route.route == AppRoute.ROOT) {
@@ -2353,6 +2362,8 @@ fun MeloxApp(
                                                                 viewModel::setThemeMode,
                                                             onImmersiveModeChange =
                                                                 viewModel::setImmersiveMode,
+                                                            onHideBottomBarOnSecondaryChange =
+                                                                viewModel::setHideBottomBarOnSecondary,
                                                             onHideStatusBarChange =
                                                                 viewModel::setHideStatusBar,
                                                             onDynamicColorChange =

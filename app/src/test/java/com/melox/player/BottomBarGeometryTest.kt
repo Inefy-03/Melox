@@ -1,15 +1,26 @@
 package com.melox.player
 
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.melox.player.ui.glassPortraitBottomPaddingPx
+import com.melox.player.ui.landscapeMiniPlayerBottomInsets
+import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.ui.floatingBottomBarAvailableWidth
 import com.melox.player.ui.floatingBottomBarBottomPadding
+import com.melox.player.ui.floatingBottomBarSpring
 import com.melox.player.ui.floatingMiniPlayerBottomPaddingWhenNavigationIsHidden
+import com.melox.player.ui.floatingMiniPlayerPadding
 import com.melox.player.ui.normalMiniPlayerBottomPadding
 import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
 import org.junit.Assert.assertEquals
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.model.BottomBarStyle
 import org.junit.Test
+import top.yukonga.miuix.kmp.upstream.glass.glassNavigationRailBottomInsets
 
 class BottomBarGeometryTest {
     @Test
@@ -73,6 +84,49 @@ class BottomBarGeometryTest {
             assertEquals(landscapeDistance, floatingBottomBarBottomPadding(inset))
             assertEquals(portraitDistance, floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(inset, true) + 8.dp)
             assertEquals(landscapeDistance, floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(inset, false) + 8.dp)
+        }
+    }
+
+    @Test
+    fun iosLikeMiniPlayerPaddingStaysNonNegativeWhenBottomBarReturns() {
+        val hiddenGap = floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(24.dp, isPortrait = true)
+        val animation = TargetBasedAnimation(floatingBottomBarSpring<Dp>(), Dp.VectorConverter, hiddenGap, 0.dp)
+        assertEquals(hiddenGap, floatingMiniPlayerPadding(animation.getValueFromNanos(0)).calculateBottomPadding())
+        for (time in 0L..animation.durationNanos step 1_000_000L) {
+            val gap = animation.getValueFromNanos(time)
+            assertEquals(gap.coerceAtLeast(0.dp), floatingMiniPlayerPadding(gap).calculateBottomPadding())
+        }
+        assertEquals(0.dp, floatingMiniPlayerPadding(animation.getValueFromNanos(animation.durationNanos)).calculateBottomPadding())
+    }
+
+    @Test
+    fun landscapeMiniPlayerAndGlassRailShareTheLargerOfSystemInsetAndTwelveDp() {
+        for (density in listOf(Density(1f), Density(2.625f))) {
+            with(density) {
+                for (systemBottom in listOf(0.dp, 8.dp, 12.dp, 24.dp, 48.dp)) {
+                    val windowInsets = WindowInsets(bottom = systemBottom.roundToPx(), top = 20.dp.roundToPx())
+                    val railInsets = glassNavigationRailBottomInsets(windowInsets)
+                    val miniPlayerInsets = landscapeMiniPlayerBottomInsets(railInsets)
+                    val expected = maxOf(systemBottom.roundToPx(), 12.dp.roundToPx())
+                    assertEquals(expected, railInsets.getBottom(this))
+                    assertEquals(expected, miniPlayerInsets.getBottom(this) + FLOATING_MINI_PLAYER_BOTTOM_PADDING.roundToPx())
+                    assertEquals(0, miniPlayerInsets.getTop(this))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun glassMiniPlayerEndsAtTheVisibleNavigationBottomEdge() {
+        for (density in listOf(Density(1f), Density(2.625f))) {
+            with(density) {
+                for (systemBottom in listOf(0, 24.dp.roundToPx(), 48.dp.roundToPx())) {
+                    val expectedBottom = maxOf(24.dp.roundToPx(), systemBottom + 8.dp.roundToPx())
+                    val playerPadding = FLOATING_MINI_PLAYER_BOTTOM_PADDING
+                    assertEquals(expectedBottom, glassPortraitBottomPaddingPx(systemBottom, 0.dp))
+                    assertEquals(expectedBottom, glassPortraitBottomPaddingPx(systemBottom, playerPadding) + playerPadding.roundToPx())
+                }
+            }
         }
     }
 

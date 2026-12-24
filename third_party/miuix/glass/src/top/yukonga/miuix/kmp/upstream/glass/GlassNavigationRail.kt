@@ -130,13 +130,27 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.ceil
 
+@Composable
+internal fun glassNavigationRailBottomInsets(): WindowInsets {
+    val systemBars = WindowInsets.systemBars
+    val captionBar = WindowInsets.captionBar
+    val displayCutout = WindowInsets.displayCutout
+    return remember(systemBars, captionBar, displayCutout) {
+        glassNavigationRailBottomInsets(systemBars.union(captionBar).union(displayCutout))
+    }
+}
+
+internal fun glassNavigationRailBottomInsets(windowInsets: WindowInsets): WindowInsets =
+    windowInsets.only(WindowInsetsSides.Bottom)
+        .union(WindowInsets(bottom = GlassNavigationRailDefaults.Margin))
+
 /** Default values for [GlassNavigationRail]. */
 object GlassNavigationRailDefaults {
 
     /** Panel width while expanded. */
     val ExpandedWidth: Dp = 250.dp
 
-    /** Distance between the expanded panel and the window edges. */
+    /** Expanded panel start margin and minimum bottom spacing. */
     val Margin: Dp = 12.dp
 
     /** Height of the collapsed capsule. */
@@ -329,15 +343,17 @@ fun GlassNavigationRail(
     }
 
     val windowInsetsModifier = if (defaultWindowInsetsPadding) {
+        val railBottomInsets = glassNavigationRailBottomInsets()
         val systemBars = WindowInsets.systemBars
         val captionBar = WindowInsets.captionBar
         val displayCutout = WindowInsets.displayCutout
-        val combinedInsets = remember(systemBars, statusBarInsets, captionBar, displayCutout) {
+        val combinedInsets = remember(systemBars, statusBarInsets, captionBar, displayCutout, railBottomInsets) {
             statusBarInsets
                 .only(WindowInsetsSides.Top)
                 .union(systemBars)
                 .union(captionBar.only(WindowInsetsSides.Horizontal))
                 .union(displayCutout.only(WindowInsetsSides.Horizontal))
+                .union(railBottomInsets)
         }
         Modifier.windowInsetsPadding(combinedInsets)
     } else {
@@ -377,7 +393,8 @@ fun GlassNavigationRail(
         }
         val expandedStart = GlassNavigationRailDefaults.Margin
         val expandedTop = GlassNavigationRailDefaults.CollapsedTop
-        val expandedHeight = (viewportHeight - expandedTop - GlassNavigationRailDefaults.Margin)
+        val expandedBottom = if (defaultWindowInsetsPadding) 0.dp else GlassNavigationRailDefaults.Margin
+        val expandedHeight = (viewportHeight - expandedTop - expandedBottom)
             .coerceAtLeast(collapsedHeight)
 
         val panelHeight = rememberRailMotion(

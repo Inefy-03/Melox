@@ -245,6 +245,7 @@
     <string name="settings_section_appearance">Màn hình chính</string>
     <string name="settings_immersive_mode_title">Chế độ toàn màn hình</string>
     <string name="settings_immersive_mode_summary">Ẩn thanh trạng thái và đơn giản hóa trình phát. Nhấn giữ nút Phát/Tạm dừng trong trình phát để bật hoặc tắt chế độ này</string>
+    <string name="settings_hide_bottom_bar_on_secondary">Ẩn thanh dưới ở trang phụ</string>
     <string name="settings_hide_status_bar_title">Ẩn thanh trạng thái</string>
     <string name="player_immersive_mode_enable">Bật chế độ toàn màn hình</string>
     <string name="player_immersive_mode_disable">Tắt chế độ toàn màn hình</string>

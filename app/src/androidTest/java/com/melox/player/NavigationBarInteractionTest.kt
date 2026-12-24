@@ -7,19 +7,25 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import com.melox.player.ui.screen.playback.PlaybackSpeedSelector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -35,17 +41,21 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.melox.player.ui.FloatingBottomBarVisibility
 import com.melox.player.ui.glass.GlassSegmentedTabRow
 import com.melox.player.ui.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBar as OfficialGlassNavigationBar
+import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarLayout
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationItem as OfficialGlassNavigationItem
 import com.melox.player.ui.glass.GlassNavigationItem
 import com.melox.player.data.repository.SettingsRepository
@@ -125,6 +135,107 @@ class NavigationBarInteractionTest {
                 if (welcomeCompleted == null) remove("completed")
                 else putBoolean("completed", welcomeCompleted)
             }.apply()
+        }
+    }
+
+    @Test
+    fun glassBottomSearchStaysCenteredInItsSlotWhileNavigationResizes() {
+        for (direction in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            val showSearch = mutableStateOf(false)
+            val barReady = CountDownLatch(1)
+            val searchPositions = ConcurrentLinkedQueue<Float>()
+            val capsuleWidths = ConcurrentLinkedQueue<Int>()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    activity.setContentView(ComposeView(activity).apply {
+                        setContent {
+                            MiuixTheme {
+                                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                                    Box(Modifier.fillMaxSize()) {
+                                        GlassNavigationBarLayout(
+                                            modifier = Modifier.width(260.dp),
+                                            capsuleMaxWidth = 220.dp,
+                                            trailingAction = if (showSearch.value) {
+                                                {
+                                                    Box(Modifier.size(54.dp).onGloballyPositioned { coordinates ->
+                                                        val localCenter = Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
+                                                        searchPositions.add(coordinates.localToRoot(localCenter).x)
+                                                    })
+                                                }
+                                            } else null,
+                                        ) {
+                                            Box(Modifier.width(260.dp).height(54.dp).onSizeChanged {
+                                                capsuleWidths.add(it.width)
+                                                barReady.countDown()
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    })
+                }
+                assertTrue(barReady.await(5, TimeUnit.SECONDS))
+                scenario.onActivity { showSearch.value = true }
+                SystemClock.sleep(600)
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                assertTrue("The navigation capsule should reserve space for search", capsuleWidths.first() > capsuleWidths.last())
+                assertTrue(searchPositions.isNotEmpty())
+                assertTrue("Search moved away from its final slot in $direction",
+                    searchPositions.all { kotlin.math.abs(it - searchPositions.last()) <= 1f })
+            }
+        }
+    }
+
+    @Test
+    fun floatingBottomBarReservesSpaceAgainAfterReturningWithoutRecreatingItsContent() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val visible = mutableStateOf(true)
+        val reservedHeight = AtomicInteger(-1)
+        val mounts = AtomicInteger()
+        val fullHeight = AtomicInteger()
+
+        fun awaitHeight(expected: () -> Int) {
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            do {
+                if (fullHeight.get() > 0 && reservedHeight.get() == expected()) return
+                SystemClock.sleep(16)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            assertEquals(expected(), reservedHeight.get())
+            assertTrue(fullHeight.get() > 0)
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                                FloatingBottomBarVisibility(
+                                    visible = visible.value,
+                                    animateBlur = false,
+                                    modifier = Modifier.onSizeChanged { reservedHeight.set(it.height) },
+                                    playerNavigationOffset = { 0f },
+                                ) {
+                                    DisposableEffect(Unit) {
+                                        mounts.incrementAndGet()
+                                        onDispose { }
+                                    }
+                                    Box(Modifier.width(240.dp).height(64.dp).onSizeChanged { fullHeight.set(it.height) })
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+            awaitHeight(fullHeight::get)
+            repeat(2) {
+                instrumentation.runOnMainSync { visible.value = false }
+                awaitHeight { 0 }
+                instrumentation.runOnMainSync { visible.value = true }
+                awaitHeight(fullHeight::get)
+            }
+            assertEquals(1, mounts.get())
         }
     }
 

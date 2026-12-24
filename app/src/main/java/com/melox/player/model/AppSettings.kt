@@ -333,6 +333,7 @@ data class AppSettings(
     val bottomBarItemCount: Int = VISIBLE_BOTTOM_BAR_TABS,
     val settingsEntryPage: BottomBarTab? = null,
     val immersiveMode: Boolean = false,
+    val hideBottomBarOnSecondary: Boolean = true,
     val hideStatusBar: Boolean = false,
     val navigationRailExpanded: Boolean = true,
     val predictiveBackEnabled: Boolean = true,

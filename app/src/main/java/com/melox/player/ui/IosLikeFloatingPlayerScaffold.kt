@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -171,11 +170,7 @@ internal fun IosLikeFloatingPlayerScaffold(
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(
-                                start = FLOATING_NAVIGATION_BAR_SHADOW_PADDING,
-                                end = FLOATING_NAVIGATION_BAR_SHADOW_PADDING,
-                                bottom = miniPlayerNavigationGap,
-                            )
+                            .padding(floatingMiniPlayerPadding(miniPlayerNavigationGap))
                             .offset(y = miniPlayerNavigationShadowOffset),
                     ) {
                         miniPlayer(
@@ -254,6 +249,13 @@ internal fun IosLikeFloatingPlayerScaffold(
         }
     }
 }
+
+internal fun floatingMiniPlayerPadding(navigationGap: Dp): PaddingValues = PaddingValues(
+    start = FLOATING_NAVIGATION_BAR_SHADOW_PADDING,
+    end = FLOATING_NAVIGATION_BAR_SHADOW_PADDING,
+    // The ActionBar spring can overshoot zero when the navigation bar returns.
+    bottom = navigationGap.coerceAtLeast(0.dp),
+)
 
 internal fun floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
     navigationBarBottomInset: Dp,

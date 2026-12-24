@@ -236,6 +236,7 @@
     <string name="settings_section_appearance">主介面</string>
     <string name="settings_immersive_mode_title">沉浸模式</string>
     <string name="settings_immersive_mode_summary">隱藏狀態列與精簡播放介面，可透過播放頁長按播放/暫停按鈕切換</string>
+    <string name="settings_hide_bottom_bar_on_secondary">次級頁隱藏底欄</string>
     <string name="settings_hide_status_bar_title">隱藏狀態列</string>
     <string name="player_immersive_mode_enable">開啟沉浸模式</string>
     <string name="player_immersive_mode_disable">關閉沉浸模式</string>

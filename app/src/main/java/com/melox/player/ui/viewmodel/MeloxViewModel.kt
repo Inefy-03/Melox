@@ -768,6 +768,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setHideBottomBarOnSecondary(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideBottomBarOnSecondary(enabled) }
+    }
+
     fun setHideStatusBar(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setHideStatusBar(enabled)

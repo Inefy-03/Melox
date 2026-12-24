@@ -585,22 +585,24 @@ class NavigationAndThemeTest {
     }
 
     @Test
-    fun glassNavigationRemainsAvailableOnSecondaryPages() {
-        for (landscape in listOf(false, true)) {
-            assertTrue(shouldShowNavigation(
-                currentRouteIsRoot = false, landscape = landscape,
-                requestedBottomBarStyle = BottomBarStyle.GLASS,
-            ))
-        }
-        for (style in listOf(BottomBarStyle.NORMAL, BottomBarStyle.LIQUID_GLASS)) {
-            assertFalse(shouldShowNavigation(
-                currentRouteIsRoot = false, landscape = false,
-                requestedBottomBarStyle = style,
-            ))
-            assertTrue(shouldShowNavigation(
-                currentRouteIsRoot = true, landscape = false,
-                requestedBottomBarStyle = style,
-            ))
+    fun secondaryBottomBarVisibilityDefaultsToHiddenAndCanBeDisabledForEveryStyle() {
+        val default = AppSettings().hideBottomBarOnSecondary
+        assertTrue(default)
+        for (style in BottomBarStyle.entries) {
+            for (landscape in listOf(false, true)) {
+                assertTrue(shouldShowNavigation(
+                    currentRouteIsRoot = true, landscape = landscape,
+                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = default,
+                ))
+                assertFalse(shouldShowNavigation(
+                    currentRouteIsRoot = false, landscape = landscape,
+                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = default,
+                ))
+                assertTrue(shouldShowNavigation(
+                    currentRouteIsRoot = false, landscape = landscape,
+                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = false,
+                ))
+            }
         }
     }
 

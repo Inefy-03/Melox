@@ -1784,15 +1784,42 @@ private fun LyricRowFocus(
 ) {
     val frame = playbackFrame.value
     val distance = lyricRowDistanceFromFocus(index, frame, waitingIndex)
-    val radius = animateFloatAsState(
-        targetValue = lyricBlurRadiusTarget(blurEnabled, distance, browsing),
-        animationSpec = LyricBlurSpec,
-        label = "lyricBlurRadius",
-    )
+    val radius = rememberLyricFocusBlur(blurEnabled, distance, browsing)
     val modifier = remember(modifierForRadius, radius) { modifierForRadius(radius) }
     val focused = index in frame.activeLineIndices
     Column(modifier) { content(focused, radius) }
 }
+
+@Composable
+internal fun rememberLyricFocusScale(isFocused: Boolean): State<Float> = animateFloatAsState(
+    targetValue = if (isFocused) 1f else 0.98f,
+    animationSpec = if (isFocused) {
+        tween(
+            durationMillis = LYRIC_FOCUS_SCALE_IN_DURATION_MS,
+            easing = LinearOutSlowInEasing,
+        )
+    } else {
+        tween(
+            durationMillis = LYRIC_FOCUS_SCALE_OUT_DURATION_MS,
+            easing = EaseInOut,
+        )
+    },
+    label = "lyricFocusScale",
+)
+
+@Composable
+internal fun rememberLyricFocusAlpha(
+    isFocused: Boolean,
+    onAlphaSettled: (Float) -> Unit = {},
+): State<Float> = animateFloatAsState(
+    targetValue = if (isFocused) 1f else LYRIC_INACTIVE_TEXT_ALPHA,
+    animationSpec = tween(
+        durationMillis = LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS,
+        easing = LinearOutSlowInEasing,
+    ),
+    label = "lyricFocusAlpha",
+    finishedListener = onAlphaSettled,
+)
 
 @Composable
 private fun LyricsLineItem(
@@ -1816,32 +1843,8 @@ private fun LyricsLineItem(
 ) {
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1f else 0.98f,
-        animationSpec = if (isFocused) {
-            tween(
-                durationMillis = LYRIC_FOCUS_SCALE_IN_DURATION_MS,
-                easing = LinearOutSlowInEasing,
-            )
-        } else {
-            tween(
-                durationMillis = LYRIC_FOCUS_SCALE_OUT_DURATION_MS,
-                easing = EaseInOut,
-            )
-        },
-        label = "lyricFocusScale",
-    )
-    val lineAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 1f else LYRIC_INACTIVE_TEXT_ALPHA,
-        animationSpec = tween(
-            durationMillis = LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS,
-            easing = LinearOutSlowInEasing,
-        ),
-        label = "lyricFocusAlpha",
-        finishedListener = { settledAlpha ->
-            onAlphaSettled(settledAlpha)
-        },
-    )
+    val scale by rememberLyricFocusScale(isFocused)
+    val lineAlpha by rememberLyricFocusAlpha(isFocused, onAlphaSettled)
     val wordAlpha = remember(usesWordProgress) {
         derivedStateOf(structuralEqualityPolicy()) { lyricWordProgressActiveAlpha(lineAlpha, usesWordProgress) }
     }
@@ -1895,11 +1898,7 @@ private fun LyricsLineItem(
                         top = maxOf(glyphOutset, visualOutsets.top) + blurOutset,
                         bottom = maxOf(glyphOutset, visualOutsets.bottom) + blurOutset,
                     )
-                    renderEffect = if (radius > 0f) {
-                        blurEffects.get(radius) ?: BlurEffect(radius, radius, TileMode.Clamp).also {
-                            blurEffects.put(radius, it)
-                        }
-                    } else null
+                    renderEffect = blurEffects.lyricBlurEffect(radius)
                 }
                 .padding(horizontal = LYRIC_ANIMATION_BLEED_DP.dp),
         ) {
@@ -1947,35 +1946,13 @@ private fun AuxiliaryLyricText(
     }
 }
 
-/** Measure the same unbounded caption groups used by the compact renderer. */
-internal fun compactLyricAnnotationHeight(
-    line: LyricLine,
-    style: TextStyle,
-    phoneticStyle: TextStyle,
-    measurer: TextMeasurer,
-): Int {
-    val annotations = lyricPhonetics(line)
-    if (!annotations.hasAnnotations) return 0
-    var offset = 0
-    val sources = line.animationWords().map { word ->
-        val start = offset
-        offset += word.text.length + if (word.hasTrailingSpace) 1 else 0
-        ParagraphSource(word, start, offset)
-    }
-    val text = sources.joinToString("") { it.word.text + if (it.word.hasTrailingSpace) " " else "" }
-    val layout = measurer.measure(text, style.copy(lineHeightStyle = LyricLineHeightStyle), softWrap = false)
-    val captions = paragraphCaptions(paragraphClusters(layout, text), sources, annotations, text,
-        measurer, phoneticStyle, Constraints.Infinity)
-    return captions.maxOfOrNull { it.layout.size.height } ?: 0
-}
-
 @Composable
-internal fun CompactLyricCacheScope(phoneticStyle: TextStyle?, content: @Composable () -> Unit) {
+internal fun CompactLyricCacheScope(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val resolver = LocalFontFamilyResolver.current
     val locales = LocalLocaleList.current
-    val cache = remember(phoneticStyle, density, direction, resolver, locales) { PreparedLyricLineCache(phoneticStyle) }
+    val cache = remember(density, direction, resolver, locales) { PreparedLyricLineCache() }
     CompositionLocalProvider(LocalCompactLyricCache provides cache, content = content)
 }
 
@@ -2013,24 +1990,27 @@ internal fun CompactTimedLyricLine(
     resetKey: Any? = null,
     textStartPadding: Dp = 0.dp,
     textBaseline: Dp? = null,
-    phoneticStyle: TextStyle? = null,
     textEndPadding: Dp = 0.dp,
     previewing: Boolean = false,
     miniFrameDemand: MiniLyricFrameDemand? = null,
     artworkFrameDemand: MiniLyricFrameDemand? = null,
+    artworkFocusAlpha: State<Float>? = null,
+    completed: Boolean = true,
 ) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val measurer = rememberTextMeasurer()
-    val cache = LocalCompactLyricCache.current ?: remember(style, phoneticStyle, density, direction) {
-        PreparedLyricLineCache(phoneticStyle)
+    val cache = LocalCompactLyricCache.current ?: remember(style, density, direction) {
+        PreparedLyricLineCache()
     }
     val singleLine = remember(line) { compactLyricSingleLine(line) }
     val tintable = remember(singleLine) { singleLine.canTintLyricRaster() }
     val ink = if (color.alpha == 1f && tintable) Color.Unspecified else color
-    val prepared = remember(cache, singleLine, style, ink, phoneticStyle) {
+    val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
+    val wordEffects = artworkFocusAlpha != null && usesWordProgress
+    val prepared = remember(cache, singleLine, style, ink, wordEffects) {
         cache.prepare(singleLine, Float.MAX_VALUE, measurer, style, color, density, direction,
-            wordEffects = false, includeInlinePhonetics = phoneticStyle != null)
+            wordEffects = wordEffects, includeInlinePhonetics = false)
     }
     val preparedBaseline = remember(prepared) {
         prepared.rows.firstOrNull()?.layouts?.maxOfOrNull { it.position.y + it.firstBaseline } ?: 0f
@@ -2044,7 +2024,6 @@ internal fun CompactTimedLyricLine(
             prepared.glyphRenderWindow?.sampleLyricGlyphTime(position) ?: position
         }
     }
-    val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
     val demand = miniFrameDemand ?: artworkFrameDemand
     if (demand != null) {
         DisposableEffect(demand, scroll) {
@@ -2055,10 +2034,14 @@ internal fun CompactTimedLyricLine(
         maxOf(compactLyricLineHeight(style).toPx(), prepared.heightPx.toFloat()).toDp()
     }
     val effectScale = with(density) { lyricEffectGeometryScale(style.fontSize.toPx()) }
-    val fadeWidth = with(density) { style.fontSize.toPx() * 0.25f }
+    val fadeWidth = with(density) {
+        val fontSize = style.fontSize.toPx()
+        if (artworkFocusAlpha == null) fontSize * 0.25f else lyricForegroundFadeWidthPx(fontSize)
+    }
     val textStartPx = with(density) { textStartPadding.toPx() }
     val textEndPx = with(density) { textEndPadding.toPx() }
     val textBaselinePx = with(density) { textBaseline?.toPx() }
+    val glyphOutset = if (wordEffects) with(density) { lyricGlyphOutsetPx(style.lineHeight.toPx()) } else 0f
     var durationScale by remember { mutableStateOf<MotionDurationScale?>(null) }
     LaunchedEffect(Unit) { durationScale = coroutineContext[MotionDurationScale] }
     Box(
@@ -2068,7 +2051,6 @@ internal fun CompactTimedLyricLine(
                 val row = prepared.rows.firstOrNull() ?: return@drawWithCache onDrawBehind { }
                 val viewportWidth = (size.width - textStartPx).coerceAtLeast(0f)
                 val scrolls = row.width > viewportWidth
-                val livePhonetics = usesWordProgress && focused && row.phonetics.isNotEmpty()
                 val captureViewport = miniFrameDemand != null
                 val motionWindow = if (demand == null || !focused || !scrolls && !usesWordProgress) null
                     else if (usesWordProgress) prepared.glyphRenderWindow ?: Long.MIN_VALUE..Long.MAX_VALUE
@@ -2076,12 +2058,11 @@ internal fun CompactTimedLyricLine(
                 val renderingTime = derivedStateOf(structuralEqualityPolicy()) {
                     val position = latestTime.value()
                     // Suppress identical draws between words without changing clock pacing.
-                    if (captureViewport && !scrolls && !livePhonetics && usesWordProgress && prepared.rows.size == 1 &&
+                    if (captureViewport && !scrolls && usesWordProgress && prepared.rows.size == 1 &&
                         motionWindow != null && position > motionWindow.first && position < motionWindow.last
                     ) row.clock.highlightSampleTime(position)
                     else motionWindow?.let { position.coerceIn(it) } ?: position
                 }
-                val annotationHeight = row.phoneticHeight
                 val textTop = textBaselinePx?.minus(preparedBaseline) ?: ((size.height - prepared.heightPx) / 2f)
                 onDrawBehind {
                     val position = if (captureViewport) {
@@ -2090,7 +2071,7 @@ internal fun CompactTimedLyricLine(
                             motionWindow != null -> renderingTime.value
                             else -> Snapshot.withoutReadObservation { latestTime.value() }
                         }
-                    } else if (scrolls || livePhonetics) latestTime.value()
+                    } else if (scrolls) latestTime.value()
                     else Snapshot.withoutReadObservation { latestTime.value() }
                     val cursor = if (!scrolls) 0f else if (!focused) {
                         row.pieces.firstOrNull()?.startX ?: 0f
@@ -2118,34 +2099,33 @@ internal fun CompactTimedLyricLine(
                         }
                         Snapshot.withoutReadObservation { demand.update(scroll, deadline) }
                     }
-                    clipRect {
+                    val focusAlpha = artworkFocusAlpha?.value
+                    clipRect(top = -glyphOutset, bottom = size.height + glyphOutset) {
                         translate(offset, textTop) {
-                            drawLyricPhonetics(row, color.copy(alpha = color.alpha *
-                                lyricTranslationAlpha(1f) * activeOpacityLimit),
-                                if (usesWordProgress && focused) position else null, row.width)
-                        }
-                        translate(offset, textTop + annotationHeight) {
                             drawLyricsLine(
                                 rows = prepared.rows,
                                 canvasWidth = row.width,
                                 alignmentProgress = alignment,
                                 endAligned = false,
                                 positionMs = when {
-                                    !usesWordProgress || !focused -> line.endTimeMs
-                                    captureViewport -> position
-                                    scrolls || livePhonetics -> position
+                                    !usesWordProgress -> line.endTimeMs
+                                    !focused -> if (completed) line.endTimeMs else line.startTimeMs
+                                    captureViewport || scrolls -> position
                                     else -> settledGlyphTime.value
                                 },
                                 color = color,
-                                activeAlpha = 1f,
+                                activeAlpha = focusAlpha?.let { lyricWordProgressActiveAlpha(it, usesWordProgress) } ?: 1f,
                                 activeOpacityLimit = activeOpacityLimit,
                                 effectScale = effectScale,
                                 fadeWidthPx = fadeWidth,
-                                glyphMotionEnabled = false,
-                                inactiveAlpha = 0.3f,
-                                highlightViewport = if (captureViewport) Rect(
-                                    -offset - 1f, -textTop - annotationHeight - 1f,
-                                    size.width - offset + 1f, size.height - textTop - annotationHeight + 1f,
+                                glyphMotionEnabled = wordEffects && durationScale?.scaleFactor != 0f,
+                                inactiveAlpha = if (focusAlpha == null) 0.3f else LYRIC_INACTIVE_TEXT_ALPHA,
+                                usesWordProgress = focusAlpha == null || usesWordProgress,
+                                primaryTextAlpha = if (focusAlpha == null) 1f else
+                                    minOf(focusAlpha, activeOpacityLimit) / focusAlpha.coerceAtLeast(LYRIC_INACTIVE_TEXT_ALPHA),
+                                highlightViewport = if (captureViewport || wordEffects) Rect(
+                                    -offset - 1f, -textTop - glyphOutset - 1f,
+                                    size.width - offset + 1f, size.height - textTop + glyphOutset + 1f,
                                 ) else null,
                             )
                         }

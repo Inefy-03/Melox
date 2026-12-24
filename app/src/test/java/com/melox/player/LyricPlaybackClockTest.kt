@@ -33,12 +33,12 @@ import com.melox.player.ui.screen.playback.lyricBlurRadiusTarget
 import com.melox.player.ui.screen.playback.visibility
 import com.melox.player.ui.screen.playback.compactLyricsDocument
 import com.melox.player.ui.screen.playback.compactPrimaryLines
-import com.melox.player.ui.screen.playback.compactLyricCaptions
+import com.melox.player.ui.screen.playback.compactArtworkTranslationLines
 import com.melox.player.ui.screen.playback.compactArtworkLyricsHeight
 import com.melox.player.ui.screen.playback.compactLyricSingleLine
 import com.melox.player.ui.screen.playback.lyricPhonetics
 import com.melox.player.ui.screen.playback.compactLyricRowCenters
-import com.melox.player.ui.screen.playback.compactLyricCenterPosition
+import com.melox.player.ui.screen.playback.compactLyricRowTops
 import com.melox.player.ui.screen.playback.compactLyricIndexAtPosition
 import com.melox.player.ui.screen.playback.compactLyricScrollTarget
 import com.melox.player.ui.screen.playback.CompactLyricScroll
@@ -62,15 +62,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricPlaybackClockTest {
-    private fun compactLyricAuxiliaryText(
-        line: LyricLine,
-        showTranslation: Boolean,
-        showRomanization: Boolean,
-        translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
-        appLanguageTag: String = "en",
-    ): List<String> = compactLyricCaptions(line, showTranslation, showRomanization, translationLanguage, appLanguageTag)
-        .flatMap { it.lines }
-
     @Test
     fun waitingDotsUseOnlyLongVocalGapsAndFollowSeeking() {
         fun timed(start: Long, end: Long) = LyricLine("main", start, end, null,
@@ -421,44 +412,39 @@ class LyricPlaybackClockTest {
     }
 
     @Test
-    fun compactLyricsPackOnlyPresentAuxiliaryTextWithConsistentEntryGaps() {
+    fun compactArtworkLyricsShowOnlyTheSelectedTranslations() {
         val primary = LyricLine("main", 0, 1_000, "Original", emptyList(), null)
         val translated = primary.copy(translation = "Translation")
-        val romanized = primary.copy(romanizations = listOf(LyricAuxiliaryText("Romanization")))
+        val romanized = primary.copy(
+            romanizations = listOf(LyricAuxiliaryText("Romanization")),
+            readings = listOf(LyricReading(0, 8, "Automatic reading")),
+        )
         val both = romanized.copy(translation = "Translation")
-        val blank = primary.copy(translation = " \n ", romanizations = listOf(LyricAuxiliaryText(" ")))
-        val auxiliary = listOf(primary, translated, romanized, both, blank).map {
-            compactLyricAuxiliaryText(it, showTranslation = true, showRomanization = true)
+        val blank = primary.copy(translation = " \n ")
+        val captions = listOf(primary, translated, romanized, both, blank).map {
+            compactArtworkTranslationLines(it, showTranslation = true)
         }
-        assertEquals(listOf(emptyList<String>(), listOf("Translation"), listOf("Romanization"),
-            listOf("Romanization", "Translation"), emptyList<String>()), auxiliary)
+        assertEquals(listOf(emptyList<String>(), listOf("Translation"), emptyList<String>(),
+            listOf("Translation"), emptyList<String>()), captions)
+        assertEquals(emptyList<String>(), compactArtworkTranslationLines(both, showTranslation = false))
+        assertEquals(listOf("Translation", "second line"),
+            compactArtworkTranslationLines(both.copy(translation = "Translation\r\nsecond line"), true))
         val multilingual = romanized.copy(translations = listOf(
             LyricAuxiliaryText("English", "en"), LyricAuxiliaryText("Chinese", "zh-Hans")))
-        assertEquals(listOf("Romanization", "Chinese"), compactLyricAuxiliaryText(multilingual,
-            true, true, com.melox.player.model.LyricsTranslationLanguage.AUTO, "zh-CN"))
-        assertEquals(listOf("English"), compactLyricAuxiliaryText(multilingual,
-            true, false, com.melox.player.model.LyricsTranslationLanguage.ENGLISH, "zh-CN"))
-        assertEquals(listOf("Romanization", "English", "Chinese"), compactLyricAuxiliaryText(multilingual,
-            true, true, com.melox.player.model.LyricsTranslationLanguage.ALL, "zh-CN"))
-        assertEquals(listOf("reading one", "reading two", "Translation", "second line"), compactLyricAuxiliaryText(
-            both.copy(translation = "Translation\r\nsecond line", romanizations = listOf(
-                LyricAuxiliaryText("reading one"), LyricAuxiliaryText("reading two"))), true, true))
-        assertEquals(listOf("Translation"), compactLyricAuxiliaryText(both, true, false))
-        assertEquals(listOf("Romanization"), compactLyricAuxiliaryText(both, false, true))
-        assertEquals(emptyList<String>(), compactLyricAuxiliaryText(both, false, false))
+        assertEquals(listOf("Chinese"),
+            compactArtworkTranslationLines(multilingual, true, LyricsTranslationLanguage.AUTO, "zh-CN"))
+        assertEquals(listOf("English"),
+            compactArtworkTranslationLines(multilingual, true, LyricsTranslationLanguage.ENGLISH, "zh-CN"))
+        assertEquals(listOf("English", "Chinese"),
+            compactArtworkTranslationLines(multilingual, true, LyricsTranslationLanguage.ALL, "zh-CN"))
 
-        val heights = auxiliary.map { 20f + 16f * it.size }
+        val heights = captions.map { 20f + 16f * it.size }
         val centers = compactLyricRowCenters(heights, 6f)
-        assertArrayEquals(floatArrayOf(10f, 44f, 86f, 136f, 178f), centers, 0f)
-        for (index in 1..heights.lastIndex) {
-            val previousBottom = centers[index - 1] + heights[index - 1] / 2f
-            val nextTop = centers[index] - heights[index] / 2f
-            assertEquals(6f, nextTop - previousBottom, 0f)
-        }
+        assertArrayEquals(floatArrayOf(10f, 44f, 78f, 112f, 146f), centers, 0f)
     }
 
     @Test
-    fun compactLyricsKeepMappedPronunciationAboveAndUnmappedCaptionsBelow() {
+    fun compactArtworkTranslationsExcludeMappedPronunciationAndRuby() {
         val document = LyricsParser.parse("""
             <tt xmlns="http://www.w3.org/ns/ttml" xmlns:i="http://music.apple.com/lyric-ttml-internal">
             <head><metadata><i:transliterations><i:transliteration xml:lang="ja-Latn">
@@ -468,18 +454,17 @@ class LyricPlaybackClockTest {
         """.trimIndent(), LyricsSource.SIDECAR)!!
         val line = document.lines.single().copy(translation = "Translation")
         assertEquals(listOf("mai", "a", "ge,"), lyricPhonetics(compactLyricSingleLine(line)).words)
-        assertEquals(listOf("Translation"), compactLyricAuxiliaryText(line, true, true))
+        assertEquals(listOf("Translation"), compactArtworkTranslationLines(line, true))
         val mixed = line.copy(romanizations = line.romanizations + LyricAuxiliaryText("mai a ge"))
-        assertEquals(listOf("mai a ge", "Translation"), compactLyricAuxiliaryText(mixed, true, true))
-        assertEquals(listOf("Translation"), compactLyricAuxiliaryText(mixed, true, false))
+        assertEquals(listOf("Translation"), compactArtworkTranslationLines(mixed, true))
         val untimed = line.copy(romanizations = line.romanizations.map { it.copy(words = emptyList()) })
         assertFalse(lyricPhonetics(untimed).hasAnnotations)
-        assertEquals(listOf("maiage,", "Translation"), compactLyricAuxiliaryText(untimed, true, true))
+        assertEquals(listOf("Translation"), compactArtworkTranslationLines(untimed, true))
         val ruby = line.copy(romanizations = emptyList(), words = listOf(
             LyricWord(1_000, 4_000, "今日", false, listOf(LyricRuby("kyou\n", 1_000, 4_000)))))
         val flattened = compactLyricSingleLine(ruby)
         assertEquals(listOf("kyou "), lyricPhonetics(flattened).words)
-        assertEquals(listOf("Translation"), compactLyricAuxiliaryText(flattened, true, true))
+        assertEquals(listOf("Translation"), compactArtworkTranslationLines(flattened, true))
         assertEquals(ruby.words.single().ruby.single().startTimeMs, flattened.words.single().ruby.single().startTimeMs)
     }
 
@@ -507,22 +492,14 @@ class LyricPlaybackClockTest {
     }
 
     @Test
-    fun compactVisibleWindowPreservesVariableHeightCentersDuringFractionalScrolls() {
+    fun compactVisibleWindowPlacesVariableHeightRowsAtTheSameCentersAsTheFullSequence() {
         val heights = listOf(20f, 52f, 36f, 68f, 20f, 44f, 84f, 36f, 20f)
-        val global = compactLyricRowCenters(heights, 6f)
         for (focus in heights.indices) {
             val visible = (focus - 2).coerceAtLeast(0)..(focus + 2).coerceAtMost(heights.lastIndex)
-            val local = compactLyricRowCenters(heights.slice(visible), 6f)
-            for (delta in listOf(-1.5f, -0.5f, 0f, 0.5f, 1.5f)) {
-                val position = (focus + delta).coerceIn(0f, heights.lastIndex.toFloat())
-                for (row in visible) {
-                    assertEquals(global[row] - compactLyricCenterPosition(global, 0, focus, position, false),
-                        local[row - visible.first] - compactLyricCenterPosition(local, visible.first, focus,
-                            position, false), 0.001f)
-                }
-                assertEquals(local[focus - visible.first],
-                    compactLyricCenterPosition(local, visible.first, focus, position, true), 0f)
-            }
+            val global = compactLyricRowTops(heights, 0, focus, 6f)
+            val local = compactLyricRowTops(heights.slice(visible), visible.first, focus, 6f)
+            assertEquals(global.filterKeys { it in visible }, local)
+            assertEquals(-heights[focus] / 2f, local.getValue(focus).toFloat(), 0f)
         }
     }
 

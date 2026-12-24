@@ -1,10 +1,9 @@
 package com.melox.player.ui.screen.playback
 
+import android.util.LruCache
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -28,7 +27,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -69,14 +71,12 @@ import com.melox.player.model.PlaybackUiState
 import com.melox.player.model.withoutPosition
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal const val COMPACT_LYRIC_HANDOFF_MS = 500
-internal const val COMPACT_LYRIC_SCROLL_MS = 600
-internal const val COMPACT_LYRIC_INACTIVE_ALPHA = 0.45f
-private val CompactLyricScrollEasing = Easing { 1f - (1f - it) * (1f - it) }
 private val CompactArtworkMotion = spring<Dp>(dampingRatio = 1f, stiffness = 350f)
 private val CompactLyricHorizontalEdgeFadeWidth = 6.dp
 
@@ -102,21 +102,16 @@ internal fun rememberCompactArtworkLyricsPresence(lyrics: LyricsUiState): Boolea
     return present
 }
 
-internal data class CompactLyricCaption(val lines: List<String>, val isPronunciation: Boolean)
-
-internal fun compactLyricCaptions(
+internal fun compactArtworkTranslationLines(
     line: LyricLine,
     showTranslation: Boolean,
-    showRomanization: Boolean,
     translationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     appLanguageTag: String = "en",
-): List<CompactLyricCaption> = buildList {
-    if (showRomanization) lyricPhonetics(line).standaloneRomanization?.let { add(compactCaption(it, true)) }
-    if (showTranslation) line.translationFor(translationLanguage, appLanguageTag)?.let { add(compactCaption(it, false)) }
-}
-
-private fun compactCaption(text: String, isPronunciation: Boolean) =
-    CompactLyricCaption(text.lines().map(String::trim).filter(String::isNotEmpty), isPronunciation)
+): List<String> =
+    if (showTranslation) {
+        line.translationFor(translationLanguage, appLanguageTag)
+            ?.lines()?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+    } else emptyList()
 
 internal fun compactLyricSingleLine(line: LyricLine): LyricLine {
     fun String.hasBreak() = '\n' in this || '\r' in this
@@ -149,17 +144,17 @@ internal fun compactLyricRowCenters(heights: List<Float>, gap: Float): FloatArra
     }
 }
 
-internal fun compactLyricCenterPosition(
-    rowCenters: FloatArray,
+internal fun compactLyricRowTops(
+    heights: List<Float>,
     firstRow: Int,
     focus: Int,
-    animationPosition: Float,
-    previewing: Boolean,
-): Float {
-    val center = if (previewing || abs(animationPosition - focus) > 1.5f) focus.toFloat() else animationPosition
-    val lower = (center.toInt() - firstRow).coerceIn(rowCenters.indices)
-    val upper = (lower + 1).coerceAtMost(rowCenters.lastIndex)
-    return rowCenters[lower] + (rowCenters[upper] - rowCenters[lower]) * (center - lower - firstRow)
+    gap: Float,
+): Map<Int, Int> {
+    val centers = compactLyricRowCenters(heights, gap)
+    val anchor = centers[focus - firstRow]
+    return heights.indices.associate { index ->
+        (firstRow + index) to (centers[index] - anchor - heights[index] / 2f).roundToInt()
+    }
 }
 
 /** Match the filtered compact rows to the document's cached presentation boundaries. */
@@ -389,7 +384,7 @@ internal fun MiniPlayerLyrics(
         }
     }
     val hasTimedWords = remember(lines) { lines.any { it.words.isNotEmpty() } }
-    CompactLyricCacheScope(phoneticStyle = null) {
+    CompactLyricCacheScope() {
         if (active && controls?.isPlaying == true) {
             val nextStart = displayStarts.getOrNull(index + 1)
             val nextLine = nextStart?.let { lines[compactLyricIndexAtPosition(lines, it, displayStarts)] }
@@ -440,9 +435,9 @@ internal fun PortraitArtworkWithLyrics(
     lyricTextSizeSp: Int,
     active: Boolean,
     showTranslation: Boolean,
-    showRomanization: Boolean,
     centerLyrics: Boolean,
     animationMode: LyricAnimationMode,
+    lyricBlurEnabled: Boolean,
     lyricAdvanceEnabled: Boolean = false,
     lyricFontWeight: Int,
     contentWidth: Dp,
@@ -541,8 +536,8 @@ internal fun PortraitArtworkWithLyrics(
                     typography, lyricFontScale,
                     frameDemand = frameDemand,
                     showTranslation = showTranslation,
-                    showRomanization = showRomanization,
                     centered = centerLyrics,
+                    lyricBlurEnabled = lyricBlurEnabled,
                     animationMode = animationMode,
                     color = frameColor,
                     displayStarts = displayStarts,
@@ -566,8 +561,8 @@ private fun CompactLyricsViewport(
     typography: LyricTypography,
     lyricFontScale: Float,
     showTranslation: Boolean,
-    showRomanization: Boolean,
     centered: Boolean,
+    lyricBlurEnabled: Boolean,
     animationMode: LyricAnimationMode,
     color: Color,
     verticalFadeHeight: Dp,
@@ -581,69 +576,45 @@ private fun CompactLyricsViewport(
         derivedStateOf(structuralEqualityPolicy()) { compactLyricIndexAtPosition(lines, time(), displayStarts) }
     }
     val focus = index.coerceAtLeast(0)
-    val center = remember(lines) { Animatable(focus.toFloat()) }
-    var iteration by remember(lines) { mutableLongStateOf(playback.playbackIteration) }
-    var discontinuity by remember(lines) { mutableLongStateOf(playback.positionDiscontinuityRevision) }
-    LaunchedEffect(focus, active, previewing, playback.playbackIteration, playback.positionDiscontinuityRevision) {
-        val reset = iteration != playback.playbackIteration ||
-            discontinuity != playback.positionDiscontinuityRevision
-        iteration = playback.playbackIteration
-        discontinuity = playback.positionDiscontinuityRevision
-        val target = focus.toFloat()
-        if (center.value == target) return@LaunchedEffect
-        if (reset || !active || previewing || abs(center.value - target) > 1.5f) center.snapTo(target)
-        else center.animateTo(target, tween(COMPACT_LYRIC_SCROLL_MS, easing = CompactLyricScrollEasing))
-    }
     val density = LocalDensity.current
     val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
     val visibleRows = (focus - 2).coerceAtLeast(0)..(focus + 2).coerceAtMost(lines.lastIndex)
     val primaryStyle = typography.primary
-    val inlineStyle = inlineLyricReadingStyle(typography.romanization, lyricFontScale)
     val captionGap = (LYRIC_TRANSLATION_GAP_DP * lyricFontScale).dp
-    val auxiliary = remember(lines, visibleRows, showTranslation, showRomanization, translationLanguage,
-        appLanguageTag) {
+    val translations = remember(lines, visibleRows, showTranslation, translationLanguage, appLanguageTag) {
         visibleRows.map { row ->
-            compactLyricCaptions(lines[row], showTranslation, showRomanization, translationLanguage, appLanguageTag)
+            compactArtworkTranslationLines(lines[row], showTranslation, translationLanguage, appLanguageTag)
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val rowHeights = visibleRows.map { row ->
         key(row) {
             val line = lines[row]
-            val captions = auxiliary[row - visibleRows.first]
-            remember(line, captions, typography, inlineStyle, captionGap, showRomanization, density, measurer) {
-                val singleLine = compactLyricSingleLine(line)
-                val original = singleLine.animationWords().joinToString("") {
+            val captions = translations[row - visibleRows.first]
+            remember(line, captions, typography, captionGap, density, measurer) {
+                val original = compactLyricSingleLine(line).animationWords().joinToString("") {
                     it.text + if (it.hasTrailingSpace) " " else ""
                 }
                 val primaryHeight = measurer.measure(original, primaryStyle.copy(lineHeightStyle = LyricLineHeightStyle),
                     softWrap = false).size.height
-                val auxiliaryHeight = with(density) {
-                    captions.sumOf { caption ->
-                        val style = if (caption.isPronunciation) typography.romanization else typography.translation
-                        captionGap.roundToPx() + caption.lines.sumOf { text ->
-                            val measuredHeight = measurer.measure(text, style, softWrap = false).size.height
-                            maxOf(measuredHeight, compactLyricLineHeight(style).roundToPx())
+                with(density) {
+                    val captionHeight = if (captions.isEmpty()) 0 else captionGap.roundToPx() +
+                        captions.sumOf { text ->
+                            val measured = measurer.measure(text, typography.translation, softWrap = false).size.height
+                            maxOf(measured, compactLyricLineHeight(typography.translation).roundToPx())
                         }
-                    }
+                    (primaryHeight + captionHeight).toDp()
                 }
-                val annotationHeight = if (showRomanization) {
-                    compactLyricAnnotationHeight(singleLine, primaryStyle, inlineStyle, measurer)
-                } else 0
-                with(density) { (primaryHeight + annotationHeight + auxiliaryHeight).toDp() }
             }
         }
     }
-    val rowCenters = remember(rowHeights, density) {
-        with(density) { compactLyricRowCenters(rowHeights.map { it.toPx() }, 6.dp.toPx()) }
+    val rowTops = remember(rowHeights, visibleRows, focus, density) {
+        with(density) { compactLyricRowTops(rowHeights.map { it.toPx() }, visibleRows.first, focus, 6.dp.toPx()) }
     }
-    val centerPosition by remember(rowCenters, visibleRows, focus, previewing) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            compactLyricCenterPosition(rowCenters, visibleRows.first, focus, center.value, previewing)
-        }
-    }
-    val auxiliaryColor = color.copy(alpha = lyricTranslationAlpha(1f))
+    val resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision
     val hasTimedWords = remember(lines) { lines.any { it.words.isNotEmpty() } }
+    val blurEffects = remember { LruCache<Float, BlurEffect>(64) }
+    val glyphOutset = with(density) { lyricGlyphOutsetPx(primaryStyle.lineHeight.toPx()).toDp() }
     BoxWithConstraints(
         modifier = modifier.clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
@@ -661,42 +632,94 @@ private fun CompactLyricsViewport(
                 }
             },
     ) {
-        val viewportHeight = with(density) { maxHeight.toPx() }
-        CompactLyricCacheScope(inlineStyle.takeIf { showRomanization }) {
+        val viewportHeight = with(density) { maxHeight.roundToPx() }
+        val rowMotion = remember(lines) { LyricRowMotion() }
+        var placedRows by remember(lines) { mutableStateOf(rowTops) }
+        var previousFocus by remember(lines) { mutableIntStateOf(focus) }
+        var previousResetKey by remember(lines) { mutableStateOf(resetKey) }
+        LaunchedEffect(rowTops, focus, active, previewing, resetKey, viewportHeight) {
+            val animate = active && !previewing && previousResetKey == resetKey &&
+                abs(previousFocus - focus) == 1
+            val previousOffsets = placedRows.mapValues { (row, top) -> top + rowMotion.offset(row) }
+            val previousRowOrder = lyricVisibleRowOrder(
+                rows = previousOffsets.mapNotNull { (row, top) ->
+                    val height = rowHeights.getOrNull(row - visibleRows.first) ?: return@mapNotNull null
+                    LyricVisualRow(row, top, with(density) { height.roundToPx() })
+                },
+                viewportStart = -viewportHeight / 2f,
+                viewportEnd = viewportHeight / 2f,
+            )
+            val fallbackRow = rowTops.keys.firstOrNull { it in previousOffsets }
+            val fallbackOffset = fallbackRow?.let { previousOffsets.getValue(it) - rowTops.getValue(it) } ?: 0f
+            rowMotion.place(
+                previousVisualOffsets = previousOffsets,
+                placedOffsets = rowTops,
+                fallbackTranslation = fallbackOffset,
+                fallbackVelocity = fallbackRow?.let(rowMotion::velocity) ?: 0f,
+                animate = animate,
+            )
+            placedRows = rowTops
+            previousFocus = focus
+            previousResetKey = resetKey
+            if (animate) {
+                val nextGap = lines.getOrNull(focus + 1)?.startTimeMs?.minus(lines[focus].startTimeMs)
+                rowMotion.settle(lyricCenteringSpringStiffness(nextGap), previousRowOrder, cascade = true)
+            }
+        }
+        CompactLyricCacheScope() {
             for (row in visibleRows) {
                 key(row) {
                     val localRow = row - visibleRows.first
                     val line = lines[row]
                     val focused = row == index
-                    val rowColor = color.copy(alpha = color.alpha * if (focused) 1f else COMPACT_LYRIC_INACTIVE_ALPHA)
                     val rowHeight = rowHeights[localRow]
+                    val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), hasTimedWords)
+                    val focusScale by rememberLyricFocusScale(focused)
+                    val focusAlpha = rememberLyricFocusAlpha(focused)
+                    val blurRadius = rememberLyricFocusBlur(lyricBlurEnabled, abs(row - focus))
                     Column(
                         modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
                             .height(rowHeight)
                             .graphicsLayer {
-                                val rowHeightPx = rowHeight.toPx()
-                                val top = (viewportHeight - rowHeightPx) / 2f + rowCenters[localRow] - centerPosition
+                                val top = viewportHeight / 2f +
+                                    (placedRows[row] ?: rowTops.getValue(row)) + rowMotion.offset(row)
                                 translationY = top
-                                alpha = if (top + rowHeight.roundToPx() > -1f && top < viewportHeight + 1f) 1f else 0f
+                                scaleX = focusScale
+                                scaleY = focusScale
+                                transformOrigin = TransformOrigin(if (centered) 0.5f else 0f, 1f)
+                                val radius = blurRadius.value
+                                val outset = glyphOutset + (radius * 3f).toDp()
+                                outsets = LayerOutsets(outset, outset, outset, outset)
+                                val layerAlpha = lyricLineLayerAlpha(focusAlpha.value, usesWordProgress)
+                                val visible = lyricRowIntersectsViewport(
+                                    top, rowHeight.roundToPx(), viewportHeight, outset.toPx(), outset.toPx(),
+                                )
+                                alpha = if (visible) layerAlpha else 0f
+                                renderEffect = if (visible) blurEffects.lyricBlurEffect(radius) else null
                             },
                         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
                         verticalArrangement = Arrangement.Top,
                     ) {
-                        CompactTimedLyricLine(line, primaryStyle, rowColor, time, animationMode, hasTimedWords,
+                        CompactTimedLyricLine(line, primaryStyle, color, time, animationMode, hasTimedWords,
                             modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused,
-                            activeOpacityLimit = if (focused) activeLyricAlpha else 1f,
+                            activeOpacityLimit = activeLyricAlpha,
                             textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
                             textEndPadding = CompactLyricHorizontalEdgeFadeWidth,
-                            phoneticStyle = inlineStyle.takeIf { showRomanization },
                             artworkFrameDemand = frameDemand,
+                            artworkFocusAlpha = focusAlpha,
+                            completed = row < index,
                             previewing = previewing,
-                            resetKey = playback.playbackIteration to playback.positionDiscontinuityRevision)
-                        auxiliary[localRow].forEach { caption ->
+                            resetKey = resetKey)
+                        val captions = translations[localRow]
+                        if (captions.isNotEmpty()) {
                             Spacer(Modifier.height(captionGap))
-                            val style = if (caption.isPronunciation) typography.romanization else typography.translation
-                            caption.lines.forEach { text ->
-                                CompactAuxiliaryLine(line, text, style, auxiliaryColor, time, focused, centered,
-                                    previewing, frameDemand)
+                            Column(Modifier.fillMaxWidth().graphicsLayer {
+                                alpha = lyricTranslationAlpha(lyricLineLayerAlpha(focusAlpha.value, usesWordProgress))
+                            }) {
+                                captions.forEach { text ->
+                                    CompactArtworkTranslationLine(line, text, typography.translation, color, time, focused, centered,
+                                        previewing, frameDemand)
+                                }
                             }
                         }
                     }
@@ -707,11 +730,11 @@ private fun CompactLyricsViewport(
 }
 
 @Composable
-private fun CompactAuxiliaryLine(line: LyricLine, text: String, style: TextStyle,
+private fun CompactArtworkTranslationLine(line: LyricLine, text: String, style: TextStyle,
     color: Color, time: () -> Long, focused: Boolean, centered: Boolean, previewing: Boolean,
     frameDemand: MiniLyricFrameDemand,
 ) {
-    val auxiliary = remember(line, text) { line.copy(text = text, words = emptyList()) }
+    val auxiliary = remember(line, text) { line.copy(text = text, words = emptyList(), romanizations = emptyList(), readings = emptyList()) }
     CompactTimedLyricLine(auxiliary, style, color, time, LyricAnimationMode.NEVER, false,
         modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused, previewing = previewing,
         artworkFrameDemand = frameDemand,

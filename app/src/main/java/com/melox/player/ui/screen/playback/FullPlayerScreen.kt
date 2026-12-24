@@ -1436,10 +1436,10 @@ internal fun FullPlayerScreen(
                                                 active = playerActive &&
                                                     (pagerState.currentPage == 0 || pagerState.targetPage == 0),
                                                 showTranslation = displayedShowLyricsTranslation,
-                                                showRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                                 translationLanguage = displayedLyricsTranslationLanguage,
                                                 centerLyrics = displayedCenterLyrics,
                                                 animationMode = displayedLyricAnimationMode,
+                                                lyricBlurEnabled = displayedLyricBlurEnabled,
                                                 lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                                 lyricFontWeight = displayedLyricFontWeight,
                                                 preferredArtworkSize = artworkSize,

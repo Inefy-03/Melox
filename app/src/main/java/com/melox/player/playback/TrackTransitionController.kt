@@ -25,7 +25,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal fun SmartAutoMixPlan.remainingOverlapMs(positionMs: Long, speed: Float): Long {
+internal fun TrackTransitionMixPlan.remainingOverlapMs(positionMs: Long, speed: Float): Long {
     val elapsed = (positionMs - outgoingStartMs).coerceAtLeast(0)
     val remaining = durationMs - elapsed * 2.0 / (1.0 + outgoingEndRate)
     return (remaining / speed).toLong().coerceAtLeast(0L)
@@ -50,7 +50,7 @@ internal fun correctedMixRate(rate: Float, driftMs: Float, progress: Float): Flo
 }
 
 internal fun smartOverlapDurationMs(
-    plan: SmartAutoMixPlan?,
+    plan: TrackTransitionMixPlan?,
     positionMs: Long,
     durationMs: Long,
     speed: Float,
@@ -108,14 +108,14 @@ internal class TrackTransitionController(
         var stalledSince: Long = 0L,
     )
 
-    private val analyzer = BeatNetAutoMixAnalyzer(context.applicationContext)
+    private val analyzer = PlaybackBeatAnalyzer(context.applicationContext)
     private var settings = TrackTransitionSettings()
     private var target: Target? = null
     private var standby: ExoPlayer? = null
     private var overlap: Overlap? = null
     private var analysis: Job? = null
     private var analysisAttempted = false
-    private var plan: SmartAutoMixPlan? = null
+    private var plan: TrackTransitionMixPlan? = null
     private var monitor: Job? = null
     private var smartTransitionSequence = 0L
     private var retryAt = 0L
@@ -382,7 +382,7 @@ internal class TrackTransitionController(
                 val singleRepeat = next.repeatMode == Player.REPEAT_MODE_ONE
                 val pair = analyzer.analyzePair(next.outgoing.mediaId, outgoingUri, duration, next.incoming.mediaId, incomingUri)
                 val result = withContext(Dispatchers.Default) {
-                    BeatNetAutoMixAnalyzer.makePlan(pair, duration, singleRepeat, includeStems = false)
+                    PlaybackBeatAnalyzer.makePlan(pair, duration, singleRepeat, includeStems = false)
                 }
                 if (target != next || overlap != null) return@launch
                 if (result == null) {
@@ -397,7 +397,7 @@ internal class TrackTransitionController(
                 Log.d("TrackTransition", "Base overlap ${result.durationMs} ms, beat confidence=${result.confidence}")
                 if (pair.outgoing.dynamics == null || pair.incoming.dynamics == null) return@launch
                 val refined = withContext(Dispatchers.Default) {
-                    BeatNetAutoMixAnalyzer.makePlan(pair, duration, singleRepeat)
+                    PlaybackBeatAnalyzer.makePlan(pair, duration, singleRepeat)
                 } ?: return@launch
                 if (target != next || overlap != null || refined.outgoingStems == null || refined.incomingStems == null) return@launch
                 plan = if (standby == null) refined else result.apply {

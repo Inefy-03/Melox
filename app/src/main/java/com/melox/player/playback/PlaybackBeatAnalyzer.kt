@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-data class BeatNetTrackAnalysis(
+data class TrackBeatAnalysis(
     val bpm: Double,
     val confidence: Double,
     val beatsMs: LongArray,
@@ -40,12 +40,12 @@ data class BeatNetTrackAnalysis(
     val dynamics: TrackDynamics? = null,
 )
 
-data class BeatNetPairAnalysis(
-    val outgoing: BeatNetTrackAnalysis,
-    val incoming: BeatNetTrackAnalysis,
+data class TransitionBeatAnalysis(
+    val outgoing: TrackBeatAnalysis,
+    val incoming: TrackBeatAnalysis,
 )
 
-internal object BeatNetNative {
+internal object BeatNetInference {
     init {
         System.loadLibrary("beatnet_native")
     }
@@ -54,7 +54,7 @@ internal object BeatNetNative {
     external fun predict(features: FloatArray): FloatArray?
 }
 
-data class SmartAutoMixPlan(
+data class TrackTransitionMixPlan(
     val outgoingStartMs: Long,
     val incomingStartMs: Long,
     val durationMs: Long,
@@ -69,15 +69,15 @@ data class SmartAutoMixPlan(
     internal var beatLocked = false
 }
 
-/** Android port of MeloX's BeatNet feature, inference, and temporal-decoding pipeline. */
-class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
+/** BeatNet analysis for local playback, adapted from MeiloX. */
+class PlaybackBeatAnalyzer(private val context: Context) : AutoCloseable {
     private data class CacheKey(val mediaId: String, val sourceKey: String, val startMs: Long)
 
-    private val audioDecoder = AndroidAudioDecoder(context)
-    private val featureExtractor = BeatNetFeatureExtractor()
+    private val audioDecoder = TransitionAudioDecoder(context)
+    private val featureExtractor = BeatInputFeatures()
     private val analysisMutex = Mutex()
-    private val cache = object : LinkedHashMap<CacheKey, BeatNetTrackAnalysis>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, BeatNetTrackAnalysis>?) = size > 8
+    private val cache = object : LinkedHashMap<CacheKey, TrackBeatAnalysis>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, TrackBeatAnalysis>?) = size > 8
     }
 
     internal suspend fun analyzePair(
@@ -86,17 +86,17 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
         outgoingDurationMs: Long,
         incomingId: String,
         incomingSource: Uri,
-    ): BeatNetPairAnalysis = withContext(Dispatchers.Default) {
+    ): TransitionBeatAnalysis = withContext(Dispatchers.Default) {
         analysisMutex.withLock {
             val outgoingStart = (outgoingDurationMs - WINDOW_DURATION_MS).coerceAtLeast(0)
             // Fill the incoming head before waiting for the current deck's future tail bytes.
             val incoming = analyzeAvailable(incomingId, incomingSource, 0)
             val outgoing = analyzeAvailable(outgoingId, outgoingSource, outgoingStart)
-            BeatNetPairAnalysis(outgoing, incoming)
+            TransitionBeatAnalysis(outgoing, incoming)
         }
     }
 
-    private suspend fun analyzeAvailable(mediaId: String, source: Uri, startMs: Long): BeatNetTrackAnalysis =
+    private suspend fun analyzeAvailable(mediaId: String, source: Uri, startMs: Long): TrackBeatAnalysis =
         try {
             analyze(mediaId, source, startMs)
         } catch (cancelled: CancellationException) {
@@ -104,10 +104,10 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             Log.w("TrackTransition", "Unable to analyze audio window", error)
-            BeatNetTrackAnalysis(0.0, 0.0, longArrayOf(), longArrayOf())
+            TrackBeatAnalysis(0.0, 0.0, longArrayOf(), longArrayOf())
         }
 
-    private suspend fun analyze(mediaId: String, source: Uri, startMs: Long): BeatNetTrackAnalysis {
+    private suspend fun analyze(mediaId: String, source: Uri, startMs: Long): TrackBeatAnalysis {
         val key = CacheKey(mediaId, source.toString(), startMs)
         synchronized(cache) { cache[key] }?.let { return it }
         val decoded = withContext(Dispatchers.IO) {
@@ -117,13 +117,13 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
         val features = featureExtractor.extract(decoded, dynamics)
         currentCoroutineContext().ensureActive()
         val result = try {
-            BeatNetTemporalDecoder.decode(predict(features), startMs).copy(dynamics = dynamics)
+            BeatActivationDecoder.decode(predict(features), startMs).copy(dynamics = dynamics)
         } catch (error: LinkageError) {
             Log.w("TrackTransition", "Using spectral cues without BeatNet", error)
-            BeatNetTrackAnalysis(0.0, 0.0, longArrayOf(), longArrayOf(), dynamics)
+            TrackBeatAnalysis(0.0, 0.0, longArrayOf(), longArrayOf(), dynamics)
         } catch (error: IllegalStateException) {
             Log.w("TrackTransition", "Using spectral cues after failed beat prediction", error)
-            BeatNetTrackAnalysis(0.0, 0.0, longArrayOf(), longArrayOf(), dynamics)
+            TrackBeatAnalysis(0.0, 0.0, longArrayOf(), longArrayOf(), dynamics)
         }
         currentCoroutineContext().ensureActive()
         synchronized(cache) { cache[key] = result }
@@ -131,14 +131,14 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
     }
 
     private fun predict(features: FloatArray): Array<FloatArray> {
-        require(features.size == BeatNetFeatureExtractor.FRAME_COUNT * BeatNetFeatureExtractor.FEATURE_COUNT)
-        val flattened = checkNotNull(BeatNetNative.predict(features)) {
+        require(features.size == BeatInputFeatures.FRAME_COUNT * BeatInputFeatures.FEATURE_COUNT)
+        val flattened = checkNotNull(BeatNetInference.predict(features)) {
             "Native BeatNet inference failed"
         }
-        check(flattened.size == BeatNetFeatureExtractor.FRAME_COUNT * 2) {
+        check(flattened.size == BeatInputFeatures.FRAME_COUNT * 2) {
             "Native BeatNet returned ${flattened.size} values"
         }
-        return Array(BeatNetFeatureExtractor.FRAME_COUNT) { frame ->
+        return Array(BeatInputFeatures.FRAME_COUNT) { frame ->
             floatArrayOf(flattened[frame * 2], flattened[frame * 2 + 1])
         }
     }
@@ -151,11 +151,11 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
         const val WINDOW_DURATION_MS = 32_000L
 
         fun makePlan(
-            pair: BeatNetPairAnalysis,
+            pair: TransitionBeatAnalysis,
             outgoingDurationMs: Long,
             singleRepeat: Boolean = false,
             includeStems: Boolean = true,
-        ): SmartAutoMixPlan? {
+        ): TrackTransitionMixPlan? {
             if (singleRepeat && (pair.outgoing.dynamics == null || pair.incoming.dynamics == null)) return null
             val beatPlan = beatPlan(pair, outgoingDurationMs)
             if (pair.outgoing.dynamics == null && pair.incoming.dynamics == null) return beatPlan
@@ -167,7 +167,7 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
             return planDynamicTransition(pair, outgoingDurationMs, beatPlan, singleRepeat, includeStems)
         }
 
-        private fun beatPlan(pair: BeatNetPairAnalysis, outgoingDurationMs: Long): SmartAutoMixPlan? {
+        private fun beatPlan(pair: TransitionBeatAnalysis, outgoingDurationMs: Long): TrackTransitionMixPlan? {
             val confidence = min(pair.outgoing.confidence, pair.incoming.confidence)
             if (confidence < 0.08 || pair.outgoing.beatsMs.isEmpty() || pair.incoming.beatsMs.isEmpty()) return null
             val outgoingBpm = pair.outgoing.bpm.takeIf { it.isFinite() && it > 0 } ?: return null
@@ -207,7 +207,7 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
             } else pair.incoming.beatsMs
             val incomingStart = incomingCandidates.firstOrNull { it in 0L..8_000L } ?: 0L
             val duration = min(requestedDuration, ((outgoingDurationMs - outgoingStart) * 2 / (1.0 + outgoingRate)).toLong())
-            return SmartAutoMixPlan(
+            return TrackTransitionMixPlan(
                 outgoingStartMs = outgoingStart,
                 incomingStartMs = incomingStart,
                 durationMs = duration,
@@ -217,7 +217,7 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
             )
         }
 
-        private fun beatIntervalJitter(track: BeatNetTrackAnalysis): Double {
+        private fun beatIntervalJitter(track: TrackBeatAnalysis): Double {
             if (track.beatsMs.size < 4) return Double.POSITIVE_INFINITY
             val nominalInterval = 60_000.0 / track.bpm
             val deviation = (1 until track.beatsMs.size).sumOf { index ->
@@ -228,7 +228,7 @@ class BeatNetAutoMixAnalyzer(private val context: Context) : AutoCloseable {
     }
 }
 
-internal class AndroidAudioDecoder(private val context: Context) {
+internal class TransitionAudioDecoder(private val context: Context) {
     suspend fun decode(source: Uri, startMs: Long, durationMs: Long): FloatArray {
         val coroutineContext = currentCoroutineContext()
         return try {
@@ -253,7 +253,7 @@ internal class AndroidAudioDecoder(private val context: Context) {
                         start()
                     }
 
-                    val pcm = BeatNetPcmBuffer(durationMs)
+                    val pcm = BeatAnalysisPcmBuffer(durationMs)
                     var outputSampleRate = inputFormat.integerOrDefault(MediaFormat.KEY_SAMPLE_RATE, 44_100)
                     var outputChannels = inputFormat.integerOrDefault(MediaFormat.KEY_CHANNEL_COUNT, 2)
                     var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
@@ -325,9 +325,9 @@ internal class AndroidAudioDecoder(private val context: Context) {
 }
 
 /** Resamples directly into the model's bounded window without retaining source-rate PCM. */
-internal class BeatNetPcmBuffer(durationMs: Long) {
+internal class BeatAnalysisPcmBuffer(durationMs: Long) {
     init {
-        require(durationMs in 1..BeatNetAutoMixAnalyzer.WINDOW_DURATION_MS)
+        require(durationMs in 1..PlaybackBeatAnalyzer.WINDOW_DURATION_MS)
     }
 
     val samples = FloatArray(((durationMs * SAMPLE_RATE + 999) / 1_000).toInt())
@@ -417,7 +417,7 @@ internal fun ByteBuffer.readAnalysisPcmSample(encoding: Int): Float = when (enco
 private fun MediaFormat.integerOrDefault(key: String, default: Int): Int =
     if (containsKey(key)) getInteger(key) else default
 
-internal class BeatNetFeatureExtractor {
+internal class BeatInputFeatures {
     private data class WeightedBin(val index: Int, val weight: Float)
 
     private val window = FloatArray(FRAME_SIZE) { index ->
@@ -531,7 +531,7 @@ internal class BeatNetFeatureExtractor {
     }
 
     companion object {
-        const val SAMPLE_RATE = BeatNetPcmBuffer.SAMPLE_RATE
+        const val SAMPLE_RATE = BeatAnalysisPcmBuffer.SAMPLE_RATE
         const val FRAME_COUNT = 1_600
         const val FEATURE_COUNT = 272
         private const val WINDOW_SECONDS = 32
@@ -544,11 +544,11 @@ internal class BeatNetFeatureExtractor {
     }
 }
 
-private object BeatNetTemporalDecoder {
+private object BeatActivationDecoder {
     private const val FRAMES_PER_SECOND = 50.0
 
-    fun decode(activations: Array<FloatArray>, regionStartMs: Long): BeatNetTrackAnalysis {
-        require(activations.size == BeatNetFeatureExtractor.FRAME_COUNT)
+    fun decode(activations: Array<FloatArray>, regionStartMs: Long): TrackBeatAnalysis {
+        require(activations.size == BeatInputFeatures.FRAME_COUNT)
         val beats = FloatArray(activations.size) { activations[it][0] }
         val downbeats = FloatArray(activations.size) { activations[it][1] }
         val lags = 12..55
@@ -587,7 +587,7 @@ private object BeatNetTemporalDecoder {
         val correlation = score(scores, bestLag, lags).coerceAtLeast(0f)
         val confidence = (contrast * 0.5f + correlation * 0.35f + downbeatMean * 0.15f).coerceIn(0f, 1f).toDouble()
         fun frameToMs(frame: Int) = regionStartMs + (frame * 1_000 / FRAMES_PER_SECOND).roundToInt()
-        return BeatNetTrackAnalysis(
+        return TrackBeatAnalysis(
             bpm = FRAMES_PER_SECOND * 60 / bestLag,
             confidence = confidence,
             beatsMs = beatFrames.map(::frameToMs).toLongArray(),

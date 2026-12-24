@@ -387,7 +387,7 @@ internal fun FullPlayerScreen(
                 portraitLyricsArtworkTarget?.takeIf { it.first == viewportSize }?.second
                     ?.translate(-viewport.topLeft) ?: Rect.Zero
             } else Rect.Zero
-            ImmersiveArtworkPlacement(
+            ImmersiveCoverLayout(
                 viewportSize = viewportSize,
                 frame = frame,
                 backdropFrame = backdropFrame,

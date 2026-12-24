@@ -235,27 +235,42 @@ internal fun immersiveArtworkFeather(
     )
 }
 
-internal data class ImmersiveRasterGeometry(
+internal data class ImmersiveBackdropRasterSpec(
     val size: IntSize,
     val frame: IntRect,
     val blur: Int,
     val revealsLyrics: Boolean = frame.left <= 0 && frame.right >= size.width,
 )
 
-internal data class ImmersiveArtworkPlacement(
+internal data class ImmersiveCoverLayout(
     val viewportSize: IntSize,
     val frame: Rect,
     val backdropFrame: Rect,
-    val rasterGeometry: ImmersiveRasterGeometry?,
+    val rasterGeometry: ImmersiveBackdropRasterSpec?,
     val lyricsArtworkTarget: Rect = Rect.Zero,
 ) {
-    fun backdropGeometry(bitmapWidth: Int, bitmapHeight: Int, allowRectangular: Boolean): ImmersiveRasterGeometry? {
+    fun backdropGeometry(bitmapWidth: Int, bitmapHeight: Int, allowRectangular: Boolean): ImmersiveBackdropRasterSpec? {
         val base = rasterGeometry ?: return null
         if (!allowRectangular || bitmapWidth == bitmapHeight) return base
         val bounds = immersiveCoverBounds(backdropFrame, bitmapWidth, bitmapHeight, allowRectangular)
         val viewport = Size(viewportSize.width.toFloat(), viewportSize.height.toFloat())
         return base.copy(frame = immersiveRasterFrame(viewport, bounds, base.size))
     }
+}
+
+/** Map the raster's rounded cover bounds back onto all four edges of the drawn cover. */
+internal fun immersiveRasterDrawBounds(
+    viewport: Size,
+    artwork: Rect,
+    rasterSize: IntSize,
+    rasterFrame: IntRect?,
+): Rect {
+    if (rasterFrame == null || rasterFrame.isEmpty || artwork.isEmpty) return Rect(Offset.Zero, viewport)
+    val scaleX = artwork.width / rasterFrame.width
+    val scaleY = artwork.height / rasterFrame.height
+    val left = artwork.left - rasterFrame.left * scaleX
+    val top = artwork.top - rasterFrame.top * scaleY
+    return Rect(left, top, left + rasterSize.width * scaleX, top + rasterSize.height * scaleY)
 }
 
 internal fun immersiveLyricsArtworkFrame(
@@ -275,7 +290,7 @@ internal fun immersiveRasterGeometry(
     frame: Rect,
     blurPx: Float,
     maxEdge: Int = 192,
-): ImmersiveRasterGeometry? {
+): ImmersiveBackdropRasterSpec? {
     if (frame.isEmpty || viewport.isEmpty()) return null
     val scale = (maxEdge / maxOf(viewport.width, viewport.height)).coerceAtMost(1f)
     val size = IntSize(
@@ -283,7 +298,7 @@ internal fun immersiveRasterGeometry(
         (viewport.height * scale).roundToInt().coerceAtLeast(1),
     )
     val rect = immersiveRasterFrame(viewport, frame, size)
-    return ImmersiveRasterGeometry(size, rect,
+    return ImmersiveBackdropRasterSpec(size, rect,
         (blurPx * scale).roundToInt().coerceIn(1, 25))
 }
 
@@ -306,12 +321,12 @@ private data class ImmersiveCoverDrawing(
     val sharp: Shader,
     val feathered: Shader?,
     val mask: Shader?,
-    val backdropGeometry: ImmersiveRasterGeometry?,
+    val backdropGeometry: ImmersiveBackdropRasterSpec?,
 )
 
 @Composable
 internal fun ImmersivePlayerArtwork(
-    placement: State<ImmersiveArtworkPlacement>,
+    placement: State<ImmersiveCoverLayout>,
     artwork: ArtworkBlend,
     backdrops: ImmersiveArtworkBackdrops,
     active: Boolean = true,
@@ -323,16 +338,17 @@ internal fun ImmersivePlayerArtwork(
 ) {
     val allowRectangular = backdrops.allowRectangular
     val currentBitmap = rememberUpdatedState(artwork.currentBitmap.takeUnless { artwork.isPlaceholder })
+    val currentFrames = rememberUpdatedState(artwork.frames)
     val squircleEnabled = isSquircleEnabled()
     val currentPlacement = placement.value
     // Raster preparation and shader caching share the same cover identities across fade frames.
-    val covers = remember(artwork.frames) {
+    val covers = remember {
         derivedStateOf(structuralEqualityPolicy()) {
-            artwork.frames().mapNotNull { if (it.isPlaceholder) null else it.value }
+            currentFrames.value().mapNotNull { if (it.isPlaceholder) null else it.value }
         }
     }
     SideEffect { backdrops.placement = currentPlacement }
-    LaunchedEffect(active, currentPlacement.backdropFrame, currentPlacement.rasterGeometry, artwork.frames, backdrops) {
+    LaunchedEffect(active, currentPlacement.backdropFrame, currentPlacement.rasterGeometry, backdrops) {
         if (active && currentPlacement.rasterGeometry != null) {
             snapshotFlow {
                 val visible = covers.value
@@ -341,7 +357,9 @@ internal fun ImmersivePlayerArtwork(
                     for (bitmap in visible.distinct()) {
                         backdrops[bitmap]?.let { add(bitmap to it) }
                     }
-                    if (current != null && current !in visible) backdrops[current]?.let { add(current to it) }
+                    if (current != null && current !in visible) {
+                        backdrops[current]?.let { add(current to it) }
+                    }
                 }
             }.collectLatest { visible ->
                 visible.forEach { (bitmap, backdrop) -> backdrop.prepareRaster { backdrops.geometryFor(bitmap) } }
@@ -381,18 +399,12 @@ internal fun ImmersivePlayerArtwork(
                 drawPlacement?.backdropGeometry(image.width, image.height, allowRectangular),
             )
         }
-        val viewportOffset = if (drawPlacement?.rasterGeometry != null) {
-            Offset(
-                (bounds.left - drawPlacement.backdropFrame.left) / size.width,
-                (bounds.top - drawPlacement.backdropFrame.top) / size.height,
-            )
-        } else Offset.Zero
         val artworkMatrix = Matrix()
         val backdropMatrix = Matrix()
         val thumbnailCornerRadius = PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS.toPx()
         val destination = android.graphics.RectF(0f, 0f, size.width, size.height)
         onDrawBehind {
-            val frames = artwork.frames()
+            val frames = currentFrames.value()
             val target = drawPlacement?.lyricsArtworkTarget ?: Rect.Zero
             val lyrics = if (!target.isEmpty) lyricsVisibility().coerceIn(0f, 1f) else 0f
             val backdropFade = easeOutCubic(lyrics)
@@ -403,7 +415,8 @@ internal fun ImmersivePlayerArtwork(
                     val backdrop = if (entry.isPlaceholder) null else backdrops[entry.value]
                     val alpha = alphas[index]
                     if (alpha == 0f) return@forEachIndexed
-                    val drawGeometry = coverShaders[entry.value]?.backdropGeometry
+                    val cover = coverShaders[entry.value]
+                    val drawGeometry = cover?.backdropGeometry
                     val detail = backdrop?.rasterFor(drawGeometry)
                     val detailAlpha = if (detail != null) backdrop.detailAlpha else 0f
                     val texture = if (detailAlpha == 1f) detail else backdrop?.previewFor(drawGeometry)
@@ -424,7 +437,6 @@ internal fun ImmersivePlayerArtwork(
                             return canvas.saveLayer(destination, paint)
                         }
                         fun drawRaster(raster: ImmersiveRaster, opacity: Float) {
-                            val scaleX = size.width / raster.size.width
                             val scaleY = size.height / raster.size.height
                             val revealed = raster.revealed
                             val blend = backdropFade
@@ -439,11 +451,11 @@ internal fun ImmersivePlayerArtwork(
                                 }
                             }
                             if (blend < 1f) {
-                                backdropMatrix.setScale(scaleX, scaleY)
-                                backdropMatrix.postTranslate(
-                                    viewportOffset.x * size.width,
-                                    viewportOffset.y * size.height,
+                                val target = immersiveRasterDrawBounds(
+                                    size, cover?.bounds ?: Rect.Zero, raster.size, raster.artworkFrame,
                                 )
+                                backdropMatrix.setScale(target.width / raster.size.width, target.height / raster.size.height)
+                                backdropMatrix.postTranslate(target.left, target.top)
                                 drawBackdrop(raster.original, rasterOpacity * (1f - blend))
                             }
                             if (layer >= 0) canvas.restoreToCount(layer)
@@ -523,7 +535,11 @@ internal fun ImmersivePlayerArtwork(
     })
 }
 
-internal class ImmersiveRaster(bitmap: Bitmap, revealed: Bitmap?) {
+internal class ImmersiveRaster(
+    bitmap: Bitmap,
+    revealed: Bitmap?,
+    val artworkFrame: IntRect? = null,
+) {
     val size = IntSize(bitmap.width, bitmap.height)
     val original = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     val revealed = revealed?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
@@ -531,12 +547,12 @@ internal class ImmersiveRaster(bitmap: Bitmap, revealed: Bitmap?) {
 
 internal class ImmersiveArtworkBackdrop(val palette: ImmersiveArtworkPalette, private val field: ImmersiveColorField) {
     val preview = field.preview()
-    private var positionedPreview: Pair<ImmersiveRasterGeometry, ImmersiveRaster>? = null
-    private var prepared by mutableStateOf<Pair<ImmersiveRasterGeometry, ImmersiveRaster>?>(null)
+    private var positionedPreview: Pair<ImmersiveBackdropRasterSpec, ImmersiveRaster>? = null
+    private var prepared by mutableStateOf<Pair<ImmersiveBackdropRasterSpec, ImmersiveRaster>?>(null)
     var detailAlpha by mutableFloatStateOf(1f)
         private set
 
-    fun previewFor(target: ImmersiveRasterGeometry?): ImmersiveRaster {
+    fun previewFor(target: ImmersiveBackdropRasterSpec?): ImmersiveRaster {
         if (target == null) return preview
         positionedPreview?.takeIf { it.first == target }?.let { return it.second }
         // Render a small texture in this viewport's geometry while the detailed blur is pending.
@@ -550,10 +566,10 @@ internal class ImmersiveArtworkBackdrop(val palette: ImmersiveArtworkPalette, pr
         return field.renderRaster(coarse, palette.dark).also { positionedPreview = target to it }
     }
 
-    fun rasterFor(target: ImmersiveRasterGeometry?): ImmersiveRaster? =
+    fun rasterFor(target: ImmersiveBackdropRasterSpec?): ImmersiveRaster? =
         prepared?.takeIf { it.first == target }?.second
 
-    suspend fun prepareRaster(currentGeometry: () -> ImmersiveRasterGeometry?) {
+    suspend fun prepareRaster(currentGeometry: () -> ImmersiveBackdropRasterSpec?) {
         while (true) {
             val target = currentGeometry() ?: return
             if (rasterFor(target) != null) return
@@ -597,7 +613,7 @@ internal class ImmersiveArtworkBackdrops(
     val allowRectangular: Boolean = false,
 ) {
     val fallback by derivedStateOf { immersiveArtworkPalette(null, appDark.value, forcedDark = forcedDark) }
-    var placement: ImmersiveArtworkPlacement? = null
+    var placement: ImmersiveCoverLayout? = null
     private val entries = WeakHashMap<Bitmap, ImmersiveArtworkBackdrop?>()
     private var revision by mutableIntStateOf(0)
 
@@ -606,7 +622,7 @@ internal class ImmersiveArtworkBackdrops(
     fun preparedPalette(bitmap: Bitmap): ImmersiveArtworkPalette? =
         if (revision != 0 && entries.containsKey(bitmap)) entries[bitmap]?.palette ?: fallback else null
 
-    fun geometryFor(bitmap: Bitmap): ImmersiveRasterGeometry? =
+    fun geometryFor(bitmap: Bitmap): ImmersiveBackdropRasterSpec? =
         placement?.backdropGeometry(bitmap.width, bitmap.height, allowRectangular)
 
     suspend fun prepare(bitmap: Bitmap, waitForRaster: Boolean = true) {
@@ -873,17 +889,28 @@ internal class ImmersiveColorField(private val cells: List<Color>) {
     fun sample(x: Float, y: Float): Color {
         val u = x.coerceIn(0f, 1f)
         val v = y.coerceIn(0f, 1f)
-        val edge = sampleGrid(cells, u, v)
         val dx = x - u
         val dy = y - v
         val distance = hypot(dx, dy)
-        if (distance == 0f) return edge
+        if (distance == 0f) return sampleGrid(cells, u, v)
         val direction = dy * dy / (distance * distance)
+        val corner = dx != 0f && dy != 0f
+        // At a corner, bring each adjacent edge into the diagonal instead of clamping
+        // both samples to the single corner texel. At either axis this reduces to its edge.
+        val sideY = if (corner) v - dy.coerceIn(-0.25f, 0.25f) else v
+        val sideX = if (corner) u - dx.coerceIn(-0.25f, 0.25f) else u
+        val edge = if (corner) {
+            mixImmersiveRgb(sampleGrid(cells, u, sideY), sampleGrid(cells, sideX, v), direction)
+        } else sampleGrid(cells, u, v)
         fun directional(a: Float, b: Float) =
             mixImmersiveRgb(sampleGrid(down, a, b), sampleGrid(across, a, b), direction)
         val spread = smoothImmersiveBlend(distance / 0.15f)
-        val softened = sampleGrid(soft, u, v)
-        val ramp = directional(u, v)
+        val softened = if (corner) {
+            mixImmersiveRgb(sampleGrid(soft, u, sideY), sampleGrid(soft, sideX, v), direction)
+        } else sampleGrid(soft, u, v)
+        val ramp = if (corner) {
+            mixImmersiveRgb(sampleGrid(down, u, sideY), sampleGrid(across, sideX, v), direction)
+        } else directional(u, v)
         val outer = mixImmersiveRgb(softened, ramp, spread)
         val innerX = u - dx * 0.25f / distance
         val innerY = v - dy * 0.25f / distance
@@ -900,12 +927,12 @@ internal class ImmersiveColorField(private val cells: List<Color>) {
         return mixImmersiveRgb(extended, mean, 0.82f * smoothImmersiveBlend(distance / 0.55f))
     }
 
-    suspend fun render(geometry: ImmersiveRasterGeometry, dark: Boolean): ImmersiveRaster {
+    suspend fun render(geometry: ImmersiveBackdropRasterSpec, dark: Boolean): ImmersiveRaster {
         val context = coroutineContext
         return renderRaster(geometry, dark, context::ensureActive)
     }
 
-    fun renderRaster(geometry: ImmersiveRasterGeometry, dark: Boolean, checkActive: () -> Unit = {}): ImmersiveRaster {
+    fun renderPixels(geometry: ImmersiveBackdropRasterSpec, dark: Boolean, checkActive: () -> Unit = {}): IntArray {
         val (width, height) = geometry.size
         val frame = geometry.frame
         val source = IntArray(width * height)
@@ -920,22 +947,29 @@ internal class ImmersiveColorField(private val cells: List<Color>) {
         val pixels = immersiveBackdropBlur(source, width, height, geometry.blur, checkActive)
         val neutral = if (dark) Color.Black else Color.White
         val strength = if (dark) 0.34f else 0.30f
-        fun shade(p: Float, start: Int, end: Int, extent: Int) = when {
-            p < start -> 1f - strength * (1f - p / start)
-            p > end -> 1f - strength * (p - end) / (extent - end)
-            else -> 1f
+        fun edgeTravel(p: Float, start: Int, end: Int, extent: Int) = when {
+            p < start -> 1f - p / start
+            p > end -> (p - end) / (extent - end)
+            else -> 0f
         }
+        val horizontalTravel = FloatArray(width) { edgeTravel(it + 0.5f, frame.left, frame.right, width) }
         for (row in 0 until height) {
             checkActive()
-            val sy = shade(row + 0.5f, frame.top, frame.bottom, height)
+            val verticalTravel = edgeTravel(row + 0.5f, frame.top, frame.bottom, height)
             for (column in 0 until width) {
-                val amount = sy * shade(column + 0.5f, frame.left, frame.right, width)
+                val amount = immersiveOuterShade(horizontalTravel[column], verticalTravel, strength)
                 val i = row * width + column
                 if (amount < 1f) pixels[i] = mixImmersiveRgb(neutral, Color(pixels[i]), amount).toArgb()
             }
         }
+        return pixels
+    }
+
+    fun renderRaster(geometry: ImmersiveBackdropRasterSpec, dark: Boolean, checkActive: () -> Unit = {}): ImmersiveRaster {
+        val (width, height) = geometry.size
+        val pixels = renderPixels(geometry, dark, checkActive)
         val original = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        if (!geometry.revealsLyrics) return ImmersiveRaster(original, null)
+        if (!geometry.revealsLyrics) return ImmersiveRaster(original, null, geometry.frame)
 
         val chroma = cells.map { maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) }.average().toFloat()
         val threshold = if (dark) 0.62f + 0.13f * smoothImmersiveBlend((chroma - 0.06f) / 0.14f)
@@ -950,9 +984,12 @@ internal class ImmersiveColorField(private val cells: List<Color>) {
                 lab.copy(red = lab.red + if (dark) -reduction else reduction).convert(ColorSpaces.ExtendedSrgb)
             }
         }
-        return ImmersiveRaster(original, revealed)
+        return ImmersiveRaster(original, revealed, geometry.frame)
     }
 }
+
+internal fun immersiveOuterShade(horizontalTravel: Float, verticalTravel: Float, strength: Float): Float =
+    (1f - strength * horizontalTravel) * (1f - strength * verticalTravel)
 
 private fun sampleGrid(field: List<Color>, x: Float, y: Float): Color {
     val gx = (x * ImmersiveColorGridSize - 0.5f).coerceIn(0f, ImmersiveColorGridLastIndex.toFloat())

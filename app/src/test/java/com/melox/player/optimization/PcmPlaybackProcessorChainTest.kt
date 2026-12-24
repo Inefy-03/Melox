@@ -6,7 +6,7 @@ import androidx.media3.common.audio.AudioProcessor
 import com.melox.player.data.library.parseAudioTagProperties
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.melox.player.playback.PcmPlaybackProcessorChain
-import com.melox.player.playback.BeatNetFeatureExtractor
+import com.melox.player.playback.BeatInputFeatures
 import com.melox.player.playback.TrackDynamics
 import com.melox.player.playback.TransitionStemMixer
 import com.melox.player.playback.equalizerFrequencies
@@ -30,7 +30,7 @@ class PcmPlaybackProcessorChainTest {
             (0.3 * (sin(2 * PI * 110 * time) + foreground)).toFloat()
         }
         val dynamics = TrackDynamics(0)
-        BeatNetFeatureExtractor().extract(samples, dynamics)
+        BeatInputFeatures().extract(samples, dynamics)
         val stems = requireNotNull(dynamics.stems)
         assertTrue(stems.vocal[104] > 0.5f)
         assertTrue(stems.vocal[50] < 0.01f)

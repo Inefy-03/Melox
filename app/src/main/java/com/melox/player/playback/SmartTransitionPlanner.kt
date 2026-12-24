@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 private const val StepMs = 100L
 private const val WindowCount = 320
 private val pitchClasses = IntArray(192) { bin ->
-    if (bin < 12) -1 else (12 * log2(bin * BeatNetPcmBuffer.SAMPLE_RATE / (2048.0 * 440))).roundToInt().mod(12)
+    if (bin < 12) -1 else (12 * log2(bin * BeatAnalysisPcmBuffer.SAMPLE_RATE / (2048.0 * 440))).roundToInt().mod(12)
 }
 
 internal enum class TransitionStyle { BLEND, VOCAL, BASS_SWAP, MATCHED_LOOP, RELEASE }
@@ -79,7 +79,7 @@ private fun LongArray.distanceTo(time: Long): Long {
     )
 }
 
-internal fun beatAlignment(pair: BeatNetPairAnalysis, start: Long, entry: Long, end: Long, rate: Float): Float {
+internal fun beatAlignment(pair: TransitionBeatAnalysis, start: Long, entry: Long, end: Long, rate: Float): Float {
     val outgoing = pair.outgoing.beatsMs
     val incoming = pair.incoming.beatsMs
     val slowerOutgoing = pair.outgoing.bpm <= pair.incoming.bpm * rate
@@ -99,23 +99,23 @@ internal fun beatAlignment(pair: BeatNetPairAnalysis, start: Long, entry: Long, 
 }
 
 internal fun planDynamicTransition(
-    pair: BeatNetPairAnalysis,
+    pair: TransitionBeatAnalysis,
     durationMs: Long,
-    beatPlan: SmartAutoMixPlan?,
+    beatPlan: TrackTransitionMixPlan?,
     singleRepeat: Boolean,
     includeStems: Boolean,
-): SmartAutoMixPlan? {
+): TrackTransitionMixPlan? {
     val tail = pair.outgoing.dynamics
     val head = pair.incoming.dynamics
     val audibleEnd = if (tail == null) durationMs else minOf(durationMs, (tail.lastSound() ?: return null) + 150)
     val opening = if (head == null) 0L else head.firstSound() ?: return null
     val entry = (opening - 100).coerceAtLeast(0L)
-    val headLength = (head?.lastSound() ?: BeatNetAutoMixAnalyzer.WINDOW_DURATION_MS) - entry
+    val headLength = (head?.lastSound() ?: PlaybackBeatAnalyzer.WINDOW_DURATION_MS) - entry
     val playable = if (singleRepeat) audibleEnd - entry else audibleEnd
     val available = minOf(playable / 3, audibleEnd - (tail?.startMs ?: 0), headLength / 2)
     if (available < 600) return null
     val shortFade = minOf(available, 1_500L)
-    val simple = SmartAutoMixPlan(audibleEnd - shortFade, entry, shortFade, 1f, 1f, 0.0)
+    val simple = TrackTransitionMixPlan(audibleEnd - shortFade, entry, shortFade, 1f, 1f, 0.0)
     if (tail == null || head == null) return simple
     val outgoing = if (includeStems) tail.stems else null
     val incoming = if (includeStems) head.stems else null
@@ -211,7 +211,7 @@ internal fun planDynamicTransition(
                 voiceConflict * StepMs / 1_000.0 - abs(handoff - 0.5f) * 0.2
             if (score > bestScore) {
                 bestScore = score
-                best = SmartAutoMixPlan(start, entrance, length, exitRate, entryRate, match?.confidence ?: 0.0, handoff).apply {
+                best = TrackTransitionMixPlan(start, entrance, length, exitRate, entryRate, match?.confidence ?: 0.0, handoff).apply {
                     beatLocked = locked
                     style = when {
                         matchedLoop -> TransitionStyle.MATCHED_LOOP

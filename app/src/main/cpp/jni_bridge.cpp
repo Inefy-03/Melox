@@ -3,7 +3,7 @@
 #include <jni.h>
 
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_melox_player_playback_BeatNetNative_predict(JNIEnv* env, jclass,
+Java_com_melox_player_playback_BeatNetInference_predict(JNIEnv* env, jclass,
                                                   jfloatArray input) {
   if (input == nullptr || env->GetArrayLength(input) !=
                               beatnet::kFrames * beatnet::kFeatures) {

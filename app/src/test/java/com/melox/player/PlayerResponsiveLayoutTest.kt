@@ -41,20 +41,22 @@ import com.melox.player.ui.screen.playback.playerPrimaryControlLayout
 import com.melox.player.ui.screen.playback.playerUnboundedContentWidth
 import com.melox.player.ui.screen.playback.playerVerticalSpacing
 import com.melox.player.ui.screen.playback.fitPlayerArtworkSize
-import com.melox.player.ui.screen.playback.ImmersiveArtworkPlacement
+import com.melox.player.ui.screen.playback.ImmersiveCoverLayout
 import com.melox.player.ui.screen.playback.immersiveArtworkFrame
 import com.melox.player.ui.screen.playback.immersiveCoverBounds
 import com.melox.player.ui.screen.playback.immersiveLyricsArtworkFrame
 import com.melox.player.ui.component.playback.portraitLyricsArtworkFrame
+import com.melox.player.ui.component.playback.playbackArtworkLightCoverage
 import com.melox.player.ui.screen.playback.immersiveArtworkPalette
+import com.melox.player.ui.screen.playback.immersiveOuterShade
 import com.melox.player.ui.screen.playback.immersiveBackdropTone
 import com.melox.player.ui.screen.playback.immersiveBackdropColorGrid
 import com.melox.player.ui.screen.playback.ImmersiveColorField
 import com.melox.player.ui.screen.playback.immersiveArtworkFeather
 import com.melox.player.ui.screen.playback.immersiveLyricsGradient
+import com.melox.player.ui.screen.playback.immersiveRasterDrawBounds
 import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.immersiveForegroundColor
-import com.melox.player.ui.component.playback.playbackArtworkLightCoverage
 import com.melox.player.ui.screen.playback.usesWidePlayerLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,7 +106,7 @@ class PlayerResponsiveLayoutTest {
         val frame = Rect(0f, 60f, 400f, 460f)
         val backgroundFrame = Rect(0f, 100f, 400f, 500f)
         val base = requireNotNull(immersiveRasterGeometry(Size(400f, 800f), backgroundFrame, 44f))
-        val placement = ImmersiveArtworkPlacement(viewport, frame, backgroundFrame, base)
+        val placement = ImmersiveCoverLayout(viewport, frame, backgroundFrame, base)
         val horizontal = requireNotNull(placement.backdropGeometry(800, 400, allowRectangular = true))
         val vertical = requireNotNull(placement.backdropGeometry(400, 800, allowRectangular = true))
 
@@ -341,6 +343,93 @@ class PlayerResponsiveLayoutTest {
         assertEquals(darkBlue, immersiveBackdropTone(darkBlue, dark = true))
         assertTrue(immersiveBackdropTone(Color.White, dark = true).luminance() < 0.21f)
         assertTrue(immersiveBackdropTone(Color.Black, dark = false).luminance() > 0.21f)
+    }
+
+    @Test
+    fun immersiveDiagonalExtensionCarriesBothNeighboringEdgeColorsThroughEveryCorner() {
+        for (right in listOf(false, true)) for (bottom in listOf(false, true)) {
+            val cells = List(16 * 16) { index ->
+                val x = if (right) 15 - index % 16 else index % 16
+                val y = if (bottom) 15 - index / 16 else index / 16
+                when {
+                    x in 2..5 && y < 2 -> Color.Red
+                    y in 2..5 && x < 2 -> Color.Blue
+                    else -> Color.Black
+                }
+            }
+            val field = ImmersiveColorField(cells)
+            fun x(distance: Float) = if (right) 1f + distance else -distance
+            fun y(distance: Float) = if (bottom) 1f + distance else -distance
+            val diagonal = field.sample(x(0.18f), y(0.18f))
+            val horizontal = field.sample(x(0.18f), y(0f))
+            val vertical = field.sample(x(0f), y(0.18f))
+            // The diagonal should transition between the two differently colored strips.
+            assertTrue(diagonal.red > horizontal.red + 0.03f && diagonal.red < vertical.red)
+            assertTrue(diagonal.blue > vertical.blue + 0.03f && diagonal.blue < horizontal.blue)
+            assertEquals(diagonal.red, diagonal.blue, 0.004f)
+
+            val nearHorizontal = field.sample(x(0.18f), y(0.0001f))
+            val nearVertical = field.sample(x(0.0001f), y(0.18f))
+            assertEquals(horizontal.blue, nearHorizontal.blue, 0.004f)
+            assertEquals(vertical.red, nearVertical.red, 0.004f)
+        }
+    }
+
+    @Test
+    fun roundedRasterMatchesEveryCoverCornerAtPreviewAndDetailResolutions() {
+        val placements = listOf(
+            Size(409f, 865f) to Rect(58.5f, 102.75f, 350.5f, 718.75f),
+            Size(1281f, 803f) to Rect(0f, 0f, 509f, 490f),
+            Size(1281f, 803f) to Rect(772f, 0f, 1281f, 490f),
+        )
+        for ((viewport, cover) in placements) for (maxEdge in listOf(48, 192)) {
+            val preparationFrame = cover.translate(0f, 13.25f)
+            val raster = requireNotNull(immersiveRasterGeometry(viewport, preparationFrame, 44f, maxEdge))
+            val aligned = immersiveRasterDrawBounds(viewport, cover, raster.size, raster.frame)
+            val scaleX = aligned.width / raster.size.width
+            val scaleY = aligned.height / raster.size.height
+            assertEquals(cover.left, aligned.left + raster.frame.left * scaleX, 0.001f)
+            assertEquals(cover.right, aligned.left + raster.frame.right * scaleX, 0.001f)
+            assertEquals(cover.top, aligned.top + raster.frame.top * scaleY, 0.001f)
+            assertEquals(cover.bottom, aligned.top + raster.frame.bottom * scaleY, 0.001f)
+        }
+    }
+
+    @Test
+    fun immersivePortraitAndWideRastersFillCornersWithBothEdgeColors() {
+        val field = ImmersiveColorField(List(16 * 16) { index ->
+            val x = 15 - index % 16
+            val y = 15 - index / 16
+            when {
+                x in 2..5 && y < 2 -> Color.Red
+                y in 2..5 && x < 2 -> Color.Blue
+                else -> Color.Black
+            }
+        })
+        val layouts = listOf(
+            Size(400f, 800f) to Rect(75f, 125f, 325f, 675f),
+            Size(1280f, 800f) to Rect(0f, 0f, 480f, 480f),
+        )
+        for ((viewport, cover) in layouts) for (maxEdge in listOf(48, 192)) {
+            val geometry = requireNotNull(immersiveRasterGeometry(viewport, cover, 44f, maxEdge))
+            val pixels = field.renderPixels(geometry, dark = true)
+            val frame = geometry.frame
+            val x = (frame.right + frame.width * 0.18f).toInt()
+            val y = (frame.bottom + frame.height * 0.18f).toInt()
+            assertTrue(x in frame.right until geometry.size.width)
+            assertTrue(y in frame.bottom until geometry.size.height)
+            val corner = Color(pixels[y * geometry.size.width + x])
+            assertEquals(1f, corner.alpha, 0f)
+            assertTrue("Both neighboring edge colors should reach the corner: $geometry", corner.red > 0.02f && corner.blue > 0.02f)
+        }
+    }
+
+    @Test
+    fun immersiveCornerShadeMultipliesTheTwoEdgeTints() {
+        assertEquals(1f, immersiveOuterShade(0f, 0f, 0.34f), 0f)
+        assertEquals(0.83f, immersiveOuterShade(0.5f, 0f, 0.34f), 0.001f)
+        assertEquals(0.6889f, immersiveOuterShade(0.5f, 0.5f, 0.34f), 0.001f)
+        assertEquals(0.4356f, immersiveOuterShade(1f, 1f, 0.34f), 0.001f)
     }
 
     @Test

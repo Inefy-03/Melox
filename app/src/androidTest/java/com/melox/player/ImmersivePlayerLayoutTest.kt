@@ -64,7 +64,7 @@ import com.melox.player.ui.component.playback.rememberImmersiveThumbnailReady
 import com.melox.player.ui.screen.playback.ArtworkBlend
 import com.melox.player.ui.screen.playback.LyricsView
 import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
-import com.melox.player.ui.screen.playback.ImmersiveArtworkPlacement
+import com.melox.player.ui.screen.playback.ImmersiveCoverLayout
 import com.melox.player.ui.screen.playback.ImmersivePlayerArtwork
 import com.melox.player.ui.screen.playback.PlayerArtwork
 import com.melox.player.ui.screen.playback.drawPortraitLyricsCover
@@ -195,7 +195,7 @@ class ImmersivePlayerLayoutTest {
     @Test
     fun resizedViewportDrawsTheCoverWithItsFirstBackgroundFrame() {
         val landscape = mutableStateOf(false)
-        val placement = mutableStateOf(ImmersiveArtworkPlacement(IntSize.Zero, Rect.Zero, Rect.Zero, null))
+        val placement = mutableStateOf(ImmersiveCoverLayout(IntSize.Zero, Rect.Zero, Rect.Zero, null))
         val firstDraws = LinkedBlockingQueue<Pair<Boolean, Boolean>>()
         val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
             eraseColor(android.graphics.Color.MAGENTA)
@@ -238,7 +238,7 @@ class ImmersivePlayerLayoutTest {
                                     Spacer(Modifier.matchParentSize().onGloballyPositioned {
                                         val coverEdge = minOf(it.size.width, it.size.height).toFloat()
                                         val frame = Rect(0f, 0f, coverEdge, coverEdge)
-                                        placement.value = ImmersiveArtworkPlacement(it.size, frame, frame, null)
+                                        placement.value = ImmersiveCoverLayout(it.size, frame, frame, null)
                                     })
                                 }
                             }
@@ -260,7 +260,7 @@ class ImmersivePlayerLayoutTest {
     fun portraitCoverDrawsAtBothEndpointsAndRetracesThePathWhenThePagerReverses() {
         val progress = mutableFloatStateOf(0f)
         val headerAlpha = mutableFloatStateOf(1f)
-        val placement = mutableStateOf(ImmersiveArtworkPlacement(IntSize.Zero, Rect.Zero, Rect.Zero, null))
+        val placement = mutableStateOf(ImmersiveCoverLayout(IntSize.Zero, Rect.Zero, Rect.Zero, null))
         val viewport = AtomicReference(Rect.Zero)
         val ready = CountDownLatch(1)
         val coverColor = android.graphics.Color.MAGENTA
@@ -286,7 +286,7 @@ class ImmersivePlayerLayoutTest {
                                     val edge = minOf(it.size.width, it.size.height).toFloat()
                                     val source = Rect(0.1f * edge, 0.32f * edge, 0.7f * edge, 0.92f * edge)
                                     val target = Rect(0.2f * edge, 0.06f * edge, 0.4f * edge, 0.26f * edge)
-                                    placement.value = ImmersiveArtworkPlacement(it.size, source, source, null, target)
+                                    placement.value = ImmersiveCoverLayout(it.size, source, source, null, target)
                                     viewport.set(it.boundsInRoot())
                                     ready.countDown()
                                 },
@@ -499,12 +499,12 @@ class ImmersivePlayerLayoutTest {
             assertNull(backdrop.rasterFor(landscape))
 
             val landscapeFrame = Rect(0f, 0f, 400f, 400f)
-            backdrops.placement = ImmersiveArtworkPlacement(IntSize(800, 400), landscapeFrame, landscapeFrame, landscape)
+            backdrops.placement = ImmersiveCoverLayout(IntSize(800, 400), landscapeFrame, landscapeFrame, landscape)
             backdrops.prepare(cachedSong)
             assertEquals(landscape.size, backdrop.rasterFor(landscape)?.size)
 
             val portraitFrame = Rect(0f, 120f, 400f, 520f)
-            backdrops.placement = ImmersiveArtworkPlacement(IntSize(400, 800), portraitFrame, portraitFrame, portrait)
+            backdrops.placement = ImmersiveCoverLayout(IntSize(400, 800), portraitFrame, portraitFrame, portrait)
             assertNull(backdrop.rasterFor(portrait))
             assertEquals(preview, backdrop.preview)
             backdrops.prepare(cachedSong)

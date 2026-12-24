@@ -9,6 +9,7 @@ import com.melox.player.ui.screen.playback.lyricGlyphOutsetPx
 import com.melox.player.ui.screen.playback.lyricRetainedTravelPx
 import com.melox.player.ui.screen.playback.lyricActualPlacementTranslation
 import com.melox.player.ui.screen.playback.lyricRetentionIsMeasured
+import com.melox.player.ui.screen.playback.lyricEdgePaddingPx
 import com.melox.player.ui.screen.playback.lyricCharacterFloatOffset
 import com.melox.player.ui.screen.playback.LYRIC_FLOAT_MAX_OFFSET_PX
 import org.junit.Assert.assertFalse
@@ -95,10 +96,26 @@ class LyricRenderingGeometryTest {
         assertFalse(lyricRetentionIsMeasured(640, 580, 840, 900, 900))
         assertFalse(lyricRetentionIsMeasured(640, 580, 1800, 420, 420))
         assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 900, 900))
-        assertTrue(lyricRetentionIsMeasured(641, 580, 1801, 900, 900))
+        assertTrue(lyricRetentionIsMeasured(641, 580, 1801, 901, 901))
         assertFalse(lyricRetentionIsMeasured(640, 580, 1800, 900, 900, -32))
-        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 900, 932, -32))
-        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 932, 900, 32))
+        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 868, 932, -32))
+        assertTrue(lyricRetentionIsMeasured(640, 580, 1800, 932, 868, 32))
+    }
+
+    @Test
+    fun scrollEdgesKeepVocalAndIntroWaitingAnchorsAtTheArtworkCenter() {
+        val viewport = 640
+        val reserve = 100
+        for (offset in listOf(-32, 0, 32)) {
+            val coverCenter = viewport / 2f + offset
+            for (anchor in listOf(58f, -12f)) {
+                val firstTop = lyricEdgePaddingPx(viewport, reserve, offset, anchor) - reserve
+                assertEquals(coverCenter, firstTop + anchor, 0f)
+            }
+            val lastAnchorFromBottom = 44f
+            val lastBottom = viewport + reserve - lyricEdgePaddingPx(viewport, reserve, -offset, lastAnchorFromBottom)
+            assertEquals(coverCenter, lastBottom - lastAnchorFromBottom, 0f)
+        }
     }
 
     @Test

@@ -879,13 +879,13 @@ class LyricsUiLogicTest {
     fun lyricFontScaleKeepsPercentageRangeForRequestedSpSizes() {
         assertEquals(24f, LYRIC_PRIMARY_FONT_SIZE_SP, 0f)
         assertEquals(28f, LYRIC_PRIMARY_LINE_HEIGHT_SP, 0f)
-        assertEquals(16f, LYRIC_TRANSLATION_FONT_SIZE_SP, 0f)
+        assertEquals(18f, LYRIC_TRANSLATION_FONT_SIZE_SP, 0f)
         assertEquals(22f, LYRIC_TRANSLATION_LINE_HEIGHT_SP, 0f)
         assertEquals(16f, LYRIC_PRIMARY_FONT_SIZE_SP * 0.6666667f, 0.0001f)
         assertEquals(24f, LYRIC_PRIMARY_FONT_SIZE_SP, 0.0001f)
         assertEquals(48f, LYRIC_PRIMARY_FONT_SIZE_SP * 2f, 0.0001f)
         assertEquals(
-            2f / 3f,
+            3f / 4f,
             LYRIC_TRANSLATION_FONT_SIZE_SP / LYRIC_PRIMARY_FONT_SIZE_SP,
             0.0001f,
         )

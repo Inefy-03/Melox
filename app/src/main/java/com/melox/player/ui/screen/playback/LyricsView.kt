@@ -160,7 +160,7 @@ internal const val LYRIC_PRIMARY_LINE_HEIGHT_SP = 28f
 internal const val LYRIC_ROMANIZATION_FONT_SIZE_SP = 14f
 internal const val LYRIC_ROMANIZATION_LINE_HEIGHT_SP = 16f
 internal const val LYRIC_INLINE_READING_FONT_SIZE_SP = 12f
-internal const val LYRIC_TRANSLATION_FONT_SIZE_SP = 16f
+internal const val LYRIC_TRANSLATION_FONT_SIZE_SP = LYRIC_PRIMARY_FONT_SIZE_SP * 0.75f
 internal const val LYRIC_TRANSLATION_LINE_HEIGHT_SP = 22f
 internal const val LYRIC_TRANSLATION_GAP_DP = 2f
 private val LyricLayerPaint = Paint()
@@ -373,9 +373,14 @@ internal fun lyricRetentionIsMeasured(
     beforePaddingPx: Int,
     afterPaddingPx: Int,
     anchorOffsetPx: Int = 0,
+    firstAnchorFromTopPx: Float = 0f,
+    lastAnchorFromBottomPx: Float = 0f,
 ): Boolean = measuredHeightPx == viewportHeightPx + reservePx * 2 &&
-    beforePaddingPx == viewportHeightPx / 2 + reservePx + anchorOffsetPx.coerceAtLeast(0) &&
-    afterPaddingPx == viewportHeightPx / 2 + reservePx + (-anchorOffsetPx).coerceAtLeast(0)
+    beforePaddingPx == lyricEdgePaddingPx(viewportHeightPx, reservePx, anchorOffsetPx, firstAnchorFromTopPx) &&
+    afterPaddingPx == lyricEdgePaddingPx(viewportHeightPx, reservePx, -anchorOffsetPx, lastAnchorFromBottomPx)
+
+internal fun lyricEdgePaddingPx(viewportHeightPx: Int, reservePx: Int, offsetPx: Int, itemExtentPx: Float): Int =
+    (viewportHeightPx / 2f + reservePx + offsetPx - itemExtentPx).roundToInt().coerceAtLeast(0)
 
 internal fun lyricActualPlacementTranslation(
     previousTranslationPx: Float,
@@ -823,7 +828,6 @@ internal fun LyricsView(
     )
     val viewConfiguration = LocalViewConfiguration.current
     val centerOffsetPx = with(density) { centerOffsetY.toPx() }
-    val anchorPaddingOffsetPx = centerOffsetPx.roundToInt()
     val firstLineBottoms = remember(document) { mutableStateMapOf<Int, Int>() }
     val estimatedFirstLineBottom = with(density) {
         (LYRIC_PRIMARY_LINE_HEIGHT_SP * lyricFontScale).sp.toPx()
@@ -831,9 +835,9 @@ internal fun LyricsView(
     fun measuredFirstLineBottom(index: Int): Float =
         firstLineBottoms[index]?.toFloat() ?: estimatedFirstLineBottom
     val keepAliveZone = 100.dp
-    val waitingState = remember(document, lyricTimeProvider, active) {
+    val waitingState = remember(document, lyricTimeProvider) {
         derivedStateOf(structuralEqualityPolicy()) {
-            if (active) document.interludeAt(lyricTimeProvider()) else null
+            document.interludeAt(lyricTimeProvider())
         }
     }
     val playbackFrame = remember(document, lyricTimeProvider, lyricAdvanceEnabled, waitingState) {
@@ -853,6 +857,12 @@ internal fun LyricsView(
     val centeredWaitingIndex = waiting?.nextIndex
     fun firstLineBottom(index: Int): Float =
         if (index == centeredWaitingIndex) waitAnchorFromNextTop else measuredFirstLineBottom(index)
+    var lastRowHeightPx by remember(document) { mutableIntStateOf(0) }
+    val latestWaitingIndex = rememberUpdatedState(centeredWaitingIndex)
+    fun edgeAnchor(index: Int): Float =
+        if (index == latestWaitingIndex.value) waitAnchorFromNextTop else measuredFirstLineBottom(index)
+    fun lastAnchorFromBottom(): Float =
+        if (lastRowHeightPx == 0) 0f else lastRowHeightPx - edgeAnchor(document.lines.lastIndex)
     var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var placedWaitingIndex by remember(document) { mutableStateOf<Int?>(null) }
     var lyricsOverscrollOffset by remember(document) { mutableFloatStateOf(0f) }
@@ -900,6 +910,7 @@ internal fun LyricsView(
     var viewportHeightPx by remember(document) { mutableIntStateOf(0) }
     var viewportWidthPx by remember(document) { mutableIntStateOf(0) }
     var lastCenteringGeometry by remember(document) { mutableStateOf<List<Any>?>(null) }
+    var wasCenteringActive by remember(document) { mutableStateOf(false) }
     var lastVisualFocusRenderIndex by remember(document) { mutableIntStateOf(-1) }
     val scrollInCode = remember { mutableStateOf(false) }
     val isManualScrolling by remember {
@@ -942,6 +953,8 @@ internal fun LyricsView(
             )
             var movement = Offset.Zero
             var browsingStarted = false
+            val startIndex = listState.firstVisibleItemIndex
+            val startOffset = listState.firstVisibleItemScrollOffset
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Final)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -962,6 +975,10 @@ internal fun LyricsView(
                             touchSlopPx = viewConfiguration.touchSlop,
                         )
                     ) {
+                        // A pull at a boundary moves only the elastic layer.
+                        if (listState.firstVisibleItemIndex == startIndex &&
+                            listState.firstVisibleItemScrollOffset == startOffset
+                        ) continue
                         browsingStarted = true
                         isUserBrowsingLyrics = true
                     }
@@ -1065,7 +1082,7 @@ internal fun LyricsView(
                     hasPositionedInitialFocus = hasPositionedInitialFocus,
                     centerOffsetUnchanged = lastCenteringGeometry == centeringGeometry,
                     isPreviewing = isPreviewing,
-                    active = active,
+                    active = active && wasCenteringActive,
                 )
                 val centeringLine = document.lines.getOrNull(visualFocusRenderIndex)
                 val nextTimestampGapMs = waiting?.let { it.endMs - it.startMs } ?: centeringLine?.let { line ->
@@ -1136,7 +1153,9 @@ internal fun LyricsView(
                         measuredHeightPx = measured.viewportSize.height,
                         beforePaddingPx = measured.beforeContentPadding,
                         afterPaddingPx = measured.afterContentPadding,
-                        anchorOffsetPx = anchorPaddingOffsetPx,
+                        anchorOffsetPx = centerOffsetPx.roundToInt(),
+                        firstAnchorFromTopPx = edgeAnchor(0),
+                        lastAnchorFromBottomPx = lastAnchorFromBottom(),
                     )
                 }
                 val placement = LazyLayoutScrollScope(listState, this)
@@ -1144,7 +1163,7 @@ internal fun LyricsView(
                 // A pre-wait snapshot may describe an obsolete native scroll anchor.
                 placementCommitted = withFrameNanos {
                     val currentTime = lyricTimeProvider()
-                    val currentWait = document.interludeAt(currentTime).takeIf { active }
+                    val currentWait = document.interludeAt(currentTime)
                     val currentFrame = document.lyricViewportPlaybackFrame(currentTime, lyricAdvanceEnabled, currentWait)
                     if (currentFrame.anchorIndex != visualFocusRenderIndex ||
                         currentWait?.nextIndex != centeredWaitingIndex
@@ -1228,6 +1247,7 @@ internal fun LyricsView(
             scrollInCode.value = false
         }
         if (!placementCommitted) return@LaunchedEffect
+        wasCenteringActive = active
         if (pendingSeekCenteringTargetIndex == visualFocusRenderIndex) {
             pendingSeekCenteringTargetIndex = -1
             pendingSeekCenteringDeltaPx = null
@@ -1311,16 +1331,23 @@ internal fun LyricsView(
         }
         val viewportHeight = maxHeight
         // Read retention during measurement so padding and viewport grow together before centering.
-        val listContentPadding = remember(document, horizontalPadding, viewportHeight, density, anchorPaddingOffsetPx) {
+        val listContentPadding = remember(
+            document, horizontalPadding, viewportHeight, density, centerOffsetPx,
+            waitAnchorFromNextTop, estimatedFirstLineBottom,
+        ) {
             object : PaddingValues {
                 override fun calculateLeftPadding(layoutDirection: LayoutDirection) = horizontalPadding
                 override fun calculateRightPadding(layoutDirection: LayoutDirection) = horizontalPadding
-                override fun calculateTopPadding() = verticalPadding(anchorPaddingOffsetPx)
-                override fun calculateBottomPadding() = verticalPadding(-anchorPaddingOffsetPx)
+                override fun calculateTopPadding() = verticalPadding(centerOffsetPx.roundToInt(), edgeAnchor(0))
+                override fun calculateBottomPadding() = verticalPadding(-centerOffsetPx.roundToInt(), lastAnchorFromBottom())
 
-                private fun verticalPadding(offsetPx: Int) = with(density) {
-                    (viewportHeight.roundToPx() / 2 + keepAliveZone.roundToPx() +
-                        retainedTravelPx.roundToInt() + offsetPx.coerceAtLeast(0)).toDp()
+                private fun verticalPadding(offsetPx: Int, itemExtentPx: Float) = with(density) {
+                    lyricEdgePaddingPx(
+                        viewportHeight.roundToPx(),
+                        keepAliveZone.roundToPx() + retainedTravelPx.roundToInt(),
+                        offsetPx,
+                        itemExtentPx,
+                    ).toDp()
                 }
             }
         }
@@ -1459,6 +1486,7 @@ internal fun LyricsView(
                                 if (lineBottom != AlignmentLine.Unspecified) {
                                     firstLineBottoms[index] = lineBottom
                                 }
+                                if (index == document.lines.lastIndex) lastRowHeightPx = row.height
                                 layout(row.width, row.height) { row.place(0, 0) }
                             }
                         },
@@ -1662,17 +1690,20 @@ private class WaitingDotsSeek(
 
 private class WaitingDotsPresentation {
     private var target: LyricWaitingTarget? = null
+    private var wasActive = false
     var transition by mutableStateOf<WaitingDotsSeek?>(null)
     var lastIncoming: WaitingDotsFrame? = null
     var lastOutgoing: List<WaitingDotsFrame> = emptyList()
 
     fun retarget(next: LyricWaitingTarget, active: Boolean) {
         val previous = target
-        target = next.takeIf { active }
+        val canAnimateSeek = active && wasActive && previous != null && next.seeksFrom(previous)
+        target = next
+        wasActive = active
         if (active && previous?.wait == next.wait) return
 
         // The old list item can leave the viewport on a seek. Keep its last drawn coordinates and fill.
-        if (active && previous != null && next.seeksFrom(previous)) {
+        if (canAnimateSeek) {
             val visible = lastOutgoing + listOfNotNull(lastIncoming?.takeIf { it.wait == previous.wait })
             val initialAlpha = visible.firstOrNull { it.wait == next.wait }?.visibility ?: 0f
             transition = if (next.wait != null || visible.isNotEmpty()) {
@@ -1728,6 +1759,17 @@ private fun DrawScope.drawInterlude(
 }
 
 private val LyricBlurSpec = tween<Float>(LYRIC_BLUR_ANIMATION_DURATION_MS)
+
+@Composable
+internal fun rememberLyricFocusBlur(enabled: Boolean, distance: Int, browsing: Boolean = false): State<Float> =
+    animateFloatAsState(
+        targetValue = lyricBlurRadiusTarget(enabled, distance, browsing),
+        animationSpec = LyricBlurSpec,
+        label = "lyricBlurRadius",
+    )
+
+internal fun LruCache<Float, BlurEffect>.lyricBlurEffect(radius: Float): BlurEffect? =
+    if (radius > 0f) get(radius) ?: BlurEffect(radius, radius, TileMode.Clamp).also { put(radius, it) } else null
 
 // A new distance retargets the layer, but only a focus change invalidates the row body.
 @Composable

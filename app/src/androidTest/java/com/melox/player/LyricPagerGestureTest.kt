@@ -71,10 +71,15 @@ class LyricPagerGestureTest {
     fun onlyArtworkReboundsWhileHiddenControlsStillPage() =
         runPagerChecks(checkEntry = false, checkOverscroll = true)
 
+    @Test
+    fun waitingIntroStaysAlignedWhenPagingAndAtBothScrollEdges() =
+        runPagerChecks(checkEntry = false, checkWaitingAndVerticalEdges = true)
+
     private fun runPagerChecks(
         checkEntry: Boolean,
         wordProgress: Boolean = false,
         checkOverscroll: Boolean = false,
+        checkWaitingAndVerticalEdges: Boolean = false,
     ) {
         val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply {
@@ -82,13 +87,14 @@ class LyricPagerGestureTest {
         }
         val position = mutableStateOf(0L)
         val updateTime = mutableStateOf(SystemClock.elapsedRealtime())
-        val playing = mutableStateOf(true)
+        val playing = mutableStateOf(!checkWaitingAndVerticalEdges)
         val playerActive = mutableStateOf(true)
         val discontinuityRevision = mutableStateOf(0L)
         val resumeKey = mutableStateOf(0)
         val document = LyricsDocument(
             texts.mapIndexed { index, text ->
-                LyricLine("", index * 60_000L, (index + 1) * 60_000L, text, emptyList(),
+                val start = if (checkWaitingAndVerticalEdges && index == 0) 8_000L else index * 60_000L
+                LyricLine("", start, (index + 1) * 60_000L, text, emptyList(),
                     text.takeIf { wordProgress })
             },
             LyricsFormat.LRC, LyricsSource.SIDECAR,
@@ -204,6 +210,33 @@ class LyricPagerGestureTest {
                     return@use
                 }
                 selectPage(pager, 1)
+                if (checkWaitingAndVerticalEdges) {
+                    // Pause inside the intro with the dots fully revealed, then revisit the page.
+                    scenario.onActivity {
+                        position.value = 4_000L
+                        discontinuityRevision.value++
+                    }
+                    frames(90)
+                    val incomingTop = rowBounds(0).top
+                    assertTrue(incomingTop > bounds.centerY())
+                    selectPage(pager, 0)
+                    selectPage(pager, 1)
+                    assertTrue(abs(rowBounds(0).top - incomingTop) <= 3)
+                    swipe(bounds, 0.5f, 0.5f, 120f * density)
+                    frames(90)
+                    assertTrue(abs(rowBounds(0).top - incomingTop) <= 3)
+
+                    scenario.onActivity {
+                        position.value = texts.lastIndex * 60_000L
+                        discontinuityRevision.value++
+                    }
+                    frames(120)
+                    assertFirstLineBottomAligned(texts.lastIndex, bounds.centerY())
+                    swipe(bounds, 0.5f, 0.5f, -120f * density)
+                    frames(90)
+                    assertFirstLineBottomAligned(texts.lastIndex, bounds.centerY())
+                    return@use
+                }
                 assertFirstLineBottomAligned(0, bounds.centerY())
                 if (checkEntry) {
                     // Hidden playback must be positioned before any visible catch-up spring.

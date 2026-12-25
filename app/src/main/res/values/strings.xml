@@ -365,6 +365,9 @@
     <string name="settings_dynamic_color_title">Monet Colors</string>
     <string name="settings_theme_pure_black">Pure black background</string>
     <string name="settings_theme_pure_black_summary">Use a pure black background in dark mode</string>
+    <string name="settings_interface_scale">Interface scale</string>
+    <string name="settings_interface_scale_summary">Global display scale (%1$d%%–%2$d%%)</string>
+    <string name="settings_interface_scale_percent" translatable="false">%1$d%%</string>
     <string name="settings_monet_palette_style">Palette Style</string>
     <string name="settings_monet_color_spec">Color Spec</string>
     <string name="settings_monet_spec_2026" translatable="false">Spec2026</string>

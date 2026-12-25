@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
+import com.melox.player.model.MIN_INTERFACE_SCALE_PERCENT
+import com.melox.player.model.MAX_INTERFACE_SCALE_PERCENT
+import com.melox.player.model.normalizeInterfaceScalePercent
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.component.TopAppBar
@@ -81,6 +84,7 @@ fun ThemeSettingsScreen(
     onImmersiveModeChange: (Boolean) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
     onPureBlackBackgroundChange: (Boolean) -> Unit,
+    onInterfaceScaleChange: (Int) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onDynamicColorPaletteStyleChange: (ThemePaletteStyle) -> Unit,
     onDynamicColorSpecChange: (ThemeColorSpec) -> Unit,
@@ -334,6 +338,10 @@ fun ThemeSettingsScreen(
                                 onHideStatusBarChange(checked)
                             },
                         )
+                        InterfaceScalePreference(
+                            percent = settings.interfaceScalePercent,
+                            onPercentChange = onInterfaceScaleChange,
+                        )
                     }
                 }
                 item {
@@ -457,6 +465,74 @@ fun ThemeSettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun InterfaceScalePreference(percent: Int, onPercentChange: (Int) -> Unit) {
+    var draft by remember(percent) { mutableFloatStateOf(percent.toFloat()) }
+    var showEditor by remember { mutableStateOf(false) }
+    val editor = rememberTextFieldState()
+    val title = stringResource(R.string.settings_interface_scale)
+    val summary = stringResource(
+        R.string.settings_interface_scale_summary, MIN_INTERFACE_SCALE_PERCENT, MAX_INTERFACE_SCALE_PERCENT,
+    )
+    fun commit(value: Int) {
+        val normalized = normalizeInterfaceScalePercent(value)
+        draft = normalized.toFloat()
+        if (normalized != percent) onPercentChange(normalized)
+    }
+    ArrowPreference(
+        title = title,
+        summary = summary,
+        endActions = { StylePreferenceValue(stringResource(R.string.settings_interface_scale_percent, draft.roundToInt())) },
+        bottomAction = {
+            Slider(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                valueRange = MIN_INTERFACE_SCALE_PERCENT.toFloat()..MAX_INTERFACE_SCALE_PERCENT.toFloat(),
+                onValueChangeFinished = { commit(draft.roundToInt()) },
+                showKeyPoints = true,
+                keyPoints = listOf(80f, 90f, 100f, 110f),
+                magnetThreshold = 0.01f,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+            )
+        },
+        onClick = {
+            editor.setTextAndPlaceCursorAtEnd(draft.roundToInt().toString())
+            showEditor = true
+        },
+        holdDownState = showEditor,
+    )
+    OverlayDialog(show = showEditor, title = title, summary = summary, onDismissRequest = { showEditor = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassTextField(
+                state = editor,
+                modifier = Modifier.fillMaxWidth(),
+                inputTransformation = InputTransformation {
+                    if (length > 3 || !asCharSequence().all(Char::isDigit)) revertAllChanges()
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                trailingIcon = {
+                    Text(
+                        text = "%",
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+            )
+            OverlayDialogActions(
+                dismissText = stringResource(R.string.clear_queue_confirm_cancel),
+                confirmText = stringResource(R.string.clear_queue_confirm_confirm),
+                onDismiss = { showEditor = false },
+                onConfirm = {
+                    commit(editor.text.toString().toIntOrNull() ?: draft.roundToInt())
+                    showEditor = false
+                },
+            )
         }
     }
 }

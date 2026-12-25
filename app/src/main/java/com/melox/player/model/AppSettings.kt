@@ -28,6 +28,13 @@ internal fun effectiveThemeMode(themeMode: ThemeMode, systemDark: Boolean): Them
         themeMode
     }
 
+internal const val MIN_INTERFACE_SCALE_PERCENT = 80
+internal const val MAX_INTERFACE_SCALE_PERCENT = 110
+internal const val DEFAULT_INTERFACE_SCALE_PERCENT = 100
+
+internal fun normalizeInterfaceScalePercent(percent: Int): Int =
+    percent.coerceIn(MIN_INTERFACE_SCALE_PERCENT, MAX_INTERFACE_SCALE_PERCENT)
+
 /** Selects the seed used when dynamic colors are enabled. */
 enum class DynamicColorSource {
     DESKTOP,
@@ -378,6 +385,7 @@ data class AppSettings(
     val defaultHomePage: BottomBarTab = BottomBarTab.HOME,
     val selectedBottomBarStyle: BottomBarStyle? = null,
     val pureBlackBackground: Boolean = false,
+    val interfaceScalePercent: Int = DEFAULT_INTERFACE_SCALE_PERCENT,
 ) {
     /** Backwards-compatible derived flag; only the circular shape crops playback artwork. */
     val circularArtwork: Boolean

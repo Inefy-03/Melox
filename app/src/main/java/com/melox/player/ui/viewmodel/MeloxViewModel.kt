@@ -479,6 +479,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setPureBlackBackground(enabled) }
     }
 
+    fun setInterfaceScalePercent(percent: Int) {
+        viewModelScope.launch { settingsRepository.setInterfaceScalePercent(percent) }
+    }
+
     fun setDynamicColorEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setDynamicColorEnabled(enabled)

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.ThemeMode
+import com.melox.player.model.normalizeInterfaceScalePercent
 import com.melox.player.ui.theme.rememberPlaybackContentColor
 import com.melox.player.ui.theme.ArtworkContainerColors
 import com.melox.player.ui.theme.ThemePaletteTarget
@@ -49,6 +50,14 @@ class ThemePaletteRefreshTest {
         assertEquals(colors, colors.withMonetBackground(true, ColorSchemeMode.MonetSystem, dark = false))
         assertEquals(colors, colors.withMonetBackground(true, ColorSchemeMode.Dark, dark = true))
         assertEquals(colors, colors.withMonetBackground(false, ColorSchemeMode.MonetDark, dark = true))
+    }
+
+    @Test
+    fun interfaceScaleKeepsWholePercentValuesWithinTheSliderRange() {
+        assertEquals(100, AppSettings().interfaceScalePercent)
+        assertEquals(80, normalizeInterfaceScalePercent(79))
+        assertEquals(97, normalizeInterfaceScalePercent(97))
+        assertEquals(110, normalizeInterfaceScalePercent(111))
     }
 
     @Test

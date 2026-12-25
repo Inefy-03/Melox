@@ -348,6 +348,8 @@
     <string name="settings_dynamic_color_title">Monet 取色</string>
     <string name="settings_theme_pure_black">純黑背景</string>
     <string name="settings_theme_pure_black_summary">深色模式下使用純黑背景</string>
+    <string name="settings_interface_scale">介面縮放</string>
+    <string name="settings_interface_scale_summary">全域顯示比例（%1$d%%–%2$d%%）</string>
     <string name="settings_monet_palette_style">色彩風格</string>
     <string name="settings_monet_color_spec">色彩規範</string>
     <string name="settings_dynamic_color_summary">根據來源調整應用配色</string>

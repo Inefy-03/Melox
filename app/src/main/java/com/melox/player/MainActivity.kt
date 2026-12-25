@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 import androidx.core.content.IntentCompat
@@ -103,9 +105,19 @@ class MainActivity : AppCompatActivity() {
             val settingsReady by remember(appState) {
                 derivedStateOf(structuralEqualityPolicy()) { appState.value.settingsLoaded }
             }
+            val scalePercent by remember(appState) {
+                derivedStateOf { appState.value.settings.interfaceScalePercent }
+            }
+            val platformDensity = LocalDensity.current
+            val interfaceDensity = remember(platformDensity, scalePercent) {
+                Density(platformDensity.density * (scalePercent / 100f), platformDensity.fontScale)
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val size = IntSize(constraints.maxWidth, constraints.maxHeight)
-                CompositionLocalProvider(LocalAdaptiveWindowSize provides size) {
+                CompositionLocalProvider(
+                    LocalAdaptiveWindowSize provides size,
+                    LocalDensity provides interfaceDensity,
+                ) {
                     // Capture the configured starting tab in its final activity-root coordinates.
                     var frameRecorded by remember(startupFrame, size) { mutableStateOf(false) }
                     var preparedFrame by remember(startupFrame, size) { mutableStateOf<Result<ImageBitmap>?>(null) }

@@ -65,6 +65,8 @@ import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.resolveSettingsEntryPage
 import com.melox.player.model.DynamicColorSource
+import com.melox.player.model.DEFAULT_INTERFACE_SCALE_PERCENT
+import com.melox.player.model.normalizeInterfaceScalePercent
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.melox.player.model.CoverShape
@@ -185,6 +187,9 @@ class SettingsRepository(context: Context) {
                 }
                 ?: ThemeMode.SYSTEM,
             pureBlackBackground = preferences[Keys.PureBlackBackground] ?: false,
+            interfaceScalePercent = normalizeInterfaceScalePercent(
+                preferences[Keys.InterfaceScalePercent] ?: DEFAULT_INTERFACE_SCALE_PERCENT,
+            ),
             dynamicColorEnabled = preferences[Keys.DynamicColorEnabled] ?: false,
             dynamicColorPaletteStyle = preferences[Keys.DynamicColorPaletteStyle]
                 ?.let { enumValueOrDefault(it, ThemePaletteStyle.Cmf) } ?: ThemePaletteStyle.Cmf,
@@ -588,6 +593,10 @@ class SettingsRepository(context: Context) {
 
     suspend fun setPureBlackBackground(enabled: Boolean) {
         dataStore.edit { it[Keys.PureBlackBackground] = enabled }
+    }
+
+    suspend fun setInterfaceScalePercent(percent: Int) {
+        dataStore.edit { it[Keys.InterfaceScalePercent] = normalizeInterfaceScalePercent(percent) }
     }
 
     suspend fun setDynamicColorEnabled(enabled: Boolean) {
@@ -1159,6 +1168,7 @@ class SettingsRepository(context: Context) {
     private object Keys {
         val ThemeMode = stringPreferencesKey("theme_mode")
         val PureBlackBackground = booleanPreferencesKey("pure_black_background")
+        val InterfaceScalePercent = intPreferencesKey("interface_scale_percent")
         val DynamicColorEnabled = booleanPreferencesKey("dynamic_color_enabled")
         val DynamicColorPaletteStyle = stringPreferencesKey("dynamic_color_palette_style")
         val DynamicColorSpec = stringPreferencesKey("dynamic_color_spec")

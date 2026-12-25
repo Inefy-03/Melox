@@ -2402,6 +2402,8 @@ fun MeloxApp(
                                                                 viewModel::setHideStatusBar,
                                                             onPureBlackBackgroundChange =
                                                                 viewModel::setPureBlackBackground,
+                                                            onInterfaceScaleChange =
+                                                                viewModel::setInterfaceScalePercent,
                                                             onDynamicColorChange =
                                                                 viewModel::setDynamicColorEnabled,
                                                             onDynamicColorPaletteStyleChange =

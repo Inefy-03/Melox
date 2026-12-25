@@ -1,6 +1,5 @@
 package com.melox.player.data.repository
 
-import kotlin.math.roundToInt
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -33,6 +32,9 @@ import com.melox.player.model.AppSettings
 import com.melox.player.model.ArtworkLyricTextSizeRange
 import com.melox.player.model.DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP
 import com.melox.player.model.DesktopLyricsDisplay
+import com.melox.player.model.EQUALIZER_BAND_COUNT
+import com.melox.player.model.EqualizerPreset
+import com.melox.player.model.EqualizerSettings
 import com.melox.player.model.TrackTransitionMode
 import com.melox.player.model.TrackTransitionSettings
 import com.melox.player.model.TransientAudioFocusBehavior
@@ -106,6 +108,7 @@ class SettingsRepository(context: Context) {
     private val backgroundImageMutex = Mutex()
     private val playbackExclusionRestoreMutex = Mutex()
     private val playbackExclusionSnapshot = MutableStateFlow(PlaybackExclusionSnapshot())
+    private val equalizerPreview = MutableStateFlow<EqualizerSettings?>(null)
 
     private class PlaybackExclusionSnapshot(val frozenUris: Set<String>? = null)
 
@@ -119,6 +122,18 @@ class SettingsRepository(context: Context) {
             }
         }
         .map(::decodeSettings)
+
+    internal val playbackEqualizerGains: Flow<List<Float>> = combine(
+        settings.map { it.equalizer }.distinctUntilChanged(),
+        equalizerPreview,
+    ) { saved, preview -> (preview ?: saved).playbackGains }.distinctUntilChanged()
+
+    internal fun currentPlaybackEqualizerGains(saved: EqualizerSettings): List<Float> =
+        (equalizerPreview.value ?: saved).playbackGains
+
+    internal fun previewEqualizer(settings: EqualizerSettings?) {
+        equalizerPreview.value = settings
+    }
 
     internal val playbackHiddenTrackUris: Flow<Set<String>> = combine(
         settings.playbackExclusionUpdates(),
@@ -225,7 +240,14 @@ class SettingsRepository(context: Context) {
             transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
                 ?.let { enumValueOrDefault(it, TransientAudioFocusBehavior.DUCK) }
                 ?: TransientAudioFocusBehavior.DUCK,
-            equalizerGains = List(10) { band -> preferences[Keys.EqualizerBands[band]]?.let { (it * 2).roundToInt().coerceIn(-12, 12) / 2f } ?: 0f },
+            equalizer = EqualizerSettings(
+                enabled = preferences[Keys.EqualizerEnabled] ?: true,
+                preset = preferences[Keys.EqualizerPreset]
+                    ?.let { enumValueOrDefault(it, EqualizerPreset.CUSTOM) } ?: EqualizerPreset.CUSTOM,
+                customGains = Keys.EqualizerBands.map { key ->
+                    preferences[key]?.takeIf(Float::isFinite)?.coerceIn(-6f, 6f) ?: 0f
+                },
+            ),
             replayGainEnabled = preferences[Keys.ReplayGainEnabled] ?: DEFAULT_REPLAY_GAIN_ENABLED,
             autoPlayOnStart = preferences[Keys.AutoPlayOnStart] ?: false,
             previousTrackRestarts = preferences[Keys.PreviousTrackRestarts] ?: false,
@@ -673,12 +695,15 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.TransientAudioFocusBehavior] = behavior.name }
     }
 
-    suspend fun setEqualizerGain(band: Int, gain: Float) {
-        dataStore.edit { it[Keys.EqualizerBands[band]] = (gain * 2).roundToInt().coerceIn(-12, 12) / 2f }
-    }
-
-    suspend fun resetEqualizer() {
-        dataStore.edit { preferences -> Keys.EqualizerBands.forEach { preferences.remove(it) } }
+    internal suspend fun saveEqualizer(settings: EqualizerSettings) {
+        dataStore.edit { preferences ->
+            preferences[Keys.EqualizerEnabled] = settings.enabled
+            preferences[Keys.EqualizerPreset] = settings.preset.name
+            Keys.EqualizerBands.forEachIndexed { band, key ->
+                val gain = settings.customGains[band]
+                if (gain == 0f) preferences.remove(key) else preferences[key] = gain
+            }
+        }
     }
 
     suspend fun setReplayGainEnabled(enabled: Boolean) {
@@ -1102,7 +1127,9 @@ class SettingsRepository(context: Context) {
         val SmartTransitionOnRepeatOne = booleanPreferencesKey("smart_transition_on_repeat_one")
         val AudioFocusEnabled = booleanPreferencesKey("audio_focus_enabled")
         val TransientAudioFocusBehavior = stringPreferencesKey("transient_audio_focus_behavior")
-        val EqualizerBands = List(10) { androidx.datastore.preferences.core.floatPreferencesKey("equalizer_band_$it") }
+        val EqualizerEnabled = booleanPreferencesKey("equalizer_enabled")
+        val EqualizerPreset = stringPreferencesKey("equalizer_preset")
+        val EqualizerBands = List(EQUALIZER_BAND_COUNT) { floatPreferencesKey("equalizer_band_$it") }
         val ReplayGainEnabled = booleanPreferencesKey("replay_gain_enabled")
         val AutoPlayOnStart = booleanPreferencesKey("auto_play_on_start")
         val PreviousTrackRestarts = booleanPreferencesKey("previous_track_restarts")

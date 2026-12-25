@@ -284,7 +284,7 @@ data class AppSettings(
     val trackTransition: TrackTransitionSettings = TrackTransitionSettings(),
     val audioFocusEnabled: Boolean = true,
     val transientAudioFocusBehavior: TransientAudioFocusBehavior = TransientAudioFocusBehavior.DUCK,
-    val equalizerGains: List<Float> = List(10) { 0f },
+    val equalizer: EqualizerSettings = EqualizerSettings(),
     val replayGainEnabled: Boolean = DEFAULT_REPLAY_GAIN_ENABLED,
     val autoPlayOnStart: Boolean = false,
     val previousTrackRestarts: Boolean = false,

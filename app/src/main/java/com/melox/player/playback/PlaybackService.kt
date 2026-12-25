@@ -52,6 +52,7 @@ import com.melox.player.model.PlaybackSnapshot
 import com.melox.player.model.SleepTimerState
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.effectiveThemeMode
+import com.melox.player.model.flatEqualizerGains
 import com.melox.player.ui.locale.currentAppLanguage
 import com.melox.player.widget.PlaybackWidgetProvider
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
@@ -174,7 +175,7 @@ class PlaybackService : MediaSessionService() {
     }
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private lateinit var miniSnapshotStore: MiniPlaybackSnapshotStore
-    @Volatile private var equalizerGains = List(10) { 0f }
+    @Volatile private var equalizerGains = flatEqualizerGains
     private lateinit var settingsRepository: SettingsRepository
     private var snapshotDebounceJob: Job? = null
     private var snapshotRestorePending = false
@@ -551,10 +552,9 @@ class PlaybackService : MediaSessionService() {
             settingsRepository.loadSettings() to settingsRepository.loadPlaybackHiddenTrackUris()
         }
         replayGainEnabled = startupSettings.replayGainEnabled
-        equalizerGains = startupSettings.equalizerGains
+        equalizerGains = settingsRepository.currentPlaybackEqualizerGains(startupSettings.equalizer)
         serviceScope.launch {
-            settingsRepository.settings.map { it.equalizerGains }.distinctUntilChanged()
-                .collect { equalizerGains = it }
+            settingsRepository.playbackEqualizerGains.collect { equalizerGains = it }
         }
         notificationThemeMode = startupSettings.themeMode
         updateNotificationArtworkTheme(resources.configuration)

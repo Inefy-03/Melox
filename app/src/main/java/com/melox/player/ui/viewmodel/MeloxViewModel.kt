@@ -53,6 +53,8 @@ import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DesktopLyricsDisplay
+import com.melox.player.model.EqualizerEditSession
+import com.melox.player.model.EqualizerSettings
 import com.melox.player.model.TransientAudioFocusBehavior
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
@@ -180,6 +182,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 loaded = true,
             ),
         )
+    private val mutableEqualizerEdit = MutableStateFlow<EqualizerEditSession?>(null)
+    internal val equalizerEdit = mutableEqualizerEdit.asStateFlow()
+    private var equalizerEditActive = false
+    private var pendingEqualizerSave: EqualizerSettings? = null
 
     private val allLibraryTracks = MutableStateFlow<List<MusicTrack>>(emptyList())
     private val mutableHiddenFolderPaths = MutableStateFlow(initialSettings.blockedFolderPaths)
@@ -1521,12 +1527,50 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setSmartTransitionOnRepeatOne(enabled) }
     }
 
-    fun setEqualizerGain(band: Int, gain: Float) {
-        viewModelScope.launch { settingsRepository.setEqualizerGain(band, gain) }
+    internal fun beginEqualizerEdit() {
+        if (equalizerEditActive) return
+        equalizerEditActive = true
+        val settings = pendingEqualizerSave ?: loadedSettings.value.value.equalizer
+        mutableEqualizerEdit.value = EqualizerEditSession(settings)
     }
 
-    fun resetEqualizer() {
-        viewModelScope.launch { settingsRepository.resetEqualizer() }
+    internal fun editEqualizer(edit: (EqualizerEditSession) -> EqualizerEditSession) {
+        if (!equalizerEditActive) return
+        val current = mutableEqualizerEdit.value ?: return
+        val updated = edit(current)
+        if (updated == current) return
+        mutableEqualizerEdit.value = updated
+        settingsRepository.previewEqualizer(updated.settings)
+        if (!updated.hasPresetDraft) saveEqualizer(updated.settings)
+    }
+
+    internal fun finishEqualizerEdit() {
+        if (!equalizerEditActive) return
+        equalizerEditActive = false
+        // Keep the final frame stable while navigation animates the page out.
+        val draft = mutableEqualizerEdit.value?.settings ?: return
+        if (draft == (pendingEqualizerSave ?: loadedSettings.value.value.equalizer)) {
+            if (pendingEqualizerSave == null) settingsRepository.previewEqualizer(null)
+        } else {
+            saveEqualizer(draft)
+        }
+    }
+
+    private fun saveEqualizer(draft: EqualizerSettings) {
+        pendingEqualizerSave = draft
+        viewModelScope.launch {
+            try {
+                settingsRepository.saveEqualizer(draft)
+            } catch (failure: IOException) {
+                Log.w("MeloxViewModel", "Could not save equalizer settings", failure)
+            } finally {
+                if (pendingEqualizerSave === draft) {
+                    pendingEqualizerSave = null
+                    val activeSettings = mutableEqualizerEdit.value?.settings?.takeIf { equalizerEditActive }
+                    settingsRepository.previewEqualizer(activeSettings)
+                }
+            }
+        }
     }
 
     fun setReplayGainEnabled(enabled: Boolean) {
@@ -1780,6 +1824,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        if (equalizerEditActive || pendingEqualizerSave != null) settingsRepository.previewEqualizer(null)
         playbackController.release()
         super.onCleared()
     }

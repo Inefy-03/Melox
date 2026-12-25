@@ -551,6 +551,9 @@ fun MeloxApp(
     }
     var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
+    LaunchedEffect(showEqualizer) {
+        if (showEqualizer) viewModel.beginEqualizerEdit() else viewModel.finishEqualizerEdit()
+    }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
     }
@@ -1883,6 +1886,7 @@ fun MeloxApp(
         }
         fun popRoute() {
             if (showEqualizer) {
+                viewModel.finishEqualizerEdit()
                 showEqualizer = false
                 if (navBackStack.lastOrNull()?.let { (it as? AppNavDestination)?.route } == AppRoute.EQUALIZER) {
                     navBackStack.removeAt(navBackStack.lastIndex)
@@ -1963,6 +1967,7 @@ fun MeloxApp(
             )
             if (shouldHaptic) hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
             val wideSidebar = landscape && requestedBottomBarStyle == BottomBarStyle.GLASS
+            if (showEqualizer) viewModel.finishEqualizerEdit()
             Snapshot.withMutableSnapshot {
                 if (wideSidebar && (showEqualizer || currentRoute != AppRoute.ROOT)) {
                     sidebarEntryRoute = AppRoute.ROOT
@@ -2117,6 +2122,7 @@ fun MeloxApp(
                                     onNavigationTabSelected(libraryTab)
                                     libraryPagerSelection.snapToPage(librarySection)
                                 } else {
+                                    if (showEqualizer) viewModel.finishEqualizerEdit()
                                     Snapshot.withMutableSnapshot {
                                         if (showEqualizer || currentRoute != target) {
                                             sidebarEntryRoute = target
@@ -2601,13 +2607,15 @@ fun MeloxApp(
                                                             onBack = navigateBack,
                                                         )
 
-                                                    AppRoute.EQUALIZER -> EqualizerScreen(
-                                                        gains = settings.equalizerGains,
-                                                        onGainChange = viewModel::setEqualizerGain,
-                                                        onReset = viewModel::resetEqualizer,
-                                                        onBack = navigateBack,
-                                                        bottomContentPadding = routeBottomPadding,
-                                                    )
+                                                    AppRoute.EQUALIZER -> {
+                                                        val edit by viewModel.equalizerEdit.collectAsStateWithLifecycle()
+                                                        EqualizerScreen(
+                                                            settings = edit?.settings ?: settings.equalizer,
+                                                            onEdit = viewModel::editEqualizer,
+                                                            onBack = navigateBack,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                        )
+                                                    }
 
                                                     AppRoute.AUDIO_OUTPUT -> {
                                                         val highPrecision by viewModel.highPrecisionOutput.collectAsStateWithLifecycle()
@@ -2622,6 +2630,7 @@ fun MeloxApp(
                                                             audioSessionId = compactPlayback.audioSessionId,
                                                             onOpenEqualizer = {
                                                                 returnToPlayerFromEqualizer = false
+                                                                viewModel.beginEqualizerEdit()
                                                                 showEqualizer = true
                                                             },
                                                             highPrecisionOutput = highPrecision,
@@ -3118,6 +3127,7 @@ fun MeloxApp(
                             onDismiss = closePlayer,
                             onOpenEqualizer = {
                                 returnToPlayerFromEqualizer = true
+                                viewModel.beginEqualizerEdit()
                                 closePlayer()
                                 showEqualizer = true
                             },

@@ -1116,6 +1116,8 @@ fun MeloxApp(
                     useSmallTopAppBar = useSmallTopAppBar,
                     isRootPage = onBack == null,
                     hasAlphabetIndex = !overview,
+                    // Recreate the header and body slots as one layout when switching views.
+                    layoutKey = split,
                     actions = {
                         if (!overview) {
                             val sortIcon = if (split) MiuixIcons.Symbol.Sort1.toImageVector()

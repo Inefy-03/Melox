@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.melox.player.ui.component.adjustPadding
@@ -30,8 +31,9 @@ internal fun PlayerPage(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
+    layoutKey: Any? = null,
     content: @Composable (PaddingValues, ScrollBehavior) -> Unit,
-) {
+) = key(layoutKey) {
     val landscapeNavigation = LocalLandscapeNavigation.current.takeIf { isRootPage }
     val replaceTitle = landscapeNavigation?.labels?.contains(title) == true
     PageScaffold(

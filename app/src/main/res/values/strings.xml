@@ -218,6 +218,7 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="previous_track">Previous song</string>
+    <string name="restart_current_track">Back to start</string>
     <string name="next_track">Next song</string>
     <string name="playback_mode_order">Order playback</string>
     <string name="playback_mode_repeat_one">Repeat one</string>

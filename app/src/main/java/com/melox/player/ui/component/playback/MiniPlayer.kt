@@ -57,9 +57,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -99,7 +101,8 @@ internal fun MiniPlayer(
     interactiveHighlight: InteractiveHighlight,
     onOpen: (Float, Float) -> Unit,
     onTogglePlayPause: () -> Unit,
-    onPrevious: () -> Unit,
+    onPrevious: (restartCurrent: Boolean) -> Unit,
+    willRestartOnPrevious: () -> Boolean,
     onNext: () -> Unit,
     onOpenQueue: () -> Unit,
     onPlayerDragStart: (Float, Float) -> Unit,
@@ -397,6 +400,7 @@ internal fun MiniPlayer(
                 SwipeableMetadata(
                     playback = playback,
                     onPrevious = onPrevious,
+                    willRestartOnPrevious = willRestartOnPrevious,
                     onNext = onNext,
                     onSwipeStart = swipeState::begin,
                     onSwipeDrag = {
@@ -500,9 +504,10 @@ private fun MiniPlayerArtwork(
 }
 
 @Composable
-private fun SwipeableMetadata(
+internal fun SwipeableMetadata(
     playback: PlaybackUiState,
-    onPrevious: () -> Unit,
+    onPrevious: (restartCurrent: Boolean) -> Unit,
+    willRestartOnPrevious: () -> Boolean,
     onNext: () -> Unit,
     onSwipeStart: () -> Unit,
     onSwipeDrag: (Float) -> Unit,
@@ -514,6 +519,10 @@ private fun SwipeableMetadata(
     subtitleContent: (@Composable (String?, String, TextStyle, Color, Dp) -> Unit)? = null,
 ) {
     val item = playback.currentItem
+    val currentPlayback by rememberUpdatedState(playback)
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentWillRestartOnPrevious by rememberUpdatedState(willRestartOnPrevious)
+    val currentOnNext by rememberUpdatedState(onNext)
     val currentOnSwipeStart by rememberUpdatedState(onSwipeStart)
     val currentOnSwipeDrag by rememberUpdatedState(onSwipeDrag)
     val currentOnSwipeRelease by rememberUpdatedState(onSwipeRelease)
@@ -528,18 +537,45 @@ private fun SwipeableMetadata(
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var horizontalOffset by remember { mutableFloatStateOf(0f) }
+    var restartOnSwipe by remember { mutableStateOf(false) }
     var thresholdHapticDirection by remember { mutableIntStateOf(0) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     var contentWidth by remember { mutableFloatStateOf(1f) }
-    var labelWidth by remember { mutableFloatStateOf(0f) }
     val edgeMaskWidthPx = with(LocalDensity.current) { MiniMetadataEdgeMaskWidth.toPx() }
     val labelSpacingPx = with(LocalDensity.current) { MiniMetadataLabelSpacing.toPx() }
     var visibleMetadata by remember { mutableStateOf(liveMetadata) }
     var outgoingMetadata by remember { mutableStateOf<MiniPlayerMetadata?>(null) }
     var crossfadeProgress by remember { mutableFloatStateOf(1f) }
-    var expectedSwipeMediaId by remember { mutableStateOf<String?>(null) }
     val titleColor = MiuixTheme.colorScheme.onBackground
     val artistColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val previousLabel = stringResource(R.string.previous_track)
+    val restartLabel = stringResource(R.string.restart_current_track)
+    val nextLabel = stringResource(R.string.next_track)
+    val labelStyle = MiuixTheme.textStyles.body2
+    val textMeasurer = rememberTextMeasurer()
+    fun labelForSwipe(offset: Float, restarts: Boolean): String = when {
+        offset > 0f -> if (restarts) restartLabel else previousLabel
+        offset < 0f -> nextLabel
+        else -> ""
+    }
+    fun measureLabel(label: String): Float = if (label.isEmpty()) 0f else textMeasurer.measure(
+        text = label,
+        style = labelStyle,
+        maxLines = 1,
+        constraints = Constraints(maxWidth = contentWidth.toInt()),
+    ).size.width.toFloat()
+
+    val currentSwipeCommits by rememberUpdatedState<(Float, Boolean) -> Boolean> { offset, restarts ->
+        miniMetadataSwipeCommits(
+            offsetPx = offset,
+            contentWidthPx = contentWidth,
+            labelWidthPx = measureLabel(labelForSwipe(offset, restarts)),
+            edgeMaskWidthPx = edgeMaskWidthPx,
+            labelSpacingPx = labelSpacingPx,
+        )
+    }
+    val swipeLabel = labelForSwipe(horizontalOffset, restartOnSwipe)
+    val labelWidth = measureLabel(swipeLabel)
     val swipeProgress =
         (
             abs(horizontalOffset) /
@@ -550,28 +586,29 @@ private fun SwipeableMetadata(
                     labelSpacingPx = labelSpacingPx,
                 )
             ).coerceIn(0f, 1f)
-    val swipeLabel = when {
-        horizontalOffset > 0f -> stringResource(R.string.previous_track)
-        horizontalOffset < 0f -> stringResource(R.string.next_track)
-        else -> ""
-    }
-
     LaunchedEffect(liveMetadata) {
-        if (hasExpectedMiniMetadataSwipeTarget(expectedSwipeMediaId, liveMetadata.mediaId)) {
-            expectedSwipeMediaId = null
-            return@LaunchedEffect
+        if (liveMetadata != visibleMetadata) {
+            outgoingMetadata = visibleMetadata
+            crossfadeProgress = 0f
+            visibleMetadata = liveMetadata
         }
-        if (liveMetadata == visibleMetadata) return@LaunchedEffect
-        settleJob?.cancel()
-        horizontalOffset = 0f
-        outgoingMetadata = visibleMetadata
-        visibleMetadata = liveMetadata
-        val animation = Animatable(0f)
+        if (outgoingMetadata == null) return@LaunchedEffect
+        val animation = Animatable(crossfadeProgress)
         animation.animateTo(1f, tween(MiniMetadataReturnDurationMillis)) {
             crossfadeProgress = value
         }
         crossfadeProgress = 1f
         outgoingMetadata = null
+    }
+
+    fun settleSwipe() {
+        val startOffset = horizontalOffset
+        settleJob = scope.launch {
+            Animatable(startOffset).animateTo(0f, tween(MiniMetadataReturnDurationMillis)) {
+                horizontalOffset = value
+            }
+            horizontalOffset = 0f
+        }
     }
 
     Box(
@@ -606,6 +643,7 @@ private fun SwipeableMetadata(
                             swipeActive = true
                             currentOnSwipeStart()
                             settleJob?.cancel()
+                            horizontalOffset = 0f
                             thresholdHapticDirection = 0
                         },
                         onHorizontalDrag = { change, dragAmount ->
@@ -614,17 +652,11 @@ private fun SwipeableMetadata(
                             val updatedOffset =
                                 (horizontalOffset + dragAmount).coerceIn(-contentWidth, contentWidth)
                             horizontalOffset = updatedOffset
+                            restartOnSwipe = updatedOffset > 0f && currentWillRestartOnPrevious()
                             val currentThresholdDirection = miniMetadataSwipeThresholdDirection(
                                 offsetPx = updatedOffset,
-                                commits = miniMetadataSwipeCommits(
-                                    offsetPx = updatedOffset,
-                                    contentWidthPx = contentWidth,
-                                    labelWidthPx = labelWidth,
-                                    edgeMaskWidthPx = edgeMaskWidthPx,
-                                    labelSpacingPx = labelSpacingPx,
-                                ),
-                                hasDifferentTarget =
-                                    playback.hasDifferentMetadataSwipeTarget(updatedOffset),
+                                commits = currentSwipeCommits(updatedOffset, restartOnSwipe),
+                                hasSwipeAction = currentPlayback.hasMetadataSwipeAction(updatedOffset, restartOnSwipe),
                             )
                             if (
                                 shouldTriggerMiniMetadataSwipeThresholdHaptic(
@@ -642,74 +674,32 @@ private fun SwipeableMetadata(
                             swipeActive = false
                             currentOnSwipeRelease()
                             val startOffset = horizontalOffset
-                            val targetMetadata = playback.targetMetadataForSwipe(
-                                offset = startOffset,
-                                emptyTitle = emptyTitle,
-                                emptyArtist = emptyArtist,
-                                unknownArtist = unknownArtist,
-                            )
-                            val commits = miniMetadataSwipeCommits(
-                                offsetPx = startOffset,
-                                contentWidthPx = contentWidth,
-                                labelWidthPx = labelWidth,
-                                edgeMaskWidthPx = edgeMaskWidthPx,
-                                labelSpacingPx = labelSpacingPx,
-                            )
-                            settleJob = scope.launch {
-                                val oldMetadata = visibleMetadata
-                                val shouldCrossfade =
-                                    commits &&
-                                        targetMetadata != null &&
-                                        targetMetadata.mediaId != oldMetadata.mediaId
-                                if (shouldCrossfade) {
-                                    outgoingMetadata = oldMetadata
-                                    visibleMetadata = targetMetadata
-                                    crossfadeProgress = 0f
-                                    expectedSwipeMediaId = targetMetadata.mediaId
-                                }
-                                if (commits) {
-                                    if (startOffset > 0f) onPrevious() else onNext()
-                                }
-                                val animation = Animatable(startOffset)
-                                animation.animateTo(0f, tween(MiniMetadataReturnDurationMillis)) {
-                                    horizontalOffset = value
-                                    if (shouldCrossfade) {
-                                        crossfadeProgress =
-                                            (1f - abs(value) / abs(startOffset).coerceAtLeast(1f))
-                                                .coerceIn(0f, 1f)
-                                    }
-                                }
-                                horizontalOffset = 0f
-                                if (shouldCrossfade) {
-                                    crossfadeProgress = 1f
-                                    outgoingMetadata = null
-                                }
+                            restartOnSwipe = startOffset > 0f && currentWillRestartOnPrevious()
+                            if (currentSwipeCommits(startOffset, restartOnSwipe)) {
+                                if (startOffset > 0f) currentOnPrevious(restartOnSwipe) else currentOnNext()
                             }
+                            settleSwipe()
                             thresholdHapticDirection = 0
                         },
                         onDragCancel = {
                             swipeActive = false
                             currentOnSwipeRelease()
                             thresholdHapticDirection = 0
-                            settleJob = scope.launch {
-                                Animatable(horizontalOffset).animateTo(
-                                    0f,
-                                    tween(MiniMetadataReturnDurationMillis),
-                                ) {
-                                    horizontalOffset = value
-                                }
-                            }
+                            settleSwipe()
                         },
                     )
                 } finally {
-                    if (swipeActive) currentOnSwipeRelease()
+                    if (swipeActive) {
+                        currentOnSwipeRelease()
+                        settleSwipe()
+                    }
                 }
             },
     ) {
         if (swipeLabel.isNotEmpty()) {
             Text(
                 text = swipeLabel,
-                style = MiuixTheme.textStyles.body2,
+                style = labelStyle,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 1,
                 modifier = Modifier
@@ -720,7 +710,6 @@ private fun SwipeableMetadata(
                             Alignment.CenterEnd
                         },
                     )
-                    .onSizeChanged { labelWidth = it.width.toFloat() }
                     .graphicsLayer {
                         alpha = swipeProgress
                         translationX = if (horizontalOffset > 0f) {
@@ -835,11 +824,6 @@ private data class MiniPlayerMetadata(
     val artist: String,
 )
 
-internal fun hasExpectedMiniMetadataSwipeTarget(
-    expectedMediaId: String?,
-    displayedMediaId: String?,
-): Boolean = expectedMediaId != null && expectedMediaId == displayedMediaId
-
 @Composable
 private fun MiniMetadataColumn(
     metadata: MiniPlayerMetadata,
@@ -900,28 +884,10 @@ private fun PlaybackQueueItem?.toMiniPlayerMetadata(
     )
 }
 
-private fun PlaybackUiState.targetMetadataForSwipe(
-    offset: Float,
-    emptyTitle: String,
-    emptyArtist: String,
-    unknownArtist: String,
-): MiniPlayerMetadata? {
-    if (offset == 0f || queue.isEmpty() || currentIndex !in queue.indices) return null
-    val targetIndex = if (offset > 0f) {
-        (currentIndex - 1 + queue.size) % queue.size
-    } else {
-        (currentIndex + 1) % queue.size
-    }
-    return queue.getOrNull(targetIndex)?.toMiniPlayerMetadata(
-        emptyTitle = emptyTitle,
-        emptyArtist = emptyArtist,
-        unknownArtist = unknownArtist,
-    )
-}
-
-internal fun PlaybackUiState.hasDifferentMetadataSwipeTarget(offset: Float): Boolean {
+internal fun PlaybackUiState.hasMetadataSwipeAction(offset: Float, restartsTrack: Boolean): Boolean {
     val currentMediaId = currentItem?.mediaId ?: return false
-    if (offset == 0f || queue.isEmpty() || currentIndex !in queue.indices) return false
+    if (offset == 0f) return false
+    if (offset > 0f && restartsTrack) return true
     val targetIndex = if (offset > 0f) {
         (currentIndex - 1 + queue.size) % queue.size
     } else {
@@ -963,9 +929,9 @@ internal fun miniMetadataSwipeCommits(
 internal fun miniMetadataSwipeThresholdDirection(
     offsetPx: Float,
     commits: Boolean,
-    hasDifferentTarget: Boolean,
+    hasSwipeAction: Boolean,
 ): Int = when {
-    !commits || !hasDifferentTarget -> 0
+    !commits || !hasSwipeAction -> 0
     offsetPx > 0f -> 1
     offsetPx < 0f -> -1
     else -> 0

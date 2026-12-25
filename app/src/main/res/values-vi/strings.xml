@@ -216,6 +216,7 @@
     <string name="play">Phát</string>
     <string name="pause">Tạm dừng</string>
     <string name="previous_track">Bài trước</string>
+    <string name="restart_current_track">Về đầu bài</string>
     <string name="next_track">Bài tiếp theo</string>
     <string name="playback_mode_order">Phát theo thứ tự</string>
     <string name="playback_mode_repeat_one">Lặp lại một bài</string>

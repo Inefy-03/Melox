@@ -1,6 +1,7 @@
 package com.melox.player
 
 import com.melox.player.playback.acceptTrackSkip
+import com.melox.player.playback.shouldRestartPreviousTrack
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackSkipDebounceTest {
+    @Test
+    fun previousRestartsOnlyWhenEnabledAndPastFiveSeconds() {
+        assertFalse(shouldRestartPreviousTrack(enabled = false, positionMs = 5_001L))
+        assertFalse(shouldRestartPreviousTrack(enabled = true, positionMs = 4_999L))
+        assertFalse(shouldRestartPreviousTrack(enabled = true, positionMs = 5_000L))
+        assertTrue(shouldRestartPreviousTrack(enabled = true, positionMs = 5_001L))
+        assertFalse(shouldRestartPreviousTrack(enabled = true, positionMs = 0L))
+    }
+
     @Test
     fun firstTapIsImmediateEvenJustAfterBoot() {
         val lastTap = AtomicLong(Long.MIN_VALUE)

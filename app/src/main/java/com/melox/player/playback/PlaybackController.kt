@@ -423,8 +423,16 @@ class PlaybackController(context: Context) {
         previousTrackRestarts = enabled
     }
 
-    fun previous(): Boolean {
-        if (previousTrackRestarts && state.value.positionMs > PREVIOUS_TRACK_RESTART_POSITION_MS) {
+    fun willRestartOnPrevious(): Boolean {
+        if (!previousTrackRestarts) return false
+        val positionMs = if (!released.get() && controllerFuture.isDone) {
+            runCatching(controllerFuture::get).getOrNull()?.currentPosition
+        } else null
+        return shouldRestartPreviousTrack(previousTrackRestarts, positionMs ?: state.value.positionMs)
+    }
+
+    fun previous(restartCurrent: Boolean = willRestartOnPrevious()): Boolean {
+        if (restartCurrent) {
             seekTo(0L)
             return true
         }
@@ -858,7 +866,8 @@ internal fun queueInsertionSourceOrders(
     return List(count) { first + it }
 }
 
-internal const val PREVIOUS_TRACK_RESTART_POSITION_MS = 5_000L
+internal fun shouldRestartPreviousTrack(enabled: Boolean, positionMs: Long): Boolean =
+    enabled && positionMs > 5_000L
 
 internal fun Player.adjacentMediaItemIndex(offset: Int): Int? {
     if (mediaItemCount <= 0) return null

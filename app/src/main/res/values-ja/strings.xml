@@ -207,6 +207,7 @@
     <string name="play">再生</string>
     <string name="pause">一時停止</string>
     <string name="previous_track">前の曲</string>
+    <string name="restart_current_track">曲の先頭に戻る</string>
     <string name="next_track">次の曲</string>
     <string name="playback_mode_order">順番に再生</string>
     <string name="playback_mode_repeat_one">1 曲リピート</string>

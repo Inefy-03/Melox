@@ -8,7 +8,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.PixelCopy
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,11 +46,19 @@ import androidx.compose.ui.zIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.melox.player.model.BottomBarStyle
+import com.melox.player.model.PlaybackQueueItem
+import com.melox.player.model.PlaybackUiState
+import com.melox.player.playback.acceptTrackSkip
+import com.melox.player.playback.shouldRestartPreviousTrack
 import com.melox.player.ui.component.animation.InteractiveHighlight
+import com.melox.player.ui.component.liquid.miniPlayerSurface
 import com.melox.player.ui.component.liquid.rememberCombinedBackdrop
 import com.melox.player.ui.component.playback.PlayerSheetContentOverlay
 import com.melox.player.ui.component.playback.PlayerSheetDragInputOverlay
 import com.melox.player.ui.component.playback.PlayerSheetTransitionState
+import com.melox.player.ui.component.playback.SwipeableMetadata
+import com.melox.player.ui.component.playback.playerSheetBarAlpha
 import com.melox.player.ui.component.playback.playerSheetMiniContentAlpha
 import com.melox.player.ui.component.playback.playerSheetVerticalTravel
 import com.melox.player.ui.component.playback.recordPlayerLayer
@@ -57,6 +67,8 @@ import com.melox.player.ui.component.playback.sharedContainerRenderRect
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,9 +77,129 @@ import org.junit.runner.RunWith
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 @RunWith(AndroidJUnit4::class)
 class PlayerSheetRenderingTest {
+    @Test
+    fun miniPlayerSwipeKeepsLiveMetadataOnRestartAndIgnoredSkips() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val queue = listOf("Alpha", "Bravo", "Charlie").map { title ->
+            PlaybackQueueItem(title, null, "content://music/$title", title, "$title artist", null, 30_000L, 0L, 0L)
+        }
+        val playback = mutableStateOf(PlaybackUiState(queue = queue, currentIndex = 1))
+        val lastSkip = AtomicLong(Long.MIN_VALUE)
+        var commandTime = 0L
+        var positionMs = 5_001L
+        val dragBounds = AtomicReference(Rect.Zero)
+        val laidOut = CountDownLatch(1)
+        lateinit var view: ComposeView
+
+        fun willRestart() = shouldRestartPreviousTrack(enabled = true, positionMs = positionMs)
+
+        fun dispatch(action: Int, downTime: Long, fraction: Float) {
+            val bounds = dragBounds.get()
+            val event = MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), action,
+                bounds.left + bounds.width * fraction, bounds.center.y, 0,
+            )
+            try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+
+        fun dragRight(): Long = SystemClock.uptimeMillis().also { downTime ->
+            dispatch(MotionEvent.ACTION_DOWN, downTime, 0.1f)
+            dispatch(MotionEvent.ACTION_MOVE, downTime, 0.5f)
+            dispatch(MotionEvent.ACTION_MOVE, downTime, 0.9f)
+        }
+
+        fun containsText(node: AccessibilityNodeInfo?, text: String): Boolean = node != null &&
+            (node.text?.toString() == text || (0 until node.childCount).any { containsText(node.getChild(it), text) })
+
+        fun awaitText(text: String, visible: Boolean = true) {
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            do {
+                instrumentation.waitForIdleSync()
+                if (containsText(instrumentation.uiAutomation.rootInActiveWindow, text) == visible) return
+                SystemClock.sleep(16)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            error("Expected visibility of '$text' to be $visible")
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                SwipeableMetadata(
+                                    playback = playback.value,
+                                    onPrevious = { restarts ->
+                                        if (restarts) {
+                                            positionMs = 0L
+                                        } else if (acceptTrackSkip(lastSkip, commandTime)) {
+                                            val previous = (playback.value.currentIndex + queue.lastIndex) % queue.size
+                                            playback.value = playback.value.copy(currentIndex = previous)
+                                        }
+                                    },
+                                    willRestartOnPrevious = ::willRestart,
+                                    onNext = {},
+                                    onSwipeStart = {},
+                                    onSwipeDrag = {},
+                                    onSwipeRelease = {},
+                                    titleStyle = MiuixTheme.textStyles.subtitle,
+                                    artistStyle = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier.fillMaxWidth().onGloballyPositioned {
+                                        dragBounds.set(it.boundsInRoot())
+                                        laidOut.countDown()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(laidOut.await(5, TimeUnit.SECONDS))
+            awaitText("Bravo")
+            var downTime = 0L
+            scenario.onActivity { downTime = dragRight() }
+            awaitText(view.context.getString(R.string.restart_current_track))
+            scenario.onActivity {
+                dispatch(MotionEvent.ACTION_UP, downTime, 0.9f)
+                assertEquals(0L, positionMs)
+            }
+            awaitText(view.context.getString(R.string.restart_current_track), visible = false)
+            awaitText("Bravo")
+            awaitText("Bravo artist")
+            awaitText("Alpha", visible = false)
+
+            scenario.onActivity {
+                positionMs = 5_000L
+                commandTime = 1_000L
+                downTime = dragRight()
+            }
+            awaitText(view.context.getString(R.string.previous_track))
+            scenario.onActivity { dispatch(MotionEvent.ACTION_UP, downTime, 0.9f) }
+            awaitText("Alpha")
+            awaitText("Alpha artist")
+            scenario.onActivity {
+                commandTime = 1_300L
+                dispatch(MotionEvent.ACTION_UP, dragRight(), 0.9f)
+                assertEquals(0, playback.value.currentIndex)
+            }
+            SystemClock.sleep(240)
+            awaitText("Charlie", visible = false)
+            awaitText("Alpha")
+            awaitText("Alpha artist")
+            scenario.onActivity {
+                commandTime = 1_601L
+                dispatch(MotionEvent.ACTION_UP, dragRight(), 0.9f)
+            }
+            awaitText("Charlie")
+            awaitText("Charlie artist")
+        }
+    }
+
     @Test
     fun expandedRoundTripPreparesCurrentFramesBeforeCollapsing() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

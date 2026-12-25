@@ -207,6 +207,7 @@
     <string name="play">播放</string>
     <string name="pause">暂停</string>
     <string name="previous_track">上一首</string>
+    <string name="restart_current_track">回到开头</string>
     <string name="next_track">下一首</string>
     <string name="playback_mode_order">顺序播放</string>
     <string name="playback_mode_repeat_one">单曲循环</string>

@@ -289,6 +289,7 @@ internal fun MiniPlayerHost(
         },
         onTogglePlayPause = viewModel::togglePlayPause,
         onPrevious = viewModel::previous,
+        willRestartOnPrevious = viewModel::willRestartOnPrevious,
         onNext = viewModel::next,
         onOpenQueue = onOpenQueue,
         onPlayerDragStart = onPlayerDragStart,

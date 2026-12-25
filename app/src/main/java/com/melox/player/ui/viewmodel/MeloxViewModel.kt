@@ -1475,7 +1475,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun seekTo(positionMs: Long) = playbackController.seekTo(positionMs)
 
-    fun previous() = playbackController.previous()
+    fun previous(restartCurrent: Boolean = willRestartOnPrevious()) = playbackController.previous(restartCurrent)
+
+    fun willRestartOnPrevious() = playbackController.willRestartOnPrevious()
 
     fun next() = playbackController.next()
 

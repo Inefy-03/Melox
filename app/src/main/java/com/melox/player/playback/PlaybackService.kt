@@ -808,9 +808,7 @@ class PlaybackService : MediaSessionService() {
             WidgetPlaybackCommand.PAUSE -> requestPlaybackIntent(player, false)
             WidgetPlaybackCommand.PREVIOUS, WidgetPlaybackCommand.NEXT -> {
                 val previous = command == WidgetPlaybackCommand.PREVIOUS
-                if (previous && playbackLyricsSettings.previousTrackRestarts &&
-                    player.currentPosition > PREVIOUS_TRACK_RESTART_POSITION_MS
-                ) {
+                if (previous && shouldRestartPreviousTrack(playbackLyricsSettings.previousTrackRestarts, player.currentPosition)) {
                     player.seekTo(0L)
                     return
                 }

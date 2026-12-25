@@ -17,8 +17,7 @@ import com.melox.player.ui.component.playback.PlayerSheetTransitionState
 import com.melox.player.ui.component.playback.SharedContainerCornerRadii
 import com.melox.player.ui.component.playback.artworkInsetRect
 import com.melox.player.ui.component.playback.fittedArtworkRect
-import com.melox.player.ui.component.playback.hasDifferentMetadataSwipeTarget
-import com.melox.player.ui.component.playback.hasExpectedMiniMetadataSwipeTarget
+import com.melox.player.ui.component.playback.hasMetadataSwipeAction
 import com.melox.player.ui.component.playback.miniMetadataSwipeThresholdDirection
 import com.melox.player.ui.component.playback.playerSheetBackgroundAlpha
 import com.melox.player.ui.component.playback.playerSheetBarAlpha
@@ -924,7 +923,7 @@ class PlayerSheetLogicTest {
     }
 
     @Test
-    fun metadataSwipeRequiresADifferentQueueTargetForHaptic() {
+    fun metadataSwipeAllowsRestartHapticEvenWithOnlyOneTrack() {
         val single = PlaybackUiState(
             queue = listOf(playbackQueueItem("one")),
             currentIndex = 0,
@@ -934,17 +933,13 @@ class PlayerSheetLogicTest {
             currentIndex = 0,
         )
 
-        assertFalse(single.hasDifferentMetadataSwipeTarget(-1f))
-        assertFalse(single.hasDifferentMetadataSwipeTarget(1f))
-        assertEquals(true, multiple.hasDifferentMetadataSwipeTarget(-1f))
-        assertEquals(true, multiple.hasDifferentMetadataSwipeTarget(1f))
-    }
-
-    @Test
-    fun emptyMiniPlayerStateIsNotTreatedAsASwipeTarget() {
-        assertFalse(hasExpectedMiniMetadataSwipeTarget(null, null))
-        assertFalse(hasExpectedMiniMetadataSwipeTarget("current", null))
-        assertTrue(hasExpectedMiniMetadataSwipeTarget("current", "current"))
+        assertFalse(single.hasMetadataSwipeAction(-1f, restartsTrack = false))
+        assertFalse(single.hasMetadataSwipeAction(1f, restartsTrack = false))
+        assertTrue(single.hasMetadataSwipeAction(1f, restartsTrack = true))
+        assertFalse(single.hasMetadataSwipeAction(-1f, restartsTrack = true))
+        assertFalse(PlaybackUiState().hasMetadataSwipeAction(1f, restartsTrack = true))
+        assertTrue(multiple.hasMetadataSwipeAction(-1f, restartsTrack = false))
+        assertTrue(multiple.hasMetadataSwipeAction(1f, restartsTrack = false))
     }
 
     @Test
@@ -954,7 +949,7 @@ class PlayerSheetLogicTest {
             miniMetadataSwipeThresholdDirection(
                 offsetPx = -100f,
                 commits = true,
-                hasDifferentTarget = true,
+                hasSwipeAction = true,
             ),
         )
         assertEquals(
@@ -962,7 +957,7 @@ class PlayerSheetLogicTest {
             miniMetadataSwipeThresholdDirection(
                 offsetPx = 0f,
                 commits = false,
-                hasDifferentTarget = true,
+                hasSwipeAction = true,
             ),
         )
         assertEquals(
@@ -970,7 +965,7 @@ class PlayerSheetLogicTest {
             miniMetadataSwipeThresholdDirection(
                 offsetPx = 100f,
                 commits = true,
-                hasDifferentTarget = true,
+                hasSwipeAction = true,
             ),
         )
         assertEquals(
@@ -978,7 +973,7 @@ class PlayerSheetLogicTest {
             miniMetadataSwipeThresholdDirection(
                 offsetPx = 100f,
                 commits = true,
-                hasDifferentTarget = false,
+                hasSwipeAction = false,
             ),
         )
 

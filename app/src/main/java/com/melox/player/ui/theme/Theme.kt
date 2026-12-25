@@ -3,17 +3,27 @@ package com.melox.player.ui.theme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.os.Build
+import android.database.ContentObserver
+import android.graphics.Color as AndroidColor
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.ThemeMode
@@ -22,15 +32,22 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import org.json.JSONObject
 
 
 private const val PLAYBACK_ARTWORK_COLOR_TRANSITION_DURATION_MILLIS = 600
+private const val SYSTEM_PALETTE_SETTING = "theme_customization_overlay_packages"
+private val LocalDesktopCmfSeed = staticCompositionLocalOf<Color?> { null }
 
 internal data class ThemePaletteTarget(
     val colorSchemeMode: ColorSchemeMode,
     val keyColor: Color?,
     val isDark: Boolean,
     val animateArtworkChanges: Boolean,
+    val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.Cmf,
+    val colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
 )
 
 @Composable
@@ -42,10 +59,12 @@ fun MeloxTheme(
     val colorSchemeMode = settings.toColorSchemeMode(
         dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     )
+    val desktopSeed = rememberDesktopCmfSeed(settings.dynamicColorEnabled)
     val dynamicKeyColor = resolveDynamicColorSeed(
         dynamicColorEnabled = settings.dynamicColorEnabled,
         source = settings.dynamicColorSource,
         playbackArtworkColor = playbackArtworkColor,
+        desktopColor = desktopSeed,
     )
     val isDark = isInDarkTheme(settings.themeMode)
     val paletteTarget = ThemePaletteTarget(
@@ -56,12 +75,16 @@ fun MeloxTheme(
             settings.dynamicColorEnabled &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK,
+        paletteStyle = settings.dynamicColorPaletteStyle,
+        colorSpec = settings.dynamicColorSpec,
     )
     // Recreate the controller when the effective Miuix color source changes.
-    val controller = remember(colorSchemeMode, dynamicKeyColor) {
+    val controller = remember(colorSchemeMode, dynamicKeyColor, paletteTarget.paletteStyle, paletteTarget.colorSpec) {
         ThemeController(
             colorSchemeMode = colorSchemeMode,
             keyColor = dynamicKeyColor,
+            paletteStyle = paletteTarget.paletteStyle,
+            colorSpec = paletteTarget.colorSpec,
         )
     }
     MiuixTheme(controller = controller) {
@@ -72,12 +95,21 @@ fun MeloxTheme(
         } else {
             MiuixTheme.colorScheme
         }
-        MiuixTheme(
-            colors = rememberAnimatedThemeColors(targetColors, paletteTarget),
-            content = content,
-        )
+        val colors = rememberAnimatedThemeColors(targetColors, paletteTarget)
+        MiuixTheme(colors = colors.withMonetBackground(settings.pureBlackBackground, colorSchemeMode, isDark)) {
+            CompositionLocalProvider(
+                LocalDesktopCmfSeed provides desktopSeed,
+                LocalArtworkPalette provides settings.artworkPalette(),
+                content = content,
+            )
+        }
     }
 }
+
+internal fun Colors.withMonetBackground(pureBlack: Boolean, mode: ColorSchemeMode, dark: Boolean): Colors =
+    if (pureBlack && dark && (mode == ColorSchemeMode.MonetDark || mode == ColorSchemeMode.MonetSystem)) {
+        copy(background = Color.Black, surface = Color.Black)
+    } else this
 
 @Composable
 internal fun rememberPlaybackContentColor(
@@ -95,9 +127,15 @@ internal fun rememberPlaybackContentColor(
         dynamicColorEnabled = true,
         source = settings.dynamicColorSource,
         playbackArtworkColor = playbackArtworkColor,
+        desktopColor = LocalDesktopCmfSeed.current,
     )
-    val controller = remember(keyColor) {
-        ThemeController(colorSchemeMode = ColorSchemeMode.MonetLight, keyColor = keyColor)
+    val controller = remember(keyColor, settings.dynamicColorPaletteStyle, settings.dynamicColorSpec) {
+        ThemeController(
+            colorSchemeMode = ColorSchemeMode.MonetLight,
+            keyColor = keyColor,
+            paletteStyle = settings.dynamicColorPaletteStyle,
+            colorSpec = settings.dynamicColorSpec,
+        )
     }
     val target = ThemePaletteTarget(
         colorSchemeMode = ColorSchemeMode.MonetLight,
@@ -105,6 +143,8 @@ internal fun rememberPlaybackContentColor(
         isDark = false,
         animateArtworkChanges = animateArtworkChanges &&
             settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK,
+        paletteStyle = settings.dynamicColorPaletteStyle,
+        colorSpec = settings.dynamicColorSpec,
     )
     return rememberAnimatedThemeColors(controller.currentColors(), target).primary
 }
@@ -116,13 +156,14 @@ internal fun rememberAnimatedThemeColors(
 ): Colors {
     if (!target.animateArtworkChanges) return targetColors
 
-    var displayedColors by remember(target.colorSchemeMode, target.isDark, target.animateArtworkChanges) {
+    val transitionKey = target.copy(keyColor = null)
+    var displayedColors by remember(transitionKey) {
         mutableStateOf<Colors?>(null)
     }
-    var previousTarget by remember(target.colorSchemeMode, target.isDark, target.animateArtworkChanges) {
+    var previousTarget by remember(transitionKey) {
         mutableStateOf(target)
     }
-    var previousColors by remember(target.colorSchemeMode, target.isDark, target.animateArtworkChanges) {
+    var previousColors by remember(transitionKey) {
         mutableStateOf(targetColors)
     }
 
@@ -232,21 +273,62 @@ private fun lerpThemeColors(
     sliderBackground = lerp(start.sliderBackground, stop.sliderBackground, fraction),
 )
 
-/**
- * Desktop wallpaper dynamic colors are resolved by Miuix from the platform Monet palette.
- * Artwork mode supplies a seed only after a cover has been loaded; the platform palette remains
- * the fallback.
- */
+internal fun desktopCmfSupported(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.CINNAMON_BUN
+
+internal fun monetColorSpecOptions(style: ThemePaletteStyle): List<ThemeColorSpec> = when (style) {
+    ThemePaletteStyle.Cmf -> emptyList()
+    ThemePaletteStyle.TonalSpot,
+    ThemePaletteStyle.Neutral,
+    ThemePaletteStyle.Vibrant,
+    ThemePaletteStyle.Expressive -> ThemeColorSpec.entries
+    else -> listOf(ThemeColorSpec.Spec2021)
+}
+
+@Composable
+private fun rememberDesktopCmfSeed(enabled: Boolean): Color? {
+    if (!enabled || !desktopCmfSupported(Build.VERSION.SDK_INT)) return null
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val resolver = context.contentResolver
+    fun readPaletteSetting(): String? = runCatching {
+        Settings.Secure.getString(resolver, SYSTEM_PALETTE_SETTING)
+    }.getOrNull()
+    var paletteSetting by remember(resolver) { mutableStateOf(readPaletteSetting()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                paletteSetting = readPaletteSetting()
+            }
+        }
+        val registered = runCatching {
+            resolver.registerContentObserver(Settings.Secure.getUriFor(SYSTEM_PALETTE_SETTING), false, observer)
+        }.isSuccess
+        paletteSetting = readPaletteSetting()
+        onDispose { if (registered) resolver.unregisterContentObserver(observer) }
+    }
+    return remember(context, configuration, paletteSetting) {
+        val seed = paletteSetting?.let { setting ->
+            runCatching {
+                val hex = JSONObject(setting).getString("android.theme.customization.system_palette")
+                Color(AndroidColor.parseColor("#${hex.removePrefix("#")}"))
+            }.getOrNull()
+        }
+        seed ?: runCatching { Color(context.getColor(android.R.color.system_accent1_500)) }.getOrNull()
+    }
+}
+
+/** A null seed delegates to the Miuix platform palette. */
 internal fun resolveDynamicColorSeed(
     dynamicColorEnabled: Boolean,
     source: DynamicColorSource,
     playbackArtworkColor: Color?,
+    desktopColor: Color? = null,
 ): Color? = if (!dynamicColorEnabled) {
     null
 } else {
     when (source) {
-        DynamicColorSource.DESKTOP -> null
-        DynamicColorSource.PLAYBACK_ARTWORK -> playbackArtworkColor
+        DynamicColorSource.DESKTOP -> desktopColor
+        DynamicColorSource.PLAYBACK_ARTWORK -> playbackArtworkColor ?: desktopColor
     }
 }
 

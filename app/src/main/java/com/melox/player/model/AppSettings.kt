@@ -3,6 +3,8 @@ package com.melox.player.model
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.AlbumGridStyle
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 /** Selects which auxiliary translation language is shown beside lyrics. */
 enum class LyricsTranslationLanguage {
@@ -272,6 +274,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val dynamicColorSource: DynamicColorSource = DynamicColorSource.PLAYBACK_ARTWORK,
+    val dynamicColorPaletteStyle: ThemePaletteStyle = ThemePaletteStyle.Cmf,
+    val dynamicColorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
     val customBackgroundId: String? = null,
     val customBackgroundEnabled: Boolean = true,
     val customBackgroundBlurPercent: Int = DEFAULT_CUSTOM_BACKGROUND_BLUR_PERCENT,
@@ -373,6 +377,7 @@ data class AppSettings(
     val playlistSortConfigs: Map<String, PlaylistSortConfig> = emptyMap(),
     val defaultHomePage: BottomBarTab = BottomBarTab.HOME,
     val selectedBottomBarStyle: BottomBarStyle? = null,
+    val pureBlackBackground: Boolean = false,
 ) {
     /** Backwards-compatible derived flag; only the circular shape crops playback artwork. */
     val circularArtwork: Boolean

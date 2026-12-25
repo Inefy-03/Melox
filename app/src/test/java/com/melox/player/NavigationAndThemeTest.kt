@@ -44,6 +44,7 @@ import com.melox.player.ui.shouldShowNavigation
 import com.melox.player.ui.shouldTriggerTabSwitchHaptic
 import com.melox.player.ui.shouldUseNavigationRail
 import com.melox.player.ui.theme.resolveDynamicColorSeed
+import com.melox.player.ui.theme.desktopCmfSupported
 import com.melox.player.ui.theme.toColorSchemeMode
 import com.melox.player.ui.usesNormalMiniPlayerChrome
 import kotlinx.coroutines.async
@@ -541,6 +542,18 @@ class NavigationAndThemeTest {
                 playbackArtworkColor = artworkColor,
             ),
         )
+    }
+
+    @Test
+    fun desktopCmfStartsAtAndroid17AndSuppliesTheMissingArtworkSeed() {
+        assertFalse(desktopCmfSupported(36))
+        assertTrue(desktopCmfSupported(37))
+        val wallpaper = Color.Green
+        val cover = Color.Blue
+        assertEquals(wallpaper, resolveDynamicColorSeed(true, DynamicColorSource.DESKTOP, cover, wallpaper))
+        assertEquals(wallpaper, resolveDynamicColorSeed(true, DynamicColorSource.PLAYBACK_ARTWORK, null, wallpaper))
+        assertEquals(cover, resolveDynamicColorSeed(true, DynamicColorSource.PLAYBACK_ARTWORK, cover, wallpaper))
+        assertEquals(null, resolveDynamicColorSeed(false, DynamicColorSource.DESKTOP, cover, wallpaper))
     }
 
     @Test

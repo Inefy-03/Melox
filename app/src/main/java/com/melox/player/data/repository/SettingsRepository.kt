@@ -65,6 +65,8 @@ import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.resolveSettingsEntryPage
 import com.melox.player.model.DynamicColorSource
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.LyricsFormatPriority
@@ -182,7 +184,12 @@ class SettingsRepository(context: Context) {
                     enumValueOrDefault(storedValue, ThemeMode.SYSTEM)
                 }
                 ?: ThemeMode.SYSTEM,
+            pureBlackBackground = preferences[Keys.PureBlackBackground] ?: false,
             dynamicColorEnabled = preferences[Keys.DynamicColorEnabled] ?: false,
+            dynamicColorPaletteStyle = preferences[Keys.DynamicColorPaletteStyle]
+                ?.let { enumValueOrDefault(it, ThemePaletteStyle.Cmf) } ?: ThemePaletteStyle.Cmf,
+            dynamicColorSpec = preferences[Keys.DynamicColorSpec]
+                ?.let { enumValueOrDefault(it, ThemeColorSpec.Spec2021) } ?: ThemeColorSpec.Spec2021,
             customBackgroundId = preferences[Keys.CustomBackgroundId]?.takeIf(::isCustomBackgroundId),
             customBackgroundEnabled = preferences[Keys.CustomBackgroundEnabled] ?: true,
             customBackgroundBlurPercent = resolveCustomBackgroundBlurPercent(
@@ -579,6 +586,10 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setPureBlackBackground(enabled: Boolean) {
+        dataStore.edit { it[Keys.PureBlackBackground] = enabled }
+    }
+
     suspend fun setDynamicColorEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.DynamicColorEnabled] = enabled
@@ -589,6 +600,14 @@ class SettingsRepository(context: Context) {
         dataStore.edit { preferences ->
             preferences[Keys.DynamicColorSource] = source.name
         }
+    }
+
+    suspend fun setDynamicColorPaletteStyle(style: ThemePaletteStyle) {
+        dataStore.edit { it[Keys.DynamicColorPaletteStyle] = style.name }
+    }
+
+    suspend fun setDynamicColorSpec(spec: ThemeColorSpec) {
+        dataStore.edit { it[Keys.DynamicColorSpec] = spec.name }
     }
 
     suspend fun setPlaybackBackgroundStyle(style: PlaybackBackgroundStyle) {
@@ -1139,7 +1158,10 @@ class SettingsRepository(context: Context) {
 
     private object Keys {
         val ThemeMode = stringPreferencesKey("theme_mode")
+        val PureBlackBackground = booleanPreferencesKey("pure_black_background")
         val DynamicColorEnabled = booleanPreferencesKey("dynamic_color_enabled")
+        val DynamicColorPaletteStyle = stringPreferencesKey("dynamic_color_palette_style")
+        val DynamicColorSpec = stringPreferencesKey("dynamic_color_spec")
         val CustomBackgroundId = stringPreferencesKey("custom_background_id")
         val CustomBackgroundEnabled = booleanPreferencesKey("custom_background_enabled")
         val LegacyCustomBackgroundBlurEnabled = booleanPreferencesKey("custom_background_blur_enabled")

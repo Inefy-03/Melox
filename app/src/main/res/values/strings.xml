@@ -362,7 +362,12 @@
     <string name="settings_playback_color_light">Light</string>
     <string name="settings_playback_color_dark">Dark</string>
     <string name="settings_dynamic_flow_adaptive">Adaptive</string>
-    <string name="settings_dynamic_color_title">Dynamic colors</string>
+    <string name="settings_dynamic_color_title">Monet Colors</string>
+    <string name="settings_theme_pure_black">Pure black background</string>
+    <string name="settings_theme_pure_black_summary">Use a pure black background in dark mode</string>
+    <string name="settings_monet_palette_style">Palette Style</string>
+    <string name="settings_monet_color_spec">Color Spec</string>
+    <string name="settings_monet_spec_2026" translatable="false">Spec2026</string>
     <string name="settings_dynamic_color_summary">Adjust app colors based on the selected source</string>
     <string name="settings_dynamic_color_unsupported">Dynamic colors require Android 12 or later</string>
     <string name="settings_dynamic_color_source_title">Color source</string>

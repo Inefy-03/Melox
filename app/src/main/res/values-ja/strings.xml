@@ -345,7 +345,11 @@
     <string name="settings_playback_color_light">ライト</string>
     <string name="settings_playback_color_dark">ダーク</string>
     <string name="settings_dynamic_flow_adaptive">自動</string>
-    <string name="settings_dynamic_color_title">ダイナミックカラー</string>
+    <string name="settings_dynamic_color_title">Monet カラー</string>
+    <string name="settings_theme_pure_black">純黒の背景</string>
+    <string name="settings_theme_pure_black_summary">ダークモードで純黒の背景を使用します</string>
+    <string name="settings_monet_palette_style">カラーパレットのスタイル</string>
+    <string name="settings_monet_color_spec">カラー仕様</string>
     <string name="settings_dynamic_color_summary">選んだ色の取得元に合わせてアプリの配色を変更します</string>
     <string name="settings_dynamic_color_unsupported">ダイナミックカラーには Android 12 以降が必要です</string>
     <string name="settings_dynamic_color_source_title">色の取得元</string>

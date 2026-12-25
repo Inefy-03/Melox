@@ -11,18 +11,27 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,7 +46,16 @@ import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
+import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
+import com.melox.player.ui.component.OverlayDialog
+import com.melox.player.ui.component.OverlayDialogActions
+import com.melox.player.ui.theme.desktopCmfSupported
+import com.melox.player.ui.theme.monetColorSpecOptions
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import com.melox.player.ui.component.navigationBackIcon
@@ -47,7 +65,10 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import com.melox.player.ui.component.overScrollVertical
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import kotlin.math.roundToInt
 
 @Composable
 fun ThemeSettingsScreen(
@@ -59,7 +80,10 @@ fun ThemeSettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onImmersiveModeChange: (Boolean) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
+    onPureBlackBackgroundChange: (Boolean) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
+    onDynamicColorPaletteStyleChange: (ThemePaletteStyle) -> Unit,
+    onDynamicColorSpecChange: (ThemeColorSpec) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
     onOpenPlaybackStyle: () -> Unit,
     onKeepPlayerScreenOnChange: (Boolean) -> Unit,
@@ -88,6 +112,12 @@ fun ThemeSettingsScreen(
     }
     var dynamicColorSource by remember(settings.dynamicColorSource) {
         mutableStateOf(settings.dynamicColorSource)
+    }
+    var dynamicColorPaletteStyle by remember(settings.dynamicColorPaletteStyle) {
+        mutableStateOf(settings.dynamicColorPaletteStyle)
+    }
+    var dynamicColorSpec by remember(settings.dynamicColorSpec) {
+        mutableStateOf(settings.dynamicColorSpec)
     }
     var songListArtworkChecked by remember(settings.showSongListArtwork) {
         mutableStateOf(settings.showSongListArtwork)
@@ -173,6 +203,90 @@ fun ThemeSettingsScreen(
                                 onThemeModeChange(mode)
                             },
                         )
+                        SwitchPreference(
+                            checked = dynamicColorChecked && dynamicColorSupported,
+                            onCheckedChange = { checked ->
+                                dynamicColorChecked = checked
+                                onDynamicColorChange(checked)
+                            },
+                            title = stringResource(R.string.settings_dynamic_color_title),
+                            summary = stringResource(
+                                if (dynamicColorSupported) {
+                                    R.string.settings_dynamic_color_summary
+                                } else {
+                                    R.string.settings_dynamic_color_unsupported
+                                },
+                            ),
+                            enabled = dynamicColorSupported,
+                        )
+                        AnimatedVisibility(
+                            visible = dynamicColorChecked && dynamicColorSupported,
+                            enter = fadeIn(animationSpec = tween(200)) +
+                                expandVertically(animationSpec = tween(250)),
+                            exit = fadeOut(animationSpec = tween(150)) +
+                                shrinkVertically(animationSpec = tween(200)),
+                            label = "monetOptionsVisibility",
+                        ) {
+                            Column {
+                                val backdrop = LocalBottomSheetBlurBackdrop.current
+                                val followsDesktopPalette = dynamicColorSource == DynamicColorSource.DESKTOP &&
+                                    !desktopCmfSupported(Build.VERSION.SDK_INT)
+                                val systemOption = listOf(stringResource(R.string.theme_mode_system))
+                                val styles = ThemePaletteStyle.entries
+                                GlassDropdownPreference(
+                                    backdrop = backdrop,
+                                    title = stringResource(R.string.settings_monet_palette_style),
+                                    items = if (followsDesktopPalette) systemOption else styles.map { it.name },
+                                    selectedIndex = if (followsDesktopPalette) 0 else dynamicColorPaletteStyle.ordinal,
+                                    enabled = !followsDesktopPalette,
+                                    onSelectedIndexChange = { index ->
+                                        val style = styles[index]
+                                        dynamicColorPaletteStyle = style
+                                        onDynamicColorPaletteStyleChange(style)
+                                    },
+                                )
+                                val specs = monetColorSpecOptions(dynamicColorPaletteStyle)
+                                val specLabels = when {
+                                    followsDesktopPalette -> systemOption
+                                    specs.isEmpty() -> listOf(stringResource(R.string.settings_monet_spec_2026))
+                                    else -> specs.map { it.name }
+                                }
+                                GlassDropdownPreference(
+                                    backdrop = backdrop,
+                                    title = stringResource(R.string.settings_monet_color_spec),
+                                    items = specLabels,
+                                    selectedIndex = if (followsDesktopPalette) 0 else specs.indexOf(dynamicColorSpec).coerceAtLeast(0),
+                                    enabled = !followsDesktopPalette && specs.size > 1,
+                                    onSelectedIndexChange = { index ->
+                                        val spec = specs[index]
+                                        dynamicColorSpec = spec
+                                        onDynamicColorSpecChange(spec)
+                                    },
+                                )
+                                val sources = listOf(
+                                    DynamicColorSource.PLAYBACK_ARTWORK to
+                                        stringResource(R.string.settings_dynamic_color_source_artwork),
+                                    DynamicColorSource.DESKTOP to
+                                        stringResource(R.string.settings_dynamic_color_source_desktop),
+                                )
+                                OverlayDropdownPreference(
+                                    items = sources.map { it.second },
+                                    selectedIndex = sources.indexOfFirst { it.first == dynamicColorSource }.coerceAtLeast(0),
+                                    title = stringResource(R.string.settings_dynamic_color_source_title),
+                                    onSelectedIndexChange = { index ->
+                                        val source = sources[index].first
+                                        dynamicColorSource = source
+                                        onDynamicColorSourceChange(source)
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = stringResource(R.string.settings_theme_pure_black),
+                                    summary = stringResource(R.string.settings_theme_pure_black_summary),
+                                    checked = settings.pureBlackBackground,
+                                    onCheckedChange = onPureBlackBackgroundChange,
+                                )
+                            }
+                        }
                     }
                 }
                 item {
@@ -220,50 +334,6 @@ fun ThemeSettingsScreen(
                                 onHideStatusBarChange(checked)
                             },
                         )
-                        SwitchPreference(
-                            checked = dynamicColorChecked && dynamicColorSupported,
-                            onCheckedChange = { checked ->
-                                dynamicColorChecked = checked
-                                onDynamicColorChange(checked)
-                            },
-                            title = stringResource(R.string.settings_dynamic_color_title),
-                            summary = stringResource(
-                                if (dynamicColorSupported) {
-                                    R.string.settings_dynamic_color_summary
-                                } else {
-                                    R.string.settings_dynamic_color_unsupported
-                                },
-                            ),
-                            enabled = dynamicColorSupported,
-                        )
-                        AnimatedVisibility(
-                            visible = dynamicColorChecked && dynamicColorSupported,
-                            enter = fadeIn(animationSpec = tween(200)) +
-                                expandVertically(animationSpec = tween(250)),
-                            exit = fadeOut(animationSpec = tween(150)) +
-                                shrinkVertically(animationSpec = tween(200)),
-                            label = "dynamicColorSourceVisibility",
-                        ) {
-                            val sources = listOf(
-                                DynamicColorSource.PLAYBACK_ARTWORK to
-                                    stringResource(R.string.settings_dynamic_color_source_artwork),
-                                DynamicColorSource.DESKTOP to
-                                    stringResource(R.string.settings_dynamic_color_source_desktop),
-                            )
-                            OverlayDropdownPreference(
-                                items = sources.map { it.second },
-                                selectedIndex = sources.indexOfFirst {
-                                    it.first == dynamicColorSource
-                                }.coerceAtLeast(0),
-                                title = stringResource(R.string.settings_dynamic_color_source_title),
-                                onSelectedIndexChange = { index ->
-                                    sources.getOrNull(index)?.first?.let { source ->
-                                        dynamicColorSource = source
-                                        onDynamicColorSourceChange(source)
-                                    }
-                                },
-                            )
-                        }
                     }
                 }
                 item {

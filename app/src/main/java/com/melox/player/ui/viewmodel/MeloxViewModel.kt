@@ -105,6 +105,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import java.util.UUID
 import java.io.IOException
 
@@ -473,6 +475,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setPureBlackBackground(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPureBlackBackground(enabled) }
+    }
+
     fun setDynamicColorEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setDynamicColorEnabled(enabled)
@@ -483,6 +489,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.setDynamicColorSource(source)
         }
+    }
+
+    fun setDynamicColorPaletteStyle(style: ThemePaletteStyle) {
+        viewModelScope.launch { settingsRepository.setDynamicColorPaletteStyle(style) }
+    }
+
+    fun setDynamicColorSpec(spec: ThemeColorSpec) {
+        viewModelScope.launch { settingsRepository.setDynamicColorSpec(spec) }
     }
 
     fun setPlaybackBackgroundStyle(style: PlaybackBackgroundStyle) {

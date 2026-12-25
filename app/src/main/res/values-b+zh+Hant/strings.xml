@@ -345,10 +345,14 @@
     <string name="settings_playback_color_light">淺色</string>
     <string name="settings_playback_color_dark">深色</string>
     <string name="settings_dynamic_flow_adaptive">自適應</string>
-    <string name="settings_dynamic_color_title">動態取色</string>
+    <string name="settings_dynamic_color_title">Monet 取色</string>
+    <string name="settings_theme_pure_black">純黑背景</string>
+    <string name="settings_theme_pure_black_summary">深色模式下使用純黑背景</string>
+    <string name="settings_monet_palette_style">色彩風格</string>
+    <string name="settings_monet_color_spec">色彩規範</string>
     <string name="settings_dynamic_color_summary">根據來源調整應用配色</string>
     <string name="settings_dynamic_color_unsupported">動態取色需要 Android 12 或更高版本</string>
-    <string name="settings_dynamic_color_source_title">顏色來源</string>
+    <string name="settings_dynamic_color_source_title">取色來源</string>
     <string name="settings_dynamic_color_source_desktop">桌面桌布</string>
     <string name="settings_dynamic_color_source_artwork">歌曲封面</string>
     <string name="settings_blur_title">模糊</string>

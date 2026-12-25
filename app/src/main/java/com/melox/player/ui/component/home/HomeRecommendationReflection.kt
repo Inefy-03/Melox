@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.melox.player.util.blurBitmapWithBoxPasses
 import com.melox.player.ui.component.library.createArtworkCacheKey
+import com.melox.player.ui.component.library.ARTWORK_COLOR_SAMPLE_SIZE_PX
 import com.melox.player.ui.component.library.getArtworkLoadResultFromMemoryCache
 import com.melox.player.ui.component.library.loadCachedArtworkDerivative
 import com.melox.player.ui.component.library.rememberArtworkLoad
@@ -120,7 +121,7 @@ private fun Bitmap.centerCropAndScale(sizePx: Int): Bitmap {
     return scaledBitmap
 }
 
-internal const val HOME_RECOMMENDATION_ARTWORK_SIZE_PX = 512
+internal const val HOME_RECOMMENDATION_ARTWORK_SIZE_PX = ARTWORK_COLOR_SAMPLE_SIZE_PX
 internal const val HOME_RECOMMENDATION_REFLECTION_SIZE_PX = 96
 private const val HOME_RECOMMENDATION_REFLECTION_SATURATION = 1.5f
 private const val HOME_RECOMMENDATION_REFLECTION_BLUR_RADIUS = 25

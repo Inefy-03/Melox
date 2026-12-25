@@ -354,7 +354,11 @@
     <string name="settings_playback_color_light">Sáng</string>
     <string name="settings_playback_color_dark">Tối</string>
     <string name="settings_dynamic_flow_adaptive">Thích ứng</string>
-    <string name="settings_dynamic_color_title">Màu sắc động</string>
+    <string name="settings_dynamic_color_title">Màu Monet</string>
+    <string name="settings_theme_pure_black">Nền đen tuyền</string>
+    <string name="settings_theme_pure_black_summary">Dùng nền đen tuyền trong chế độ tối</string>
+    <string name="settings_monet_palette_style">Kiểu bảng màu</string>
+    <string name="settings_monet_color_spec">Đặc tả màu sắc</string>
     <string name="settings_dynamic_color_summary">Điều chỉnh màu sắc ứng dụng theo nguồn màu đã chọn</string>
     <string name="settings_dynamic_color_unsupported">Màu sắc động yêu cầu Android 12 trở lên</string>
     <string name="settings_dynamic_color_source_title">Nguồn màu</string>

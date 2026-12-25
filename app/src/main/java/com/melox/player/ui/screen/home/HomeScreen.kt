@@ -46,7 +46,6 @@ import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,7 +64,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -93,7 +91,8 @@ import com.melox.player.ui.component.library.loadArtworkBitmap
 import com.melox.player.ui.component.library.loadPlaceholderArtworkBitmap
 import com.melox.player.ui.component.library.playlistGridColumnCount
 import com.melox.player.ui.component.library.rememberArtworkBitmapPixels
-import com.melox.player.ui.component.library.rememberArtworkColor
+import com.melox.player.ui.theme.LocalArtworkPalette
+import androidx.compose.ui.graphics.luminance
 import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmap
 import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.playlist.PlaylistGridItem
@@ -706,22 +705,19 @@ private fun HomeRecommendationCard(
         sourceBitmap = artwork,
         enabled = blurEnabled && !useProgressiveBlur,
     )
-    val artworkColor = if (!blurEnabled && hasArtwork) {
-        key(track.contentUri, track.dateModifiedEpochSeconds, track.fileSizeBytes) {
-            rememberArtworkColor(
-                contentUri = track.contentUri,
-                dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
-                fileSizeBytes = track.fileSizeBytes,
-            )
-        }
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val artworkPalette = LocalArtworkPalette.current
+    val artworkColors = if (!blurEnabled && hasArtwork) {
+        val seed = remember(artwork) { artwork?.extractArtworkColor() }
+        remember(seed, dark, artworkPalette) { seed?.let { artworkPalette.containerColors(it, dark) } }
     } else null
-    val informationColor = artworkColor ?: remember(artwork) {
+    val informationColor = artworkColors?.background ?: remember(artwork) {
         artwork
             ?.extractArtworkColor()
             ?.let { color -> lerp(color, Color.Black, 0.48f) }
             ?: Color.Black
     }
-    val informationTextColor = artworkColor?.let(::homeRecommendationArtworkTextColor) ?: Color.White
+    val informationTextColor = artworkColors?.foreground ?: Color.White
     val artworkAvailable = artwork != null
     val reflectionAvailable = useProgressiveBlur || blurredArtwork != null
     if (
@@ -793,7 +789,7 @@ private fun HomeRecommendationCard(
             HomeRecommendationMetadata(
                 track = track,
                 titleColor = informationTextColor,
-                subtitleColor = if (artworkColor == null) Color.White.copy(alpha = 0.68f) else informationTextColor,
+                subtitleColor = artworkColors?.foreground ?: Color.White.copy(alpha = 0.68f),
                 modifier = Modifier.align(Alignment.BottomStart),
             )
         }
@@ -834,10 +830,6 @@ private fun HomeRecommendationMetadata(
         )
     }
 }
-
-internal fun homeRecommendationArtworkTextColor(background: Color): Color =
-    // Black offers the greater contrast above the crossover in relative luminance.
-    if (background.luminance() >= 0.179f) Color.Black else Color.White
 
 @Composable
 private fun HomeRecommendationExtendedArtwork(

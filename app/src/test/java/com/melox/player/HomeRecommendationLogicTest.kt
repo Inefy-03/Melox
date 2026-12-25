@@ -1,12 +1,10 @@
 package com.melox.player
 
-import androidx.compose.ui.graphics.Color
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.playback.buildHomeRecommendationPlaybackQueue
 import com.melox.player.playback.reorderQueueForPlaybackMode
-import com.melox.player.ui.screen.home.homeRecommendationArtworkTextColor
 import com.melox.player.ui.screen.home.selectHomeRecommendations
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
@@ -15,13 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeRecommendationLogicTest {
-    @Test
-    fun recommendationTextUsesTheHigherContrastColorForArtworkTones() {
-        assertEquals(Color.Black, homeRecommendationArtworkTextColor(Color(0xFFF0DEBF)))
-        assertEquals(Color.White, homeRecommendationArtworkTextColor(Color(0xFF164044)))
-        assertEquals(Color.Black, homeRecommendationArtworkTextColor(Color(0xFF808080)))
-    }
-
     @Test
     fun homeRecommendationsFillMissingArtworkOnlyAfterArtworkTracksAreExhausted() = runBlocking {
         val tracks = (1L..8L).map { id ->

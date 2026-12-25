@@ -13,7 +13,11 @@ import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.theme.rememberPlaybackContentColor
+import com.melox.player.ui.theme.ArtworkContainerColors
 import com.melox.player.ui.theme.ThemePaletteTarget
+import com.melox.player.ui.theme.artworkPalette
+import com.melox.player.ui.theme.monetColorSpecOptions
+import com.melox.player.ui.theme.withMonetBackground
 import com.melox.player.ui.theme.rememberAnimatedThemeColors
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CoroutineScope
@@ -26,9 +30,75 @@ import org.junit.Test
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 class ThemePaletteRefreshTest {
+    @Test
+    fun pureBlackOnlyChangesTheTwoBackgroundRolesInDarkMonet() {
+        val colors = lightColorScheme()
+        for (mode in listOf(ColorSchemeMode.MonetDark, ColorSchemeMode.MonetSystem)) {
+            val black = colors.withMonetBackground(true, mode, dark = true)
+            assertEquals(Color.Black, black.background)
+            assertEquals(Color.Black, black.surface)
+            assertEquals(colors.primary, black.primary)
+            assertEquals(colors.onSurface, black.onSurface)
+            assertEquals(colors.surfaceContainer, black.surfaceContainer)
+        }
+        assertEquals(colors, colors.withMonetBackground(true, ColorSchemeMode.MonetSystem, dark = false))
+        assertEquals(colors, colors.withMonetBackground(true, ColorSchemeMode.Dark, dark = true))
+        assertEquals(colors, colors.withMonetBackground(false, ColorSchemeMode.MonetDark, dark = true))
+    }
+
+    @Test
+    fun monetSpecChoicesFollowMiuixPaletteSupport() {
+        assertEquals(emptyList<ThemeColorSpec>(), monetColorSpecOptions(ThemePaletteStyle.Cmf))
+        assertEquals(listOf(ThemeColorSpec.Spec2021), monetColorSpecOptions(ThemePaletteStyle.Fidelity))
+        assertEquals(ThemeColorSpec.entries, monetColorSpecOptions(ThemePaletteStyle.TonalSpot))
+    }
+
+    @Test
+    fun artworkContainersFollowTheSelectedMiuixPaletteOnlyWhileMonetIsEnabled() = runBlocking {
+        val recomposer = Recomposer(coroutineContext)
+        val composition = Composition(EmptyApplier(), recomposer)
+        val seeds = listOf(Color(0xFFBE422D), Color(0xFF245C84))
+        val settings = AppSettings(
+            dynamicColorPaletteStyle = ThemePaletteStyle.Neutral,
+            dynamicColorSpec = ThemeColorSpec.Spec2025,
+        )
+        val rendered = mutableListOf<ArtworkContainerColors>()
+        try {
+            composition.setContent {
+                for (seed in seeds) {
+                    for (dark in listOf(false, true)) {
+                        for (enabled in listOf(false, true)) {
+                            val colors = ThemeController(
+                                colorSchemeMode = if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight,
+                                keyColor = seed,
+                                paletteStyle = if (enabled) ThemePaletteStyle.Neutral else ThemePaletteStyle.Cmf,
+                                colorSpec = if (enabled) ThemeColorSpec.Spec2025 else ThemeColorSpec.Spec2021,
+                            ).currentColors()
+                            SideEffect { rendered += ArtworkContainerColors(colors.primaryContainer, colors.onPrimaryContainer) }
+                        }
+                    }
+                }
+            }
+            val expected = seeds.flatMap { seed ->
+                listOf(false, true).flatMap { dark ->
+                    listOf(false, true).map { enabled ->
+                        settings.copy(dynamicColorEnabled = enabled).artworkPalette().containerColors(seed, dark)
+                    }
+                }
+            }
+            assertEquals(expected, rendered)
+            assertNotEquals(rendered[0], rendered[1])
+        } finally {
+            composition.dispose()
+            recomposer.close()
+        }
+    }
+
     @Test
     fun wallpaperFallbackRefreshesWithoutAnArtworkSeedChange() = runBlocking {
         withPaletteComposition { palette, target, rendered, frame ->
@@ -126,6 +196,8 @@ class ThemePaletteRefreshTest {
                 val lightAccent = ThemeController(
                     colorSchemeMode = ColorSchemeMode.MonetLight,
                     keyColor = seed.value,
+                    paletteStyle = settings.value.dynamicColorPaletteStyle,
+                    colorSpec = settings.value.dynamicColorSpec,
                 ).currentColors().primary
                 SideEffect {
                     rendered = color
@@ -148,19 +220,28 @@ class ThemePaletteRefreshTest {
             frame(800)
             assertEquals(targetLightAccent, rendered)
 
-            hasItem.value = false
+            val cmfAccent = rendered
+            settings.value = settings.value.copy(
+                dynamicColorPaletteStyle = ThemePaletteStyle.Vibrant,
+                dynamicColorSpec = ThemeColorSpec.Spec2025,
+            )
             frame(801)
-            assertEquals(Color(0xFF282828), rendered)
-            settings.value = settings.value.copy(dynamicColorSource = DynamicColorSource.DESKTOP)
+            assertEquals(targetLightAccent, rendered)
+            assertNotEquals(cmfAccent, rendered)
+
+            hasItem.value = false
             frame(802)
             assertEquals(Color(0xFF282828), rendered)
-            dark.value = true
+            settings.value = settings.value.copy(dynamicColorSource = DynamicColorSource.DESKTOP)
             frame(803)
+            assertEquals(Color(0xFF282828), rendered)
+            dark.value = true
+            frame(804)
             assertEquals(Color.White, rendered)
             dark.value = false
             hasItem.value = true
             settings.value = settings.value.copy(dynamicColorSource = DynamicColorSource.PLAYBACK_ARTWORK)
-            frame(804)
+            frame(805)
             assertEquals(targetLightAccent, rendered)
 
             settings.value = settings.value.copy(dynamicColorEnabled = false)

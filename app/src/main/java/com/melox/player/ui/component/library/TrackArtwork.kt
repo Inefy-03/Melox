@@ -584,11 +584,13 @@ internal fun rememberArtworkBitmapPixels(
     dateModifiedEpochSeconds: Long,
     fileSizeBytes: Long,
     targetSizePx: Int,
+    foreground: Boolean = false,
 ): Bitmap? = rememberRetainedArtworkBitmap(rememberArtworkBitmapForTargetSize(
     contentUri = contentUri,
     dateModifiedEpochSeconds = dateModifiedEpochSeconds,
     fileSizeBytes = fileSizeBytes,
     targetSizePx = normalizeArtworkTargetSize(targetSizePx),
+    foreground = foreground,
 ))
 
 @Composable

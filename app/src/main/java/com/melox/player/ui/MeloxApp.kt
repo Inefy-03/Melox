@@ -2400,8 +2400,14 @@ fun MeloxApp(
                                                                 viewModel::setImmersiveMode,
                                                             onHideStatusBarChange =
                                                                 viewModel::setHideStatusBar,
+                                                            onPureBlackBackgroundChange =
+                                                                viewModel::setPureBlackBackground,
                                                             onDynamicColorChange =
                                                                 viewModel::setDynamicColorEnabled,
+                                                            onDynamicColorPaletteStyleChange =
+                                                                viewModel::setDynamicColorPaletteStyle,
+                                                            onDynamicColorSpecChange =
+                                                                viewModel::setDynamicColorSpec,
                                                             onDynamicColorSourceChange =
                                                                 viewModel::setDynamicColorSource,
                                                             onOpenPlaybackStyle = {

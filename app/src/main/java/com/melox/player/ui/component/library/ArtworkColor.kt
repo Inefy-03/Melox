@@ -4,8 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.get
+
+internal const val ARTWORK_COLOR_SAMPLE_SIZE_PX = 512
 
 @Composable
 internal fun rememberArtworkColor(
@@ -14,11 +15,11 @@ internal fun rememberArtworkColor(
     fileSizeBytes: Long,
     foreground: Boolean = false,
 ): Color? {
-    val artwork = rememberArtworkBitmap(
+    val artwork = rememberArtworkBitmapPixels(
         contentUri = contentUri,
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
-        size = 48.dp,
+        targetSizePx = ARTWORK_COLOR_SAMPLE_SIZE_PX,
         foreground = foreground,
     )
     return remember(artwork) { artwork?.extractArtworkColor() }

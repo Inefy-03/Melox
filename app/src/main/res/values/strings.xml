@@ -555,6 +555,13 @@
     <string name="lyrics_format_priority">Lyrics format priority</string>
     <string name="settings_lyrics_entry_title">Lyrics</string>
     <string name="settings_content_title">Content</string>
+    <string name="settings_widgets_title">Widgets</string>
+    <string name="widget_add_size">Add Xiaomi widget (%1$d×%2$d)</string>
+    <string name="widget_add_success">Widget added</string>
+    <string name="widget_shortcut_permission_required">Allow Melox to create Home screen shortcuts in system settings.</string>
+    <string name="widget_add_unavailable">Couldn’t add the widget from Melox. Add it from your launcher’s widget picker.</string>
+    <string name="xiaomi_playback_widget_compact_name">Player (2×2)</string>
+    <string name="xiaomi_playback_widget_wide_name">Player (4×2)</string>
     <string name="settings_bottom_bar_management">Bottom bar management</string>
     <string name="settings_bottom_bar_item_count">Bottom bar item count</string>
     <string name="settings_bottom_bar_item_count_value">%1$d items</string>

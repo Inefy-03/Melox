@@ -15,11 +15,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="com.miui.home.launcher.permission.INSTALL_WIDGET" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
 
     <queries>
+        <package android:name="com.miui.home" />
         <package android:name="com.miui.misound" />
         <package android:name="com.xjcheng.musictageditor" />
         <package android:name="com.lonx.lyrico" />
@@ -44,6 +47,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Melox"
         tools:targetApi="33">
+        <meta-data android:name="miuiWidgetVersion" android:value="1" />
         <activity
             android:name=".MainActivity"
             android:configChanges="fontScale|locale|layoutDirection|orientation|screenSize|uiMode"
@@ -102,6 +106,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/playback_widget_compact_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiCompactPlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_playback_widget_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_playback_widget_compact_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiWidePlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_playback_widget_wide_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_playback_widget_wide_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
         </receiver>
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

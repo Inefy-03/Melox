@@ -22,12 +22,14 @@ import android.util.LruCache
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.annotation.OptIn
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.melox.player.MainActivity
+import com.melox.player.MeloxApplication
 import com.melox.player.R
 import com.melox.player.data.library.renderPlaceholderArtwork
 import com.melox.player.data.playback.MiniPlaybackSnapshotStore
@@ -36,8 +38,12 @@ import com.melox.player.playback.WidgetPlaybackCommand
 import com.melox.player.playback.acceptTrackSkip
 import com.melox.player.playback.toPlaybackArtworkKey
 import com.melox.player.playback.toPlaybackQueueItem
-import com.melox.player.ui.component.library.loadArtworkBitmap
+import com.melox.player.ui.component.library.ARTWORK_COLOR_SAMPLE_SIZE_PX
 import com.melox.player.ui.component.library.extractArtworkColor
+import com.melox.player.ui.component.library.loadArtworkBitmap
+import com.melox.player.ui.theme.ArtworkContainerColors
+import com.melox.player.ui.theme.ArtworkPalette
+import com.melox.player.ui.theme.artworkPalette
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -46,19 +52,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(UnstableApi::class)
 open class PlaybackWidgetProvider : AppWidgetProvider() {
-    protected open val widgetLayout = R.layout.playback_widget
+    internal open val variant = PlaybackWidgetVariant.ANDROID_WIDE
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        if (variant.xiaomi) confirmXiaomiWidgetPin(context, manager, variant, ids)
         val live = liveState
         if (live != null) {
             selectLiveArtwork(context.applicationContext, live.artworkKey)
-            render(context, manager, ids, widgetLayout, live)
+            render(context, manager, ids, variant, live)
             return
         }
         runAsync {
@@ -70,13 +79,13 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 hasTrack = true,
                 artworkKey = track.toPlaybackArtworkKey(),
             )
-            render(context, manager, ids, widgetLayout, liveState ?: preview)
+            render(context, manager, ids, variant, liveState ?: preview)
             if (track != null && liveState == null) {
                 val cover = withTimeoutOrNull(2_500L) {
                     loadWidgetCover(context, track.toPlaybackArtworkKey())
                 }
                 if (cover != null && liveState == null) {
-                    render(context, manager, ids, widgetLayout, preview, previewCover = cover)
+                    render(context, manager, ids, variant, preview, previewCover = cover)
                 }
             }
         }
@@ -90,6 +99,18 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
     ) = onUpdate(context, manager, intArrayOf(appWidgetId))
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_PLAYBACK_WIDGET_PINNED) {
+            showWidgetPinSuccess(context)
+            return
+        }
+        if (variant.xiaomi && intent.action == ACTION_XIAOMI_UPDATE) {
+            val manager = AppWidgetManager.getInstance(context)
+            val installedIds = manager.getAppWidgetIds(ComponentName(context, variant.provider))
+            val requestedIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+            val ids = if (requestedIds == null) installedIds else installedIds.filter { it in requestedIds }.toIntArray()
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
         val command = when (intent.action) {
             ACTION_TOGGLE -> WidgetPlaybackCommand.TOGGLE
             ACTION_PLAY -> WidgetPlaybackCommand.PLAY
@@ -126,12 +147,13 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "PlaybackWidget"
+        private const val ACTION_XIAOMI_UPDATE = "miui.appwidget.action.APPWIDGET_UPDATE"
         private const val ACTION_TOGGLE = "com.melox.player.widget.TOGGLE"
         private const val ACTION_PLAY = "com.melox.player.widget.PLAY"
         private const val ACTION_PAUSE = "com.melox.player.widget.PAUSE"
         private const val ACTION_PREVIOUS = "com.melox.player.widget.PREVIOUS"
         private const val ACTION_NEXT = "com.melox.player.widget.NEXT"
-        private const val ARTWORK_SIZE_PX = 512
+        private const val ARTWORK_SIZE_PX = ARTWORK_COLOR_SAMPLE_SIZE_PX
         private val lastSkipTap = AtomicLong(Long.MIN_VALUE)
         private val artworkScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private val liveArtwork = WidgetArtworkSelection<PlaybackArtworkKey, Bitmap>()
@@ -140,8 +162,28 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
         private var preparedArtworkSource: Bitmap? = null
         private val preparedArtwork = LruCache<ArtworkGeometry, Bitmap>(8)
         private var placeholder: Pair<Int, Bitmap>? = null
-        private var tintSource: Bitmap? = null
+        private var colorSource: Bitmap? = null
+        private var sourceColor: Color? = null
         private var artworkTint: Pair<ColorStateList, ColorStateList>? = null
+        private var artworkPalette = ArtworkPalette()
+        private var containerColors: Pair<ArtworkContainerColors, ArtworkContainerColors>? = null
+
+        internal fun observeArtworkPalette(application: MeloxApplication) {
+            artworkScope.launch {
+                application.settingsRepository.settings.map { it.artworkPalette() }
+                    .distinctUntilChanged().collect { palette ->
+                        if (palette == artworkPalette) return@collect
+                        artworkPalette = palette
+                        containerColors = null
+                        val manager = AppWidgetManager.getInstance(application)
+                        for (variant in PlaybackWidgetVariant.entries.filter { it.xiaomi }) {
+                            if (manager.getAppWidgetIds(ComponentName(application, variant.provider)).isNotEmpty()) {
+                                application.sendBroadcast(Intent(application, variant.provider).setAction(ACTION_XIAOMI_UPDATE))
+                            }
+                        }
+                    }
+            }
+        }
 
         internal fun publish(context: Context, player: Player) {
             val item = player.currentMediaItem
@@ -169,14 +211,11 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
 
         private fun renderLiveWidgets(context: Context, state: WidgetState) {
             val manager = AppWidgetManager.getInstance(context)
-            val wide = manager.getAppWidgetIds(ComponentName(context, PlaybackWidgetProvider::class.java))
-            val compact = manager.getAppWidgetIds(ComponentName(context, CompactPlaybackWidgetProvider::class.java))
-            selectLiveArtwork(
-                context.applicationContext,
-                state.artworkKey.takeIf { wide.isNotEmpty() || compact.isNotEmpty() },
-            )
-            render(context, manager, wide, R.layout.playback_widget, state)
-            render(context, manager, compact, R.layout.playback_widget_compact, state)
+            val installed = PlaybackWidgetVariant.entries.map { variant ->
+                variant to manager.getAppWidgetIds(ComponentName(context, variant.provider))
+            }
+            selectLiveArtwork(context.applicationContext, state.artworkKey.takeIf { installed.any { it.second.isNotEmpty() } })
+            for ((variant, ids) in installed) render(context, manager, ids, variant, state)
         }
 
         private fun selectLiveArtwork(context: Context, key: PlaybackArtworkKey?) {
@@ -212,7 +251,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             context: Context,
             manager: AppWidgetManager,
             ids: IntArray,
-            layout: Int,
+            variant: PlaybackWidgetVariant,
             state: WidgetState,
             previewCover: Bitmap? = null,
         ) {
@@ -224,10 +263,15 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-            val compact = layout == R.layout.playback_widget_compact
-            val defaultWidth = if (compact) 108f else 232f
-            val defaultHeight = if (compact) 100f else 108f
-            fun viewsForSize(width: Float, height: Float) = RemoteViews(context.packageName, layout).apply {
+            val compact = variant.layout == R.layout.playback_widget_compact
+            val source = previewCover ?: liveArtwork.visible
+            val useAndroidTint = !compact && !variant.xiaomi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val accent = if (variant.xiaomi || useAndroidTint) colorForArtwork(source) else null
+            val palette = if (variant.xiaomi && accent != null) {
+                containerColors ?: (artworkPalette.containerColors(accent, dark = false) to
+                    artworkPalette.containerColors(accent, dark = true)).also { containerColors = it }
+            } else null
+            fun viewsForSize(width: Float, height: Float) = RemoteViews(context.packageName, variant.layout).apply {
                 setTextViewText(
                     R.id.widget_title,
                     if (state.hasTrack) state.title?.takeIf(String::isNotBlank)
@@ -240,9 +284,8 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                         ?: context.getString(R.string.music_unknown_artist)
                     else context.getString(R.string.queue_empty),
                 )
-                val source = previewCover ?: liveArtwork.visible
-                if (!compact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val tint = backdropTint(context, source)
+                if (useAndroidTint && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val tint = backdropTint(context, accent)
                     setColorStateList(
                         android.R.id.background,
                         "setBackgroundTintList",
@@ -274,14 +317,15 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                     bindControl(R.id.widget_previous, ACTION_PREVIOUS)
                     bindControl(R.id.widget_next, ACTION_NEXT)
                 }
+                if (variant.xiaomi) applyArtworkPalette(context, compact, palette)
             }
             for (id in ids) {
                 val options = manager.getAppWidgetOptions(id)
                 try {
                     val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-                        .takeIf { it > 0 }?.toFloat() ?: defaultWidth
+                        .takeIf { it > 0 }?.toFloat() ?: variant.minWidthDp
                     val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-                        .takeIf { it > 0 }?.toFloat() ?: defaultHeight
+                        .takeIf { it > 0 }?.toFloat() ?: variant.minHeightDp
                     val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         @Suppress("DEPRECATION")
                         val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
@@ -313,10 +357,19 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
 
-        private fun backdropTint(context: Context, artwork: Bitmap?): Pair<ColorStateList, ColorStateList>? {
-            if (tintSource === artwork) return artworkTint
-            tintSource = artwork
-            artworkTint = artwork?.extractArtworkColor()?.toArgb()?.let { accent ->
+        private fun colorForArtwork(artwork: Bitmap?): Color? {
+            if (colorSource !== artwork) {
+                colorSource = artwork
+                sourceColor = artwork?.extractArtworkColor()
+                artworkTint = null
+                containerColors = null
+            }
+            return sourceColor
+        }
+
+        private fun backdropTint(context: Context, color: Color?): Pair<ColorStateList, ColorStateList>? {
+            artworkTint?.let { return it }
+            artworkTint = color?.toArgb()?.let { accent ->
                 fun tintedSurface(nightMode: Int, fraction: Float): ColorStateList {
                     val configuration = Configuration(context.resources.configuration).apply {
                         uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
@@ -329,6 +382,41 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                     tintedSurface(Configuration.UI_MODE_NIGHT_YES, 0.18f)
             }
             return artworkTint
+        }
+
+        private fun RemoteViews.applyArtworkPalette(
+            context: Context,
+            compact: Boolean,
+            palette: Pair<ArtworkContainerColors, ArtworkContainerColors>?,
+        ) {
+            val background = palette?.let { it.first.background.toArgb() to it.second.background.toArgb() }
+            val foreground = palette?.let { it.first.foreground.toArgb() to it.second.foreground.toArgb() }
+            if (compact) {
+                // SRC_ATOP recolors the existing gradient while preserving its alpha and shape.
+                setArtworkColor(context, R.id.widget_artwork_fade, "setColorFilter", background, android.R.color.black)
+                setArtworkColor(context, R.id.widget_title, "setTextColor", foreground, android.R.color.white)
+                setArtworkColor(context, R.id.widget_artist, "setTextColor", foreground, R.color.playback_widget_compact_fallback_artist)
+                setArtworkColor(context, R.id.widget_play_pause, "setColorFilter", foreground, android.R.color.white)
+            } else {
+                // Color a child so the original rounded root still supplies the clipping outline.
+                setArtworkColor(context, R.id.widget_dynamic_background, "setBackgroundColor", background, android.R.color.transparent)
+                setArtworkColor(context, R.id.widget_title, "setTextColor", foreground, R.color.playback_widget_content)
+                setArtworkColor(context, R.id.widget_artist, "setTextColor", foreground, R.color.playback_widget_secondary)
+                for (id in intArrayOf(R.id.widget_previous, R.id.widget_play_pause, R.id.widget_next)) {
+                    setArtworkColor(context, id, "setColorFilter", foreground, R.color.playback_widget_content)
+                }
+            }
+        }
+
+        private fun RemoteViews.setArtworkColor(context: Context, id: Int, method: String, colors: Pair<Int, Int>?, fallback: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (colors == null) setColor(id, method, fallback)
+                else setColorInt(id, method, colors.first, colors.second)
+            } else {
+                val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                val color = colors?.let { if (dark) it.second else it.first } ?: context.getColor(fallback)
+                setInt(id, method, color)
+            }
         }
 
         private fun coverForLayout(
@@ -351,7 +439,12 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 preparedArtworkSource = source
                 preparedArtwork.evictAll()
             }
-            val coverHeight = if (compact) height else (height - 32f).coerceAtLeast(1f)
+            val resources = context.resources
+            val density = resources.displayMetrics.density
+            val coverHeight = if (compact) height else {
+                val marginDp = resources.getDimension(R.dimen.playback_widget_wide_artwork_margin) / density
+                (height - 2f * marginDp).coerceAtLeast(1f)
+            }
             val coverWidth = if (compact) width else coverHeight
             val outputEdge = minOf(ARTWORK_SIZE_PX, maxOf(source.width, source.height))
             val outputScale = outputEdge / maxOf(coverWidth, coverHeight)
@@ -360,7 +453,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             val radius = when {
                 nativeClip -> 0f
                 compact -> 16f * outputScale
-                else -> 8f * outputScale
+                else -> resources.getDimension(R.dimen.playback_widget_wide_artwork_corner_radius) / density * outputScale
             }
             val geometry = ArtworkGeometry(bitmapWidth, bitmapHeight, radius)
             preparedArtwork.get(geometry)?.let { return it }
@@ -385,7 +478,28 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
 private data class ArtworkGeometry(val width: Int, val height: Int, val radius: Float)
 
 class CompactPlaybackWidgetProvider : PlaybackWidgetProvider() {
-    override val widgetLayout = R.layout.playback_widget_compact
+    override val variant = PlaybackWidgetVariant.ANDROID_COMPACT
+}
+
+class XiaomiCompactPlaybackWidgetProvider : PlaybackWidgetProvider() {
+    override val variant = PlaybackWidgetVariant.XIAOMI_COMPACT
+}
+
+class XiaomiWidePlaybackWidgetProvider : PlaybackWidgetProvider() {
+    override val variant = PlaybackWidgetVariant.XIAOMI_WIDE
+}
+
+internal enum class PlaybackWidgetVariant(
+    val provider: Class<out PlaybackWidgetProvider>,
+    val layout: Int,
+    val minWidthDp: Float,
+    val minHeightDp: Float,
+    val xiaomi: Boolean = false,
+) {
+    ANDROID_WIDE(PlaybackWidgetProvider::class.java, R.layout.playback_widget, 232f, 108f),
+    ANDROID_COMPACT(CompactPlaybackWidgetProvider::class.java, R.layout.playback_widget_compact, 108f, 100f),
+    XIAOMI_WIDE(XiaomiWidePlaybackWidgetProvider::class.java, R.layout.playback_widget, 300f, 110f, xiaomi = true),
+    XIAOMI_COMPACT(XiaomiCompactPlaybackWidgetProvider::class.java, R.layout.playback_widget_compact, 110f, 110f, xiaomi = true),
 }
 
 private data class WidgetState(

@@ -217,6 +217,7 @@ import com.melox.player.ui.screen.playlist.PlaylistLibraryScreen
 import com.melox.player.ui.screen.settings.BackupScreen
 import com.melox.player.ui.screen.settings.SettingsScreen
 import com.melox.player.ui.screen.settings.ContentSettingsScreen
+import com.melox.player.ui.screen.settings.WidgetSettingsScreen
 import com.melox.player.ui.screen.settings.ScanMusicScreen
 import com.melox.player.ui.screen.settings.ListeningStatisticsScreen
 import com.melox.player.ui.screen.settings.MusicStatisticsScreen
@@ -1452,6 +1453,7 @@ fun MeloxApp(
                         currentRoute = AppRoute.LYRICS_SETTINGS
                     },
                     onOpenContentSettings = { currentRoute = AppRoute.CONTENT_SETTINGS },
+                    onOpenWidgetSettings = { currentRoute = AppRoute.WIDGET_SETTINGS },
                     onOpenAbout = { currentRoute = AppRoute.ABOUT },
                     onOpenBackup = { currentRoute = AppRoute.BACKUP },
                     onOpenPlaybackBehavior = { currentRoute = AppRoute.PLAYBACK_BEHAVIOR },
@@ -2519,6 +2521,13 @@ fun MeloxApp(
                                                             onShowSaltAudioAnalyzerChange =
                                                                 viewModel::setShowSaltAudioAnalyzer,
                                                         )
+
+                                                    AppRoute.WIDGET_SETTINGS -> WidgetSettingsScreen(
+                                                        bottomContentPadding = routeBottomPadding,
+                                                        listState = rememberLazyListState(),
+                                                        scrollBehavior = MiuixScrollBehavior(),
+                                                        onBack = navigateBack,
+                                                    )
 
                                                     AppRoute.LYRICS_INTERFACE -> {
                                                         val currentLyrics by viewModel.lyricsState.collectAsStateWithLifecycle()

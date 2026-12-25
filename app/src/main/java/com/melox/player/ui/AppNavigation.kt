@@ -42,6 +42,7 @@ internal enum class AppRoute {
     LYRICS_SETTINGS,
     LYRICS_INTERFACE,
     CONTENT_SETTINGS,
+    WIDGET_SETTINGS,
     SETTINGS_HOME,
     ABOUT,
     BACKUP,

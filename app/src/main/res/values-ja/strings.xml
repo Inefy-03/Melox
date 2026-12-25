@@ -530,6 +530,13 @@
     <string name="lyrics_format_priority">優先する歌詞形式</string>
     <string name="settings_lyrics_entry_title">歌詞</string>
     <string name="settings_content_title">コンテンツ</string>
+    <string name="settings_widgets_title">ウィジェット</string>
+    <string name="widget_add_size">Xiaomiウィジェットを追加（%1$d×%2$d）</string>
+    <string name="widget_add_success">ウィジェットを追加しました</string>
+    <string name="widget_shortcut_permission_required">システム設定でMeloxにホーム画面のショートカットを作成する権限を許可してください。</string>
+    <string name="widget_add_unavailable">Meloxからウィジェットを追加できませんでした。ホーム画面のウィジェット一覧から追加してください。</string>
+    <string name="xiaomi_playback_widget_compact_name">プレーヤー（2×2）</string>
+    <string name="xiaomi_playback_widget_wide_name">プレーヤー（4×2）</string>
     <string name="settings_bottom_bar_management">ボトムバーの管理</string>
     <string name="settings_bottom_bar_settings_entry">設定への入口</string>
     <string name="settings_bottom_bar_requires_home_or_settings">ボトムバーにホームまたは設定を残してください</string>

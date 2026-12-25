@@ -530,6 +530,13 @@
     <string name="lyrics_format_priority">歌词格式优先级</string>
     <string name="settings_lyrics_entry_title">歌词</string>
     <string name="settings_content_title">内容</string>
+    <string name="settings_widgets_title">小部件</string>
+    <string name="widget_add_size">添加小米小部件（%1$d×%2$d）</string>
+    <string name="widget_add_success">添加成功</string>
+    <string name="widget_shortcut_permission_required">请在系统设置中允许 Melox 创建桌面快捷方式</string>
+    <string name="widget_add_unavailable">无法添加小米小部件，请在桌面安卓小部件列表中添加</string>
+    <string name="xiaomi_playback_widget_compact_name">播放控件（2×2）</string>
+    <string name="xiaomi_playback_widget_wide_name">播放控件（4×2）</string>
     <string name="settings_bottom_bar_management">底栏管理</string>
     <string name="settings_bottom_bar_item_count">底栏选项数量</string>
     <string name="settings_bottom_bar_item_count_value">%1$d项</string>

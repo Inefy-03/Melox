@@ -15,6 +15,7 @@ import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.component.library.trimArtworkMemoryCache
 import com.melox.player.ui.component.playback.trimBlurredArtworkMemoryCache
 import com.melox.player.ui.locale.setAppLanguage
+import com.melox.player.widget.PlaybackWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -50,6 +51,7 @@ class MeloxApplication : Application() {
         }
         fairMemoryManager = FairMemoryManager(::trimImageCaches)
         fairMemoryManager.register(this)
+        PlaybackWidgetProvider.observeArtworkPalette(this)
     }
 
     @Suppress("DEPRECATION")

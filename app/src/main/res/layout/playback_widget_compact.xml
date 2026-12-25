@@ -17,11 +17,13 @@
         android:scaleType="centerCrop"
         android:src="@drawable/ic_album_placeholder" />
 
-    <FrameLayout
+    <ImageView
+        android:id="@+id/widget_artwork_fade"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/playback_widget_artwork_fade"
-        android:importantForAccessibility="no" />
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/playback_widget_artwork_fade" />
 
     <LinearLayout
         android:layout_width="match_parent"

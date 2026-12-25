@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="playback_widget_corner_radius">16dp</dimen>
+    <dimen name="playback_widget_wide_artwork_margin">12dp</dimen>
+    <dimen name="playback_widget_wide_artwork_corner_radius">10dp</dimen>
 </resources>

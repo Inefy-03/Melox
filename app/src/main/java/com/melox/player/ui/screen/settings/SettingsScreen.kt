@@ -43,6 +43,7 @@ fun SettingsScreen(
     onOpenThemeSettings: () -> Unit,
     onOpenLyricsSettings: () -> Unit,
     onOpenContentSettings: () -> Unit,
+    onOpenWidgetSettings: () -> Unit,
     onOpenPlaybackBehavior: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -85,6 +86,10 @@ fun SettingsScreen(
                 ArrowPreference(
                     title = stringResource(R.string.settings_content_title),
                     onClick = onOpenContentSettings,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_widgets_title),
+                    onClick = onOpenWidgetSettings,
                 )
             }
         }

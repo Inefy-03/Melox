@@ -8,14 +8,20 @@
     android:clipToOutline="true"
     tools:targetApi="s">
 
+    <FrameLayout
+        android:id="@+id/widget_dynamic_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
     <ImageView
         android:id="@+id/widget_artwork"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_alignParentStart="true"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginStart="@dimen/playback_widget_wide_artwork_margin"
+        android:layout_marginTop="@dimen/playback_widget_wide_artwork_margin"
+        android:layout_marginBottom="@dimen/playback_widget_wide_artwork_margin"
         android:adjustViewBounds="true"
         android:background="@drawable/playback_widget_artwork_background"
         android:clipToOutline="true"

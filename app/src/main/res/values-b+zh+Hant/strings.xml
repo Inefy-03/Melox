@@ -530,6 +530,13 @@
     <string name="lyrics_format_priority">歌詞格式優先順序</string>
     <string name="settings_lyrics_entry_title">歌詞</string>
     <string name="settings_content_title">內容</string>
+    <string name="settings_widgets_title">小工具</string>
+    <string name="widget_add_size">新增小米小工具（%1$d×%2$d）</string>
+    <string name="widget_add_success">新增成功</string>
+    <string name="widget_shortcut_permission_required">請在系統設定中允許 Melox 建立主畫面捷徑。</string>
+    <string name="widget_add_unavailable">無法從 Melox 新增小工具，請在主畫面的小工具清單中新增。</string>
+    <string name="xiaomi_playback_widget_compact_name">播放控制（2×2）</string>
+    <string name="xiaomi_playback_widget_wide_name">播放控制（4×2）</string>
     <string name="settings_bottom_bar_management">底欄管理</string>
     <string name="settings_bottom_bar_settings_entry">設定入口</string>
     <string name="settings_bottom_bar_requires_home_or_settings">底欄至少保留首頁或設定</string>

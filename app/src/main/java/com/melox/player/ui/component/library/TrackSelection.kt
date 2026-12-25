@@ -36,7 +36,7 @@ fun SelectionNavigationIconAnimatedContent(
     SelectionTopBarContent(
         selectionMode = selectionMode,
         modifier = modifier,
-        contentAlignment = Alignment.CenterStart,
+        alignEnd = false,
     ) { selectionActive ->
         if (selectionActive) {
             IconButton(onClick = onCloseSelection) {
@@ -62,7 +62,7 @@ fun SelectionActionsAnimatedContent(
     SelectionTopBarContent(
         selectionMode = selectionMode,
         modifier = modifier,
-        contentAlignment = Alignment.CenterEnd,
+        alignEnd = true,
     ) { selectionActive ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (selectionActive) selectionActions() else defaultActions()
@@ -74,12 +74,13 @@ fun SelectionActionsAnimatedContent(
 private fun SelectionTopBarContent(
     selectionMode: Boolean,
     modifier: Modifier,
-    contentAlignment: Alignment,
+    alignEnd: Boolean,
     content: @Composable (Boolean) -> Unit,
 ) {
-    Box(modifier = modifier, contentAlignment = contentAlignment) {
-        GlassTopBarButtonVisibility(!selectionMode) { content(false) }
-        GlassTopBarButtonVisibility(selectionMode) { content(true) }
+    val alignment = if (alignEnd) Alignment.End else Alignment.Start
+    Box(modifier = modifier, contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart) {
+        GlassTopBarButtonVisibility(!selectionMode, exitAlignment = alignment) { content(false) }
+        GlassTopBarButtonVisibility(selectionMode, exitAlignment = alignment) { content(true) }
     }
 }
 

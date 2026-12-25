@@ -181,7 +181,7 @@ fun MusicListScreen(
 
     var locationCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var locationContentComposed by remember { mutableStateOf(false) }
-    val locationBackdrop = if (showLocateAction && (locateActionVisible || locationContentComposed)) {
+    val locationBackdrop = if (locateActionVisible || locationContentComposed) {
         rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
     } else null
     val listContent: @Composable () -> Unit = {
@@ -315,7 +315,7 @@ fun MusicListScreen(
                 topAppBarScrollBehavior = scrollBehavior,
             )
         }
-        if (showLocateAction) {
+        if (showLocateAction || locationContentComposed) {
             MusicLocationAction(
                 visible = locateActionVisible,
                 onContentComposed = { locationContentComposed = it },

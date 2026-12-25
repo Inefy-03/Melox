@@ -73,6 +73,8 @@ import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.GlassMenuHost
 import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
+import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
+import com.melox.player.ui.component.glassTopBarButtonTransition
 import com.melox.player.ui.navigation.PredictiveNavDisplay
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -130,6 +132,53 @@ class NavigationBarInteractionTest {
         }
     }
 
+
+    @Test
+    fun glassTopActionsReleaseOutgoingWidthDuringTheFade() {
+        val selection = mutableStateOf(false)
+        val regularReady = CountDownLatch(1)
+        val exitDrawn = CountDownLatch(1)
+        val groupWidth = AtomicInteger()
+        val outgoingFrameWidth = AtomicInteger()
+        val selectedWidth = AtomicInteger()
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            SelectionActionsAnimatedContent(
+                                selectionMode = selection.value,
+                                modifier = Modifier.onSizeChanged { groupWidth.set(it.width) },
+                                selectionActions = {
+                                    Box(Modifier.size(44.dp).glassTopBarButtonTransition()
+                                        .onSizeChanged { selectedWidth.set(it.width) })
+                                },
+                                defaultActions = {
+                                    Box(Modifier.width(96.dp).height(44.dp).glassTopBarButtonTransition()
+                                        .drawWithContent {
+                                            drawContent()
+                                            if (selection.value && selectedWidth.get() > 0) {
+                                                outgoingFrameWidth.set(groupWidth.get())
+                                                exitDrawn.countDown()
+                                            } else if (!selection.value) {
+                                                regularReady.countDown()
+                                            }
+                                        })
+                                },
+                            )
+                        }
+                    }
+                })
+            }
+            assertTrue(regularReady.await(5, TimeUnit.SECONDS))
+            val regularWidth = groupWidth.get()
+            scenario.onActivity { selection.value = true }
+            assertTrue("Outgoing actions should draw while the new actions are laid out", exitDrawn.await(5, TimeUnit.SECONDS))
+            assertTrue(regularWidth > selectedWidth.get())
+            assertEquals(selectedWidth.get(), outgoingFrameWidth.get())
+        }
+    }
 
 
     private data class MenuRoute(val detail: Boolean) : NavKey

@@ -11,6 +11,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlurEffect
@@ -19,14 +20,15 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.melox.player.ui.glass.GlassShadows
-import com.melox.player.ui.glass.popupShadowOutsets
 import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.upstream.glass.barTransitionOutsets
 
 private val LocalGlassTopBarButtonProgress = staticCompositionLocalOf<State<Float>?> { null }
 
@@ -35,12 +37,20 @@ private val LocalGlassTopBarButtonProgress = staticCompositionLocalOf<State<Floa
 internal fun GlassTopBarButtonVisibility(
     visible: Boolean,
     modifier: Modifier = Modifier,
+    exitAlignment: Alignment.Horizontal? = null,
     content: @Composable () -> Unit,
 ) {
     val parentProgress = LocalGlassTopBarButtonProgress.current
     AnimatedVisibility(
         visible = visible,
         modifier = if (visible) modifier.zIndex(1f) else modifier
+            .then(if (exitAlignment == null) Modifier else Modifier.layout { measurable, constraints ->
+                // Keep the outgoing controls anchored without reserving their width.
+                val child = measurable.measure(constraints)
+                layout(constraints.minWidth, child.height) {
+                    child.place(exitAlignment.align(child.width, constraints.minWidth, layoutDirection), 0)
+                }
+            })
             .clearAndSetSemantics { }
             .focusProperties { canFocus = false }
             .pointerInput(Unit) {
@@ -67,7 +77,7 @@ internal fun Modifier.glassTopBarButtonTransition(): Modifier {
     val buttonProgress = LocalGlassTopBarButtonProgress.current ?: return this
     val density = LocalDensity.current
     val effectsSupported = isRuntimeShaderSupported()
-    val shadowOutsets = remember(density) { with(density) { popupShadowOutsets(GlassShadows.Regular) } }
+    val shadowOutsets = remember(density) { with(density) { barTransitionOutsets(GlassShadows.Regular) } }
     return Modifier.graphicsLayer {
         val progress = buttonProgress.value.coerceIn(0f, 1f)
         val scale = GlassMotion.NAV_HIDE_SCALE + (1f - GlassMotion.NAV_HIDE_SCALE) * progress

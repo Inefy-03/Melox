@@ -301,6 +301,7 @@ class SettingsRepository(context: Context) {
             artworkLyricTextSizeSp = (preferences[Keys.ArtworkLyricTextSizeSp] ?: DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP)
                 .coerceIn(ArtworkLyricTextSizeRange),
             showNotificationLyrics = preferences[Keys.ShowNotificationLyrics] ?: false,
+            lsposedLyricsEnabled = preferences[Keys.LsposedLyricsEnabled] ?: false,
             showDesktopLyrics = preferences[Keys.ShowDesktopLyrics] ?: false,
             showDesktopLyricsTranslation = preferences[Keys.ShowDesktopLyricsTranslation] ?: true,
             autoDesktopLyricsReading = preferences[Keys.AutoDesktopLyricsReading] ?: true,
@@ -818,6 +819,10 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.ShowNotificationLyrics] = enabled }
     }
 
+    suspend fun setLsposedLyricsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.LsposedLyricsEnabled] = enabled }
+    }
+
     suspend fun setShowDesktopLyrics(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowDesktopLyrics] = enabled }
     }
@@ -1232,6 +1237,7 @@ class SettingsRepository(context: Context) {
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
         val ArtworkLyricTextSizeSp = intPreferencesKey("artwork_lyric_text_size_sp")
         val ShowNotificationLyrics = booleanPreferencesKey("show_notification_lyrics")
+        val LsposedLyricsEnabled = booleanPreferencesKey("lsposed_lyrics_enabled")
         val ShowDesktopLyrics = booleanPreferencesKey("show_desktop_lyrics")
         val ShowDesktopLyricsTranslation = booleanPreferencesKey("show_desktop_lyrics_translation")
         val AutoDesktopLyricsReading = booleanPreferencesKey("auto_desktop_lyrics_reading")

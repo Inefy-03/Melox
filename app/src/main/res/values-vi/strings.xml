@@ -586,6 +586,8 @@
     <string name="lyrics_artwork_page">Lời bài hát thu nhỏ trên trang ảnh bìa</string>
     <string name="lyrics_artwork_text_size">Cỡ chữ lời bài hát thu nhỏ</string>
     <string name="lyrics_notification">Lời bài hát trên thông báo</string>
+    <string name="lyrics_lsposed">Lời bài hát LSPosed</string>
+    <string name="lyrics_lsposed_summary">Cung cấp lời bài hát cho SuperLyric và Lyricon\nHyperLyric và Capsulyric có thể đọc từ các nguồn tương thích</string>
     <string name="lyrics_desktop_display">Hiển thị cửa sổ nổi</string>
     <string name="lyrics_desktop_display_always">Luôn hiển thị</string>
     <string name="lyrics_desktop_hide_on_player">Ẩn trên màn hình phát</string>

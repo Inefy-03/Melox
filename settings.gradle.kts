@@ -49,6 +49,10 @@ dependencyResolutionManagement {
                 includeGroup("com.github.promeg")
             }
         }
+        exclusiveContent {
+            forRepository { maven { url = uri("https://jitpack.io") } }
+            filter { includeModule("com.github.HChenX", "SuperLyricApi") }
+        }
     }
 }
 

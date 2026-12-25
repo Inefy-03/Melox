@@ -598,6 +598,8 @@
     <string name="lyrics_artwork_page">Cover page mini lyrics</string>
     <string name="lyrics_artwork_text_size">Mini lyrics size</string>
     <string name="lyrics_notification">Notification lyrics</string>
+    <string name="lyrics_lsposed">LSPosed lyrics</string>
+    <string name="lyrics_lsposed_summary">Provides lyrics to SuperLyric and Lyricon\nHyperLyric and Capsulyric can read them through compatible sources</string>
     <string name="lyrics_desktop_display">Overlay display</string>
     <string name="lyrics_desktop_display_always">Always</string>
     <string name="lyrics_desktop_hide_on_player">Hide on the playback screen</string>

@@ -571,6 +571,8 @@
     <string name="lyrics_artwork_page">ジャケット画面のミニ歌詞</string>
     <string name="lyrics_artwork_text_size">ミニ歌詞の文字サイズ</string>
     <string name="lyrics_notification">通知欄の歌詞</string>
+    <string name="lyrics_lsposed">LSPosed 歌詞</string>
+    <string name="lyrics_lsposed_summary">SuperLyric と Lyricon に歌詞を提供\nHyperLyric と Capsulyric は互換性のあるソースから読み取れます</string>
     <string name="lyrics_desktop_display">フローティング歌詞の表示</string>
     <string name="lyrics_desktop_display_always">常に表示</string>
     <string name="lyrics_desktop_hide_on_player">再生画面では非表示</string>

@@ -333,6 +333,7 @@ data class AppSettings(
     val showArtworkLyrics: Boolean = false,
     val artworkLyricTextSizeSp: Int = DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP,
     val showNotificationLyrics: Boolean = false,
+    val lsposedLyricsEnabled: Boolean = false,
     val showDesktopLyrics: Boolean = false,
     val showDesktopLyricsTranslation: Boolean = true,
     val autoDesktopLyricsReading: Boolean = true,

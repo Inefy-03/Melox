@@ -73,6 +73,7 @@ internal class PlaybackLyrics(
     private val onDesktopLyrics: (Player?, LyricsDocument?) -> Unit,
     private val appLanguageTag: () -> String,
     private val onNotificationLyric: (MediaItem?, NotificationLyricText?) -> Unit,
+    private val lsposedLyrics: LsposedLyrics,
 ) {
     private var player: Player? = null
     private var settings = AppSettings()
@@ -88,7 +89,7 @@ internal class PlaybackLyrics(
         this.player = player
         this.settings = settings
         this.desktopEnabled = desktopEnabled
-        val target = if (desktopEnabled || settings.showNotificationLyrics) {
+        val target = if (desktopEnabled || settings.showNotificationLyrics || settings.lsposedLyricsEnabled) {
             player?.currentMediaItem?.toPlaybackQueueItem()?.takeIf { it.contentUri.isNotEmpty() }?.let { item ->
                 LyricsRequest(
                     mediaId = item.mediaId,
@@ -158,6 +159,7 @@ internal class PlaybackLyrics(
         boundaryJob?.cancel()
         val active = player
         val current = document
+        lsposedLyrics.update(active, current, settings, appLanguageTag)
         render(active, current)
         boundaryJob = if (active?.isPlaying == true && current != null) scope.launch {
             while (isActive && active.isPlaying) {

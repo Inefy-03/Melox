@@ -571,6 +571,8 @@
     <string name="lyrics_artwork_page">封面頁迷你歌詞</string>
     <string name="lyrics_artwork_text_size">迷你歌詞字級</string>
     <string name="lyrics_notification">通知欄歌詞</string>
+    <string name="lyrics_lsposed">LSPosed歌詞</string>
+    <string name="lyrics_lsposed_summary">向 SuperLyric、詞幕提供歌詞\nHyperLyric、Capsulyric 可透過相容來源讀取</string>
     <string name="lyrics_desktop_display">懸浮窗顯示</string>
     <string name="lyrics_desktop_display_always">總是</string>
     <string name="lyrics_desktop_hide_on_player">播放介面隱藏</string>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_lsposed_section" translatable="false">LSPosed</string>
+    <string-array name="lyricon_module_tags" translatable="false">
+        <item>$syllable</item>
+        <item>$translation</item>
+    </string-array>
+</resources>

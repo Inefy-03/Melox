@@ -47,6 +47,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Melox"
         tools:targetApi="33">
+        <meta-data android:name="lyricon_module" android:value="true" />
+        <meta-data android:name="lyricon_module_author" android:value="Inefy-03" />
+        <meta-data android:name="lyricon_module_description" android:value="@string/app_name" />
+        <meta-data android:name="lyricon_module_tags" android:resource="@array/lyricon_module_tags" />
         <meta-data android:name="miuiWidgetVersion" android:value="1" />
         <activity
             android:name=".MainActivity"

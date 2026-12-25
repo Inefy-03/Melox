@@ -57,6 +57,7 @@ internal fun LyricsSettingsScreen(
     onShowArtworkLyricsChange: (Boolean) -> Unit,
     onArtworkLyricTextSizeChange: (Int) -> Unit,
     onShowNotificationLyricsChange: (Boolean) -> Unit,
+    onLsposedLyricsEnabledChange: (Boolean) -> Unit,
     onShowDesktopLyricsChange: (Boolean) -> Unit,
     onDesktopLyricsDisplayChange: (DesktopLyricsDisplay) -> Unit,
     onHideDesktopLyricsWhenPausedChange: (Boolean) -> Unit,
@@ -260,7 +261,22 @@ internal fun LyricsSettingsScreen(
                 }
             }
         }
-
+        item(key = "lsposed_lyrics_title") {
+            SmallTitle(
+                text = stringResource(R.string.lyrics_lsposed_section),
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        item(key = "lsposed_lyrics") {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_lsposed),
+                    summary = stringResource(R.string.lyrics_lsposed_summary),
+                    checked = settings.lsposedLyricsEnabled,
+                    onCheckedChange = onLsposedLyricsEnabledChange,
+                )
+            }
+        }
     }
 }
 

@@ -139,6 +139,7 @@ class PlaybackService : MediaSessionService() {
         )
     }
     private val lyricsRepository get() = (application as MeloxApplication).lyricsRepository
+    private val lsposedLyrics by lazy { LsposedLyrics(this) }
     private lateinit var sessionPlayer: PlaybackSessionPlayer
     private val playbackLyrics by lazy {
         PlaybackLyrics(
@@ -156,6 +157,7 @@ class PlaybackService : MediaSessionService() {
                     triggerNotificationUpdate()
                 }
             },
+            lsposedLyrics = lsposedLyrics,
         )
     }
     private var playbackLyricsSettings = AppSettings()
@@ -843,6 +845,7 @@ class PlaybackService : MediaSessionService() {
         (application as MeloxApplication).checkpointListening = null
         trackTransitions.release()
         sessionLyricsJob?.cancel()
+        lsposedLyrics.release()
         desktopLyrics.release()
         flushListening()
         updateAudioEffectSession(C.AUDIO_SESSION_ID_UNSET)

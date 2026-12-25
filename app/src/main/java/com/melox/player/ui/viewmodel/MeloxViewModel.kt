@@ -762,9 +762,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSmallPlayerBar(enabled: Boolean) {
+    fun setSmallPlayerBar(style: BottomBarStyle, enabled: Boolean) {
         viewModelScope.launch {
-            settingsRepository.setSmallPlayerBar(enabled)
+            settingsRepository.setSmallPlayerBar(style, enabled)
         }
     }
 
@@ -774,8 +774,8 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setHideBottomBarOnSecondary(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setHideBottomBarOnSecondary(enabled) }
+    fun setHideBottomBarOnSecondary(style: BottomBarStyle, enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideBottomBarOnSecondary(style, enabled) }
     }
 
     fun setHideStatusBar(enabled: Boolean) {

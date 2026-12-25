@@ -1,6 +1,7 @@
 package com.melox.player.ui.screen.settings
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,14 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+@get:StringRes
+internal val CoverShape.playbackStyleLabelRes: Int
+    get() = when (this) {
+        CoverShape.DEFAULT, CoverShape.ROUNDED_RECT -> R.string.settings_playback_style_default
+        CoverShape.CIRCLE -> R.string.settings_cover_shape_circle
+        CoverShape.IMMERSIVE -> R.string.settings_cover_shape_immersive
+    }
 
 @Composable
 internal fun PlaybackStyleSettingsScreen(
@@ -259,11 +268,7 @@ private fun PlaybackStylePreviews(
     modifier: Modifier = Modifier,
 ) {
     val defaultShape = if (coverShape == CoverShape.ROUNDED_RECT) coverShape else CoverShape.DEFAULT
-    val previews = listOf(
-        defaultShape to R.string.settings_playback_style_default,
-        CoverShape.CIRCLE to R.string.settings_cover_shape_circle,
-        CoverShape.IMMERSIVE to R.string.settings_cover_shape_immersive,
-    )
+    val previews = listOf(defaultShape, CoverShape.CIRCLE, CoverShape.IMMERSIVE)
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
@@ -288,9 +293,9 @@ private fun PlaybackStylePreviews(
         ) {
             for (row in previews.chunked(columns)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    for ((shape, label) in row) {
+                    for (shape in row) {
                         AppearancePreviewCard(
-                            label = stringResource(label),
+                            label = stringResource(shape.playbackStyleLabelRes),
                             isSelected = shape == coverShape,
                             onClick = { if (shape != coverShape) onCoverShapeChange(shape) },
                             modifier = Modifier.width(cardWidth),

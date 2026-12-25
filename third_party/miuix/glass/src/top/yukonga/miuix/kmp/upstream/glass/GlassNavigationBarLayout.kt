@@ -14,9 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -55,7 +55,7 @@ internal fun GlassNavigationBarLayout(
 ) {
     val density = LocalDensity.current
     val effectsSupported = isRuntimeShaderSupported()
-    val shadowOutsets = remember(density) { with(density) { popupShadowOutsets(GlassShadows.Regular) } }
+    val shadowOutsets = remember(density) { with(density) { barTransitionOutsets(GlassShadows.Regular) } }
     val retainedAction = remember { mutableStateOf(trailingAction) }
     val actionProgress = animateFloatAsState(
         targetValue = if (trailingAction != null) 1f else 0f,
@@ -75,17 +75,7 @@ internal fun GlassNavigationBarLayout(
             Box(propagateMinConstraints = true) { content() }
             if (presentedAction != null) {
                 Box(
-                    Modifier.focusProperties { canFocus = trailingAction != null }.graphicsLayer {
-                        // Preserve the icon button shadow outside the offscreen alpha layer.
-                        outsets = shadowOutsets
-                        val progress = actionProgress.value.coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin.Center
-                        scaleX = progress
-                        scaleY = progress
-                        alpha = progress
-                        val blur = ((1f - progress) * GlassMotion.NAV_HIDE_BLUR_DP).dp.toPx()
-                        renderEffect = if (effectsSupported && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-                    }.then(
+                    Modifier.focusProperties { canFocus = trailingAction != null }.then(
                         if (trailingAction == null) {
                             Modifier.clearAndSetSemantics { }.pointerInput(Unit) {
                                 awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
@@ -127,14 +117,29 @@ internal fun GlassNavigationBarLayout(
             bar.placeRelative(start, (height - bar.height) / 2)
             if (action != null) {
                 // Keep the action's full-size slot in place as its reserved space changes.
+                val fullGap = spacing.toPx().toInt().coerceIn(0, (width - action.width).coerceAtLeast(0))
                 val fullGroupWidth = if (capsuleMaxWidth.isSpecified) {
-                    val fullActionSpace = (action.width + spacing.toPx().toInt()).coerceAtMost(width)
+                    val fullActionSpace = action.width + fullGap
                     minOf(capsuleLimit, width - fullActionSpace) + fullActionSpace
                 } else {
                     width
                 }
                 val actionEnd = (width + fullGroupWidth) / 2
-                action.placeRelative(actionEnd - action.width, (height - action.height) / 2)
+                // Grow about the fixed center only as far as the moving capsule allows.
+                val clearance = actionEnd - (start + bar.width) - action.width / 2f
+                val reach = action.width / 2f + fullGap
+                val progress = if (reach > 0f) (clearance / reach).coerceIn(0f, fraction) else fraction
+                if (progress > 0f) {
+                    action.placeRelativeWithLayer(actionEnd - action.width, (height - action.height) / 2) {
+                        outsets = if (progress < 1f) shadowOutsets else LayerOutsets.Zero
+                        transformOrigin = TransformOrigin.Center
+                        scaleX = progress
+                        scaleY = progress
+                        alpha = progress
+                        val blur = ((1f - progress) * GlassMotion.NAV_HIDE_BLUR_DP).dp.toPx()
+                        renderEffect = if (effectsSupported && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                    }
+                }
             }
         }
     }

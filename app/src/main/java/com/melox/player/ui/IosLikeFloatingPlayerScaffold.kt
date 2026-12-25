@@ -132,7 +132,7 @@ internal fun IosLikeFloatingPlayerScaffold(
                         WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal),
                     )
                     .padding(
-                        horizontal = (if (ordinaryPortrait) 16.dp else 24.dp) -
+                        horizontal = (if (ordinaryPortrait) PortraitFloatingNavigationGutter else 24.dp) -
                             FLOATING_NAVIGATION_BAR_SHADOW_PADDING,
                     ),
                 contentAlignment = Alignment.Center,
@@ -252,7 +252,7 @@ internal fun floatingBottomBarAvailableWidth(
 ): Dp = if (windowWidth > windowHeight || isMiuixWideLayout(windowWidth, windowHeight)) {
     contentMaxWidth
 } else {
-    (portraitReferenceWidth - 32.dp).coerceAtLeast(0.dp)
+    (portraitReferenceWidth - PortraitFloatingNavigationGutter * 2).coerceAtLeast(0.dp)
 }
 
-private val FLOATING_NAVIGATION_BAR_SHADOW_PADDING = 10.dp
+internal val FLOATING_NAVIGATION_BAR_SHADOW_PADDING = 10.dp

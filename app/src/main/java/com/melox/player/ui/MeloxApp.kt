@@ -226,6 +226,8 @@ import com.melox.player.ui.screen.settings.AudioOutputScreen
 import com.melox.player.ui.screen.playback.EqualizerScreen
 import com.melox.player.ui.screen.settings.SponsorScreen
 import com.melox.player.ui.screen.settings.ThemeSettingsScreen
+import com.melox.player.ui.screen.settings.NavigationStyleSettingsScreen
+import com.melox.player.ui.screen.settings.NavigationStyleSettingsBottomSpace
 import com.melox.player.ui.screen.settings.PlaybackStyleSettingsScreen
 import com.melox.player.ui.screen.settings.MainBackgroundScreen
 import com.melox.player.ui.screen.settings.LyricsSettingsScreen
@@ -901,7 +903,7 @@ fun MeloxApp(
             if (
                 renderedBottomBarStyle != settings.bottomBarStyle &&
                 (
-                    currentRoute == AppRoute.THEME_SETTINGS ||
+                    currentRoute == AppRoute.NAVIGATION_STYLE_SETTINGS ||
                         resolveBottomBarStyle(
                             renderedBottomBarStyle,
                             liquidGlassSupported,
@@ -915,8 +917,10 @@ fun MeloxApp(
             }
             renderedBottomBarStyle = settings.bottomBarStyle
         }
-        val renderedSmallPlayerBar = settings.smallPlayerBar && !landscape &&
-            resolveBottomBarStyle(renderedBottomBarStyle, liquidGlassSupported).supportsSmallPlayerBar
+        val effectiveRenderedBottomBarStyle = resolveBottomBarStyle(renderedBottomBarStyle, liquidGlassSupported)
+        val renderedNavigationOptions = settings.navigationOptionsFor(effectiveRenderedBottomBarStyle)
+        val renderedSmallPlayerBar = !landscape && effectiveRenderedBottomBarStyle.supportsSmallPlayerBar &&
+            renderedNavigationOptions.smallPlayerBar
         val miniPlayerUsesNormalChrome = usesNormalMiniPlayerChrome(
             renderedBottomBarStyle = renderedBottomBarStyle,
             liquidGlassSupported = liquidGlassSupported,
@@ -1840,6 +1844,7 @@ fun MeloxApp(
                     ),
                 )
                 currentRoute == AppRoute.MAIN_BACKGROUND ||
+                    currentRoute == AppRoute.NAVIGATION_STYLE_SETTINGS ||
                     currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS -> listOf(
                     root,
                     AppNavDestination(AppRoute.THEME_SETTINGS, depth = 1),
@@ -1923,6 +1928,7 @@ fun MeloxApp(
                 currentRoute = AppRoute.LYRICS_SETTINGS
             } else if (
                 currentRoute == AppRoute.MAIN_BACKGROUND ||
+                currentRoute == AppRoute.NAVIGATION_STYLE_SETTINGS ||
                 currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS
             ) {
                 currentRoute = AppRoute.THEME_SETTINGS
@@ -2046,7 +2052,7 @@ fun MeloxApp(
         val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS &&
             !landscape && settings.bottomBarItemCount <= 4
         val useCurrentBottomSearch = useBottomSearch &&
-            (currentRouteIsRoot || !settings.hideBottomBarOnSecondary)
+            (currentRouteIsRoot || !renderedNavigationOptions.hideBottomBarOnSecondary)
             // Overlay content is composed by the root popup host.
             CompositionLocalProvider(
                 LocalGlassMenus provides glassMenus,
@@ -2139,13 +2145,10 @@ fun MeloxApp(
                             navigationHideMotion = pageNavigationHideMotion,
                             showNavigation = shouldShowNavigation(
                                 currentRouteIsRoot = currentRouteIsRoot,
-                                hideBottomBarOnSecondary = settings.hideBottomBarOnSecondary,
+                                hideBottomBarOnSecondary = renderedNavigationOptions.hideBottomBarOnSecondary,
                                 landscape = landscape,
                                 requestedBottomBarStyle = requestedBottomBarStyle,
-                                renderedBottomBarStyle = resolveBottomBarStyle(
-                                    renderedBottomBarStyle,
-                                    liquidGlassSupported,
-                                ),
+                                renderedBottomBarStyle = effectiveRenderedBottomBarStyle,
                             ),
                             showNavigationRailOnSecondary =
                                 landscape &&
@@ -2326,7 +2329,7 @@ fun MeloxApp(
                                             LocalBottomSearchOwner provides route.entryContentKey(),
                                             LocalBottomSearchActions provides bottomSearchActions.takeIf {
                                                 useBottomSearch &&
-                                                    (route.route == AppRoute.ROOT || !settings.hideBottomBarOnSecondary)
+                                                    (route.route == AppRoute.ROOT || !renderedNavigationOptions.hideBottomBarOnSecondary)
                                             },
                                             LocalSecondaryTopBar provides (route.route != AppRoute.ROOT),
                                         ) {
@@ -2341,6 +2344,30 @@ fun MeloxApp(
                                                     modifier = Modifier.fillMaxSize(),
                                                 ) {
                                                     when (route.route) {
+                                                    AppRoute.NAVIGATION_STYLE_SETTINGS ->
+                                                        NavigationStyleSettingsBottomSpace(
+                                                            usesSideRail = landscape,
+                                                            sideRailLayoutBottomPadding = routeBottomPadding,
+                                                            style = effectiveRenderedBottomBarStyle,
+                                                            smallPlayerBar = renderedSmallPlayerBar,
+                                                            tabs = visibleTabs,
+                                                            selectedTab = playerPagerState.selectedPage,
+                                                        ) { bottomPadding ->
+                                                            NavigationStyleSettingsScreen(
+                                                                settings = settings,
+                                                                bottomContentPadding = bottomPadding,
+                                                                listState = rememberLazyListState(),
+                                                                scrollBehavior = MiuixScrollBehavior(),
+                                                                liquidGlassSupported = liquidGlassSupported,
+                                                                isDark = isDark,
+                                                                onBack = navigateBack,
+                                                                onNavigationStyleChange = viewModel::setBottomBarStyle,
+                                                                onSmallPlayerBarChange = viewModel::setSmallPlayerBar,
+                                                                onHideBottomBarOnSecondaryChange =
+                                                                    viewModel::setHideBottomBarOnSecondary,
+                                                            )
+                                                        }
+
                                                     AppRoute.PLAYBACK_STYLE_SETTINGS ->
                                                         PlaybackStyleSettingsScreen(
                                                             settings = settings,
@@ -2373,8 +2400,6 @@ fun MeloxApp(
                                                                 viewModel::setThemeMode,
                                                             onImmersiveModeChange =
                                                                 viewModel::setImmersiveMode,
-                                                            onHideBottomBarOnSecondaryChange =
-                                                                viewModel::setHideBottomBarOnSecondary,
                                                             onHideStatusBarChange =
                                                                 viewModel::setHideStatusBar,
                                                             onDynamicColorChange =
@@ -2401,8 +2426,9 @@ fun MeloxApp(
                                                                 viewModel::setHapticFeedbackEnabled,
                                                             liquidGlassSupported = liquidGlassSupported,
                                                             onBlurChange = viewModel::setBlurEnabled,
-                                                            onBottomBarStyleChange = viewModel::setBottomBarStyle,
-                                                            onSmallPlayerBarChange = viewModel::setSmallPlayerBar,
+                                                            onOpenNavigationStyle = {
+                                                                currentRoute = AppRoute.NAVIGATION_STYLE_SETTINGS
+                                                            },
                                                             onOpenMainBackground = {
                                                                 currentRoute = AppRoute.MAIN_BACKGROUND
                                                             },

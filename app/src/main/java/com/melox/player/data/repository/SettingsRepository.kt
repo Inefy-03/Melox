@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferencesFileSerializer
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -29,6 +30,9 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.AppSettings
+import com.melox.player.model.NavigationStyleOptions
+import com.melox.player.model.defaultNavigationOptions
+import com.melox.player.model.navigationOptionsStyle
 import com.melox.player.model.ArtworkLyricTextSizeRange
 import com.melox.player.model.DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP
 import com.melox.player.model.DesktopLyricsDisplay
@@ -171,6 +175,7 @@ class SettingsRepository(context: Context) {
             .coerceIn(MIN_BOTTOM_BAR_TABS, MAX_BOTTOM_BAR_TABS)
         val bottomBarOrder = parseBottomBarOrder(preferences[Keys.BottomBarOrder], bottomBarItemCount)
         val visibleBottomBarTabs = bottomBarOrder.take(bottomBarItemCount)
+        val navigationStyle = storedBottomBarStyle(preferences)
         return AppSettings(
             themeMode = preferences[Keys.ThemeMode]
                 ?.let { storedValue ->
@@ -316,15 +321,12 @@ class SettingsRepository(context: Context) {
             settingsEntryPage = preferences[Keys.SettingsEntryPage]
                 ?.let { stored -> BottomBarTab.entries.firstOrNull { it.name == stored } }
                 ?.let { resolveSettingsEntryPage(it, visibleBottomBarTabs) },
-            selectedBottomBarStyle = resolveStoredNavigationStyle(
-                stored = preferences[Keys.NavigationBarStyle],
-                legacyStyle = preferences[Keys.BottomBarStyle],
-                floating = preferences[Keys.FloatingBottomBar],
-            ).let { availableBottomBarStyle(it, Build.VERSION.SDK_INT >= 33) },
+            selectedBottomBarStyle = navigationStyle,
             blurEnabled = preferences[Keys.BlurEnabled] ?: true,
-            smallPlayerBar = preferences[Keys.SmallPlayerBar] ?: false,
+            navigationStyleOptions = BottomBarStyle.entries
+                .filter { it == it.navigationOptionsStyle }
+                .associateWith { style -> navigationStyleOptions(preferences, style, navigationStyle) },
             immersiveMode = preferences[Keys.ImmersiveMode] ?: false,
-            hideBottomBarOnSecondary = preferences[Keys.HideBottomBarOnSecondary] ?: true,
             hideStatusBar = preferences[Keys.HideStatusBar] ?: false,
             navigationRailExpanded = preferences[Keys.NavigationRailExpanded] ?: true,
             predictiveBackEnabled = preferences[Keys.PredictiveBackEnabled] ?: true,
@@ -923,6 +925,7 @@ class SettingsRepository(context: Context) {
     suspend fun setBottomBarStyle(bottomBarStyle: BottomBarStyle) {
         if (availableBottomBarStyle(bottomBarStyle, Build.VERSION.SDK_INT >= 33) != bottomBarStyle) return
         dataStore.edit { preferences ->
+            preferences.migrateLegacyNavigationOptions()
             preferences[Keys.NavigationBarStyle] = bottomBarStyle.name
             preferences[Keys.FloatingBottomBar] = bottomBarStyle != BottomBarStyle.NORMAL
             preferences[Keys.LiquidGlass] = bottomBarStyle == BottomBarStyle.LIQUID_GLASS
@@ -935,9 +938,10 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setSmallPlayerBar(enabled: Boolean) {
+    suspend fun setSmallPlayerBar(style: BottomBarStyle, enabled: Boolean) {
+        if (!style.supportsSmallPlayerBar) return
         dataStore.edit { preferences ->
-            preferences[Keys.SmallPlayerBar] = enabled
+            preferences[Keys.smallPlayerBar(style)] = enabled
         }
     }
 
@@ -947,10 +951,49 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setHideBottomBarOnSecondary(enabled: Boolean) {
+    suspend fun setHideBottomBarOnSecondary(style: BottomBarStyle, enabled: Boolean) {
         dataStore.edit { preferences ->
-            preferences[Keys.HideBottomBarOnSecondary] = enabled
+            preferences[Keys.hideBottomBarOnSecondary(style)] = enabled
         }
+    }
+
+    private fun storedBottomBarStyle(preferences: Preferences): BottomBarStyle =
+        resolveStoredNavigationStyle(
+            stored = preferences[Keys.NavigationBarStyle],
+            legacyStyle = preferences[Keys.BottomBarStyle],
+            floating = preferences[Keys.FloatingBottomBar],
+        ).let { availableBottomBarStyle(it, Build.VERSION.SDK_INT >= 33) }
+
+    private fun navigationStyleOptions(
+        preferences: Preferences,
+        style: BottomBarStyle,
+        storedStyle: BottomBarStyle,
+    ): NavigationStyleOptions {
+        val defaults = style.defaultNavigationOptions
+        val legacySmallPlayer = preferences[Keys.SmallPlayerBar].takeIf { style == storedStyle }
+        val legacyHideBottomBar = preferences[Keys.HideBottomBarOnSecondary].takeIf { style == storedStyle }
+        return NavigationStyleOptions(
+            smallPlayerBar = style.supportsSmallPlayerBar &&
+                (preferences[Keys.smallPlayerBar(style)] ?: legacySmallPlayer ?: defaults.smallPlayerBar),
+            hideBottomBarOnSecondary = preferences[Keys.hideBottomBarOnSecondary(style)]
+                ?: legacyHideBottomBar ?: defaults.hideBottomBarOnSecondary,
+        )
+    }
+
+    private fun MutablePreferences.migrateLegacyNavigationOptions() {
+        val previousStyle = storedBottomBarStyle(this)
+        val compactKey = Keys.smallPlayerBar(previousStyle)
+        val hideKey = Keys.hideBottomBarOnSecondary(previousStyle)
+        val compact = this[Keys.SmallPlayerBar]
+        val hide = this[Keys.HideBottomBarOnSecondary]
+        if (compact != null && previousStyle.supportsSmallPlayerBar && this[compactKey] == null) {
+            this[compactKey] = compact
+        }
+        if (hide != null && this[hideKey] == null) {
+            this[hideKey] = hide
+        }
+        remove(Keys.SmallPlayerBar)
+        remove(Keys.HideBottomBarOnSecondary)
     }
 
     suspend fun setHideStatusBar(enabled: Boolean) {
@@ -1185,6 +1228,12 @@ class SettingsRepository(context: Context) {
         val SmallPlayerBar = booleanPreferencesKey("small_player_bar")
         val ImmersiveMode = booleanPreferencesKey("immersive_mode")
         val HideBottomBarOnSecondary = booleanPreferencesKey("hide_bottom_bar_on_secondary")
+        fun smallPlayerBar(style: BottomBarStyle) =
+            booleanPreferencesKey("small_player_bar_${style.navigationOptionsStyle.name.lowercase()}")
+
+        fun hideBottomBarOnSecondary(style: BottomBarStyle) =
+            booleanPreferencesKey("hide_bottom_bar_on_secondary_${style.navigationOptionsStyle.name.lowercase()}")
+
         val HideStatusBar = booleanPreferencesKey("hide_status_bar")
         val LiquidGlass = booleanPreferencesKey("liquid_glass")
         val PredictiveBackEnabled = booleanPreferencesKey("predictive_back_enabled")

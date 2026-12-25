@@ -606,11 +606,11 @@
     <string name="lyrics_translation_language_all">全部譯文</string>
     <string name="playback_audio_settings">音訊效果</string>
     <string name="lyrics_translation_open">開啟歌詞翻譯</string>
-    <string name="settings_bottom_bar_style_title">底欄樣式</string>
+    <string name="settings_navigation_style_title">導覽列樣式</string>
     <string name="settings_bottom_bar_ios_like">iOS-like</string>
     <string name="settings_bottom_bar_original">Original</string>
     <string name="settings_bottom_bar_glass">Glass</string>
-    <string name="settings_glass_styles_unsupported">iOS-like底欄需要 Android 13 及以上</string>
+    <string name="settings_navigation_ios_like_unsupported_title">iOS-like（需要 Android 13 及以上）</string>
     <string name="library_preview_empty_description">掃描音樂後將在此顯示</string>
     <string name="library_view_action">音樂庫檢視</string>
     <string name="library_view_preview">預覽檢視</string>

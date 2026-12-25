@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -98,7 +97,7 @@ internal fun GlassPortraitPlayerScaffold(
                     .windowInsetsPadding(
                         WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal),
                     )
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = PortraitFloatingNavigationGutter)
                     .layout { measurable, constraints ->
                         val bottom = remainingFloatingBottomPadding(bottomClearance.value, miniPlayerBottomCompensation)
                             .roundToPx()
@@ -125,17 +124,14 @@ internal fun GlassPortraitPlayerScaffold(
                     animateBlur = effectsSupported,
                     playerNavigationOffset = playerNavigationOffset,
                 ) {
-                    val capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(items.size)
+                    // Fill the player gutters, reserving space inside them only for the search action.
                     GlassNavigationBar(
                         items = items,
-                        modifier = Modifier.widthIn(
-                            max = capsuleMaxWidth + GlassNavigationBarDefaults.Height + GlassNavigationBarDefaults.ActionSpacing,
-                        ),
-                        capsuleMaxWidth = capsuleMaxWidth,
                         selectedIndex = selectedTab,
                         onSelect = onTabSelected,
                         backdrop = backdrop,
                         defaultWindowInsetsPadding = false,
+                        enabled = showNavigation,
                         // Reserve the destination action before its page registers the callback.
                         trailingAction = if (displayBottomSearch) {
                             {

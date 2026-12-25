@@ -78,7 +78,6 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -991,10 +990,9 @@ private fun NavigationRailRow(
                         .width(RailIconColumnWidth)
                         .graphicsLayer { this.alpha = iconAlpha() },
                 ) {
-                    Icon(
-                        painter = rememberVectorPainter(item.icon),
+                    GlassNavigationItemIcon(
+                        item = item,
                         tint = tintProducer,
-                        contentDescription = null,
                         modifier = Modifier.size(RailSideIconSize),
                     )
                 }
@@ -1155,10 +1153,9 @@ private fun SecondaryNavigationRailRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RailIconColumnWidth - RailSideIconSize),
         ) {
-            Icon(
-                painter = rememberVectorPainter(item.icon),
+            GlassNavigationItemIcon(
+                item = item,
                 tint = tintProducer,
-                contentDescription = null,
                 modifier = Modifier.size(RailSideIconSize),
             )
             item.label?.let { label ->

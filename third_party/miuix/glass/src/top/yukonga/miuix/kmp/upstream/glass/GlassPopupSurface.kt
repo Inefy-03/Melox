@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.material.*
 
 @Immutable
@@ -18,6 +19,18 @@ data class GlassPopupVisuals(
     val material: GlassMaterial?,
     val containerColor: Color,
 )
+
+/** Reserve space for self-blur even when the surface has no shadow. */
+internal fun Density.barTransitionOutsets(shadow: GlassShadow?): LayerOutsets {
+    val bounds = popupShadowOutsets(shadow)
+    val blur = GlassMotion.NAV_HIDE_BLUR_DP.dp
+    return LayerOutsets(
+        left = bounds.left + blur,
+        top = bounds.top + blur,
+        right = bounds.right + blur,
+        bottom = bounds.bottom + blur,
+    )
+}
 
 internal fun Density.popupShadowOutsets(shadow: GlassShadow?): LayerOutsets {
     if (shadow == null) return LayerOutsets.Zero

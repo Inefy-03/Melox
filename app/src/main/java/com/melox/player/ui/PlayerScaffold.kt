@@ -351,14 +351,6 @@ internal fun PlayerScaffold(
             0.dp
         }
         FixedPageBackgroundHost(Modifier.fillMaxSize(), refreshSignal = backdropRefreshSignal ?: { 0f }) {
-            val navigationRailModifier = pageBackdrop?.let {
-                Modifier.pageTextureBlur(it)
-            } ?: Modifier
-            val navigationRailColor = if (pageBackdrop != null) {
-                Color.Transparent
-            } else {
-                MiuixTheme.colorScheme.surface
-            }
             Box(modifier = Modifier.fillMaxSize().refreshBackdropOnDraw(backdropRefreshSignal)) {
                 Box(
                     Modifier.zIndex(1f).onSizeChanged { railWidth.intValue = it.width },
@@ -372,8 +364,7 @@ internal fun PlayerScaffold(
                     ) {
                         StableStatusBarNavigationRail(
                             state = navigationRailState,
-                            modifier = navigationRailModifier,
-                            color = navigationRailColor,
+                            backdrop = pageBackdrop,
                         ) {
                             navigationItems.forEachIndexed { index, item ->
                                 NavigationRailItem(
@@ -573,16 +564,23 @@ internal fun StableStatusBarNavigationRail(
     color: Color = MiuixTheme.colorScheme.surface,
     statusBarInsets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility,
     scrollState: ScrollState = rememberScrollState(),
+    backdrop: LayerBackdrop? = null,
+    defaultWindowInsetsPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(modifier.fillMaxHeight().background(color)) {
+    val railSurface = if (backdrop != null) modifier.pageTextureBlur(backdrop)
+        else modifier.background(color)
+    val topInsets = if (defaultWindowInsetsPadding) {
+        Modifier.windowInsetsPadding(statusBarInsets.only(WindowInsetsSides.Top))
+            .consumeWindowInsets(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+    } else Modifier
+    Row(railSurface.fillMaxHeight()) {
         NavigationRail(
             state = state,
-            modifier = Modifier
-                .windowInsetsPadding(statusBarInsets.only(WindowInsetsSides.Top))
-                .consumeWindowInsets(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+            modifier = topInsets,
             color = Color.Transparent,
             showDivider = false,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             scrollState = scrollState,
             expandContentDescription = stringResource(R.string.navigation_expand),
             collapseContentDescription = stringResource(R.string.navigation_collapse),
@@ -656,6 +654,9 @@ internal fun shouldShowNavigation(
 
 private val PLAYER_NORMAL_MINI_PLAYER_INTERNAL_PADDING = 6.dp
 
+internal fun dockedNavigationBarCornerGap(cornerRadius: Dp): Dp =
+    (cornerRadius * 0.25f).coerceIn(0.dp, 21.dp)
+
 internal fun normalMiniPlayerBottomPadding(
     windowWidth: Dp,
     windowHeight: Dp,
@@ -700,12 +701,7 @@ private fun BasePlayerScaffold(
     backdropRefreshSignal: (() -> Float)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val normalBarColor = bottomBarBackdrop.miuixBarColor()
     val density = LocalDensity.current
-    val hasBottomSafeInset = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
-        .union(WindowInsets.captionBar).getBottom(density) > 0
-    // Match the upstream docked bar's corner-derived gap when RC06 would add its fixed minimum.
-    val noInsetBottomGap = if (hasBottomSafeInset) 0.dp else (getRoundedCorner() * 0.25f).coerceIn(0.dp, 21.dp)
     val windowSize = adaptiveWindowSize()
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
@@ -755,38 +751,12 @@ private fun BasePlayerScaffold(
                             ExitTransition.None
                         },
                 ) {
-                    Box(modifier = Modifier.background(normalBarColor)) {
-                        GaussianBlurredBar(backdrop = bottomBarBackdrop) {
-                            Column {
-                                HorizontalDivider(
-                                    thickness = DividerDefaults.Thickness,
-                                    color = DividerDefaults.DividerColor.copy(
-                                        alpha = NORMAL_BAR_STROKE_ALPHA,
-                                    ),
-                                )
-                                NavigationBar(
-                                    modifier = if (hasBottomSafeInset) Modifier else Modifier
-                                        .windowInsetsPadding(
-                                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
-                                                .only(WindowInsetsSides.Horizontal),
-                                        ),
-                                    color = normalBarColor,
-                                    showDivider = false,
-                                    defaultWindowInsetsPadding = hasBottomSafeInset,
-                                ) {
-                                    navigationItems.forEachIndexed { index, item ->
-                                        NavigationBarItem(
-                                            selected = selectedTab == index,
-                                            onClick = { onTabSelected(index) },
-                                            icon = item.icon,
-                                            label = item.label,
-                                        )
-                                    }
-                                }
-                                if (noInsetBottomGap > 0.dp) Spacer(Modifier.height(noInsetBottomGap))
-                            }
-                        }
-                    }
+                    DockedPortraitNavigationBar(
+                        items = navigationItems,
+                        selectedTab = selectedTab,
+                        onTabSelected = onTabSelected,
+                        backdrop = bottomBarBackdrop,
+                    )
                 }
             }
         },
@@ -800,6 +770,49 @@ private fun BasePlayerScaffold(
                 ),
         ) {
             content(innerPadding)
+        }
+    }
+}
+
+@Composable
+internal fun DockedPortraitNavigationBar(
+    items: List<NavigationItem>,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    backdrop: LayerBackdrop? = null,
+    previewBottomGap: Dp? = null,
+) {
+    val safeInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+    val hasBottomSafeInset = previewBottomGap == null &&
+        safeInsets.union(WindowInsets.captionBar).getBottom(LocalDensity.current) > 0
+    // Match the upstream docked bar's corner-derived gap when RC06 would add its fixed minimum.
+    val bottomGap = previewBottomGap ?: if (hasBottomSafeInset) 0.dp else dockedNavigationBarCornerGap(getRoundedCorner())
+    val color = backdrop.miuixBarColor()
+    Box(Modifier.background(color)) {
+        GaussianBlurredBar(backdrop) {
+            Column {
+                HorizontalDivider(
+                    thickness = DividerDefaults.Thickness,
+                    color = DividerDefaults.DividerColor.copy(alpha = NORMAL_BAR_STROKE_ALPHA),
+                )
+                NavigationBar(
+                    modifier = if (hasBottomSafeInset || previewBottomGap != null) Modifier else Modifier
+                        .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal)),
+                    color = color,
+                    showDivider = false,
+                    defaultWindowInsetsPadding = hasBottomSafeInset,
+                ) {
+                    items.forEachIndexed { index, item ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { onTabSelected(index) },
+                            icon = item.icon,
+                            label = item.label,
+                        )
+                    }
+                }
+                if (bottomGap > 0.dp) Spacer(Modifier.height(bottomGap))
+            }
         }
     }
 }

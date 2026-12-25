@@ -35,6 +35,7 @@ internal enum class AppRoute {
     AUDIO_OUTPUT,
     EQUALIZER,
     THEME_SETTINGS,
+    NAVIGATION_STYLE_SETTINGS,
     PLAYBACK_STYLE_SETTINGS,
     INTERFACE_STYLE, // Saved routes from older versions redirect to Theme Settings.
     MAIN_BACKGROUND,

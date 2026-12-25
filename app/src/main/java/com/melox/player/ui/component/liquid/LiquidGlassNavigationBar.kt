@@ -234,6 +234,8 @@ internal fun rememberFloatingBarHighlight(active: Boolean): State<EdgeStroke>? =
     null
 }
 
+internal val LiquidGlassNavigationBarHeight = 64.dp
+
 @Composable
 fun LiquidGlassNavigationBar(
     items: List<NavigationItem>,
@@ -472,7 +474,7 @@ fun LiquidGlassNavigationBar(
 
     val orientationModifier = if (vertical) Modifier.layout { measurable, constraints ->
         val length = (items.size * 72.dp.toPx() + 8.dp.toPx()).roundToInt().coerceAtMost(constraints.maxHeight)
-        val thickness = 64.dp.roundToPx()
+        val thickness = LiquidGlassNavigationBarHeight.roundToPx()
         val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(length, thickness))
         layout(thickness, length) {
             placeable.placeWithLayer(-(length - thickness) / 2, (length - thickness) / 2) { rotationZ = 90f }
@@ -550,7 +552,7 @@ fun LiquidGlassNavigationBar(
                             },
                         )
                         .then(dampedDrag.modifier)
-                        .height(64.dp)
+                        .height(LiquidGlassNavigationBarHeight)
                         .padding(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = tabsContent,

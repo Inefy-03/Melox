@@ -11,6 +11,7 @@ import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.CoverShape
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.ThemeMode
 import kotlinx.coroutines.runBlocking
@@ -57,6 +58,14 @@ class MeloxInstrumentedTest {
             repository.setShowSongListFileName(true)
             repository.setBlurEnabled(false)
             repository.setBottomBarStyle(BottomBarStyle.LIQUID_GLASS)
+            repository.setSmallPlayerBar(BottomBarStyle.LIQUID_GLASS, false)
+            repository.setHideBottomBarOnSecondary(BottomBarStyle.LIQUID_GLASS, true)
+            repository.setBottomBarStyle(BottomBarStyle.NORMAL)
+            repository.setSmallPlayerBar(BottomBarStyle.NORMAL, true)
+            repository.setHideBottomBarOnSecondary(BottomBarStyle.NORMAL, false)
+            repository.setBottomBarStyle(BottomBarStyle.GLASS)
+            repository.setHideBottomBarOnSecondary(BottomBarStyle.GLASS, true)
+            repository.setBottomBarStyle(BottomBarStyle.LIQUID_GLASS)
             repository.setBottomBarOrder(
                 listOf(
                     BottomBarTab.SONGS,
@@ -91,6 +100,9 @@ class MeloxInstrumentedTest {
             assertEquals(true, restored.showSongListFileName)
             assertEquals(false, restored.blurEnabled)
             assertEquals(BottomBarStyle.LIQUID_GLASS, restored.bottomBarStyle)
+            assertEquals(NavigationStyleOptions(false, true), restored.navigationOptionsFor(BottomBarStyle.LIQUID_GLASS))
+            assertEquals(NavigationStyleOptions(true, false), restored.navigationOptionsFor(BottomBarStyle.NORMAL))
+            assertEquals(NavigationStyleOptions(false, true), restored.navigationOptionsFor(BottomBarStyle.GLASS))
             assertEquals(2, restored.bottomBarItemCount)
             assertEquals(BottomBarTab.SONGS, restored.settingsEntryPage)
             assertEquals(true, restored.predictiveBackEnabled)
@@ -114,6 +126,11 @@ class MeloxInstrumentedTest {
             repository.setShowSongListFileName(original.showSongListFileName)
             repository.setBlurEnabled(original.blurEnabled)
             repository.setBottomBarStyle(original.bottomBarStyle)
+            for (style in listOf(BottomBarStyle.GLASS, BottomBarStyle.NORMAL, BottomBarStyle.LIQUID_GLASS)) {
+                val options = original.navigationOptionsFor(style)
+                repository.setSmallPlayerBar(style, options.smallPlayerBar)
+                repository.setHideBottomBarOnSecondary(style, options.hideBottomBarOnSecondary)
+            }
             repository.setBottomBarOrder(original.bottomBarOrder)
             repository.setBottomBarItemCount(original.bottomBarItemCount)
             repository.setSettingsEntryPage(original.settingsEntryPage)

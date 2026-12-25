@@ -92,6 +92,20 @@ enum class BottomBarStyle {
         get() = this != GLASS
 }
 
+data class NavigationStyleOptions(
+    val smallPlayerBar: Boolean,
+    val hideBottomBarOnSecondary: Boolean,
+)
+
+internal val BottomBarStyle.navigationOptionsStyle: BottomBarStyle
+    get() = if (this == BottomBarStyle.FLOATING) BottomBarStyle.LIQUID_GLASS else this
+
+internal val BottomBarStyle.defaultNavigationOptions: NavigationStyleOptions
+    get() = NavigationStyleOptions(
+        smallPlayerBar = navigationOptionsStyle == BottomBarStyle.LIQUID_GLASS,
+        hideBottomBarOnSecondary = this != BottomBarStyle.GLASS,
+    )
+
 internal fun availableBottomBarStyle(style: BottomBarStyle, glassSupported: Boolean): BottomBarStyle =
     if (style == BottomBarStyle.LIQUID_GLASS && !glassSupported) BottomBarStyle.NORMAL else style
 
@@ -328,12 +342,11 @@ data class AppSettings(
     val lyricsFormatPriority: LyricsFormatPriority =
         LyricsFormatPriority.LRC,
     val blurEnabled: Boolean = true,
-    val smallPlayerBar: Boolean = false,
+    val navigationStyleOptions: Map<BottomBarStyle, NavigationStyleOptions> = emptyMap(),
     val bottomBarOrder: List<BottomBarTab> = BottomBarTab.entries,
     val bottomBarItemCount: Int = VISIBLE_BOTTOM_BAR_TABS,
     val settingsEntryPage: BottomBarTab? = null,
     val immersiveMode: Boolean = false,
-    val hideBottomBarOnSecondary: Boolean = true,
     val hideStatusBar: Boolean = false,
     val navigationRailExpanded: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
@@ -368,8 +381,8 @@ data class AppSettings(
     val statusBarHidden: Boolean
         get() = immersiveMode || hideStatusBar
 
-    val effectiveSmallPlayerBar: Boolean
-        get() = smallPlayerBar && bottomBarStyle.supportsSmallPlayerBar
+    internal fun navigationOptionsFor(style: BottomBarStyle): NavigationStyleOptions =
+        navigationStyleOptions[style.navigationOptionsStyle] ?: style.defaultNavigationOptions
 
     val bottomBarStyle: BottomBarStyle
         get() = selectedBottomBarStyle ?: BottomBarStyle.GLASS

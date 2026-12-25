@@ -606,11 +606,11 @@
     <string name="lyrics_translation_language_all">すべての翻訳</string>
     <string name="playback_audio_settings">オーディオエフェクト</string>
     <string name="lyrics_translation_open">歌詞の翻訳を開く</string>
-    <string name="settings_bottom_bar_style_title">下部ナビゲーションのスタイル</string>
+    <string name="settings_navigation_style_title">ナビゲーションバーのスタイル</string>
     <string name="settings_bottom_bar_ios_like">iOS 風</string>
     <string name="settings_bottom_bar_original">標準</string>
     <string name="settings_bottom_bar_glass">ガラス</string>
-    <string name="settings_glass_styles_unsupported">iOS 風のナビゲーションには Android 13 以降が必要です</string>
+    <string name="settings_navigation_ios_like_unsupported_title">iOS 風（Android 13 以降が必要）</string>
     <string name="library_preview_empty_description">曲をスキャンしてライブラリに追加</string>
     <string name="library_view_action">ライブラリの表示</string>
     <string name="library_view_preview">プレビュー表示</string>

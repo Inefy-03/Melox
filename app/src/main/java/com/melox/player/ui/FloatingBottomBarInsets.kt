@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.utils.getRoundedCorner
 
+internal val PortraitFloatingNavigationGutter = 16.dp
+
 @Composable
 internal fun rememberFloatingBottomBarClearance(): State<Dp> {
     val density = LocalDensity.current

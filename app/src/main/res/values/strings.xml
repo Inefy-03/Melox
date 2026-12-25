@@ -632,11 +632,11 @@
     <string name="lyrics_translation_language_all">All translations</string>
     <string name="playback_audio_settings">Audio effects</string>
     <string name="lyrics_translation_open">Open lyrics translation</string>
-    <string name="settings_bottom_bar_style_title">Bottom bar style</string>
+    <string name="settings_navigation_style_title">Navigation bar style</string>
     <string name="settings_bottom_bar_ios_like">iOS-like</string>
     <string name="settings_bottom_bar_original">Original</string>
     <string name="settings_bottom_bar_glass">Glass</string>
-    <string name="settings_glass_styles_unsupported">iOS-like navigation requires Android 13 or later</string>
+    <string name="settings_navigation_ios_like_unsupported_title">iOS-like (requires Android 13 or later)</string>
     <string name="library_preview_empty_description">Scan music to populate your library</string>
     <string name="library_view_action">Library view</string>
     <string name="library_view_preview">Preview view</string>

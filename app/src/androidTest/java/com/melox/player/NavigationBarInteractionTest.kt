@@ -51,6 +51,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import com.melox.player.ui.screen.settings.NavigationStyleSettingsScreen
+import com.melox.player.model.AppSettings
+import com.melox.player.ui.LocalAdaptiveWindowSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.melox.player.ui.FloatingBottomBarVisibility
 import com.melox.player.ui.glass.GlassSegmentedTabRow
 import com.melox.player.ui.glass.GlassNavigationBar
@@ -82,6 +89,49 @@ import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class NavigationBarInteractionTest {
+    @Test
+    fun navigationStylePreviewsRenderAcrossOrientationsAndBlurSettings() {
+        val effectsSupported = isRuntimeShaderSupported()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            for (size in listOf(IntSize(360, 800), IntSize(800, 360))) {
+                for (blurEnabled in listOf(false, true)) {
+                    val laidOut = CountDownLatch(1)
+                    scenario.onActivity { activity ->
+                        activity.setContentView(ComposeView(activity).apply {
+                            setContent {
+                                MiuixTheme {
+                                    CompositionLocalProvider(LocalAdaptiveWindowSize provides size) {
+                                        NavigationStyleSettingsScreen(
+                                            settings = AppSettings(blurEnabled = blurEnabled),
+                                            bottomContentPadding = 0.dp,
+                                            listState = rememberLazyListState(),
+                                            scrollBehavior = MiuixScrollBehavior(),
+                                            liquidGlassSupported = effectsSupported,
+                                            isDark = false,
+                                            onBack = {},
+                                            onNavigationStyleChange = {},
+                                            onSmallPlayerBarChange = { _, _ -> },
+                                            onHideBottomBarOnSecondaryChange = { _, _ -> },
+                                            modifier = Modifier.onGloballyPositioned { laidOut.countDown() },
+                                        )
+                                    }
+                                }
+                            }
+                        })
+                    }
+                    assertTrue(
+                        "Navigation style settings did not lay out at $size with blur=$blurEnabled",
+                        laidOut.await(5, TimeUnit.SECONDS),
+                    )
+                    instrumentation.waitForIdleSync()
+                }
+            }
+        }
+    }
+
+
+
     private data class MenuRoute(val detail: Boolean) : NavKey
 
     @Test

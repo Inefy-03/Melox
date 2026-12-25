@@ -622,11 +622,11 @@
     <string name="lyrics_translation_language_all">Tất cả bản dịch</string>
     <string name="playback_audio_settings">Hiệu ứng âm thanh</string>
     <string name="lyrics_translation_open">Mở bản dịch lời bài hát</string>
-    <string name="settings_bottom_bar_style_title">Kiểu thanh điều hướng dưới cùng</string>
+    <string name="settings_navigation_style_title">Kiểu thanh điều hướng</string>
     <string name="settings_bottom_bar_ios_like">Kiểu iOS</string>
     <string name="settings_bottom_bar_original">Nguyên bản</string>
     <string name="settings_bottom_bar_glass">Kính (Glass)</string>
-    <string name="settings_glass_styles_unsupported">Thanh điều hướng kiểu iOS yêu cầu Android 13 trở lên</string>
+    <string name="settings_navigation_ios_like_unsupported_title">Kiểu iOS (yêu cầu Android 13 trở lên)</string>
     <string name="library_preview_empty_description">Quét nhạc để thêm bài hát vào thư viện</string>
     <string name="library_view_action">Chế độ xem thư viện</string>
     <string name="library_view_preview">Chế độ xem trước</string>

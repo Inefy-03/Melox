@@ -98,7 +98,7 @@ internal fun MiniPlayer(
     playback: PlaybackUiState,
     artworkState: ArtworkTransitionState<Bitmap>,
     chrome: MiniPlayerChrome,
-    interactiveHighlight: InteractiveHighlight,
+    interactiveHighlight: InteractiveHighlight?,
     onOpen: (Float, Float) -> Unit,
     onTogglePlayPause: () -> Unit,
     onPrevious: (restartCurrent: Boolean) -> Unit,
@@ -109,7 +109,7 @@ internal fun MiniPlayer(
     onPlayerDrag: (Float, Float) -> Unit,
     onPlayerDragEnd: (Float, Float) -> Unit,
     onPlayerDragCancel: () -> Unit,
-    playerContentLayer: GraphicsLayer,
+    playerContentLayer: GraphicsLayer?,
     frameRecordingGeneration: Int,
     recordForTransition: Boolean,
     drawInPlace: Boolean,
@@ -248,8 +248,8 @@ internal fun MiniPlayer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = if (isNormal) 6.dp else 0.dp)
-            .padding(bottom = if (isNormal) 6.dp else FLOATING_MINI_PLAYER_BOTTOM_PADDING)
+            .padding(horizontal = if (isNormal) NORMAL_MINI_PLAYER_OUTER_PADDING else 0.dp)
+            .padding(bottom = if (isNormal) NORMAL_MINI_PLAYER_OUTER_PADDING else FLOATING_MINI_PLAYER_BOTTOM_PADDING)
             .height(playerHeight)
             .onGloballyPositioned { coordinates ->
                 playerBounds = coordinates.boundsInRoot()
@@ -340,7 +340,7 @@ internal fun MiniPlayer(
                     } else Modifier,
                 )
                 .then(
-                    if (pressEnabled) {
+                    if (pressEnabled && interactiveHighlight != null) {
                         val highlight = if (surfaceVisible) interactiveHighlight.modifier else Modifier
                         highlight.then(interactiveHighlight.trackingGestureModifier)
                     } else Modifier,
@@ -355,7 +355,7 @@ internal fun MiniPlayer(
                         onPlayerContentBoundsChanged(layoutBounds(coordinates))
                     }
                     .then(
-                        if (recordLayers) Modifier.recordPlayerContentLayer(
+                        if (recordLayers && playerContentLayer != null) Modifier.recordPlayerContentLayer(
                             layer = playerContentLayer,
                             drawInPlace = drawInPlace,
                             recordForTransition = recordForTransition,
@@ -474,6 +474,58 @@ internal fun MiniPlayer(
             }
         }
     }
+}
+
+@Composable
+internal fun MiniPlayerPreview(
+    chrome: MiniPlayerChrome,
+    circularArtwork: Boolean,
+    squareArtwork: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val playback = remember { PlaybackUiState() }
+    val artworkState = remember {
+        ArtworkTransitionState<Bitmap>(
+            initialTarget = ArtworkTarget(null, null),
+            initialFlipAnimationEnabled = false,
+            initialPlaceholder = true,
+            sameValue = { first, second -> first === second },
+        )
+    }
+    MiniPlayer(
+        playback = playback,
+        artworkState = artworkState,
+        chrome = chrome,
+        interactiveHighlight = null,
+        onOpen = { _, _ -> },
+        onTogglePlayPause = {},
+        onPrevious = { _ -> },
+        willRestartOnPrevious = { false },
+        onNext = {},
+        onOpenQueue = {},
+        onPlayerDragStart = { _, _ -> },
+        onPlayerDrag = { _, _ -> },
+        onPlayerDragEnd = { _, _ -> },
+        onPlayerDragCancel = {},
+        playerContentLayer = null,
+        frameRecordingGeneration = 0,
+        recordForTransition = false,
+        drawInPlace = true,
+        inPlaceContentAlpha = null,
+        surfaceVisible = true,
+        sharedArtworkVisible = true,
+        playerSheetProgress = { 0f },
+        capturedPressScale = null,
+        capturedSwipeTranslationX = null,
+        onLayerRecorded = { _, _ -> },
+        onPlayerBoundsChanged = {},
+        onPlayerContentBoundsChanged = {},
+        onPlayerControlsBoundsChanged = {},
+        onArtworkBoundsChanged = {},
+        modifier = modifier,
+        circularArtwork = circularArtwork,
+        squareArtwork = squareArtwork,
+    )
 }
 
 @Composable
@@ -764,6 +816,7 @@ internal fun miniPlayerHeight(style: BottomBarStyle, smallPlayerBar: Boolean): D
     }
 
 internal val FLOATING_MINI_PLAYER_BOTTOM_PADDING = 8.dp
+internal val NORMAL_MINI_PLAYER_OUTER_PADDING = 6.dp
 
 internal fun miniPlayerControlSize(): Dp = IconButtonDefaults.MinWidth
 

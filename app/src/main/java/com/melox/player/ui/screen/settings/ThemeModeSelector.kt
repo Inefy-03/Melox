@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -83,11 +84,16 @@ private fun ThemeModePreview(
     }
 }
 
+internal val AppearancePreviewInset = 6.dp
+internal val AppearancePreviewBackground = Brush.verticalGradient(
+    listOf(Color(0xFF406EFF), Color(0xFF55B9FA)),
+)
+
 @Composable
 internal fun AppearancePreviewCard(
     label: String,
     isSelected: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     preview: @Composable () -> Unit,
 ) {
@@ -95,6 +101,7 @@ internal fun AppearancePreviewCard(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.RadioButton
             selected = isSelected
+            if (onClick == null) disabled()
         },
         cornerRadius = 26.dp,
         insideMargin = PaddingValues(vertical = 6.dp),
@@ -109,7 +116,7 @@ internal fun AppearancePreviewCard(
                     color = if (isSelected) MiuixTheme.colorScheme.primary else Color.Transparent,
                     cornerRadius = 26.dp,
                 )
-                .padding(6.dp),
+                .padding(AppearancePreviewInset),
         ) {
             preview()
         }
@@ -134,9 +141,7 @@ private fun ThemeModeIllustration(
     Canvas(
         modifier = modifier.fillMaxWidth().aspectRatio(if (wide) 2f else 1f).squircleClip(20.dp),
     ) {
-        drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF406EFF), Color(0xFF55B9FA))),
-        )
+        drawRect(brush = AppearancePreviewBackground)
         val illustrationWidth = size.width * if (wide) 0.7f else 1f
         val start = (size.width - illustrationWidth) / 2f
         val unitX = illustrationWidth / 680f

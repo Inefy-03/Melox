@@ -21,11 +21,14 @@ import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.NavigationTransitionStyle
+import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
 import com.melox.player.ui.component.filledMusic1
 import com.melox.player.ui.floatingBottomBarAvailableWidth
+import com.melox.player.ui.floatingNavigationBarBottomPadding
+import com.melox.player.ui.dockedNavigationBarCornerGap
 import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.navigation.navigationTransitionCornerRadius
 import com.melox.player.ui.navigation.ordinaryBackHandlerEnabled
@@ -33,6 +36,9 @@ import com.melox.player.ui.navigation.predictiveBackHandlerEnabled
 import com.melox.player.ui.requiredAudioPermission
 import com.melox.player.ui.resolveBottomBarStyle
 import com.melox.player.ui.rootPagerUserScrollEnabled
+import com.melox.player.ui.screen.settings.navigationStylePreviewColumnCount
+import com.melox.player.ui.screen.settings.expandedNavigationStyleBottomSpace
+import com.melox.player.ui.screen.settings.portraitNavigationStylePreviewHeight
 import com.melox.player.ui.secondaryBottomBarTabs
 import com.melox.player.ui.shouldShowNavigation
 import com.melox.player.ui.shouldTriggerTabSwitchHaptic
@@ -52,6 +58,54 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class NavigationAndThemeTest {
+    @Test
+    fun navigationStylePageReservesExpandedChromeForTheRenderedStyleAndPlayerSize() {
+        assertEquals(138.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.GLASS, false, 54.dp, 24.dp))
+        assertEquals(153.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.NORMAL, false, 79.dp, 0.dp))
+        assertEquals(139.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.NORMAL, true, 79.dp, 0.dp))
+        assertEquals(170.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.LIQUID_GLASS, false, 64.dp, 24.dp))
+        assertEquals(154.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.LIQUID_GLASS, true, 64.dp, 24.dp))
+    }
+
+    @Test
+    fun portraitNavigationStylePreviewsReserveTheLargestPlayerAndEqualEdgeClearance() {
+        val cardRadius = 20.dp
+        val floatingPadding = floatingNavigationBarBottomPadding(0.dp, cardRadius)
+        val dockedPadding = dockedNavigationBarCornerGap(cardRadius)
+        assertEquals(12.dp, floatingPadding)
+        assertEquals(5.dp, dockedPadding)
+        assertEquals(
+            160.dp,
+            portraitNavigationStylePreviewHeight(floatingPadding, dockedPadding, dividerHeight = 1.dp),
+        )
+        assertEquals(
+            178.dp,
+            portraitNavigationStylePreviewHeight(
+                floatingBottomPadding = 21.dp,
+                dockedBottomPadding = 14.dp,
+                dividerHeight = 1.dp,
+            ),
+        )
+        assertEquals(
+            192.dp,
+            portraitNavigationStylePreviewHeight(
+                floatingBottomPadding = 28.dp,
+                dockedBottomPadding = 28.dp,
+                dividerHeight = 1.dp,
+            ),
+        )
+    }
+
+    @Test
+    fun navigationStylePreviewsFitUpToThreeColumnsOnlyInLandscape() {
+        assertEquals(1, navigationStylePreviewColumnCount(landscape = false, availableWidth = 1200.dp))
+        assertEquals(1, navigationStylePreviewColumnCount(landscape = true, availableWidth = 607.dp))
+        assertEquals(2, navigationStylePreviewColumnCount(landscape = true, availableWidth = 608.dp))
+        assertEquals(2, navigationStylePreviewColumnCount(landscape = true, availableWidth = 905.dp))
+        assertEquals(3, navigationStylePreviewColumnCount(landscape = true, availableWidth = 906.dp))
+        assertEquals(3, navigationStylePreviewColumnCount(landscape = true, availableWidth = 1200.dp))
+    }
+
     @Test
     fun bottomBarOrderLoadsExistingDefaultsAndRestoresReorderedPageIdentities() {
         assertEquals(BottomBarTab.entries, parseBottomBarOrder(null))
@@ -134,12 +188,6 @@ class NavigationAndThemeTest {
         assertEquals(BottomBarStyle.LIQUID_GLASS, com.melox.player.model.resolveStoredNavigationStyle("unknown", null, true))
         assertEquals(BottomBarStyle.GLASS, resolveBottomBarStyle(BottomBarStyle.GLASS, liquidGlassSupported = false))
         assertEquals(BottomBarStyle.NORMAL, com.melox.player.model.resolveStoredNavigationStyle("OS3_FLOATING", null, true))
-        assertFalse(AppSettings(selectedBottomBarStyle = BottomBarStyle.GLASS, smallPlayerBar = true).effectiveSmallPlayerBar)
-        val compactPreference = AppSettings(selectedBottomBarStyle = BottomBarStyle.GLASS, smallPlayerBar = true)
-        assertTrue(compactPreference.smallPlayerBar)
-        assertTrue(compactPreference.copy(selectedBottomBarStyle = BottomBarStyle.LIQUID_GLASS).effectiveSmallPlayerBar)
-        assertTrue(compactPreference.copy(selectedBottomBarStyle = BottomBarStyle.NORMAL).effectiveSmallPlayerBar)
-        assertTrue(AppSettings(selectedBottomBarStyle = BottomBarStyle.LIQUID_GLASS, smallPlayerBar = true).effectiveSmallPlayerBar)
 
     }
 
@@ -582,18 +630,31 @@ class NavigationAndThemeTest {
     }
 
     @Test
-    fun secondaryBottomBarVisibilityDefaultsToHiddenAndCanBeDisabledForEveryStyle() {
-        val default = AppSettings().hideBottomBarOnSecondary
-        assertTrue(default)
+    fun navigationStyleOptionsHaveIndependentDefaultsAndOverrides() {
+        val defaults = AppSettings()
+        assertEquals(NavigationStyleOptions(false, false), defaults.navigationOptionsFor(BottomBarStyle.GLASS))
+        assertEquals(NavigationStyleOptions(false, true), defaults.navigationOptionsFor(BottomBarStyle.NORMAL))
+        assertEquals(NavigationStyleOptions(true, true), defaults.navigationOptionsFor(BottomBarStyle.LIQUID_GLASS))
+
+        val updated = defaults.copy(
+            navigationStyleOptions = mapOf(BottomBarStyle.NORMAL to NavigationStyleOptions(true, false)),
+        )
+        assertEquals(defaults.navigationOptionsFor(BottomBarStyle.GLASS), updated.navigationOptionsFor(BottomBarStyle.GLASS))
+        assertEquals(defaults.navigationOptionsFor(BottomBarStyle.LIQUID_GLASS), updated.navigationOptionsFor(BottomBarStyle.LIQUID_GLASS))
+        assertEquals(NavigationStyleOptions(true, false), updated.navigationOptionsFor(BottomBarStyle.NORMAL))
+    }
+
+    @Test
+    fun secondaryBottomBarVisibilityCanBeChangedForEveryStyle() {
         for (style in BottomBarStyle.entries) {
             for (landscape in listOf(false, true)) {
                 assertTrue(shouldShowNavigation(
                     currentRouteIsRoot = true, landscape = landscape,
-                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = default,
+                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = true,
                 ))
                 assertFalse(shouldShowNavigation(
                     currentRouteIsRoot = false, landscape = landscape,
-                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = default,
+                    requestedBottomBarStyle = style, hideBottomBarOnSecondary = true,
                 ))
                 assertTrue(shouldShowNavigation(
                     currentRouteIsRoot = false, landscape = landscape,

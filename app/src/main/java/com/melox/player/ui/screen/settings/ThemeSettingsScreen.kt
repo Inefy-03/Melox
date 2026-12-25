@@ -22,34 +22,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
-import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.ThemeMode
-import com.melox.player.ui.isMiuixWideLayout
-import com.melox.player.ui.adaptiveWindowSize
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.component.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import com.melox.player.ui.component.overScrollVertical
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
@@ -61,7 +58,6 @@ fun ThemeSettingsScreen(
     onBack: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onImmersiveModeChange: (Boolean) -> Unit,
-    onHideBottomBarOnSecondaryChange: (Boolean) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
@@ -77,19 +73,12 @@ fun ThemeSettingsScreen(
     onOpenMainBackground: () -> Unit,
     liquidGlassSupported: Boolean,
     onBlurChange: (Boolean) -> Unit,
-    onBottomBarStyleChange: (BottomBarStyle) -> Unit,
-    onSmallPlayerBarChange: (Boolean) -> Unit,
+    onOpenNavigationStyle: () -> Unit,
 ) {
-    val size = adaptiveWindowSize()
-    val landscape = with(LocalDensity.current) { isMiuixWideLayout(size.width.toDp(), size.height.toDp()) }
     var blurChecked by remember(settings.blurEnabled) { mutableStateOf(settings.blurEnabled) }
-    var smallPlayerBarChecked by remember(settings.smallPlayerBar) { mutableStateOf(settings.smallPlayerBar) }
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var immersiveModeChecked by remember(settings.immersiveMode) {
         mutableStateOf(settings.immersiveMode)
-    }
-    var hideBottomBarOnSecondaryChecked by remember(settings.hideBottomBarOnSecondary) {
-        mutableStateOf(settings.hideBottomBarOnSecondary)
     }
     var hideStatusBarChecked by remember(settings.hideStatusBar) {
         mutableStateOf(settings.hideStatusBar)
@@ -207,50 +196,13 @@ fun ThemeSettingsScreen(
                                 onBlurChange(checked)
                             },
                         )
-                        val styles = listOf(
-                            BottomBarStyle.GLASS, BottomBarStyle.NORMAL, BottomBarStyle.LIQUID_GLASS,
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_navigation_style_title),
+                            endActions = {
+                                StylePreferenceValue(stringResource(settings.bottomBarStyle.navigationStyleLabelRes))
+                            },
+                            onClick = onOpenNavigationStyle,
                         )
-                        val labels = listOf(
-                            stringResource(R.string.settings_bottom_bar_glass),
-                            stringResource(R.string.settings_bottom_bar_original),
-                            stringResource(R.string.settings_bottom_bar_ios_like),
-                        )
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.settings_bottom_bar_style_title),
-                            summary = if (!liquidGlassSupported) stringResource(R.string.settings_glass_styles_unsupported) else null,
-                            entry = DropdownEntry(items = styles.mapIndexed { index, style ->
-                                DropdownItem(
-                                    text = labels[index],
-                                    selected = settings.bottomBarStyle == style,
-                                    enabled = liquidGlassSupported || style != BottomBarStyle.LIQUID_GLASS,
-                                    onClick = { onBottomBarStyleChange(style) },
-                                )
-                            }),
-                        )
-                        AnimatedVisibility(
-                            visible = settings.bottomBarStyle.supportsSmallPlayerBar && !landscape,
-                            enter = fadeIn(tween(200)) + expandVertically(tween(250)),
-                            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
-                        ) {
-                            SwitchPreference(
-                                checked = smallPlayerBarChecked,
-                                onCheckedChange = { checked ->
-                                    smallPlayerBarChecked = checked
-                                    onSmallPlayerBarChange(checked)
-                                },
-                                title = stringResource(R.string.settings_small_player_bar_title),
-                            )
-                        }
-                        if (!landscape && size.width <= size.height) {
-                            SwitchPreference(
-                                title = stringResource(R.string.settings_hide_bottom_bar_on_secondary),
-                                checked = hideBottomBarOnSecondaryChecked,
-                                onCheckedChange = { checked ->
-                                    hideBottomBarOnSecondaryChecked = checked
-                                    onHideBottomBarOnSecondaryChange(checked)
-                                },
-                            )
-                        }
                         SwitchPreference(
                             title = stringResource(R.string.settings_immersive_mode_title),
                             summary = stringResource(R.string.settings_immersive_mode_summary),
@@ -321,6 +273,9 @@ fun ThemeSettingsScreen(
                     ThemeCard {
                         ArrowPreference(
                             title = stringResource(R.string.settings_playback_style_title),
+                            endActions = {
+                                StylePreferenceValue(stringResource(settings.coverShape.playbackStyleLabelRes))
+                            },
                             onClick = onOpenPlaybackStyle,
                         )
                         SwitchPreference(
@@ -434,6 +389,17 @@ fun ThemeSettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun StylePreferenceValue(text: String) {
+    Text(
+        text = text,
+        fontSize = MiuixTheme.textStyles.body2.fontSize,
+        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

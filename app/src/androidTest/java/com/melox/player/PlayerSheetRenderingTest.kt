@@ -201,6 +201,64 @@ class PlayerSheetRenderingTest {
     }
 
     @Test
+    fun glassWithoutBlurFadesOnlyTheSurfaceDuringBothDirectionsOfTheHandoff() {
+        val progress = mutableStateOf(0f)
+        val wideBar = mutableStateOf(false)
+        lateinit var view: ComposeView
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme(colors = lightColorScheme(surfaceContainer = Color.White)) {
+                            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+                                Box(
+                                    modifier = Modifier.align(Alignment.Center)
+                                        .size(maxWidth * if (wideBar.value) 0.9f else 0.6f, 64.dp)
+                                        .miniPlayerSurface(
+                                            cornerRadius = 20.dp,
+                                            backdrop = null,
+                                            blurActive = false,
+                                            liquidGlassActive = false,
+                                            isDark = false,
+                                            followsNavigationBar = false,
+                                            style = BottomBarStyle.GLASS,
+                                            showGlassStroke = false,
+                                            highlightAlpha = playerSheetBarAlpha(progress.value),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Canvas(Modifier.size(20.dp)) { drawRect(Color.Magenta) }
+                                }
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+
+            for (wide in listOf(false, true)) {
+                for (step in listOf(0f, 0.1f, 0.2f, 0.1f, 0f)) {
+                    scenario.onActivity {
+                        wideBar.value = wide
+                        progress.value = step
+                    }
+                    val frame = copyFrame(scenario, view)
+                    try {
+                        val center = frame.getPixel(frame.width / 2, frame.height / 2)
+                        val fill = frame.getPixel(frame.width / 4, frame.height / 2)
+                        val expectedFill = (playerSheetBarAlpha(step) * 255).roundToInt()
+                        assertEquals(AndroidColor.MAGENTA, center)
+                        assertEquals(expectedFill.toFloat(), AndroidColor.red(fill).toFloat(), 1f)
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun expandedRoundTripPreparesCurrentFramesBeforeCollapsing() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val transition = PlayerSheetTransitionState(initialProgress = 1f).apply {

@@ -11,11 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.glass.GlassMotion
 
@@ -43,27 +41,26 @@ internal fun FloatingBottomBarVisibility(
     ) { if (it) 0f else HIDDEN_BAR_OFFSET_DP }
     Box(
         modifier = modifier
+            // The sliding layer overlaps the mini player as its layout reservation shrinks.
+            .zIndex(if (visible) 0f else -1f)
             .layout { measurable, constraints ->
                 // The bar is always measured at full size. Only its reservation shrinks.
                 val bar = measurable.measure(constraints)
                 val fraction = (1f - offset / HIDDEN_BAR_OFFSET_DP).coerceIn(0f, 1f)
                 val reservedHeight = (bar.height * fraction).roundToInt()
                 layout(bar.width, reservedHeight) {
-                    // Apply the effect to the full-sized layer, never the shrinking layout.
-                    bar.placeRelativeWithLayer(0, reservedHeight - bar.height) {
-                        alpha = opacity
-                        translationY = offset.dp.toPx() + playerNavigationOffset()
-                        val blur = ((1f - opacity) * GlassMotion.NAV_HIDE_BLUR_DP).dp.toPx()
-                        renderEffect = if (animateBlur && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-                        outsets = LayerOutsets(left = 24.dp, top = 24.dp, right = 24.dp, bottom = 24.dp)
+                    // An unplaced layer keeps its composition without participating in hit testing.
+                    if (opacity > 0f) {
+                        bar.placeRelativeWithLayer(0, reservedHeight - bar.height) {
+                            alpha = opacity
+                            translationY = offset.dp.toPx() + playerNavigationOffset()
+                            val blur = ((1f - opacity) * GlassMotion.NAV_HIDE_BLUR_DP).dp.toPx()
+                            renderEffect = if (animateBlur && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                            outsets = LayerOutsets(left = 24.dp, top = 24.dp, right = 24.dp, bottom = 24.dp)
+                        }
                     }
                 }
-            }
-            .then(if (visible) Modifier else Modifier.clearAndSetSemantics { }.pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                }
-            }),
+            },
     ) {
         content()
     }

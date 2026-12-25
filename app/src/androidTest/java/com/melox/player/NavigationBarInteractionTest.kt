@@ -5,12 +5,16 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -23,12 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import com.melox.player.ui.screen.playback.PlaybackSpeedSelector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -51,14 +57,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import com.melox.player.ui.screen.settings.NavigationStyleSettingsScreen
-import com.melox.player.model.AppSettings
-import com.melox.player.ui.LocalAdaptiveWindowSize
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.foundation.lazy.rememberLazyListState
 import com.melox.player.ui.FloatingBottomBarVisibility
+import com.melox.player.ui.GlassPortraitPlayerScaffold
+import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.glass.GlassSegmentedTabRow
 import com.melox.player.ui.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBar as OfficialGlassNavigationBar
@@ -66,6 +67,7 @@ import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarLayout
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationItem as OfficialGlassNavigationItem
 import com.melox.player.ui.glass.GlassNavigationItem
 import com.melox.player.data.repository.SettingsRepository
+import com.melox.player.model.AppSettings
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.NavigationTransitionStyle
@@ -73,17 +75,24 @@ import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.GlassMenuHost
 import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
-import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.glassTopBarButtonTransition
+import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
+import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
+import com.melox.player.ui.component.playback.PlayerSheetTransitionState
+import com.melox.player.ui.component.playback.rememberPlayerSheetVerticalDragModifier
 import com.melox.player.ui.navigation.PredictiveNavDisplay
+import com.melox.player.ui.screen.settings.NavigationStyleSettingsScreen
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
@@ -91,6 +100,8 @@ import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class NavigationBarInteractionTest {
+    private data class MenuRoute(val detail: Boolean) : NavKey
+
     @Test
     fun navigationStylePreviewsRenderAcrossOrientationsAndBlurSettings() {
         val effectsSupported = isRuntimeShaderSupported()
@@ -131,57 +142,6 @@ class NavigationBarInteractionTest {
             }
         }
     }
-
-
-    @Test
-    fun glassTopActionsReleaseOutgoingWidthDuringTheFade() {
-        val selection = mutableStateOf(false)
-        val regularReady = CountDownLatch(1)
-        val exitDrawn = CountDownLatch(1)
-        val groupWidth = AtomicInteger()
-        val outgoingFrameWidth = AtomicInteger()
-        val selectedWidth = AtomicInteger()
-
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                activity.setContentView(ComposeView(activity).apply {
-                    setContent {
-                        MiuixTheme {
-                            SelectionActionsAnimatedContent(
-                                selectionMode = selection.value,
-                                modifier = Modifier.onSizeChanged { groupWidth.set(it.width) },
-                                selectionActions = {
-                                    Box(Modifier.size(44.dp).glassTopBarButtonTransition()
-                                        .onSizeChanged { selectedWidth.set(it.width) })
-                                },
-                                defaultActions = {
-                                    Box(Modifier.width(96.dp).height(44.dp).glassTopBarButtonTransition()
-                                        .drawWithContent {
-                                            drawContent()
-                                            if (selection.value && selectedWidth.get() > 0) {
-                                                outgoingFrameWidth.set(groupWidth.get())
-                                                exitDrawn.countDown()
-                                            } else if (!selection.value) {
-                                                regularReady.countDown()
-                                            }
-                                        })
-                                },
-                            )
-                        }
-                    }
-                })
-            }
-            assertTrue(regularReady.await(5, TimeUnit.SECONDS))
-            val regularWidth = groupWidth.get()
-            scenario.onActivity { selection.value = true }
-            assertTrue("Outgoing actions should draw while the new actions are laid out", exitDrawn.await(5, TimeUnit.SECONDS))
-            assertTrue(regularWidth > selectedWidth.get())
-            assertEquals(selectedWidth.get(), outgoingFrameWidth.get())
-        }
-    }
-
-
-    private data class MenuRoute(val detail: Boolean) : NavKey
 
     @Test
     fun removingTheSelectedFifthTabReturnsToTheDefaultTab() = runBlocking {
@@ -242,8 +202,11 @@ class NavigationBarInteractionTest {
         for (direction in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
             val showSearch = mutableStateOf(false)
             val barReady = CountDownLatch(1)
+            val barGroupWidth = AtomicInteger()
             val searchPositions = ConcurrentLinkedQueue<Float>()
             val capsuleWidths = ConcurrentLinkedQueue<Int>()
+            val capsuleCoordinates = AtomicReference<LayoutCoordinates>()
+            val searchClearances = ConcurrentLinkedQueue<Float>()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
                     activity.setContentView(ComposeView(activity).apply {
@@ -252,21 +215,34 @@ class NavigationBarInteractionTest {
                                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                                     Box(Modifier.fillMaxSize()) {
                                         GlassNavigationBarLayout(
-                                            modifier = Modifier.width(260.dp),
-                                            capsuleMaxWidth = 220.dp,
+                                            modifier = Modifier.width(260.dp).onSizeChanged {
+                                                barGroupWidth.set(it.width)
+                                            },
                                             trailingAction = if (showSearch.value) {
                                                 {
                                                     Box(Modifier.size(54.dp).onGloballyPositioned { coordinates ->
                                                         val localCenter = Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
                                                         searchPositions.add(coordinates.localToRoot(localCenter).x)
+                                                        val capsule = capsuleCoordinates.get()?.takeIf { it.isAttached }
+                                                            ?: return@onGloballyPositioned
+                                                        val clearance = if (direction == LayoutDirection.Ltr) {
+                                                            coordinates.localToRoot(Offset.Zero).x -
+                                                                capsule.localToRoot(Offset(capsule.size.width.toFloat(), 0f)).x
+                                                        } else {
+                                                            capsule.localToRoot(Offset.Zero).x -
+                                                                coordinates.localToRoot(Offset(coordinates.size.width.toFloat(), 0f)).x
+                                                        }
+                                                        searchClearances.add(clearance)
                                                     })
                                                 }
                                             } else null,
                                         ) {
-                                            Box(Modifier.width(260.dp).height(54.dp).onSizeChanged {
-                                                capsuleWidths.add(it.width)
-                                                barReady.countDown()
-                                            })
+                                            Box(Modifier.width(260.dp).height(54.dp)
+                                                .onGloballyPositioned { capsuleCoordinates.set(it) }
+                                                .onSizeChanged {
+                                                    capsuleWidths.add(it.width)
+                                                    barReady.countDown()
+                                                })
                                         }
                                     }
                                 }
@@ -278,11 +254,65 @@ class NavigationBarInteractionTest {
                 scenario.onActivity { showSearch.value = true }
                 SystemClock.sleep(600)
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                assertEquals(barGroupWidth.get(), capsuleWidths.first())
                 assertTrue("The navigation capsule should reserve space for search", capsuleWidths.first() > capsuleWidths.last())
                 assertTrue(searchPositions.isNotEmpty())
                 assertTrue("Search moved away from its final slot in $direction",
                     searchPositions.all { kotlin.math.abs(it - searchPositions.last()) <= 1f })
+                scenario.onActivity { showSearch.value = false }
+                SystemClock.sleep(600)
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                assertEquals(barGroupWidth.get(), capsuleWidths.last())
+                assertTrue("Search should never overlap the capsule in $direction",
+                    searchClearances.isNotEmpty() && searchClearances.all { it >= -1f })
             }
+        }
+    }
+
+    @Test
+    fun glassTopActionsReleaseOutgoingWidthDuringTheFade() {
+        val selection = mutableStateOf(false)
+        val regularReady = CountDownLatch(1)
+        val exitDrawn = CountDownLatch(1)
+        val groupWidth = AtomicInteger()
+        val outgoingFrameWidth = AtomicInteger()
+        val selectedWidth = AtomicInteger()
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            SelectionActionsAnimatedContent(
+                                selectionMode = selection.value,
+                                modifier = Modifier.onSizeChanged { groupWidth.set(it.width) },
+                                selectionActions = {
+                                    Box(Modifier.size(44.dp).glassTopBarButtonTransition()
+                                        .onSizeChanged { selectedWidth.set(it.width) })
+                                },
+                                defaultActions = {
+                                    Box(Modifier.width(96.dp).height(44.dp).glassTopBarButtonTransition()
+                                        .drawWithContent {
+                                            drawContent()
+                                            if (selection.value && selectedWidth.get() > 0) {
+                                                outgoingFrameWidth.set(groupWidth.get())
+                                                exitDrawn.countDown()
+                                            } else if (!selection.value) {
+                                                regularReady.countDown()
+                                            }
+                                        })
+                                },
+                            )
+                        }
+                    }
+                })
+            }
+            assertTrue(regularReady.await(5, TimeUnit.SECONDS))
+            val regularWidth = groupWidth.get()
+            scenario.onActivity { selection.value = true }
+            assertTrue("Outgoing actions should draw while the new actions are laid out", exitDrawn.await(5, TimeUnit.SECONDS))
+            assertTrue(regularWidth > selectedWidth.get())
+            assertEquals(selectedWidth.get(), outgoingFrameWidth.get())
         }
     }
 
@@ -335,6 +365,98 @@ class NavigationBarInteractionTest {
                 awaitHeight(fullHeight::get)
             }
             assertEquals(1, mounts.get())
+        }
+    }
+
+    @Test
+    fun glassMiniPlayerOpensFromTapAndDragAfterNavigationHides() {
+        val showNavigation = mutableStateOf(true)
+        val miniBounds = AtomicReference(Rect.Zero)
+        val transition = PlayerSheetTransitionState()
+        val miniReady = CountDownLatch(1)
+        val navigationSelections = AtomicInteger()
+        lateinit var view: ComposeView
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            GlassPortraitPlayerScaffold(
+                                selectedTab = 0,
+                                onTabSelected = { navigationSelections.incrementAndGet() },
+                                navigationItems = listOf(NavigationItem("Home", MiuixIcons.Symbol.HomeScreen.toImageVector())),
+                                blurEnabled = false,
+                                effectsSupported = false,
+                                isDark = false,
+                                showNavigation = showNavigation.value,
+                                playerNavigationOffset = { 0f },
+                                miniPlayer = { chrome ->
+                                    val drag = rememberPlayerSheetVerticalDragModifier(
+                                        enabled = true,
+                                        hasItem = true,
+                                        onDragStart = { transition.beginMiniPlayerDrag() },
+                                        onDrag = transition::dragBy,
+                                        onDragEnd = transition::endDrag,
+                                        onDragCancel = transition::cancelDrag,
+                                    )
+                                    Box(Modifier.fillMaxWidth()
+                                        .padding(bottom = FLOATING_MINI_PLAYER_BOTTOM_PADDING)
+                                        .height(chrome.height)
+                                        .onGloballyPositioned {
+                                            val bounds = it.boundsInRoot()
+                                            miniBounds.set(bounds)
+                                            transition.updateMiniPlayerBounds(bounds)
+                                            miniReady.countDown()
+                                        }
+                                        .then(drag)
+                                        .clickable { transition.open() })
+                                },
+                                bottomSearchAction = null,
+                                showBottomSearch = true,
+                            ) {
+                                Box(Modifier.fillMaxSize().onGloballyPositioned {
+                                    transition.updateFullPlayerBounds(it.boundsInRoot())
+                                })
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(miniReady.await(5, TimeUnit.SECONDS))
+            val shownBottom = miniBounds.get().bottom
+            scenario.onActivity { showNavigation.value = false }
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            while (miniBounds.get().bottom <= shownBottom && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(16)
+            }
+            assertTrue(miniBounds.get().bottom > shownBottom)
+            SystemClock.sleep(500)
+
+            scenario.onActivity { activity ->
+                val bounds = miniBounds.get()
+                val startY = bounds.bottom - 4 * activity.resources.displayMetrics.density
+                fun dispatch(action: Int, y: Float, downTime: Long, elapsed: Long) {
+                    val event = MotionEvent.obtain(downTime, downTime + elapsed, action, bounds.center.x, y, 0)
+                    try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+                }
+
+                val tapTime = SystemClock.uptimeMillis() - 300
+                dispatch(MotionEvent.ACTION_DOWN, startY, tapTime, 0)
+                dispatch(MotionEvent.ACTION_UP, startY, tapTime, 40)
+                assertTrue("Tapping the mini player should open the player", transition.targetOpen)
+
+                transition.close()
+                val dragTime = tapTime + 60
+                dispatch(MotionEvent.ACTION_DOWN, startY, dragTime, 0)
+                dispatch(MotionEvent.ACTION_MOVE, startY * 0.7f, dragTime, 80)
+                dispatch(MotionEvent.ACTION_MOVE, startY * 0.2f, dragTime, 160)
+                assertTrue("Dragging the mini player should expand the player", transition.progress > 0.5f)
+                dispatch(MotionEvent.ACTION_UP, startY * 0.2f, dragTime, 200)
+                assertTrue(transition.targetOpen)
+                assertEquals(0, navigationSelections.get())
+            }
         }
     }
 
@@ -570,6 +692,15 @@ class NavigationBarInteractionTest {
     }
 
     @Test
+    fun disablingGlassNavigationCancelsAnInFlightSelection() = withBar { bar ->
+        val tap = bar.down(1)
+        bar.onMain { bar.enabled.value = false }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        bar.event(MotionEvent.ACTION_UP, tap, 1)
+        assertTrue(bar.selections.isEmpty())
+    }
+
+    @Test
     fun resizedBottomBarKeepsOriginalHitRegionsInBothDirections() {
         for (direction in LayoutDirection.entries) {
             withBar(direction = direction) { bar ->
@@ -602,6 +733,7 @@ class NavigationBarInteractionTest {
         val bounds = AtomicReference(Rect.Zero)
         val width = mutableStateOf(240.dp)
         val selected = mutableIntStateOf(0)
+        val enabled = mutableStateOf(true)
         val selections = mutableListOf<Int>()
         val resized = AtomicReference<CountDownLatch?>()
 
@@ -661,6 +793,7 @@ class NavigationBarInteractionTest {
                                             },
                                             backdrop = null,
                                             defaultWindowInsetsPadding = false,
+                                            enabled = fixture.enabled.value,
                                             stroke = null,
                                             shadow = null,
                                             modifier = barModifier,

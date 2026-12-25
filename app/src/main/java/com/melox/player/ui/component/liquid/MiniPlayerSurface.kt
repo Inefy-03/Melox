@@ -2,6 +2,7 @@ package com.melox.player.ui.component.liquid
 
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
+import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +16,7 @@ import com.melox.player.ui.glass.GlassShape
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.material.GlassShape as UpstreamGlassShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as GlassLayerBackdrop
 import androidx.compose.ui.draw.dropShadow
@@ -71,18 +73,27 @@ internal fun Modifier.miniPlayerSurface(
                     bottomStart = glassShape.bottomStart,
                     smoothing = glassShape.smoothing,
                 )
-                Modifier.glassPanel(
-                    backdrop = glassBackdrop.takeIf { blurActive },
-                    shape = surfaceShape,
-                    style = GlassDefaults.Style,
-                    alpha = resolvedHighlightAlpha,
-                    material = GlassNavigationBarDefaults.material(),
-                    stroke = if (showGlassStroke) GlassNavigationBarDefaults.stroke() else null,
-                    shadow = null,
-                    shading = false,
-                    fallback = Modifier.clip(surfaceShape)
-                        .background(MiuixTheme.colorScheme.surfaceContainer),
-                )
+                val stroke = if (showGlassStroke) GlassNavigationBarDefaults.stroke() else null
+                if (glassBackdrop != null && blurActive && isRuntimeShaderSupported()) {
+                    Modifier.glassPanel(
+                        backdrop = glassBackdrop,
+                        shape = surfaceShape,
+                        style = GlassDefaults.Style,
+                        alpha = resolvedHighlightAlpha,
+                        material = GlassNavigationBarDefaults.material(),
+                        stroke = stroke,
+                        shadow = null,
+                        shading = false,
+                    )
+                } else {
+                    // GlassPanel's fallback fades its children too. The shared player
+                    // overlay already owns the alpha of each recorded content layer.
+                    val fill = MiuixTheme.colorScheme.surfaceContainer
+                    Modifier.clip(surfaceShape)
+                        .background(fill.copy(alpha = fill.alpha * resolvedHighlightAlpha))
+                        .then(if (stroke != null) Modifier.edgeStroke(surfaceShape, stroke, resolvedHighlightAlpha)
+                            else Modifier)
+                }
             }
             usableBackdrop != null && liquidGlassActive -> {
                 val blurRadiusPx = with(LocalDensity.current) { 4.dp.toPx() }

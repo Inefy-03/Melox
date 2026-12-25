@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -67,7 +66,8 @@ import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playback.ImmersiveCoverLayout
 import com.melox.player.ui.screen.playback.ImmersivePlayerArtwork
 import com.melox.player.ui.screen.playback.PlayerArtwork
-import com.melox.player.ui.screen.playback.drawPortraitLyricsCover
+import com.melox.player.ui.screen.playback.PortraitPlayerArtwork
+import com.melox.player.ui.component.playback.portraitLyricsArtworkFrame
 import com.melox.player.ui.screen.playback.portraitLyricsPageProgress
 import com.melox.player.ui.screen.playback.immersiveRasterGeometry
 import com.melox.player.ui.screen.playback.playerChromeAlpha
@@ -344,6 +344,7 @@ class ImmersivePlayerLayoutTest {
         val source = mutableStateOf(Rect.Zero)
         val ready = CountDownLatch(1)
         val color = android.graphics.Color.MAGENTA
+        val playerWidth = mutableStateOf(220.dp)
         val bitmap = Bitmap.createBitmap(16, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         val frames = listOf(WeightedCrossfadeFrame(bitmap, 1f))
         val artwork = ArtworkBlend(frames = { frames }, currentBitmap = bitmap)
@@ -356,27 +357,31 @@ class ImmersivePlayerLayoutTest {
                         setContent {
                             MiuixTheme {
                                 pager = rememberPagerState(pageCount = { 2 })
-                                val layer = rememberGraphicsLayer()
-                                val foreground = rememberGraphicsLayer()
+                                val width = playerWidth.value
                                 val progress = remember(pager) { derivedStateOf { portraitLyricsPageProgress(pager) } }
+                                val coverAlpha = remember { mutableStateOf(1f) }
                                 Box(
-                                    modifier = Modifier.size(220.dp).background(Color.Green).onGloballyPositioned {
+                                    modifier = Modifier.size(width, 220.dp).background(Color.Green).onGloballyPositioned {
                                         val bounds = it.boundsInRoot()
-                                        val unit = bounds.width / 220
+                                        val unit = bounds.height / 220
                                         val origin = bounds.topLeft
                                         viewport.set(bounds)
                                         target.value = Rect(origin + Offset(16 * unit, 16 * unit), Size(56 * unit, 56 * unit))
                                         ready.countDown()
-                                    }.drawPortraitLyricsCover(
-                                        layer = layer,
-                                        foreground = foreground,
-                                        progress = progress,
-                                        sourceBounds = { source.value },
-                                        targetBounds = { target.value },
-                                        viewportOrigin = { viewport.get().topLeft },
-                                        headerAlpha = { 1f },
-                                    ),
+                                    },
                                 ) {
+                                    PortraitPlayerArtwork(
+                                        frame = {
+                                            portraitLyricsArtworkFrame(source.value, target.value, progress.value)
+                                                .translate(-viewport.get().topLeft)
+                                        },
+                                        progress = { progress.value },
+                                        artworkBlend = artwork,
+                                        cornerRadius = 12.dp,
+                                        circularArtwork = false,
+                                        squareArtwork = false,
+                                        headerAlpha = coverAlpha,
+                                    )
                                     HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                                         if (page == 0) {
                                             Box(
@@ -384,15 +389,13 @@ class ImmersivePlayerLayoutTest {
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 PlayerArtwork(
-                                                    size = 92.dp,
+                                                    size = width / 2f - 18.dp,
                                                     artworkPadding = 6.dp,
                                                     artworkBlend = artwork,
                                                     cornerRadius = 12.dp,
                                                     sharedArtworkVisible = true,
                                                     onArtworkBoundsChanged = { source.value = it },
-                                                    lyricsProgress = progress,
-                                                    lyricsArtworkTarget = { target.value },
-                                                    lyricsCoverLayer = layer,
+                                                    portraitViewportSize = IntSize(width.value.toInt(), 220),
                                                 )
                                             }
                                         } else {
@@ -448,6 +451,19 @@ class ImmersivePlayerLayoutTest {
                 assertEquals(android.graphics.Color.GREEN, coverAt(original))
                 runBlocking(Dispatchers.Main) { pager.scrollToPage(0) }
                 assertEquals(color, coverAt(original))
+                for (width in listOf(172.dp, 220.dp)) {
+                    scenario.onActivity { playerWidth.value = width }
+                    instrumentation.waitForIdleSync()
+                    val resizedSource = source.value.center
+                    assertEquals(color, coverAt(resizedSource))
+                    val fraction = 0.18f
+                    runBlocking(Dispatchers.Main) { pager.scrollToPage(0, fraction) }
+                    val center = resizedSource + (target.value.center - resizedSource) * fraction
+                    val sharedOnlySample = center + Offset(viewport.get().width * 0.13f, 0f)
+                    assertEquals("Use the resized cover on the first swipe", color, coverAt(sharedOnlySample))
+                    runBlocking(Dispatchers.Main) { pager.scrollToPage(0) }
+                    assertEquals(color, coverAt(resizedSource))
+                }
             }
         } finally {
             bitmap.recycle()

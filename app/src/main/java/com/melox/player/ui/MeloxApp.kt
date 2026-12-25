@@ -3270,14 +3270,12 @@ fun MeloxApp(
                         playback = compactPlayback,
                         artworkState = artworkState,
                         transition = playerTransition,
-                        collapsedCornerRadius = if (miniPlayerChrome?.style == BottomBarStyle.GLASS) {
-                            if (settings.circularArtwork) miniPlayerChrome!!.artworkSize / 2
-                            else miniPlayerChrome!!.glassArtworkCornerRadius
-                        } else miniPlayerArtworkCornerRadius(
-                            normalChrome = miniPlayerUsesNormalChrome,
-                            smallPlayerBar = renderedSmallPlayerBar,
-                            circular = settings.circularArtwork,
-                        ),
+                        collapsedCornerRadius = miniPlayerChrome?.artworkCornerRadius(settings.circularArtwork)
+                            ?: miniPlayerArtworkCornerRadius(
+                                normalChrome = miniPlayerUsesNormalChrome,
+                                smallPlayerBar = renderedSmallPlayerBar,
+                                circular = settings.circularArtwork,
+                            ),
                         enabled = sharedPlayerArtworkEnabled,
                         circularArtwork = settings.circularArtwork,
                         squareArtwork = squarePlayerArtwork,

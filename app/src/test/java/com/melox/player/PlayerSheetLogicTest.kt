@@ -548,16 +548,16 @@ class PlayerSheetLogicTest {
     }
 
     @Test
-    fun playbackArtworkShadowUsesCenteredRequestedSize() {
+    fun playbackArtworkShadowIsHorizontallyCenteredAndOffsetDown() {
         val shadowBounds = playbackArtworkShadowBounds(
             width = 300f,
             height = 200f,
         )
 
         assertEquals(3f, shadowBounds.left, 0.0001f)
-        assertEquals(2f, shadowBounds.top, 0.0001f)
+        assertEquals(4f, shadowBounds.top, 0.0001f)
         assertEquals(297f, shadowBounds.right, 0.0001f)
-        assertEquals(198f, shadowBounds.bottom, 0.0001f)
+        assertEquals(200f, shadowBounds.bottom, 0.0001f)
     }
 
     @Test

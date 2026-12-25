@@ -12,6 +12,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -23,14 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativePaint
@@ -59,6 +62,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
@@ -391,41 +395,97 @@ internal fun Modifier.playbackArtworkShadow(
     circular: Boolean = false,
     blurRadius: Dp = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS,
 ): Modifier {
-    val resolvedAlpha = alpha.coerceIn(0f, 1f)
-    if (resolvedAlpha == 0f) return this
+    if (alpha <= 0f || blurRadius <= 0.dp) return this
+    val shadow = rememberPlaybackArtworkShadow(blurRadius)
+    return drawBehind {
+        shadow.draw(this, Rect(Offset.Zero, size), cornerRadius, circular, alpha)
+    }
+}
+
+@Composable
+internal fun rememberPlaybackArtworkShadow(
+    blurRadius: Dp = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS,
+): PlaybackArtworkShadow {
+    val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
     val squircleEnabled = isSquircleEnabled()
-    return drawWithCache {
-        val shadowBounds = playbackArtworkShadowBounds(
-            width = size.width,
-            height = size.height,
-        )
-        val shadowPath = Path().apply {
-            if (circular) {
-                addOval(Rect(0f, 0f, shadowBounds.width, shadowBounds.height))
-            } else addSquircleRect(
-                width = shadowBounds.width,
-                height = shadowBounds.height,
-                cornerRadius = cornerRadius.toPx(),
+    return remember(radiusPx, squircleEnabled) {
+        PlaybackArtworkShadow(radiusPx, squircleEnabled)
+    }
+}
+
+/** Renders a soft alpha mask in software before compositing it beneath the cover. */
+internal class PlaybackArtworkShadow(
+    blurRadius: Float,
+    private val squircleEnabled: Boolean,
+) {
+    // Keep the bitmap work bounded during cover transitions on high-density displays.
+    private val rasterScale = minOf(1f, 8f / blurRadius)
+    private val rasterBlurRadius = blurRadius * rasterScale
+    private val rasterPadding = ceil(rasterBlurRadius * 3f).toInt()
+    private val maskPaint = Paint().apply {
+        nativePaint.maskFilter = BlurMaskFilter(rasterBlurRadius, BlurMaskFilter.Blur.NORMAL)
+    }
+    private val paint = Paint().apply {
+        color = Color.Black
+        filterQuality = FilterQuality.Low
+    }
+    private var cachedMask: ShadowMask? = null
+
+    fun draw(scope: DrawScope, bounds: Rect, cornerRadius: Dp, circular: Boolean, alpha: Float = 1f) {
+        if (bounds.isEmpty || alpha <= 0f) return
+        val shadow = playbackArtworkShadowBounds(bounds.width, bounds.height)
+        val width = (shadow.width * rasterScale).roundToInt().coerceAtLeast(1)
+        val height = (shadow.height * rasterScale).roundToInt().coerceAtLeast(1)
+        val corner = if (circular) 0 else with(scope) { (cornerRadius.toPx() * rasterScale).roundToInt() }
+        val mask = cachedMask?.takeIf {
+            it.width == width && it.height == height && it.corner == corner && it.circular == circular
+        } ?: createMask(width, height, corner, circular).also { cachedMask = it }
+
+        paint.alpha = 0.12f * alpha.coerceIn(0f, 1f)
+        val center = bounds.topLeft + shadow.center
+        scope.drawIntoCanvas { canvas ->
+            canvas.save()
+            canvas.translate(
+                center.x - mask.bitmap.width / (2f * rasterScale),
+                center.y - mask.bitmap.height / (2f * rasterScale),
+            )
+            canvas.scale(1f / rasterScale, 1f / rasterScale)
+            canvas.drawImage(mask.bitmap, Offset.Zero, paint)
+            canvas.restore()
+        }
+    }
+
+    private fun createMask(width: Int, height: Int, corner: Int, circular: Boolean): ShadowMask {
+        val path = Path()
+        if (circular) {
+            path.addOval(Rect(0f, 0f, width.toFloat(), height.toFloat()))
+        } else {
+            path.addSquircleRect(
+                width = width.toFloat(),
+                height = height.toFloat(),
+                cornerRadius = corner.toFloat(),
                 squircleEnabled = squircleEnabled,
             )
         }
-        val shadowPaint = Paint().apply {
-            color = Color.Black.copy(alpha = PLAYBACK_ARTWORK_SHADOW_ALPHA * resolvedAlpha)
-            blendMode = BlendMode.Overlay
-            nativePaint.maskFilter = BlurMaskFilter(
-                blurRadius.toPx(),
-                BlurMaskFilter.Blur.NORMAL,
-            )
-        }
-        onDrawBehind {
-            drawIntoCanvas { canvas ->
-                canvas.save()
-                canvas.translate(shadowBounds.left, shadowBounds.top)
-                canvas.drawPath(shadowPath, shadowPaint)
-                canvas.restore()
-            }
-        }
+        // Rasterize the blur in software and leave room for its falloff outside the outline.
+        val bitmap = Bitmap.createBitmap(
+            width + rasterPadding * 2,
+            height + rasterPadding * 2,
+            Bitmap.Config.ALPHA_8,
+        ).asImageBitmap()
+        val canvas = Canvas(bitmap)
+        canvas.translate(rasterPadding.toFloat(), rasterPadding.toFloat())
+        canvas.drawPath(path, maskPaint)
+        return ShadowMask(width, height, corner, circular, bitmap)
     }
+
+    private class ShadowMask(
+        val width: Int,
+        val height: Int,
+        val corner: Int,
+        val circular: Boolean,
+        val bitmap: ImageBitmap,
+    )
 }
 
 internal fun playbackArtworkShadowBounds(
@@ -434,13 +494,16 @@ internal fun playbackArtworkShadowBounds(
 ): Rect {
     val resolvedWidth = width.coerceAtLeast(0f)
     val resolvedHeight = height.coerceAtLeast(0f)
-    val left = resolvedWidth * PLAYBACK_ARTWORK_SHADOW_HORIZONTAL_OFFSET_FRACTION
-    val top = resolvedHeight * PLAYBACK_ARTWORK_SHADOW_VERTICAL_OFFSET_FRACTION
+    val shadowWidth = resolvedWidth * PLAYBACK_ARTWORK_SHADOW_SIZE_FRACTION
+    val shadowHeight = resolvedHeight * PLAYBACK_ARTWORK_SHADOW_SIZE_FRACTION
+    val left = (resolvedWidth - shadowWidth) / 2f
+    val top = (resolvedHeight - shadowHeight) / 2f +
+        resolvedHeight * PLAYBACK_ARTWORK_SHADOW_VERTICAL_OFFSET_FRACTION
     return Rect(
         left = left,
         top = top,
-        right = left + resolvedWidth * PLAYBACK_ARTWORK_SHADOW_SIZE_FRACTION,
-        bottom = top + resolvedHeight * PLAYBACK_ARTWORK_SHADOW_SIZE_FRACTION,
+        right = left + shadowWidth,
+        bottom = top + shadowHeight,
     )
 }
 
@@ -465,9 +528,7 @@ private fun fittedArtworkSize(bitmap: Bitmap, bound: Dp): DpSize {
     }
 }
 
-private const val PLAYBACK_ARTWORK_SHADOW_ALPHA = 0.36f
 private const val PLAYBACK_ARTWORK_SHADOW_SIZE_FRACTION = 0.98f
-private const val PLAYBACK_ARTWORK_SHADOW_HORIZONTAL_OFFSET_FRACTION = 0.01f
 private const val PLAYBACK_ARTWORK_SHADOW_VERTICAL_OFFSET_FRACTION = 0.01f
 internal val PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS = 16.dp
 

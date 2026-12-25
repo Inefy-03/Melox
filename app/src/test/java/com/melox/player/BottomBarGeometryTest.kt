@@ -55,6 +55,7 @@ class BottomBarGeometryTest {
         assertEquals(16.dp, chrome.glassArtworkStartPadding(circular = false))
         assertEquals(8.dp, chrome.glassArtworkStartPadding(circular = true))
         assertEquals(6.dp, chrome.glassArtworkCornerRadius)
+        assertEquals(6.dp, chrome.artworkCornerRadius(circular = false))
         assertEquals(0.25f, chrome.contentFraction)
         assertEquals(52.dp, chrome.copy(smallPlayerBar = false).height)
         assertEquals(64.dp, chrome.copy(style = BottomBarStyle.LIQUID_GLASS, smallPlayerBar = false).height)
@@ -63,6 +64,8 @@ class BottomBarGeometryTest {
             val iosLike = chrome.copy(style = BottomBarStyle.LIQUID_GLASS, smallPlayerBar = false)
             assertEquals(iosLike.height, landscapeGlass.height)
             assertEquals(iosLike.artworkSize, landscapeGlass.artworkSize)
+            assertEquals(8.dp, landscapeGlass.artworkCornerRadius(circular = false))
+            assertEquals(iosLike.artworkCornerRadius(circular = true), landscapeGlass.artworkCornerRadius(circular = true))
         }
     }
 

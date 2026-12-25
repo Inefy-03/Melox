@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,10 +67,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -98,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,7 +117,6 @@ import com.melox.player.model.withTrackMetadata
 import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.component.library.PlaybackArtworkFrame
 import com.melox.player.ui.component.playback.playbackArtworkBounds
-import com.melox.player.ui.component.library.PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.formatDuration
 import com.melox.player.ui.component.playback.BlurredArtworkBackground
@@ -240,17 +237,12 @@ internal fun PlayerArtwork(
     showArtwork: Boolean = true,
     hideArtworkForPreview: Boolean = false,
     onPreview: ((Bitmap, Rect) -> Unit)? = null,
-    lyricsProgress: State<Float>? = null,
-    lyricsArtworkTarget: () -> Rect = { Rect.Zero },
-    lyricsCoverLayer: GraphicsLayer? = null,
+    portraitViewportSize: IntSize? = null,
+    drawArtworkShadow: Boolean = true,
 ) {
     // 方形裁剪：圆形或"圆角矩形"都裁成正方形；默认形状保留等比边长条。
     val squareClip = circularArtwork || squareArtwork
-    val resolvedContentScale = if (squareClip) ContentScale.Crop else ContentScale.Fit
     val artworkContainerSize = size + PLAYER_ARTWORK_CONTAINER_EXPANSION
-    val placeholderArtworkAlpha = playerSheetPlaceholderArtworkAlpha(1f)
-    // The preview replaces the image while its backdrop gradually covers the original shadow.
-    val artworkVisibility = if (hideArtworkForPreview) 0f else 1f
     val artworkContentSize =
         (artworkContainerSize - artworkPadding * 2f).coerceAtLeast(0.dp)
     // The playing state expands the artwork content back to the measured size.
@@ -260,7 +252,8 @@ internal fun PlayerArtwork(
         onArtworkDisplaySizeChanged(artworkDisplaySizePx)
     }
     val density = LocalDensity.current
-    var artworkLayoutBounds by remember { mutableStateOf(Rect.Zero) }
+    val artworkWindowSize = LocalWindowInfo.current.containerSize
+    var artworkLayoutBounds by remember(portraitViewportSize, artworkWindowSize) { mutableStateOf(Rect.Zero) }
     var artworkWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val bitmap = artworkBlend.currentBitmap?.takeUnless { artworkBlend.isPlaceholder }
     val previewAction = if (bitmap != null && onPreview != null) {
@@ -298,55 +291,23 @@ internal fun PlayerArtwork(
             }
         }
     } else Modifier
-    val artworkWindowSize = LocalWindowInfo.current.containerSize
-    var boundsWindowSize by remember { mutableStateOf(artworkWindowSize) }
     fun visibleArtworkBounds(bounds: Rect): Rect {
         val inset = artworkInsetRect(bounds, with(density) { artworkPadding.toPx() })
         return artworkBlend.currentBitmap?.let {
             playbackArtworkBounds(inset, it.width, it.height, circular = squareClip)
         } ?: inset
     }
-    val canRecordCover = lyricsCoverLayer != null && showArtwork &&
-        boundsWindowSize == artworkWindowSize && !artworkLayoutBounds.isEmpty
-    val frameCornerRadius = if (canRecordCover && !circularArtwork) {
-        val progress = lyricsProgress?.value ?: 0f
-        val target = if (progress > 0f) lyricsArtworkTarget() else Rect.Zero
-        val source = visibleArtworkBounds(artworkLayoutBounds)
-        if (target.isEmpty || source.isEmpty) cornerRadius else {
-            val frame = portraitLyricsArtworkFrame(source, target, progress)
-            val scale = frame.width / source.width
-            val visibleRadius = lerp(cornerRadius.value, PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS.value, progress)
-            (visibleRadius / scale).dp
-        }
-    } else cornerRadius
-    val coverRecordingModifier = if (canRecordCover) Modifier.drawWithContent {
-        if ((lyricsProgress?.value ?: 0f) <= 0f || lyricsArtworkTarget().isEmpty) {
-            drawContent()
-        } else {
-            // Record before the pager and its overscroll clip. Include the artwork's shadow.
-            val inset = PLAYBACK_ARTWORK_SHADOW_BLUR_RADIUS.roundToPx() * 2
-            val captureSize = IntSize(
-                this.size.width.roundToInt() + inset * 2,
-                this.size.height.roundToInt() + inset * 2,
-            )
-            lyricsCoverLayer.record(size = captureSize) {
-                translate(inset.toFloat(), inset.toFloat()) { this@drawWithContent.drawContent() }
-            }
-        }
-    } else Modifier
     fun reportArtworkBounds(bounds: Rect) {
         if (!bounds.isEmpty) onArtworkBoundsChanged(visibleArtworkBounds(bounds))
     }
-    SideEffect {
-        if (boundsWindowSize == artworkWindowSize) reportArtworkBounds(artworkLayoutBounds)
-    }
+    SideEffect { reportArtworkBounds(artworkLayoutBounds) }
     Box(
         modifier = modifier
             .size(artworkContainerSize)
             .onGloballyPositioned { coordinates ->
                 artworkWindowBounds = coordinates.boundsInWindow()
                 val root = coordinates.findRootCoordinates()
-                artworkLayoutBounds = if (lyricsCoverLayer == null) {
+                artworkLayoutBounds = if (portraitViewportSize == null) {
                     root.localBoundingBoxOf(coordinates, clipBounds = false)
                 } else {
                     // Measure the stationary artwork slot without the pager's scrolling placement.
@@ -355,103 +316,122 @@ internal fun PlayerArtwork(
                         Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
                     )
                 }
-                boundsWindowSize = artworkWindowSize
                 reportArtworkBounds(artworkLayoutBounds)
             }
             .graphicsLayer {
                 alpha = if (sharedArtworkVisible) 1f else 0f
                 clip = false
             }
-            .then(coverRecordingModifier)
             .then(previewModifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (!showArtwork) {
-            // Keep the measured slot for the player layout, but omit the cover and shadow.
-        } else if (artworkBlend.flipState != null) {
-            ArtworkFlipLayer(artworkBlend.flipState,
-                contentScale = resolvedContentScale) { face, blur ->
-                val frameAlpha = if (artworkBlend.flipState.visibleIsPlaceholder) placeholderArtworkAlpha else 1f
-                PlaybackArtworkFrame(
-                    bitmap = face,
-                    size = artworkContentSize,
-                    cornerRadius = frameCornerRadius,
-                    contentScale = resolvedContentScale,
-                    useSquircleClip = true,
-                    circular = circularArtwork,
-                    drawArtworkShadow = true,
-                    artworkAlpha = frameAlpha * artworkVisibility,
-                    artworkShadowAlpha = frameAlpha,
-                    artworkEffect = blur,
-                )
-            }
-        } else if (artworkBlend.frames().isEmpty()) {
-            val frameAlpha = if (artworkBlend.isPlaceholder) placeholderArtworkAlpha else 1f
-            PlaybackArtworkFrame(
-                bitmap = null,
+        if (showArtwork && portraitViewportSize == null) {
+            PlayerArtworkContent(
+                artworkBlend = artworkBlend,
                 size = artworkContentSize,
-                cornerRadius = frameCornerRadius,
-                modifier = Modifier,
-                contentScale = resolvedContentScale,
-                useSquircleClip = true,
-                circular = circularArtwork,
-                drawArtworkShadow = true,
-                artworkAlpha = frameAlpha * artworkVisibility,
-                artworkShadowAlpha = frameAlpha,
+                cornerRadius = cornerRadius,
+                circularArtwork = circularArtwork,
+                squareArtwork = squareArtwork,
+                alpha = if (hideArtworkForPreview) 0f else 1f,
+                drawArtworkShadow = drawArtworkShadow,
             )
-        } else {
-            artworkBlend.frames().forEach { frame ->
-                val frameAlpha = frame.alpha * if (frame.isPlaceholder) placeholderArtworkAlpha else 1f
-                PlaybackArtworkFrame(
-                    bitmap = frame.value,
-                    size = artworkContentSize,
-                    cornerRadius = frameCornerRadius,
-                    modifier = Modifier,
-                    contentScale = resolvedContentScale,
-                    useSquircleClip = true,
-                    circular = circularArtwork,
-                    drawArtworkShadow = true,
-                    artworkAlpha = frameAlpha * artworkVisibility,
-                    artworkShadowAlpha = frameAlpha,
-                )
-            }
         }
     }
 }
 
-internal fun Modifier.drawPortraitLyricsCover(
-    layer: GraphicsLayer,
-    foreground: GraphicsLayer,
-    progress: State<Float>,
-    sourceBounds: () -> Rect,
-    targetBounds: () -> Rect,
-    viewportOrigin: () -> Offset,
-    headerAlpha: () -> Float,
-): Modifier = drawWithContent {
-    val fraction = progress.value
-    if (fraction <= 0f) {
-        drawContent()
-        return@drawWithContent
+@Composable
+internal fun PortraitPlayerArtwork(
+    frame: () -> Rect,
+    progress: () -> Float,
+    artworkBlend: ArtworkBlend,
+    cornerRadius: Dp,
+    circularArtwork: Boolean,
+    squareArtwork: Boolean,
+    headerAlpha: State<Float>,
+) {
+    val bounds = frame()
+    if (bounds.isEmpty) return
+    val fraction = progress()
+    val size = with(LocalDensity.current) { maxOf(bounds.width, bounds.height).toDp() }
+    val radius = lerp(cornerRadius.value, PORTRAIT_LYRICS_ARTWORK_CORNER_RADIUS.value, fraction).dp
+    Box(
+        Modifier.absoluteOffset {
+            IntOffset(
+                (bounds.center.x - maxOf(bounds.width, bounds.height) / 2f).roundToInt(),
+                (bounds.center.y - maxOf(bounds.width, bounds.height) / 2f).roundToInt(),
+            )
+        },
+    ) {
+        PlayerArtworkContent(
+            artworkBlend = artworkBlend,
+            size = size,
+            cornerRadius = radius,
+            circularArtwork = circularArtwork,
+            squareArtwork = squareArtwork,
+            alpha = lerp(1f, headerAlpha.value, fraction),
+            drawArtworkShadow = false,
+        )
     }
-    val source = sourceBounds()
-    val target = targetBounds()
-    if (source.isEmpty || target.isEmpty) {
-        drawContent()
-        return@drawWithContent
-    }
-    // Capture the cover from its original slot, then replay the transparent text above it.
-    foreground.record { this@drawWithContent.drawContent() }
-    val frame = portraitLyricsArtworkFrame(source, target, fraction)
-    val coverScale = frame.width / source.width
-    val center = frame.center - viewportOrigin()
-    layer.alpha = lerp(1f, headerAlpha(), fraction)
-    if (layer.size != IntSize.Zero) {
-        withTransform({
-            translate(center.x - layer.size.width * coverScale / 2f, center.y - layer.size.height * coverScale / 2f)
-            scale(coverScale, coverScale, pivot = Offset.Zero)
-        }) {
-            drawLayer(layer)
+}
+
+@Composable
+private fun PlayerArtworkContent(
+    artworkBlend: ArtworkBlend,
+    size: Dp,
+    cornerRadius: Dp,
+    circularArtwork: Boolean,
+    squareArtwork: Boolean,
+    alpha: Float,
+    drawArtworkShadow: Boolean,
+) {
+    val contentScale = if (circularArtwork || squareArtwork) ContentScale.Crop else ContentScale.Fit
+    val placeholderArtworkAlpha = playerSheetPlaceholderArtworkAlpha(1f)
+    if (artworkBlend.flipState != null) {
+        ArtworkFlipLayer(artworkBlend.flipState,
+            contentScale = contentScale) { face, blur ->
+            val frameAlpha = if (artworkBlend.flipState.visibleIsPlaceholder) placeholderArtworkAlpha else 1f
+            PlaybackArtworkFrame(
+                bitmap = face,
+                size = size,
+                cornerRadius = cornerRadius,
+                contentScale = contentScale,
+                useSquircleClip = true,
+                circular = circularArtwork,
+                drawArtworkShadow = drawArtworkShadow,
+                artworkAlpha = frameAlpha * alpha,
+                artworkShadowAlpha = frameAlpha,
+                artworkEffect = blur,
+            )
+        }
+    } else if (artworkBlend.frames().isEmpty()) {
+        val frameAlpha = if (artworkBlend.isPlaceholder) placeholderArtworkAlpha else 1f
+        PlaybackArtworkFrame(
+            bitmap = null,
+            size = size,
+            cornerRadius = cornerRadius,
+            modifier = Modifier,
+            contentScale = contentScale,
+            useSquircleClip = true,
+            circular = circularArtwork,
+            drawArtworkShadow = drawArtworkShadow,
+            artworkAlpha = frameAlpha * alpha,
+            artworkShadowAlpha = frameAlpha,
+        )
+    } else {
+        artworkBlend.frames().forEach { frame ->
+            val frameAlpha = frame.alpha * if (frame.isPlaceholder) placeholderArtworkAlpha else 1f
+            PlaybackArtworkFrame(
+                bitmap = frame.value,
+                size = size,
+                cornerRadius = cornerRadius,
+                modifier = Modifier,
+                contentScale = contentScale,
+                useSquircleClip = true,
+                circular = circularArtwork,
+                drawArtworkShadow = drawArtworkShadow,
+                artworkAlpha = frameAlpha * alpha,
+                artworkShadowAlpha = frameAlpha,
+            )
         }
     }
-    drawLayer(foreground)
 }

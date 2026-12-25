@@ -108,12 +108,15 @@ class ArtworkFlipRenderingTest {
             val restBounds = faceBounds(rest)
             val density = view.resources.displayMetrics.density
             val shadowY = restBounds.bottom + (6 * density).toInt()
-            fun shadowStrength(bitmap: Bitmap): Int =
+            val backgroundRed = Color.red(rest.getPixel(0, shadowY))
+            fun shadowStrength(bitmap: Bitmap, y: Int = shadowY): Int =
                 (restBounds.left..restBounds.right).sumOf { x ->
-                    (211 - Color.red(bitmap.getPixel(x, shadowY))).coerceAtLeast(0)
+                    (backgroundRed - Color.red(bitmap.getPixel(x, y))).coerceAtLeast(0)
                 }
             val restingShadow = shadowStrength(rest)
             assertTrue("Resting shadow missing", restingShadow > 100)
+            val outerShadow = shadowStrength(rest, restBounds.bottom + (12 * density).toInt())
+            assertTrue("Shadow should fade gradually past the cover", outerShadow in 1 until restingShadow)
             assertTrue("Shadow disappeared at flip start",
                 shadowStrength(start) > restingShadow * 0.9)
 

@@ -88,6 +88,7 @@ import com.melox.player.ui.component.LocalCustomPageBackground
 import com.melox.player.ui.component.miuixBarColor
 import com.melox.player.ui.component.pageTextureBlur
 import com.melox.player.ui.component.playback.miniPlayerArtworkSize
+import com.melox.player.ui.component.playback.miniPlayerArtworkCornerRadius
 import com.melox.player.ui.component.playback.miniPlayerHeight
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.rememberPageSurfaceBackdrop
@@ -151,6 +152,12 @@ internal data class MiniPlayerChrome(
 
     val glassArtworkCornerRadius: Dp
         get() = 6.dp
+
+    fun artworkCornerRadius(circular: Boolean): Dp = when {
+        circular -> artworkSize / 2
+        style == BottomBarStyle.GLASS && !useIosLikeLayout -> glassArtworkCornerRadius
+        else -> miniPlayerArtworkCornerRadius(style == BottomBarStyle.NORMAL, usesSmallPlayerBar)
+    }
 }
 
 internal const val NORMAL_BAR_STROKE_ALPHA = 0.42f

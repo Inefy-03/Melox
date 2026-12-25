@@ -136,11 +136,7 @@ internal fun MiniPlayer(
     val isGlass = chrome.style == BottomBarStyle.GLASS
     val isGlassLayout = isGlass && !chrome.useIosLikeLayout
     val surfaceCornerRadius = chrome.cornerRadius
-    val artworkCornerRadius = if (isGlassLayout) {
-        if (circularArtwork) chrome.artworkSize / 2 else chrome.glassArtworkCornerRadius
-    } else {
-        miniPlayerArtworkCornerRadius(isNormal, chrome.usesSmallPlayerBar, circularArtwork)
-    }
+    val artworkCornerRadius = chrome.artworkCornerRadius(circularArtwork)
     val normalOutlineColor = DividerDefaults.DividerColor.copy(
         alpha = NORMAL_BAR_STROKE_ALPHA,
     )

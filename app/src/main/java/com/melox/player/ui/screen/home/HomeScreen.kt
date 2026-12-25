@@ -46,6 +46,7 @@ import com.melox.player.ui.component.PreferenceArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +93,7 @@ import com.melox.player.ui.component.library.loadArtworkBitmap
 import com.melox.player.ui.component.library.loadPlaceholderArtworkBitmap
 import com.melox.player.ui.component.library.playlistGridColumnCount
 import com.melox.player.ui.component.library.rememberArtworkBitmapPixels
+import com.melox.player.ui.component.library.rememberArtworkColor
 import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmap
 import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.playlist.PlaylistGridItem
@@ -701,12 +706,22 @@ private fun HomeRecommendationCard(
         sourceBitmap = artwork,
         enabled = blurEnabled && !useProgressiveBlur,
     )
-    val informationColor = remember(artwork) {
+    val artworkColor = if (!blurEnabled && hasArtwork) {
+        key(track.contentUri, track.dateModifiedEpochSeconds, track.fileSizeBytes) {
+            rememberArtworkColor(
+                contentUri = track.contentUri,
+                dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
+                fileSizeBytes = track.fileSizeBytes,
+            )
+        }
+    } else null
+    val informationColor = artworkColor ?: remember(artwork) {
         artwork
             ?.extractArtworkColor()
             ?.let { color -> lerp(color, Color.Black, 0.48f) }
             ?: Color.Black
     }
+    val informationTextColor = artworkColor?.let(::homeRecommendationArtworkTextColor) ?: Color.White
     val artworkAvailable = artwork != null
     val reflectionAvailable = useProgressiveBlur || blurredArtwork != null
     if (
@@ -731,7 +746,7 @@ private fun HomeRecommendationCard(
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(
             color = informationColor,
-            contentColor = Color.White,
+            contentColor = informationTextColor,
         ),
         pressFeedbackType = PressFeedbackType.Tilt,
         onClick = onClick,
@@ -760,11 +775,25 @@ private fun HomeRecommendationCard(
                     bitmap = artwork,
                     size = artworkSize,
                     cornerRadius = 0.dp,
-                    modifier = Modifier.align(Alignment.TopStart),
+                    modifier = Modifier.align(Alignment.TopStart).drawWithCache {
+                        val fadeHeight = HomeRecommendationColorFadeHeight.toPx().coerceAtMost(size.height)
+                        val fadeTop = size.height - fadeHeight
+                        val fade = Brush.verticalGradient(
+                            colors = listOf(informationColor.copy(alpha = 0f), informationColor),
+                            startY = fadeTop,
+                            endY = size.height,
+                        )
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(fade, topLeft = Offset(0f, fadeTop), size = Size(size.width, fadeHeight))
+                        }
+                    },
                 )
             }
             HomeRecommendationMetadata(
                 track = track,
+                titleColor = informationTextColor,
+                subtitleColor = if (artworkColor == null) Color.White.copy(alpha = 0.68f) else informationTextColor,
                 modifier = Modifier.align(Alignment.BottomStart),
             )
         }
@@ -774,6 +803,8 @@ private fun HomeRecommendationCard(
 @Composable
 private fun HomeRecommendationMetadata(
     track: MusicTrack,
+    titleColor: Color,
+    subtitleColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -790,19 +821,23 @@ private fun HomeRecommendationMetadata(
             text = track.title ?: stringResource(R.string.music_unknown_title),
             style = MiuixTheme.textStyles.body1,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = titleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = track.artist ?: stringResource(R.string.music_unknown_artist),
             style = MiuixTheme.textStyles.footnote1,
-            color = Color.White.copy(alpha = 0.68f),
+            color = subtitleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+internal fun homeRecommendationArtworkTextColor(background: Color): Color =
+    // Black offers the greater contrast above the crossover in relative luminance.
+    if (background.luminance() >= 0.179f) Color.Black else Color.White
 
 @Composable
 private fun HomeRecommendationExtendedArtwork(
@@ -959,6 +994,7 @@ private val HomeRecommendationCardCornerRadius = 20.dp
 private val HomeRecommendationPageSpacing = 12.dp
 private val HomeRecommendationHorizontalContentPadding = 16.dp
 private val HomeRecommendationInfoHeight = 70.dp
+private val HomeRecommendationColorFadeHeight = 16.dp
 private val HomeRecommendationMetadataHorizontalPadding = 18.dp
 private val HomeRecommendationMetadataBottomPadding = 14.dp
 internal val HomeSectionSpacing = 32.dp

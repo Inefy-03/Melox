@@ -161,7 +161,7 @@ import com.melox.player.ui.component.library.rememberSearchTopBarScrollBehavior
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
 import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.library.extractArtworkColor
-import com.melox.player.ui.component.library.rememberArtworkBitmap
+import com.melox.player.ui.component.library.rememberArtworkColor
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackColorStyle
@@ -793,14 +793,12 @@ fun MeloxApp(
             settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK
     ) {
         compactPlayback.currentItem?.let { item ->
-            val artwork = rememberArtworkBitmap(
+            rememberArtworkColor(
                 contentUri = item.contentUri,
                 dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
                 fileSizeBytes = item.fileSizeBytes,
-                size = 48.dp,
                 foreground = true,
             )
-            remember(artwork) { artwork?.extractArtworkColor() }
         }
     } else {
         null

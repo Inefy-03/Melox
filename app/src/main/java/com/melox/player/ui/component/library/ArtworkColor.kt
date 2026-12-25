@@ -1,8 +1,28 @@
 package com.melox.player.ui.component.library
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.get
+
+@Composable
+internal fun rememberArtworkColor(
+    contentUri: String,
+    dateModifiedEpochSeconds: Long,
+    fileSizeBytes: Long,
+    foreground: Boolean = false,
+): Color? {
+    val artwork = rememberArtworkBitmap(
+        contentUri = contentUri,
+        dateModifiedEpochSeconds = dateModifiedEpochSeconds,
+        fileSizeBytes = fileSizeBytes,
+        size = 48.dp,
+        foreground = foreground,
+    )
+    return remember(artwork) { artwork?.extractArtworkColor() }
+}
 
 internal fun Bitmap.extractArtworkColor(): Color? {
     if (width <= 0 || height <= 0) return null

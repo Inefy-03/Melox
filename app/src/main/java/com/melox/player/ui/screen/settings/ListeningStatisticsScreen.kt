@@ -308,7 +308,7 @@ internal fun ListeningStatisticsScreen(
                         .overScrollVertical(scrollBehavior = activeScrollBehavior)
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = padding.adjustPadding(
-                        bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                        bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                     ),
                     overscrollEffect = null,
                 ) {
@@ -322,6 +322,7 @@ internal fun ListeningStatisticsScreen(
                             onPeriodOffsetChange = { periodOffset.intValue = it },
                             metric = metric,
                             locale = locale,
+                            modifier = Modifier.padding(bottom = if (songs.isNotEmpty()) 12.dp else 0.dp),
                         )
                     }
                     itemsIndexed(songs, key = { _, song -> song.uri }) { rowIndex, song ->
@@ -397,6 +398,7 @@ private fun ListeningStatisticsCard(
     onPeriodOffsetChange: (Int) -> Unit,
     metric: ListeningMetric,
     locale: Locale,
+    modifier: Modifier = Modifier,
 ) {
     val displayedPeriod = loadedPeriod?.period ?: range.period(today, periodOffset)
     val displayedOffset = loadedPeriod?.offset ?: periodOffset
@@ -490,7 +492,7 @@ private fun ListeningStatisticsCard(
     val supportingTextColor = if (darkSurface) MiuixTheme.colorScheme.onSurfaceVariantSummary
     else MiuixTheme.colorScheme.onSurfaceVariantActions
     PageCard(
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
         insideMargin = PaddingValues(
             start = cardHorizontalPadding, end = cardHorizontalPadding, top = cardTopPadding, bottom = 20.dp,
         ),

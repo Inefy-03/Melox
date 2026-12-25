@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,8 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.melox.player.R
@@ -80,8 +76,7 @@ internal fun GlassPortraitPlayerScaffold(
     val items = remember(navigationItems) {
         navigationItems.map { GlassNavigationItem(icon = it.icon, label = it.label) }
     }
-    val bottomInsets = WindowInsets.navigationBarsIgnoringVisibility
-        .union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
+    val bottomClearance = rememberFloatingBottomBarClearance()
 
     val miniPlayerBottomCompensation by animateDpAsState(
         targetValue = if (showNavigation) 0.dp else FLOATING_MINI_PLAYER_BOTTOM_PADDING,
@@ -105,7 +100,8 @@ internal fun GlassPortraitPlayerScaffold(
                     )
                     .padding(horizontal = 16.dp)
                     .layout { measurable, constraints ->
-                        val bottom = glassPortraitBottomPaddingPx(bottomInsets.getBottom(this), miniPlayerBottomCompensation)
+                        val bottom = remainingFloatingBottomPadding(bottomClearance.value, miniPlayerBottomCompensation)
+                            .roundToPx()
                             .coerceAtMost(constraints.maxHeight)
                         val placeable = measurable.measure(constraints.offset(vertical = -bottom))
                         layout(placeable.width, placeable.height + bottom) {
@@ -175,7 +171,3 @@ internal fun GlassPortraitPlayerScaffold(
         }
     }
 }
-
-internal fun Density.glassPortraitBottomPaddingPx(systemBottom: Int, miniPlayerBottomCompensation: Dp): Int =
-    (maxOf(24.dp.roundToPx(), systemBottom + 8.dp.roundToPx()) - miniPlayerBottomCompensation.roundToPx())
-        .coerceAtLeast(0)

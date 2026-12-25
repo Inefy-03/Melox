@@ -93,7 +93,7 @@ fun BlockedFoldersScreen(
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding.adjustPadding(
                     top = { it + 12.dp },
-                    bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                    bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                 ),
                 overscrollEffect = null,
             ) {

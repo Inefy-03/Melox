@@ -115,7 +115,7 @@ internal fun EqualizerScreen(
                 .overScrollVertical(scrollBehavior = scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = padding.adjustPadding(
-                bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                bottom = { maxOf(it, bottomContentPadding) },
             ),
             overscrollEffect = null,
         ) {

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -44,7 +43,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.ui.component.liquid.LiquidGlassNavigationBar
-import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
 import com.melox.player.ui.component.liquid.rememberFloatingBarHighlight
 import com.melox.player.ui.component.LocalCustomPageBackground
 import com.melox.player.ui.component.liquid.rememberIosLikeNavigationBarWidth
@@ -85,24 +83,15 @@ internal fun IosLikeFloatingPlayerScaffold(
     val windowSize = adaptiveWindowSize()
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
-    val navigationBarBottomInset = WindowInsets.navigationBars
-        .only(WindowInsetsSides.Bottom)
-        .asPaddingValues()
-        .calculateBottomPadding()
     val portraitReferenceWidth = with(density) {
         minOf(windowSize.width, windowSize.height).toDp()
     }
     val ordinaryPortrait = windowHeight >= windowWidth &&
         !isMiuixWideLayout(windowWidth, windowHeight)
-    val navigationBottomPadding = if (ordinaryPortrait) {
-        floatingNavigationBarBottomPadding(navigationBarBottomInset)
-    } else {
-        floatingBottomBarBottomPadding(navigationBarBottomInset)
+    val navigationBottomPadding by rememberFloatingBottomBarClearance()
+    val hiddenNavigationBottomPadding = with(density) {
+        remainingFloatingBottomPadding(navigationBottomPadding, FLOATING_MINI_PLAYER_BOTTOM_PADDING)
     }
-    val hiddenNavigationBottomPadding = floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-        navigationBarBottomInset = navigationBarBottomInset,
-        isPortrait = ordinaryPortrait,
-    )
     val miniPlayerNavigationGap by animateDpAsState(
         targetValue = if (showNavigation) 0.dp else {
             hiddenNavigationBottomPadding
@@ -111,9 +100,7 @@ internal fun IosLikeFloatingPlayerScaffold(
         label = "floatingMiniPlayerNavigationGap",
     )
     val miniPlayerNavigationShadowOffset by animateDpAsState(
-        targetValue = if (showNavigation) FLOATING_NAVIGATION_BAR_SHADOW_PADDING else {
-            (FLOATING_MINI_PLAYER_BOTTOM_PADDING - navigationBottomPadding).coerceAtLeast(0.dp)
-        },
+        targetValue = if (showNavigation) FLOATING_NAVIGATION_BAR_SHADOW_PADDING else 0.dp,
         animationSpec = navigationBarAnimationSpec(showNavigation, navigationHideMotion),
         label = "floatingMiniPlayerNavigationShadowOffset",
     )
@@ -218,9 +205,9 @@ internal fun IosLikeFloatingPlayerScaffold(
                                 ),
                             ),
                         ) {
-                            val barBottomPadding = (
-                                navigationBottomPadding - FLOATING_NAVIGATION_BAR_SHADOW_PADDING
-                            ).coerceAtLeast(0.dp)
+                            val barBottomPadding = with(density) {
+                                remainingFloatingBottomPadding(navigationBottomPadding, FLOATING_NAVIGATION_BAR_SHADOW_PADDING)
+                            }
                             LiquidGlassNavigationBar(
                                 items = navigationItems,
                                 selectedIndex = selectedTab,
@@ -257,15 +244,6 @@ internal fun floatingMiniPlayerPadding(navigationGap: Dp): PaddingValues = Paddi
     bottom = navigationGap.coerceAtLeast(0.dp),
 )
 
-internal fun floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-    navigationBarBottomInset: Dp,
-    isPortrait: Boolean,
-): Dp = ((if (isPortrait) {
-    floatingNavigationBarBottomPadding(navigationBarBottomInset)
-} else {
-    floatingBottomBarBottomPadding(navigationBarBottomInset)
-}) - FLOATING_MINI_PLAYER_BOTTOM_PADDING).coerceAtLeast(0.dp)
-
 internal fun floatingBottomBarAvailableWidth(
     windowWidth: Dp,
     windowHeight: Dp,
@@ -275,14 +253,6 @@ internal fun floatingBottomBarAvailableWidth(
     contentMaxWidth
 } else {
     (portraitReferenceWidth - 32.dp).coerceAtLeast(0.dp)
-}
-
-internal fun floatingBottomBarBottomPadding(
-    navigationBarBottomInset: Dp,
-): Dp = if (navigationBarBottomInset > 0.dp) {
-    navigationBarBottomInset + 8.dp
-} else {
-    16.dp
 }
 
 private val FLOATING_NAVIGATION_BAR_SHADOW_PADDING = 10.dp

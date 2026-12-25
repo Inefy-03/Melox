@@ -122,7 +122,7 @@ internal fun BackupScreen(
 
     PlayerPage(
         title = stringResource(R.string.backup_title),
-        outerPadding = PaddingValues(bottom = bottomContentPadding + 16.dp),
+        outerPadding = PaddingValues(bottom = bottomContentPadding),
         scrollBehavior = scrollBehavior,
         useSmallTopAppBar = false,
         isRootPage = false,
@@ -178,7 +178,7 @@ internal fun BackupScreen(
                 .nestedScroll(behavior.nestedScrollConnection),
             contentPadding = contentPadding.adjustPadding(
                 top = { it + 12.dp },
-                bottom = { maxOf(it, bottomContentPadding + 16.dp) },
+                bottom = { it + 12.dp },
             ),
             overscrollEffect = null,
         ) {

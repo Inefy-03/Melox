@@ -25,10 +25,7 @@ import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
 import com.melox.player.ui.component.filledMusic1
-import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
 import com.melox.player.ui.floatingBottomBarAvailableWidth
-import com.melox.player.ui.floatingBottomBarBottomPadding
-import com.melox.player.ui.floatingMiniPlayerBottomPaddingWhenNavigationIsHidden
 import com.melox.player.ui.isMiuixWideLayout
 import com.melox.player.ui.navigation.navigationTransitionCornerRadius
 import com.melox.player.ui.navigation.ordinaryBackHandlerEnabled
@@ -727,54 +724,6 @@ class NavigationAndThemeTest {
                 imeWasVisible = true,
             ),
         )
-    }
-
-    @Test
-    fun landscapeFloatingBottomBarUsesOfficialClearanceOrSixteenDpFallback() {
-        assertEquals(32.dp, floatingBottomBarBottomPadding(24.dp))
-        assertEquals(12.dp, floatingBottomBarBottomPadding(4.dp))
-        assertEquals(16.dp, floatingBottomBarBottomPadding(0.dp))
-    }
-
-    @Test
-    fun portraitMiniPlayerStopsAtTheFloatingNavigationBarPosition() {
-        assertEquals(
-            16.dp,
-            floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-                navigationBarBottomInset = 0.dp,
-                isPortrait = true,
-            ),
-        )
-        assertEquals(24.dp, floatingNavigationBarBottomPadding(0.dp))
-        assertEquals(32.dp, floatingNavigationBarBottomPadding(24.dp))
-        assertEquals(12.dp, floatingNavigationBarBottomPadding(4.dp))
-        assertEquals(
-            8.dp,
-            floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-                navigationBarBottomInset = 0.dp,
-                isPortrait = false,
-            ),
-        )
-        assertEquals(
-            24.dp,
-            floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-                navigationBarBottomInset = 24.dp,
-                isPortrait = true,
-            ),
-        )
-    }
-
-    @Test
-    fun playerOnlyFloatingSurfaceMatchesOfficialClearanceInBothOrientations() {
-        listOf(true, false).forEach { isPortrait ->
-            listOf(4.dp, 24.dp).forEach { inset ->
-                val externalPadding = floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(
-                    navigationBarBottomInset = inset,
-                    isPortrait = isPortrait,
-                )
-                assertEquals(inset + 8.dp, externalPadding + 8.dp)
-            }
-        }
     }
 
     @Test

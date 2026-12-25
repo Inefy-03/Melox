@@ -19,14 +19,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -114,6 +109,7 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.Platform
 import top.yukonga.miuix.kmp.utils.platform
+import com.melox.player.ui.rememberFloatingBottomBarClearance
 
 
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
@@ -414,13 +410,9 @@ fun LiquidGlassNavigationBar(
 
     val combinedBackdrop = glassBackdrop?.let { rememberCombinedBackdrop(it, tabsBackdrop) }
 
-    val navBarBottomPadding = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     val bottomPaddingValue = bottomPadding ?: when (platform()) {
         Platform.IOS -> 20.dp
-
-        else -> {
-            floatingNavigationBarBottomPadding(navBarBottomPadding)
-        }
+        else -> rememberFloatingBottomBarClearance().value
     }
 
     val tabsContent: @Composable RowScope.() -> Unit = {
@@ -687,12 +679,3 @@ fun LiquidGlassNavigationBar(
         }
     }
 }
-
-internal fun floatingNavigationBarBottomPadding(navigationBarBottomInset: Dp): Dp =
-    if (navigationBarBottomInset > 0.dp) {
-        navigationBarBottomInset + 8.dp
-    } else {
-        FLOATING_NAVIGATION_BAR_BOTTOM_PADDING_WITHOUT_SYSTEM_NAVIGATION
-    }
-
-private val FLOATING_NAVIGATION_BAR_BOTTOM_PADDING_WITHOUT_SYSTEM_NAVIGATION = 24.dp

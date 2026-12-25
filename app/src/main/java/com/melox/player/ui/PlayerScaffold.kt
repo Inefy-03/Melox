@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,6 +94,7 @@ import com.melox.player.ui.component.rememberPageSurfaceBackdrop
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.nav.transition.NavSettleSpec
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
+import top.yukonga.miuix.kmp.utils.getRoundedCorner
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
@@ -700,6 +702,10 @@ private fun BasePlayerScaffold(
 ) {
     val normalBarColor = bottomBarBackdrop.miuixBarColor()
     val density = LocalDensity.current
+    val hasBottomSafeInset = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .union(WindowInsets.captionBar).getBottom(density) > 0
+    // Match the upstream docked bar's corner-derived gap when RC06 would add its fixed minimum.
+    val noInsetBottomGap = if (hasBottomSafeInset) 0.dp else (getRoundedCorner() * 0.25f).coerceIn(0.dp, 21.dp)
     val windowSize = adaptiveWindowSize()
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
@@ -759,8 +765,14 @@ private fun BasePlayerScaffold(
                                     ),
                                 )
                                 NavigationBar(
+                                    modifier = if (hasBottomSafeInset) Modifier else Modifier
+                                        .windowInsetsPadding(
+                                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+                                                .only(WindowInsetsSides.Horizontal),
+                                        ),
                                     color = normalBarColor,
                                     showDivider = false,
+                                    defaultWindowInsetsPadding = hasBottomSafeInset,
                                 ) {
                                     navigationItems.forEachIndexed { index, item ->
                                         NavigationBarItem(
@@ -771,6 +783,7 @@ private fun BasePlayerScaffold(
                                         )
                                     }
                                 }
+                                if (noInsetBottomGap > 0.dp) Spacer(Modifier.height(noInsetBottomGap))
                             }
                         }
                     }

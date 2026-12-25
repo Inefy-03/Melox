@@ -224,7 +224,7 @@ fun PlaylistNameDialog(
         LaunchedEffect(show, requestFocusOnShow) {
             if (show && requestFocusOnShow) focusRequester.requestFocus()
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             GlassTextField(
                 state = name,
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),

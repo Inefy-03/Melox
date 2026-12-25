@@ -73,7 +73,7 @@ fun SponsorScreen(
                     start = { it + 12.dp },
                     top = { it + 12.dp },
                     end = { it + 12.dp },
-                    bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                    bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                 ),
                 overscrollEffect = null,
             ) {

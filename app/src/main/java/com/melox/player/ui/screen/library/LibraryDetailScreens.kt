@@ -279,7 +279,7 @@ fun AlbumDetailScreen(
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = padding.adjustPadding(
                             top = { it + 6.dp },
-                            bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                            bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                         ),
                         overscrollEffect = null,
                     ) {
@@ -349,7 +349,7 @@ fun AlbumDetailScreen(
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = padding.adjustPadding(
                             top = { it + 6.dp },
-                            bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                            bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                         ),
                         overscrollEffect = null,
                     ) {
@@ -570,7 +570,7 @@ fun ArtistDetailScreen(
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = padding.adjustPadding(
                             top = { it + 6.dp },
-                            bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                            bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                         ),
                         overscrollEffect = null,
                     ) {
@@ -616,7 +616,7 @@ fun ArtistDetailScreen(
                                 start = { it + AlbumGridHorizontalPadding },
                                 top = { it + 6.dp },
                                 end = { it + AlbumGridHorizontalPadding },
-                                bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                                bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                             ),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

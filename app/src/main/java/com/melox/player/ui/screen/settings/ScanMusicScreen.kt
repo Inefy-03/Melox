@@ -203,7 +203,7 @@ fun ScanMusicScreen(
                     .overScrollVertical(scrollBehavior = scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding.adjustPadding(
-                    bottom = { maxOf(it, bottomContentPadding) + 16.dp },
+                    bottom = { maxOf(it, bottomContentPadding) + 12.dp },
                 ),
                 overscrollEffect = null,
             ) {

@@ -6,16 +6,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melox.player.ui.glassPortraitBottomPaddingPx
 import com.melox.player.ui.landscapeMiniPlayerBottomInsets
 import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.ui.floatingBottomBarAvailableWidth
-import com.melox.player.ui.floatingBottomBarBottomPadding
 import com.melox.player.ui.floatingBottomBarSpring
-import com.melox.player.ui.floatingMiniPlayerBottomPaddingWhenNavigationIsHidden
 import com.melox.player.ui.floatingMiniPlayerPadding
+import com.melox.player.ui.floatingNavigationBarBottomPadding
 import com.melox.player.ui.normalMiniPlayerBottomPadding
-import com.melox.player.ui.component.liquid.floatingNavigationBarBottomPadding
+import com.melox.player.ui.remainingFloatingBottomPadding
 import org.junit.Assert.assertEquals
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.model.BottomBarStyle
@@ -76,20 +74,19 @@ class BottomBarGeometryTest {
     }
 
     @Test
-    fun floatingPlayerAndNavigationShareTheSuppliedVisibleBottomDistances() {
-        for (inset in listOf(0.dp, 24.dp, 48.dp)) {
-            val portraitDistance = if (inset > 0.dp) inset + 8.dp else 24.dp
-            val landscapeDistance = if (inset > 0.dp) inset + 8.dp else 16.dp
-            assertEquals(portraitDistance, floatingNavigationBarBottomPadding(inset))
-            assertEquals(landscapeDistance, floatingBottomBarBottomPadding(inset))
-            assertEquals(portraitDistance, floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(inset, true) + 8.dp)
-            assertEquals(landscapeDistance, floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(inset, false) + 8.dp)
-        }
+    fun floatingNavigationUsesTheLargerOfTheCornerClearanceAndSystemInset() {
+        assertEquals(21.dp, floatingNavigationBarBottomPadding(0.dp, 0.dp))
+        assertEquals(12.dp, floatingNavigationBarBottomPadding(4.dp, 20.dp))
+        assertEquals(19.dp, floatingNavigationBarBottomPadding(0.dp, 50.dp))
+        assertEquals(28.dp, floatingNavigationBarBottomPadding(24.dp, 100.dp))
+        assertEquals(48.dp, floatingNavigationBarBottomPadding(48.dp, 100.dp))
     }
 
     @Test
     fun iosLikeMiniPlayerPaddingStaysNonNegativeWhenBottomBarReturns() {
-        val hiddenGap = floatingMiniPlayerBottomPaddingWhenNavigationIsHidden(24.dp, isPortrait = true)
+        val hiddenGap = with(Density(1f)) {
+            remainingFloatingBottomPadding(24.dp, FLOATING_MINI_PLAYER_BOTTOM_PADDING)
+        }
         val animation = TargetBasedAnimation(floatingBottomBarSpring<Dp>(), Dp.VectorConverter, hiddenGap, 0.dp)
         assertEquals(hiddenGap, floatingMiniPlayerPadding(animation.getValueFromNanos(0)).calculateBottomPadding())
         for (time in 0L..animation.durationNanos step 1_000_000L) {
@@ -117,14 +114,19 @@ class BottomBarGeometryTest {
     }
 
     @Test
-    fun glassMiniPlayerEndsAtTheVisibleNavigationBottomEdge() {
-        for (density in listOf(Density(1f), Density(2.625f))) {
+    fun floatingMiniPlayerAndNavigationEndAtTheSamePixel() {
+        for (density in listOf(Density(1f), Density(1.5f), Density(2.625f), Density(3.5f))) {
             with(density) {
-                for (systemBottom in listOf(0, 24.dp.roundToPx(), 48.dp.roundToPx())) {
-                    val expectedBottom = maxOf(24.dp.roundToPx(), systemBottom + 8.dp.roundToPx())
+                for (clearance in listOf(12.dp, 20.9.dp, 21.dp, 24.dp, 28.dp, 48.dp)) {
+                    val expectedBottom = clearance.roundToPx()
                     val playerPadding = FLOATING_MINI_PLAYER_BOTTOM_PADDING
-                    assertEquals(expectedBottom, glassPortraitBottomPaddingPx(systemBottom, 0.dp))
-                    assertEquals(expectedBottom, glassPortraitBottomPaddingPx(systemBottom, playerPadding) + playerPadding.roundToPx())
+                    val navigationShadowPadding = 10.dp
+                    val glassBottom = remainingFloatingBottomPadding(clearance, 0.dp)
+                    val playerBottom = remainingFloatingBottomPadding(clearance, playerPadding)
+                    val iosLikeBottom = remainingFloatingBottomPadding(clearance, navigationShadowPadding)
+                    assertEquals(expectedBottom, glassBottom.roundToPx())
+                    assertEquals(expectedBottom, playerBottom.roundToPx() + playerPadding.roundToPx())
+                    assertEquals(expectedBottom, iosLikeBottom.roundToPx() + navigationShadowPadding.roundToPx())
                 }
             }
         }

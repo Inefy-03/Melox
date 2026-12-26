@@ -68,6 +68,7 @@ import com.melox.player.ui.component.liquid.miuixFloatingBarShadow
 import com.melox.player.ui.component.liquid.miniPlayerSurface
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import androidx.compose.runtime.saveable.Saver
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -181,6 +182,18 @@ internal class PlayerSheetInputShape(
         val inner = Path().apply { addRect(excluded) }
         return Outline.Generic(Path.combine(PathOperation.Difference, outer, inner))
     }
+}
+
+// Measure enough whole pixels, then map the clipped surface back to the exact animated rect.
+internal class PlayerSheetFrame(bounds: Rect) {
+    val origin = IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt())
+    val translation = Offset(bounds.left - origin.x, bounds.top - origin.y)
+    val size = IntSize(
+        ceil(bounds.width).toInt().coerceAtLeast(1),
+        ceil(bounds.height).toInt().coerceAtLeast(1),
+    )
+    val scaleX = bounds.width / size.width
+    val scaleY = bounds.height / size.height
 }
 
 internal fun sharedContainerRenderRect(

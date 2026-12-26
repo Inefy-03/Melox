@@ -35,6 +35,7 @@ import com.melox.player.ui.component.playback.playerSheetVerticalTravel
 import com.melox.player.ui.component.playback.playerWindowUsesPhysicalScreenCorners
 import com.melox.player.ui.component.playback.sharedArtworkRect
 import com.melox.player.ui.component.playback.sharedArtworkTargetIsOnscreen
+import com.melox.player.ui.component.playback.PlayerSheetFrame
 import com.melox.player.ui.component.playback.sharedContainerContentOffset
 import com.melox.player.ui.component.playback.sharedContainerCornerRadii
 import com.melox.player.ui.component.playback.sharedContainerCornerRadius
@@ -165,6 +166,29 @@ class PlayerSheetLogicTest {
                 .filter { it.item.fontWeight == FontWeight.Thin }
                 .map { text.text.substring(it.start, it.end) },
         )
+    }
+
+    @Test
+    fun expandingSheetKeepsBothEdgesMovingOutwardAcrossPixelBoundaries() {
+        val screen = Rect(0f, 0f, 1080f, 2400f)
+        val bar = Rect(48f, 2100.25f, 1032f, 2280.5f)
+        var last = bar
+        for (step in 0..1000) {
+            val bounds = sharedContainerRect(bar, screen, step / 1000f)
+            val frame = PlayerSheetFrame(bounds)
+            val left = frame.origin.x + frame.translation.x
+            val top = frame.origin.y + frame.translation.y
+            val right = left + frame.size.width * frame.scaleX
+            val bottom = top + frame.size.height * frame.scaleY
+            assertTrue(left <= last.left && right >= last.right)
+            assertTrue(top <= last.top && bottom >= last.bottom)
+            assertEquals(bounds.left, left, 0.001f)
+            assertEquals(bounds.top, top, 0.001f)
+            assertEquals(bounds.right, right, 0.001f)
+            assertEquals(bounds.bottom, bottom, 0.001f)
+            last = Rect(left, top, right, bottom)
+        }
+        assertEquals(screen, last)
     }
 
     @Test

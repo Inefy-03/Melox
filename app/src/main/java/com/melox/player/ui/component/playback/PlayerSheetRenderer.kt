@@ -384,18 +384,21 @@ internal fun PlayerSheetContentOverlay(
     } else {
         Modifier
     }
+    val frame = PlayerSheetFrame(bounds)
     Box(
         modifier = modifier
-            .offset {
-                IntOffset(
-                    bounds.left.roundToInt(),
-                    bounds.top.roundToInt(),
-                )
-            }
+            .absoluteOffset { frame.origin }
             .size(
-                width = with(density) { bounds.width.coerceAtLeast(1f).toDp() },
-                height = with(density) { bounds.height.coerceAtLeast(1f).toDp() },
+                width = with(density) { frame.size.width.toDp() },
+                height = with(density) { frame.size.height.toDp() },
             )
+            .graphicsLayer {
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = frame.translation.x
+                translationY = frame.translation.y
+                scaleX = frame.scaleX
+                scaleY = frame.scaleY
+            }
             .then(
                 if (miniPlayerChrome?.style == BottomBarStyle.GLASS) {
                     Modifier.glassShadow(glassShape, GlassShadows.Float, miniChromeAlpha)
@@ -434,7 +437,14 @@ internal fun PlayerSheetContentOverlay(
                 } else Modifier,
             ),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Recorded content already uses floating-point coordinates. Only the clip needs resizing.
+        Canvas(
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                withTransform({
+                    scale(1f / frame.scaleX, 1f / frame.scaleY, pivot = Offset.Zero)
+                }) { this@drawWithContent.drawContent() }
+            },
+        ) {
             fun drawMiniContent() {
                 if (miniPlayerContentLayer.size.width <= 0 || progress >= PLAYER_MINI_CONTENT_FADE_END_PROGRESS) {
                     return

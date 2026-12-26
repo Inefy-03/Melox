@@ -647,7 +647,7 @@
     <string name="settings_bottom_bar_original">Nguyên bản</string>
     <string name="settings_bottom_bar_glass">Kính (Glass)</string>
     <string name="settings_navigation_ios_like_unsupported_title">Kiểu iOS (yêu cầu Android 13 trở lên)</string>
-    <string name="library_preview_empty_description">Quét nhạc để thêm bài hát vào thư viện</string>
+    <string name="library_preview_empty_description">Nhạc sẽ xuất hiện tại đây sau khi quét</string>
     <string name="library_view_action">Chế độ xem thư viện</string>
     <string name="library_view_preview">Chế độ xem trước</string>
     <string name="library_view_split">Chế độ xem theo thẻ</string>

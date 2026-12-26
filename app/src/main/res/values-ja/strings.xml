@@ -631,7 +631,7 @@
     <string name="settings_bottom_bar_original">標準</string>
     <string name="settings_bottom_bar_glass">ガラス</string>
     <string name="settings_navigation_ios_like_unsupported_title">iOS 風（Android 13 以降が必要）</string>
-    <string name="library_preview_empty_description">曲をスキャンしてライブラリに追加</string>
+    <string name="library_preview_empty_description">音楽をスキャンすると、ここに表示されます</string>
     <string name="library_view_action">ライブラリの表示</string>
     <string name="library_view_preview">プレビュー表示</string>
     <string name="library_view_split">タブ表示</string>

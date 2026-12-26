@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
+import java.text.Collator
 import java.util.Locale
 
 enum class AppLanguage(val languageTag: String) {
@@ -20,7 +21,62 @@ enum class AppLanguage(val languageTag: String) {
     TRADITIONAL_CHINESE("zh-Hant"),
     ENGLISH("en"),
     JAPANESE("ja"),
+    KOREAN("ko"),
+    INDONESIAN("id"),
+    GERMAN("de"),
+    SPANISH("es"),
+    FRENCH("fr"),
+    BRAZILIAN_PORTUGUESE("pt-BR"),
     VIETNAMESE("vi"),
+    TURKISH("tr"),
+    RUSSIAN("ru"),
+}
+
+internal fun AppLanguage.displayNameIn(displayLanguage: AppLanguage): String {
+    require(this != AppLanguage.FOLLOW_SYSTEM && displayLanguage != AppLanguage.FOLLOW_SYSTEM)
+    val displayTag = when (this) {
+        AppLanguage.SIMPLIFIED_CHINESE -> "zh-Hans"
+        else -> languageTag
+    }
+    return Locale.forLanguageTag(displayTag).getDisplayName(Locale.forLanguageTag(displayLanguage.languageTag))
+}
+
+internal fun languagePreferenceLabel(
+    language: AppLanguage,
+    selection: AppLanguage,
+    nativeName: String,
+): String = if (language == AppLanguage.FOLLOW_SYSTEM || selection == AppLanguage.FOLLOW_SYSTEM) {
+    nativeName
+} else {
+    language.displayNameIn(selection)
+}
+
+internal fun orderedLanguagePreferences(
+    languages: List<Pair<AppLanguage, String>>,
+    selection: AppLanguage,
+    systemLocale: Locale,
+): List<Pair<AppLanguage, String>> {
+    val pinned = listOf(
+        AppLanguage.FOLLOW_SYSTEM,
+        AppLanguage.SIMPLIFIED_CHINESE,
+        AppLanguage.TRADITIONAL_CHINESE,
+        AppLanguage.ENGLISH,
+        AppLanguage.JAPANESE,
+        AppLanguage.KOREAN,
+    )
+    val labels = languages.map { (language, nativeName) ->
+        language to languagePreferenceLabel(language, selection, nativeName)
+    }
+    val displayLocale = if (selection == AppLanguage.FOLLOW_SYSTEM) {
+        systemLocale
+    } else {
+        Locale.forLanguageTag(selection.languageTag)
+    }
+    val collator = Collator.getInstance(displayLocale)
+    return labels.filter { it.first in pinned }.sortedBy { pinned.indexOf(it.first) } +
+        labels.filterNot { it.first in pinned }.sortedWith { first, second ->
+            collator.compare(first.second, second.second)
+        }
 }
 
 // Changing the platform locale can redraw the whole window. Only commit it once hidden.
@@ -62,7 +118,12 @@ fun currentAppLanguage(context: Context): AppLanguage {
         AppCompatDelegate.getApplicationLocales()
             .takeUnless(LocaleListCompat::isEmpty)
             ?.get(0)
-    }) ?: return AppLanguage.FOLLOW_SYSTEM
+    })
+    return appLanguageForLocale(locale)
+}
+
+internal fun appLanguageForLocale(locale: Locale?): AppLanguage {
+    if (locale == null) return AppLanguage.FOLLOW_SYSTEM
     return when (locale.language) {
         "zh" -> when (locale.script) {
             "Hant" -> AppLanguage.TRADITIONAL_CHINESE
@@ -74,7 +135,19 @@ fun currentAppLanguage(context: Context): AppLanguage {
         }
         "en" -> AppLanguage.ENGLISH
         "ja" -> AppLanguage.JAPANESE
+        "ko" -> AppLanguage.KOREAN
+        "id", "in" -> AppLanguage.INDONESIAN
+        "de" -> AppLanguage.GERMAN
+        "es" -> AppLanguage.SPANISH
+        "fr" -> AppLanguage.FRENCH
+        "pt" -> if (locale.country.isEmpty() || locale.country == "BR") {
+            AppLanguage.BRAZILIAN_PORTUGUESE
+        } else {
+            AppLanguage.FOLLOW_SYSTEM
+        }
         "vi" -> AppLanguage.VIETNAMESE
+        "tr" -> AppLanguage.TURKISH
+        "ru" -> AppLanguage.RUSSIAN
         else -> AppLanguage.FOLLOW_SYSTEM
     }
 }

@@ -31,7 +31,19 @@ class MeloxInstrumentedTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val initial = activity.resources.configuration.locales
-                val choices = listOf(AppLanguage.JAPANESE to "言語", AppLanguage.ENGLISH to "Language")
+                val choices = listOf(
+                    AppLanguage.ENGLISH to "Language",
+                    AppLanguage.JAPANESE to "言語",
+                    AppLanguage.KOREAN to "언어",
+                    AppLanguage.INDONESIAN to "Bahasa",
+                    AppLanguage.GERMAN to "Sprache",
+                    AppLanguage.SPANISH to "Idioma",
+                    AppLanguage.FRENCH to "Langue",
+                    AppLanguage.BRAZILIAN_PORTUGUESE to "Idioma",
+                    AppLanguage.VIETNAMESE to "Ngôn ngữ",
+                    AppLanguage.TURKISH to "Dil",
+                    AppLanguage.RUSSIAN to "Язык",
+                )
                 for ((language, title) in choices) {
                     val localized = localeContext(activity, language)
                     assertEquals(title, localized.getString(R.string.language_title))

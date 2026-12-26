@@ -136,7 +136,9 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += setOf("en", "zh-rCN", "b+zh+Hant", "ja", "vi")
+        localeFilters += setOf(
+            "en", "zh-rCN", "b+zh+Hant", "ja", "ko", "in", "de", "es", "fr", "pt-rBR", "vi", "tr", "ru",
+        )
     }
     packaging {
         dex {

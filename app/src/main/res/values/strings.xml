@@ -294,7 +294,15 @@
     <string name="language_traditional_chinese" translatable="false">中文（繁體）</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_japanese" translatable="false">日本語</string>
+    <string name="language_korean" translatable="false">한국어</string>
+    <string name="language_indonesian" translatable="false">Bahasa Indonesia</string>
+    <string name="language_german" translatable="false">Deutsch</string>
+    <string name="language_spanish" translatable="false">Español</string>
+    <string name="language_french" translatable="false">Français</string>
+    <string name="language_brazilian_portuguese" translatable="false">Português (Brasil)</string>
     <string name="language_vietnamese" translatable="false">Tiếng Việt</string>
+    <string name="language_turkish" translatable="false">Türkçe</string>
+    <string name="language_russian" translatable="false">Русский</string>
     <string name="settings_default_home_title">Default home page</string>
     <string name="settings_theme_settings_title">Appearance</string>
     <string name="settings_about_title">About app</string>
@@ -318,7 +326,7 @@
     <string name="backup_save_error">Could not save the backup.</string>
     <string name="backup_restore_error">Could not restore the backup.</string>
     <string name="backup_invalid">This file is damaged or uses an unsupported backup format.</string>
-    <string name="backup_missing_selection">This backup doesn\'t contain all of the selected data.</string>
+    <string name="backup_missing_selection">This backup does not contain all of the selected data.</string>
     <string name="backup_restored_unmatched">Restore successful. %1$d unmatched songs were kept.</string>
     <string name="backup_location_unavailable">The backup folder is unavailable. Choose it again or use the default location.</string>
     <string name="backup_location_inaccessible">%1$s · Unavailable</string>
@@ -561,7 +569,7 @@
     <string name="widget_add_size">Add Xiaomi widget (%1$d×%2$d)</string>
     <string name="widget_add_success">Widget added</string>
     <string name="widget_shortcut_permission_required">Allow Melox to create Home screen shortcuts in system settings.</string>
-    <string name="widget_add_unavailable">Couldn’t add the Xiaomi widget. Add it from the Android widget list on your home screen</string>
+    <string name="widget_add_unavailable">Unable to add the Xiaomi widget. Add it from the Android widget list on the home screen</string>
     <string name="xiaomi_playback_widget_compact_name">Player (2×2)</string>
     <string name="xiaomi_playback_widget_wide_name">Player (4×2)</string>
     <string name="settings_bottom_bar_management">Bottom bar management</string>
@@ -657,7 +665,7 @@
     <string name="settings_bottom_bar_original">Original</string>
     <string name="settings_bottom_bar_glass">Glass</string>
     <string name="settings_navigation_ios_like_unsupported_title">iOS-like (requires Android 13 or later)</string>
-    <string name="library_preview_empty_description">Scan music to populate your library</string>
+    <string name="library_preview_empty_description">Music will appear here after scanning</string>
     <string name="library_view_action">Library view</string>
     <string name="library_view_preview">Preview view</string>
     <string name="library_view_split">Tabbed view</string>

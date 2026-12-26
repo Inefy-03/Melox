@@ -24,6 +24,7 @@ import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.ui.rootNavigationItems
 import com.melox.player.ui.locale.AppLanguage
 import com.melox.player.ui.locale.currentAppLanguage
+import com.melox.player.ui.locale.orderedLanguagePreferences
 import com.melox.player.ui.locale.selectAppLanguage
 import com.melox.player.ui.component.PageCard as Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -181,7 +182,15 @@ private fun LanguagePreference() {
         AppLanguage.TRADITIONAL_CHINESE to stringResource(R.string.language_traditional_chinese),
         AppLanguage.ENGLISH to stringResource(R.string.language_english),
         AppLanguage.JAPANESE to stringResource(R.string.language_japanese),
+        AppLanguage.KOREAN to stringResource(R.string.language_korean),
+        AppLanguage.INDONESIAN to stringResource(R.string.language_indonesian),
+        AppLanguage.GERMAN to stringResource(R.string.language_german),
+        AppLanguage.SPANISH to stringResource(R.string.language_spanish),
+        AppLanguage.FRENCH to stringResource(R.string.language_french),
+        AppLanguage.BRAZILIAN_PORTUGUESE to stringResource(R.string.language_brazilian_portuguese),
         AppLanguage.VIETNAMESE to stringResource(R.string.language_vietnamese),
+        AppLanguage.TURKISH to stringResource(R.string.language_turkish),
+        AppLanguage.RUSSIAN to stringResource(R.string.language_russian),
     )
     var selectedLanguage by remember {
         mutableStateOf(currentAppLanguage(context))
@@ -189,14 +198,17 @@ private fun LanguagePreference() {
     LaunchedEffect(context, configuration) {
         selectedLanguage = currentAppLanguage(context)
     }
+    val orderedLanguages = remember(languages, selectedLanguage, configuration) {
+        orderedLanguagePreferences(languages, selectedLanguage, configuration.locales[0])
+    }
     OverlayDropdownPreference(
-        items = languages.map { it.second },
-        selectedIndex = languages.indexOfFirst {
+        items = orderedLanguages.map { it.second },
+        selectedIndex = orderedLanguages.indexOfFirst {
             it.first == selectedLanguage
         }.coerceAtLeast(0),
         title = stringResource(R.string.language_title),
         onSelectedIndexChange = { index ->
-            languages.getOrNull(index)?.first?.let { language ->
+            orderedLanguages.getOrNull(index)?.first?.let { language ->
                 if (language != selectedLanguage) {
                     selectedLanguage = language
                     selectAppLanguage(language)

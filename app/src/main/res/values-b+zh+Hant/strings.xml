@@ -57,7 +57,7 @@
     <string name="playlist_added_to">已新增到播放清單%1$s</string>
     <string name="playlist_picker_title">新增到播放清單</string>
     <string name="playlist_empty">目前沒有播放清單</string>
-    <string name="playlist_empty_description">可建立播放清單整理歌曲</string>
+    <string name="playlist_empty_description">可建立播放清單來整理分類內容</string>
     <string name="playlist_detail_empty">播放清單中目前沒有歌曲</string>
     <string name="playlist_unavailable">不可用</string>
     <string name="playlist_remove_song">從播放清單移除</string>
@@ -516,8 +516,8 @@
     <string name="lyrics_weight_value">%1$d</string>
     <string name="lyrics_word_animation">逐字歌詞動畫</string>
     <string name="lyrics_settings_section">歌詞設定</string>
-    <string name="lyrics_animation_current_line">僅原有逐字時間的歌詞</string>
-    <string name="lyrics_animation_extend_to_all">擴充套件至全部</string>
+    <string name="lyrics_animation_current_line">僅目前行</string>
+    <string name="lyrics_animation_extend_to_all">擴展至全部</string>
     <string name="lyrics_animation_always">始終</string>
     <string name="lyrics_animation_never">從不</string>
     <string name="lyrics_blur">歌詞模糊</string>
@@ -525,7 +525,7 @@
     <string name="lyrics_center">歌詞居中</string>
     <string name="lyrics_center_duet_unavailable">對唱歌詞使用左右對齊</string>
     <string name="lyrics_hide_controls">歌詞頁隱藏控制</string>
-    <string name="lyrics_hide_controls_summary">隱藏控制後，可雙擊標題區播放/暫停，滑動切歌，長按撥出本彈窗</string>
+    <string name="lyrics_hide_controls_summary">隱藏控制後，可雙擊標題區播放/暫停，滑動切歌，長按叫出此彈窗</string>
     <string name="lyrics_source_priority">歌詞來源優先順序</string>
     <string name="lyrics_source_embedded">內嵌</string>
     <string name="lyrics_source_external">外接</string>
@@ -536,10 +536,12 @@
     <string name="widget_add_size">新增小米小工具（%1$d×%2$d）</string>
     <string name="widget_add_success">新增成功</string>
     <string name="widget_shortcut_permission_required">請在系統設定中允許 Melox 建立主畫面捷徑。</string>
-    <string name="widget_add_unavailable">無法從 Melox 新增小工具，請在主畫面的小工具清單中新增。</string>
+    <string name="widget_add_unavailable">無法新增小米小工具，請在主畫面的 Android 小工具清單中新增</string>
     <string name="xiaomi_playback_widget_compact_name">播放控制（2×2）</string>
     <string name="xiaomi_playback_widget_wide_name">播放控制（4×2）</string>
     <string name="settings_bottom_bar_management">底欄管理</string>
+    <string name="settings_bottom_bar_item_count">底欄選項數量</string>
+    <string name="settings_bottom_bar_item_count_value">%1$d項</string>
     <string name="settings_bottom_bar_settings_entry">設定入口</string>
     <string name="settings_bottom_bar_requires_home_or_settings">底欄至少保留首頁或設定</string>
     <string name="settings_bottom_bar_reorder">拖曳排序</string>
@@ -617,7 +619,8 @@
     <string name="music_delete_write_access">請選擇歌曲所在資料夾，以授權刪除原始檔</string>
     <string name="folder_internal_storage">內部儲存</string>
     <string name="lyrics_translation_language">翻譯語言</string>
-    <string name="lyrics_translation_language_auto">自動（中文）</string>
+    <string name="lyrics_translation_language_summary">切換現有譯文，僅有一種譯文時，保留該譯文</string>
+    <string name="lyrics_translation_language_auto">跟隨應用程式</string>
     <string name="lyrics_translation_language_chinese">中文</string>
     <string name="lyrics_translation_language_english">英文</string>
     <string name="lyrics_translation_language_all">全部譯文</string>

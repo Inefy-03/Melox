@@ -619,7 +619,8 @@
     <string name="music_delete_write_access">请选择歌曲所在文件夹，以授权删除源文件</string>
     <string name="folder_internal_storage">内部存储</string>
     <string name="lyrics_translation_language">翻译语言</string>
-    <string name="lyrics_translation_language_auto">自动（中文）</string>
+    <string name="lyrics_translation_language_summary">切换已有译文，仅有一种译文时，保留该译文</string>
+    <string name="lyrics_translation_language_auto">跟随应用</string>
     <string name="lyrics_translation_language_chinese">中文</string>
     <string name="lyrics_translation_language_english">英文</string>
     <string name="lyrics_translation_language_all">全部译文</string>

@@ -41,7 +41,7 @@
     <string name="home_recently_added_title">最近追加した曲</string>
     <string name="home_playlists_title">プレイリスト</string>
     <string name="home_playlist_empty_title">プレイリストがありません</string>
-    <string name="home_playlist_empty_description">プレイリストを作って、お気に入りの曲をまとめましょう</string>
+    <string name="home_playlist_empty_description">プレイリストを作成して音楽を整理できます</string>
     <string name="playlist_create">プレイリストを作成</string>
     <string name="playlist_create_title">新しいプレイリスト</string>
     <string name="playlist_name_hint">プレイリスト名</string>
@@ -57,7 +57,7 @@
     <string name="playlist_added_to">「%1$s」に追加しました</string>
     <string name="playlist_picker_title">プレイリストに追加</string>
     <string name="playlist_empty">プレイリストがありません</string>
-    <string name="playlist_empty_description">プレイリストを作って、お気に入りの曲をまとめましょう</string>
+    <string name="playlist_empty_description">プレイリストを作成して内容を整理できます</string>
     <string name="playlist_detail_empty">このプレイリストに曲がありません</string>
     <string name="playlist_unavailable">利用できません</string>
     <string name="playlist_remove_song">プレイリストから削除</string>
@@ -214,7 +214,7 @@
     <string name="playback_mode_random">曲順をシャッフル</string>
     <string name="notification_playback_mode_list_loop">リストをリピート</string>
     <string name="notification_playback_mode_repeat_one">1 曲リピート</string>
-    <string name="notification_playback_mode_shuffle">シャッフル</string>
+    <string name="notification_playback_mode_shuffle">シャッフルリピート</string>
     <string name="notification_close">閉じる</string>
     <string name="track_actions">曲の操作</string>
     <string name="music_hide_song">曲を非表示</string>
@@ -228,7 +228,7 @@
     <string name="clear_queue_confirm_confirm">確認</string>
     <string name="queue_empty">再生キューに曲がありません</string>
     <string name="remove_from_queue">キューから削除</string>
-    <string name="move_after_current">次に再生</string>
+    <string name="move_after_current">先頭に移動</string>
     <string name="locate_current_track">再生中の曲の位置へ移動</string>
     <string name="shuffle_play">シャッフル再生</string>
     <string name="back">戻る</string>
@@ -516,7 +516,7 @@
     <string name="lyrics_weight_value">%1$d</string>
     <string name="lyrics_word_animation">歌詞の文字ごとのアニメーション</string>
     <string name="lyrics_settings_section">歌詞設定</string>
-    <string name="lyrics_animation_current_line">文字単位のタイミングがある行のみ</string>
+    <string name="lyrics_animation_current_line">現在の行のみ</string>
     <string name="lyrics_animation_extend_to_all">全行に適用</string>
     <string name="lyrics_animation_always">常に適用</string>
     <string name="lyrics_animation_never">適用しない</string>
@@ -536,10 +536,12 @@
     <string name="widget_add_size">Xiaomiウィジェットを追加（%1$d×%2$d）</string>
     <string name="widget_add_success">ウィジェットを追加しました</string>
     <string name="widget_shortcut_permission_required">システム設定でMeloxにホーム画面のショートカットを作成する権限を許可してください。</string>
-    <string name="widget_add_unavailable">Meloxからウィジェットを追加できませんでした。ホーム画面のウィジェット一覧から追加してください。</string>
+    <string name="widget_add_unavailable">Xiaomi ウィジェットを追加できません。ホーム画面の Android ウィジェット一覧から追加してください</string>
     <string name="xiaomi_playback_widget_compact_name">プレーヤー（2×2）</string>
     <string name="xiaomi_playback_widget_wide_name">プレーヤー（4×2）</string>
     <string name="settings_bottom_bar_management">ボトムバーの管理</string>
+    <string name="settings_bottom_bar_item_count">ボトムバーの項目数</string>
+    <string name="settings_bottom_bar_item_count_value">%1$d 項目</string>
     <string name="settings_bottom_bar_settings_entry">設定への入口</string>
     <string name="settings_bottom_bar_requires_home_or_settings">ボトムバーにホームまたは設定を残してください</string>
     <string name="settings_bottom_bar_reorder">ドラッグして並べ替え</string>
@@ -617,7 +619,8 @@
     <string name="music_delete_write_access">ファイルを削除できるように、この曲があるフォルダを選んでください</string>
     <string name="folder_internal_storage">内部ストレージ</string>
     <string name="lyrics_translation_language">翻訳言語</string>
-    <string name="lyrics_translation_language_auto">自動（アプリの言語）</string>
+    <string name="lyrics_translation_language_summary">利用可能な訳文を切り替えます。訳文が1種類の場合は、その訳文を表示します。</string>
+    <string name="lyrics_translation_language_auto">アプリに従う</string>
     <string name="lyrics_translation_language_chinese">中国語</string>
     <string name="lyrics_translation_language_english">英語</string>
     <string name="lyrics_translation_language_all">すべての翻訳</string>

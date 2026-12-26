@@ -220,10 +220,10 @@
     <string name="next_track">Bài tiếp theo</string>
     <string name="playback_mode_order">Phát theo thứ tự</string>
     <string name="playback_mode_repeat_one">Lặp lại một bài</string>
-    <string name="playback_mode_random">Phát ngẫu nhiên</string>
+    <string name="playback_mode_random">Hàng đợi ngẫu nhiên</string>
     <string name="notification_playback_mode_list_loop">Lặp danh sách</string>
     <string name="notification_playback_mode_repeat_one">Lặp lại một bài</string>
-    <string name="notification_playback_mode_shuffle">Phát ngẫu nhiên</string>
+    <string name="notification_playback_mode_shuffle">Lặp lại ngẫu nhiên</string>
     <string name="notification_close">Đóng</string>
     <string name="track_actions">Thao tác với bài hát</string>
     <string name="music_hide_song">Ẩn bài hát</string>
@@ -237,7 +237,7 @@
     <string name="clear_queue_confirm_confirm">Xác nhận</string>
     <string name="queue_empty">Hàng đợi trống</string>
     <string name="remove_from_queue">Xóa khỏi hàng đợi</string>
-    <string name="move_after_current">Phát tiếp theo</string>
+    <string name="move_after_current">Đưa lên đầu</string>
     <string name="locate_current_track">Tìm bài đang phát</string>
     <string name="shuffle_play">Phát ngẫu nhiên</string>
     <string name="back">Quay lại</string>
@@ -529,9 +529,9 @@
     <string name="lyrics_size_value">%1$dsp</string>
     <string name="lyrics_weight">Độ đậm chữ lời bài hát</string>
     <string name="lyrics_weight_value">%1$d</string>
-    <string name="lyrics_word_animation">Hiệu ứng lời bài hát theo từng từ</string>
+    <string name="lyrics_word_animation">Hiệu ứng lời bài hát theo từng chữ</string>
     <string name="lyrics_settings_section">Cài đặt lời bài hát</string>
-    <string name="lyrics_animation_current_line">Chỉ các dòng có mốc thời gian</string>
+    <string name="lyrics_animation_current_line">Chỉ dòng hiện tại</string>
     <string name="lyrics_animation_extend_to_all">Mở rộng cho tất cả các dòng</string>
     <string name="lyrics_animation_always">Luôn bật</string>
     <string name="lyrics_animation_never">Không bao giờ</string>
@@ -551,10 +551,12 @@
     <string name="widget_add_size">Thêm tiện ích Xiaomi (%1$d×%2$d)</string>
     <string name="widget_add_success">Đã thêm tiện ích</string>
     <string name="widget_shortcut_permission_required">Cho phép Melox tạo lối tắt trên màn hình chính trong cài đặt hệ thống.</string>
-    <string name="widget_add_unavailable">Không thể thêm tiện ích từ Melox. Hãy thêm tiện ích từ danh sách tiện ích trên màn hình chính.</string>
+    <string name="widget_add_unavailable">Không thể thêm tiện ích Xiaomi. Hãy thêm từ danh sách tiện ích Android trên màn hình chính</string>
     <string name="xiaomi_playback_widget_compact_name">Trình phát (2×2)</string>
     <string name="xiaomi_playback_widget_wide_name">Trình phát (4×2)</string>
     <string name="settings_bottom_bar_management">Quản lý thanh dưới</string>
+    <string name="settings_bottom_bar_item_count">Số mục trên thanh dưới</string>
+    <string name="settings_bottom_bar_item_count_value">%1$d mục</string>
     <string name="settings_bottom_bar_settings_entry">Lối vào cài đặt</string>
     <string name="settings_bottom_bar_requires_home_or_settings">Giữ Trang chủ hoặc Cài đặt trên thanh dưới</string>
     <string name="settings_bottom_bar_reorder">Kéo để sắp xếp</string>
@@ -633,7 +635,8 @@
     <string name="music_delete_write_access">Chọn thư mục chứa bài hát này để cấp quyền xóa tệp</string>
     <string name="folder_internal_storage">Bộ nhớ trong</string>
     <string name="lyrics_translation_language">Ngôn ngữ bản dịch</string>
-    <string name="lyrics_translation_language_auto">Tự động (ngôn ngữ ứng dụng)</string>
+    <string name="lyrics_translation_language_summary">Chuyển giữa các bản dịch có sẵn. Nếu chỉ có một bản dịch, bản dịch đó vẫn được hiển thị.</string>
+    <string name="lyrics_translation_language_auto">Theo ứng dụng</string>
     <string name="lyrics_translation_language_chinese">Tiếng Trung</string>
     <string name="lyrics_translation_language_english">Tiếng Anh</string>
     <string name="lyrics_translation_language_all">Tất cả bản dịch</string>

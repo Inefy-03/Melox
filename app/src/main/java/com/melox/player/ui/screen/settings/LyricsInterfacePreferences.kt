@@ -201,6 +201,7 @@ internal fun LyricsTranslationPreferences(
             val translationLanguages = LyricsTranslationLanguage.entries
             OverlayDropdownPreference(
                 title = stringResource(R.string.lyrics_translation_language),
+                summary = stringResource(R.string.lyrics_translation_language_summary),
                 items = translationLanguages.map { lyricsTranslationLanguageLabel(it) },
                 selectedIndex = translationLanguages.indexOf(lyricsTranslationLanguage),
                 enabled = showLyricsTranslation,

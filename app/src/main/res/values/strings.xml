@@ -225,7 +225,7 @@
     <string name="playback_mode_random">Random queue</string>
     <string name="notification_playback_mode_list_loop">List loop</string>
     <string name="notification_playback_mode_repeat_one">Repeat one</string>
-    <string name="notification_playback_mode_shuffle">Shuffle</string>
+    <string name="notification_playback_mode_shuffle">Shuffle repeat</string>
     <string name="notification_close">Close</string>
     <string name="playback_mode_one_badge" translatable="false">1</string>
     <string name="track_actions">Song actions</string>
@@ -240,7 +240,7 @@
     <string name="clear_queue_confirm_confirm">Confirm</string>
     <string name="queue_empty">The queue is empty</string>
     <string name="remove_from_queue">Remove from queue</string>
-    <string name="move_after_current">Play next</string>
+    <string name="move_after_current">Move to top</string>
     <string name="locate_current_track">Locate current song</string>
     <string name="shuffle_play">Shuffle play</string>
     <string name="back">Back</string>
@@ -539,9 +539,9 @@
     <string name="lyrics_size_value">%1$dsp</string>
     <string name="lyrics_weight">Lyrics weight</string>
     <string name="lyrics_weight_value">%1$d</string>
-    <string name="lyrics_word_animation">Word-by-word lyric animation</string>
+    <string name="lyrics_word_animation">Character-by-character lyric animation</string>
     <string name="lyrics_settings_section">Lyrics settings</string>
-    <string name="lyrics_animation_current_line">Timed lines only</string>
+    <string name="lyrics_animation_current_line">Current line only</string>
     <string name="lyrics_animation_extend_to_all">Extend to all</string>
     <string name="lyrics_animation_always">Always</string>
     <string name="lyrics_animation_never">Never</string>
@@ -561,7 +561,7 @@
     <string name="widget_add_size">Add Xiaomi widget (%1$d×%2$d)</string>
     <string name="widget_add_success">Widget added</string>
     <string name="widget_shortcut_permission_required">Allow Melox to create Home screen shortcuts in system settings.</string>
-    <string name="widget_add_unavailable">Couldn’t add the widget from Melox. Add it from your launcher’s widget picker.</string>
+    <string name="widget_add_unavailable">Couldn’t add the Xiaomi widget. Add it from the Android widget list on your home screen</string>
     <string name="xiaomi_playback_widget_compact_name">Player (2×2)</string>
     <string name="xiaomi_playback_widget_wide_name">Player (4×2)</string>
     <string name="settings_bottom_bar_management">Bottom bar management</string>
@@ -645,7 +645,8 @@
     <string name="music_delete_write_access">Select the folder containing this song to allow file deletion</string>
     <string name="folder_internal_storage">Internal storage</string>
     <string name="lyrics_translation_language">Translation language</string>
-    <string name="lyrics_translation_language_auto">Auto (app language)</string>
+    <string name="lyrics_translation_language_summary">Switch between available translations. If there is only one, it remains visible.</string>
+    <string name="lyrics_translation_language_auto">Follow app</string>
     <string name="lyrics_translation_language_chinese">Chinese</string>
     <string name="lyrics_translation_language_english">English</string>
     <string name="lyrics_translation_language_all">All translations</string>

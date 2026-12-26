@@ -122,7 +122,6 @@ internal fun MusicLocationAction(
                 stroke = GlassNavigationBarDefaults.stroke(),
                 fill = MiuixTheme.colorScheme.surfaceContainer,
                 size = locateActionSize,
-                shadow = null,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_locate_current_track),

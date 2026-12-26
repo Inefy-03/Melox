@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melox.player.model.CoverShape
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.data.library.AlbumGroup
@@ -349,13 +350,13 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val lyricsState: StateFlow<LyricsUiState> = lyricsRequests
         .resolveLyricsStates(lyricsRepository::load)
-        .combine(loadedSettings.map { it.value.autoLyricsReading }.distinctUntilChanged()) { state, auto ->
-            state to auto
-        }
-        .mapLatest { (state, auto) ->
-            if (!auto || state !is LyricsUiState.Available) return@mapLatest state
+        .combine(loadedSettings.map { settings ->
+            settings.value.japaneseReadingStyle.takeIf { settings.value.autoLyricsReading }
+        }.distinctUntilChanged()) { state, style -> state to style }
+        .mapLatest { (state, style) ->
+            if (style == null || state !is LyricsUiState.Available) return@mapLatest state
             try {
-                state.copy(document = meloxApplication.lyricReadings.annotate(state.document))
+                state.copy(document = meloxApplication.lyricReadings.annotate(state.document, japaneseStyle = style))
             } catch (_: java.io.IOException) {
                 state
             }
@@ -684,6 +685,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoLyricsReading(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoLyricsReading(enabled) }
+    }
+
+    fun setJapaneseReadingStyle(style: JapaneseReadingStyle) {
+        viewModelScope.launch { settingsRepository.setJapaneseReadingStyle(style) }
     }
 
     fun setShowLyricsRomanization(enabled: Boolean) {

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -172,10 +173,12 @@ internal fun LyricsTranslationPreferences(
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
     autoLyricsReading: Boolean,
+    japaneseReadingStyle: JapaneseReadingStyle,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
     onAutoLyricsReadingChange: (Boolean) -> Unit,
+    onJapaneseReadingStyleChange: (JapaneseReadingStyle) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     modifier: Modifier = Modifier,
     cardColor: Color = MiuixTheme.colorScheme.surfaceContainer,
@@ -217,6 +220,21 @@ internal fun LyricsTranslationPreferences(
                 checked = autoLyricsReading,
                 onCheckedChange = onAutoLyricsReadingChange,
             )
+            AnimatedVisibility(visible = autoLyricsReading) {
+                val styles = JapaneseReadingStyle.entries
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.lyrics_japanese_reading_style),
+                    items = styles.map { style ->
+                        stringResource(when (style) {
+                            JapaneseReadingStyle.ROMAJI -> R.string.lyrics_japanese_romaji
+                            JapaneseReadingStyle.KANJI_ROMAJI -> R.string.lyrics_japanese_kanji_romaji
+                            JapaneseReadingStyle.FURIGANA -> R.string.lyrics_japanese_furigana
+                        })
+                    },
+                    selectedIndex = japaneseReadingStyle.ordinal,
+                    onSelectedIndexChange = { index -> styles.getOrNull(index)?.let(onJapaneseReadingStyleChange) },
+                )
+            }
             AnimatedVisibility(visible = !autoLyricsReading) {
                 SwitchPreference(
                     title = stringResource(R.string.lyrics_romanization),

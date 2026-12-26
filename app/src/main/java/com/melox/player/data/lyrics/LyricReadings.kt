@@ -1,6 +1,7 @@
 package com.melox.player.data.lyrics
 
 import com.melox.player.data.library.kanaToRomaji
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricReading
 import com.melox.player.model.LyricsDocument
@@ -24,7 +25,11 @@ private val cantoneseSyllable = Regex("""(?i)\b(?:ngo|keoi|gam|jat|jau|mou|soeng
 private val cantoneseMarker = Regex("唔|冇|嘅|佢|哋|咗|喺|係咪|點解|点解|乜嘢|啲|咁|真係|我係|你係|就係|都係|唔係|畀你|畀我|嘢|嚟|揾|搵|邊個|边个")
 private val japaneseUnits = Regex("[一-鿿々]+|[っッ]?[ぁ-ゖァ-ヺ][ゃゅょぁぃぅぇぉャュョァィゥェォ]?ー*")
 private fun Char.isKana() = this in 'ぁ'..'ゖ' || this in 'ァ'..'ヺ'
+private fun Char.isJapaneseKanji() = this in '一'..'鿿' || this == '々'
 private fun romaji(kana: String) = kanaToRomaji(kana, forLyrics = true).orEmpty()
+private fun hiragana(kana: String) = buildString(kana.length) {
+    for (char in kana) append(if (char in 'ァ'..'ヶ') (char.code - 0x60).toChar() else char)
+}
 
 private enum class ReadingLanguage { JAPANESE, JAPANESE_KANA_ONLY, CANTONESE }
 
@@ -34,7 +39,11 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
     private val japanese by lazy { dictionary("ja.dat").use(::JapaneseDictionary) }
     private val cantonese by lazy { dictionary("yue.dat").use(::CantoneseDictionary) }
 
-    suspend fun annotate(document: LyricsDocument, preferSourcePronunciation: Boolean = true): LyricsDocument {
+    suspend fun annotate(
+        document: LyricsDocument,
+        preferSourcePronunciation: Boolean = true,
+        japaneseStyle: JapaneseReadingStyle = JapaneseReadingStyle.ROMAJI,
+    ): LyricsDocument {
         // Untagged Han-only lines inherit Japanese only when kana dominate the distinct CJK lines.
         // Refrain repeats should not turn a borrowed phrase into a document language hint.
         val distinctLines = document.lines.asSequence().map { it.displayText }.distinct()
@@ -79,8 +88,10 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
             }
             val readings = cache.getOrPut(readingLanguage to text) {
                 when (readingLanguage) {
-                    ReadingLanguage.JAPANESE -> japaneseReadings(text, japaneseRun)
-                    ReadingLanguage.JAPANESE_KANA_ONLY -> japaneseReadings(text, kanaRun)
+                    ReadingLanguage.JAPANESE -> japaneseReadings(text, japaneseRun, japaneseStyle)
+                    ReadingLanguage.JAPANESE_KANA_ONLY -> if (japaneseStyle == JapaneseReadingStyle.ROMAJI) {
+                        japaneseReadings(text, kanaRun, japaneseStyle)
+                    } else emptyList()
                     ReadingLanguage.CANTONESE -> cantoneseReadings(text)
                 }
             }
@@ -90,12 +101,19 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
         return if (lines.indices.all { lines[it] === document.lines[it] }) document else document.copy(lines = lines)
     }
 
-    private fun japaneseReadings(text: String, runPattern: Regex) = buildList {
+    private fun japaneseReadings(text: String, runPattern: Regex, style: JapaneseReadingStyle) = buildList {
+        val kanjiOnly = style != JapaneseReadingStyle.ROMAJI
         for (run in runPattern.findAll(text)) {
+            if (kanjiOnly && run.value.none(Char::isJapaneseKanji)) continue
             var start = run.range.first
             val tokens = japanese.read(run.value)
             for ((index, token) in tokens.withIndex()) {
                 val (word, kana) = token
+                if (kanjiOnly) {
+                    addKanjiReadings(word, kana, start, style)
+                    start += word.length
+                    continue
+                }
                 val reading = romaji(kana)
                 val trailingSokuon = kana.endsWith('ッ') && word.last() in "っッ"
                 val base = if (trailingSokuon) word.dropLast(1) else word
@@ -115,6 +133,22 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
         }
     }
 
+    private fun MutableList<LyricReading>.addKanjiReadings(
+        word: String,
+        kana: String,
+        start: Int,
+        style: JapaneseReadingStyle,
+    ) {
+        if (kana.isEmpty() || word.none(Char::isJapaneseKanji)) return
+        // Align in kana so okurigana is excluded before converting the reading to Latin script.
+        val parts = splitDictionaryWord(word, hiragana(kana), ::hiragana)
+        for (part in parts) {
+            if (!word[part.start].isJapaneseKanji()) continue
+            val reading = if (style == JapaneseReadingStyle.FURIGANA) part.text else romaji(part.text)
+            if (reading.isNotEmpty()) add(LyricReading(start + part.start, start + part.end, reading))
+        }
+    }
+
     private fun cantoneseReadings(text: String) = buildList {
         for (run in hanRun.findAll(text)) {
             cantonese.read(run.value).forEachIndexed { index, sound ->
@@ -126,18 +160,23 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
 }
 
 /** Anchor kana from both ends. Accept a Han span only when its boundaries are unambiguous. */
-private fun splitDictionaryWord(text: String, caption: String): List<LyricReading> {
-    if (text.any { it.isLetterOrDigit() && !it.isKana() && it !in '一'..'鿿' }) return emptyList()
+private fun splitDictionaryWord(
+    text: String,
+    caption: String,
+    transformKana: (String) -> String = ::romaji,
+): List<LyricReading> {
+    if (text.any { it.isLetterOrDigit() && !it.isKana() && !it.isJapaneseKanji() }) return emptyList()
     val units = japaneseUnits.findAll(text).toList()
     if (units.isEmpty() || caption.length > 8192) return emptyList()
     val spelling = caption.filterNot { it.isWhitespace() }
     if (spelling.isEmpty() || spelling.any { !it.isLetter() && it !in "'’-" }) return emptyList()
     val sounds = units.map { unit ->
         when (unit.value) {
-            "は" -> listOf("ha", "wa")
-            "へ" -> listOf("he", "e")
-            "を" -> listOf("wo", "o")
-            else -> listOfNotNull(romaji(unit.value).takeIf { it.isNotEmpty() })
+            "は" -> listOf(transformKana("は"), transformKana("わ"))
+            "へ" -> listOf(transformKana("へ"), transformKana("え"))
+            "を" -> listOf(transformKana("を"), transformKana("お"))
+            else -> if (unit.value.first().isJapaneseKanji()) emptyList()
+                else listOfNotNull(transformKana(unit.value).takeIf { it.isNotEmpty() })
         }
     }
     fun match(reverse: Boolean): List<LyricReading>? {

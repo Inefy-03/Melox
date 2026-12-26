@@ -2568,6 +2568,7 @@ fun MeloxApp(
                                                             onShowLyricsRomanizationChange =
                                                                 viewModel::setShowLyricsRomanization,
                                                             onAutoLyricsReadingChange = viewModel::setAutoLyricsReading,
+                                                            onJapaneseReadingStyleChange = viewModel::setJapaneseReadingStyle,
                                                             onLyricsTranslationLanguageChange =
                                                                 viewModel::setLyricsTranslationLanguage,
                                                             onLyricFontScaleChange =
@@ -3179,6 +3180,7 @@ fun MeloxApp(
                             showLyricsTranslation = settings.showLyricsTranslation,
                             showLyricsRomanization = settings.showLyricsRomanization,
                             autoLyricsReading = settings.autoLyricsReading,
+                            japaneseReadingStyle = settings.japaneseReadingStyle,
                             lyricsTranslationLanguage = settings.lyricsTranslationLanguage,
                             showArtworkLyrics = settings.showArtworkLyrics,
                             artworkLyricTextSizeSp = settings.artworkLyricTextSizeSp,

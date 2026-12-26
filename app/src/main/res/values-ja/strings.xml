@@ -502,8 +502,12 @@
     <string name="playback_timer_confirm">確認</string>
     <string name="player_title_left_aligned">曲名を左揃えにする</string>
     <string name="lyrics_translation">歌詞の翻訳</string>
-    <string name="lyrics_reading_auto">自動ふりがな</string>
-    <string name="lyrics_reading_summary">日本語のローマ字と広東語の粵拼を自動表示</string>
+    <string name="lyrics_reading_auto">発音を自動表示</string>
+    <string name="lyrics_reading_summary">日本語の読みと広東語の粤拼を自動で表示</string>
+    <string name="lyrics_japanese_reading_style">日本語の読み方の表示</string>
+    <string name="lyrics_japanese_romaji">ローマ字</string>
+    <string name="lyrics_japanese_kanji_romaji">ローマ字（漢字のみ）</string>
+    <string name="lyrics_japanese_furigana">ふりがな（漢字のみ）</string>
     <string name="lyrics_romanization_summary">歌詞に含まれるローマ字を表示</string>
     <string name="lyrics_romanization">ローマ字表記を表示</string>
     <string name="lyrics_size">歌詞の文字サイズ</string>

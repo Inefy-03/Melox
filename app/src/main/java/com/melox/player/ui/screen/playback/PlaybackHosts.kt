@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.model.LyricAnimationMode
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackBackgroundStyle
@@ -73,6 +74,7 @@ internal fun FullPlayerHost(
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
     autoLyricsReading: Boolean,
+    japaneseReadingStyle: JapaneseReadingStyle,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
     artworkLyricTextSizeSp: Int,
@@ -159,6 +161,7 @@ internal fun FullPlayerHost(
         showLyricsTranslation = showLyricsTranslation,
         showLyricsRomanization = showLyricsRomanization,
         autoLyricsReading = autoLyricsReading,
+        japaneseReadingStyle = japaneseReadingStyle,
         lyricsTranslationLanguage = lyricsTranslationLanguage,
         showArtworkLyrics = showArtworkLyrics,
         artworkLyricTextSizeSp = artworkLyricTextSizeSp,
@@ -173,6 +176,7 @@ internal fun FullPlayerHost(
         onShowLyricsTranslationChange = viewModel::setShowLyricsTranslation,
         onShowLyricsRomanizationChange = viewModel::setShowLyricsRomanization,
         onAutoLyricsReadingChange = viewModel::setAutoLyricsReading,
+        onJapaneseReadingStyleChange = viewModel::setJapaneseReadingStyle,
         onLyricsTranslationLanguageChange = viewModel::setLyricsTranslationLanguage,
         onDismiss = onDismiss,
         onOpenEqualizer = onOpenEqualizer,

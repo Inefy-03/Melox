@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -293,6 +294,7 @@ internal fun LyricsInterfaceSettingsScreen(
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
     onAutoLyricsReadingChange: (Boolean) -> Unit,
+    onJapaneseReadingStyleChange: (JapaneseReadingStyle) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onLyricFontScaleChange: (Float) -> Unit,
     onLyricFontWeightChange: (Int) -> Unit,
@@ -384,12 +386,14 @@ internal fun LyricsInterfaceSettingsScreen(
                 showLyricsTranslation = translation,
                 showLyricsRomanization = romanization,
                 autoLyricsReading = settings.autoLyricsReading,
+                japaneseReadingStyle = settings.japaneseReadingStyle,
                 lyricsTranslationLanguage = translationLanguage,
                 onShowLyricsTranslationChange = {
                     translation = it
                     onShowLyricsTranslationChange(it)
                 },
                 onAutoLyricsReadingChange = onAutoLyricsReadingChange,
+                onJapaneseReadingStyleChange = onJapaneseReadingStyleChange,
                 onLyricsTranslationLanguageChange = {
                     translationLanguage = it
                     onLyricsTranslationLanguageChange(it)

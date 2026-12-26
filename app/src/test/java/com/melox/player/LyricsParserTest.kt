@@ -6,6 +6,8 @@ import com.melox.player.playback.forDesktopLyrics
 import com.melox.player.ui.screen.playback.lyricPhonetics
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import com.melox.player.model.JapaneseReadingStyle
+import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import org.junit.Assert.assertEquals
@@ -42,10 +44,41 @@ class LyricsParserTest {
             <body><div><p begin="1s" end="3s"><span begin="1s" end="3s">宇宙</span>
             <span ttm:role="x-roman"><span begin="1s" end="3s">sora</span></span></p></div></body></tt>
         """.trimIndent(), LyricsSource.SIDECAR)!!
-        assertTrue(timed === engine.annotate(timed))
+        for (style in JapaneseReadingStyle.entries) {
+            assertTrue(timed === engine.annotate(timed, japaneseStyle = style))
+        }
         assertEquals("sora", lyricPhonetics(timed.lines.single()).words.first())
         val chinese = LyricsParser.parse("[00:01.00]我真的爱你", LyricsSource.SIDECAR)!!
         assertTrue(chinese === engine.annotate(chinese))
+    }
+
+    @Test
+    fun japaneseReadingStylesKeepKanaOutOfKanjiOnlyAnnotations() = runBlocking {
+        val engine = LyricReadings { File("src/main/assets/readings", it).inputStream() }
+        val document = LyricsParser.parse(
+            "[lang:ja]\n[00:01.00]赤い花が咲く\n[00:02.00]ひらがな\n[00:03.00]取り戻す",
+            LyricsSource.SIDECAR,
+        )!!
+        val romaji = engine.annotate(document)
+        val kanjiRomaji = engine.annotate(document, japaneseStyle = JapaneseReadingStyle.KANJI_ROMAJI)
+        val furigana = engine.annotate(document, japaneseStyle = JapaneseReadingStyle.FURIGANA)
+
+        fun LyricLine.annotations() = readings.map { displayText.substring(it.start, it.end) to it.text }
+        assertEquals(listOf("赤" to "aka", "い" to "i", "花" to "hana", "が" to "ga", "咲" to "sa", "く" to "ku"),
+            romaji.lines[0].annotations())
+        assertEquals(listOf("赤" to "aka", "花" to "hana", "咲" to "sa"), kanjiRomaji.lines[0].annotations())
+        assertEquals(listOf("赤" to "あか", "花" to "はな", "咲" to "さ"), furigana.lines[0].annotations())
+        assertTrue(romaji.lines[1].readings.isNotEmpty())
+        assertTrue(kanjiRomaji.lines[1].readings.isEmpty())
+        assertTrue(furigana.lines[1].readings.isEmpty())
+        assertEquals(listOf("取" to "と", "戻" to "もど"), furigana.lines[2].annotations())
+        for (annotated in listOf(romaji, kanjiRomaji, furigana)) {
+            assertEquals(document.lines, annotated.lines.map { it.copy(readings = emptyList()) })
+        }
+
+        val cantonese = LyricsParser.parse("[lang:yue]\n[00:01.00]我愛你", LyricsSource.SIDECAR)!!
+        assertEquals(engine.annotate(cantonese).lines,
+            engine.annotate(cantonese, japaneseStyle = JapaneseReadingStyle.FURIGANA).lines)
     }
 
     @Test

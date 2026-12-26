@@ -518,7 +518,11 @@
     <string name="player_title_left_aligned">Căn trái tên bài hát</string>
     <string name="lyrics_translation">Bản dịch lời bài hát</string>
     <string name="lyrics_reading_auto">Phiên âm tự động</string>
-    <string name="lyrics_reading_summary">Tự động hiện Romaji tiếng Nhật và Jyutping tiếng Quảng Đông</string>
+    <string name="lyrics_reading_summary">Tự động thêm cách đọc tiếng Nhật và Jyutping tiếng Quảng Đông</string>
+    <string name="lyrics_japanese_reading_style">Kiểu chú âm tiếng Nhật</string>
+    <string name="lyrics_japanese_romaji">Romaji</string>
+    <string name="lyrics_japanese_kanji_romaji">Romaji (chỉ chữ Kanji)</string>
+    <string name="lyrics_japanese_furigana">Furigana (chỉ chữ Kanji)</string>
     <string name="lyrics_romanization_summary">Hiện phiên âm Latinh từ nguồn lời bài hát</string>
     <string name="lyrics_romanization">Hiện phiên âm Latinh</string>
     <string name="lyrics_size">Cỡ chữ lời bài hát</string>

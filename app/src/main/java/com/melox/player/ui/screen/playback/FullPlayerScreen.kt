@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.R
@@ -215,6 +216,7 @@ internal fun FullPlayerScreen(
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
     autoLyricsReading: Boolean,
+    japaneseReadingStyle: JapaneseReadingStyle,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
     artworkLyricTextSizeSp: Int,
@@ -229,6 +231,7 @@ internal fun FullPlayerScreen(
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
     onAutoLyricsReadingChange: (Boolean) -> Unit,
+    onJapaneseReadingStyleChange: (JapaneseReadingStyle) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onDismiss: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -1701,12 +1704,14 @@ internal fun FullPlayerScreen(
                     showLyricsTranslation = displayedShowLyricsTranslation,
                     showLyricsRomanization = displayedShowLyricsRomanization,
                     autoLyricsReading = autoLyricsReading,
+                    japaneseReadingStyle = japaneseReadingStyle,
                     lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                     onShowLyricsTranslationChange = {
                         displayedShowLyricsTranslation = it
                         onShowLyricsTranslationChange(it)
                     },
                     onAutoLyricsReadingChange = onAutoLyricsReadingChange,
+                    onJapaneseReadingStyleChange = onJapaneseReadingStyleChange,
                     onLyricsTranslationLanguageChange = {
                         displayedLyricsTranslationLanguage = it
                         onLyricsTranslationLanguageChange(it)
@@ -1846,11 +1851,13 @@ private fun LyricsTranslationSheet(
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
     autoLyricsReading: Boolean,
+    japaneseReadingStyle: JapaneseReadingStyle,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     onDismiss: () -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
     onAutoLyricsReadingChange: (Boolean) -> Unit,
+    onJapaneseReadingStyleChange: (JapaneseReadingStyle) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -1876,10 +1883,12 @@ private fun LyricsTranslationSheet(
                 showLyricsTranslation = showLyricsTranslation,
                 showLyricsRomanization = showLyricsRomanization,
                 autoLyricsReading = autoLyricsReading,
+                japaneseReadingStyle = japaneseReadingStyle,
                 lyricsTranslationLanguage = lyricsTranslationLanguage,
                 onShowLyricsTranslationChange = onShowLyricsTranslationChange,
                 onShowLyricsRomanizationChange = onShowLyricsRomanizationChange,
                 onAutoLyricsReadingChange = onAutoLyricsReadingChange,
+                onJapaneseReadingStyleChange = onJapaneseReadingStyleChange,
                 onLyricsTranslationLanguageChange = onLyricsTranslationLanguageChange,
                 cardColor = bottomSheetCardColor(),
                 usePageMaterial = false,

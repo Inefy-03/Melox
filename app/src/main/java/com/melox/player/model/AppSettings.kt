@@ -152,6 +152,12 @@ enum class LyricsFormatPriority(val format: LyricsFormat) {
     TTML(LyricsFormat.TTML),
 }
 
+enum class JapaneseReadingStyle {
+    ROMAJI,
+    KANJI_ROMAJI,
+    FURIGANA,
+}
+
 enum class DesktopLyricsDisplay {
     ALWAYS,
     HIDE_ON_PLAYER,
@@ -327,6 +333,7 @@ data class AppSettings(
     val hideControlsOnLyrics: Boolean = false,
     val showLyricsTranslation: Boolean = true,
     val autoLyricsReading: Boolean = true,
+    val japaneseReadingStyle: JapaneseReadingStyle = JapaneseReadingStyle.ROMAJI,
     val showLyricsRomanization: Boolean = true,
     val lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     val showMiniPlayerLyrics: Boolean = true,

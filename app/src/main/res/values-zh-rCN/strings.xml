@@ -503,7 +503,11 @@
     <string name="player_title_left_aligned">标题左对齐</string>
     <string name="lyrics_translation">歌词翻译</string>
     <string name="lyrics_reading_auto">自动注音</string>
-    <string name="lyrics_reading_summary">自动显示日语罗马音与粤语注音</string>
+    <string name="lyrics_reading_summary">自动生成日语注音与粤拼</string>
+    <string name="lyrics_japanese_reading_style">日语注音方式</string>
+    <string name="lyrics_japanese_romaji">罗马音</string>
+    <string name="lyrics_japanese_kanji_romaji">罗马音（仅汉字）</string>
+    <string name="lyrics_japanese_furigana">振假名（仅汉字）</string>
     <string name="lyrics_romanization_summary">显示歌词来源的罗马音</string>
     <string name="lyrics_romanization">显示罗马音</string>
     <string name="lyrics_size">歌词大小</string>

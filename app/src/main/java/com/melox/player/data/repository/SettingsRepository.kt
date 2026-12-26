@@ -17,6 +17,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.melox.player.data.backup.BackupArchive
 import com.melox.player.data.backup.InvalidBackupException
+import com.melox.player.model.JapaneseReadingStyle
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.resolveLyricAnimationMode
@@ -292,6 +293,8 @@ class SettingsRepository(context: Context) {
             hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
             showLyricsTranslation = preferences[Keys.ShowLyricsTranslation] ?: true,
             autoLyricsReading = preferences[Keys.AutoLyricsReading] ?: true,
+            japaneseReadingStyle = preferences[Keys.JapaneseReadingStyle]
+                ?.let { enumValueOrDefault(it, JapaneseReadingStyle.ROMAJI) } ?: JapaneseReadingStyle.ROMAJI,
             showLyricsRomanization = preferences[Keys.ShowLyricsRomanization] ?: true,
             lyricsTranslationLanguage = preferences[Keys.LyricsTranslationLanguage]
                 ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
@@ -881,6 +884,10 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.AutoLyricsReading] = enabled }
     }
 
+    suspend fun setJapaneseReadingStyle(style: JapaneseReadingStyle) {
+        dataStore.edit { it[Keys.JapaneseReadingStyle] = style.name }
+    }
+
     suspend fun setShowLyricsRomanization(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowLyricsRomanization] = enabled }
     }
@@ -1231,6 +1238,7 @@ class SettingsRepository(context: Context) {
         val HideControlsOnLyrics = booleanPreferencesKey("hide_controls_on_lyrics")
         val ShowLyricsTranslation = booleanPreferencesKey("show_lyrics_translation")
         val AutoLyricsReading = booleanPreferencesKey("auto_lyrics_reading")
+        val JapaneseReadingStyle = stringPreferencesKey("japanese_reading_style")
         val ShowLyricsRomanization = booleanPreferencesKey("show_lyrics_romanization")
         val LyricsTranslationLanguage = stringPreferencesKey("lyrics_translation_language")
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")

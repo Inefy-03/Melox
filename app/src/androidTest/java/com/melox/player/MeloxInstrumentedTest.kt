@@ -3,6 +3,8 @@ package com.melox.player
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import androidx.core.app.LocaleManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +16,8 @@ import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.ThemeMode
+import com.melox.player.ui.locale.AppLanguage
+import com.melox.player.ui.locale.localeContext
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +26,31 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MeloxInstrumentedTest {
+    @Test
+    fun changingLanguageResolvesNewStringsWithoutChangingWindowConfiguration() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val initial = activity.resources.configuration.locales
+                val choices = listOf(AppLanguage.JAPANESE to "言語", AppLanguage.ENGLISH to "Language")
+                for ((language, title) in choices) {
+                    val localized = localeContext(activity, language)
+                    assertEquals(title, localized.getString(R.string.language_title))
+                    assertEquals(initial, activity.resources.configuration.locales)
+                }
+                val systemLocales = LocaleManagerCompat.getSystemLocales(activity)
+                val expected = activity.createConfigurationContext(Configuration().apply {
+                    setLocales(android.os.LocaleList.forLanguageTags(systemLocales.toLanguageTags()))
+                }).getString(R.string.language_title)
+                val other = choices.first { it.second != expected }
+                val overridden = localeContext(activity, other.first)
+                assertEquals(other.second, overridden.getString(R.string.language_title))
+                val restored = localeContext(overridden, AppLanguage.FOLLOW_SYSTEM)
+                assertEquals(expected, restored.getString(R.string.language_title))
+                assertEquals(initial, activity.resources.configuration.locales)
+            }
+        }
+    }
+
     @Test
     fun packageIsOfflineAndUsesExpectedApplicationId() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

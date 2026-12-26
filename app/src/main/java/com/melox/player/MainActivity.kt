@@ -32,7 +32,11 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
@@ -46,6 +50,9 @@ import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.MeloxApp
 import com.melox.player.ui.WelcomeScreen
+import com.melox.player.ui.locale.foregroundLanguage
+import com.melox.player.ui.locale.localeContext
+import com.melox.player.ui.locale.setAppLanguage
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.isInDarkTheme
 import com.melox.player.ui.viewmodel.AppUiState
@@ -78,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         started = false
         publishPlaybackUiVisibility()
         super.onStop()
+        foregroundLanguage?.let { setAppLanguage(this, it) }
     }
 
     internal fun setPlaybackPageVisible(visible: Boolean) {
@@ -112,9 +120,21 @@ class MainActivity : AppCompatActivity() {
             val interfaceDensity = remember(platformDensity, scalePercent) {
                 Density(platformDensity.density * (scalePercent / 100f), platformDensity.fontScale)
             }
+            val configuration = LocalConfiguration.current
+            val language = foregroundLanguage
+            val localized = remember(configuration, language) { localeContext(this, language) }
+            val uiConfiguration = if (language == null) configuration else localized.resources.configuration
+            val direction = if (uiConfiguration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val size = IntSize(constraints.maxWidth, constraints.maxHeight)
                 CompositionLocalProvider(
+                    LocalContext provides localized,
+                    LocalConfiguration provides uiConfiguration,
+                    LocalLayoutDirection provides direction,
                     LocalAdaptiveWindowSize provides size,
                     LocalDensity provides interfaceDensity,
                 ) {

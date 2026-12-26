@@ -24,7 +24,7 @@ import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.ui.rootNavigationItems
 import com.melox.player.ui.locale.AppLanguage
 import com.melox.player.ui.locale.currentAppLanguage
-import com.melox.player.ui.locale.setAppLanguage
+import com.melox.player.ui.locale.selectAppLanguage
 import com.melox.player.ui.component.PageCard as Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -199,7 +199,7 @@ private fun LanguagePreference() {
             languages.getOrNull(index)?.first?.let { language ->
                 if (language != selectedLanguage) {
                     selectedLanguage = language
-                    setAppLanguage(context, language)
+                    selectAppLanguage(language)
                 }
             }
         },

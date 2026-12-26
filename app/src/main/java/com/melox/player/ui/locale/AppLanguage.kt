@@ -2,10 +2,17 @@ package com.melox.player.ui.locale
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
+import android.view.ContextThemeWrapper
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
+import java.util.Locale
 
 enum class AppLanguage(val languageTag: String) {
     FOLLOW_SYSTEM(""),
@@ -16,7 +23,36 @@ enum class AppLanguage(val languageTag: String) {
     VIETNAMESE("vi"),
 }
 
+// Changing the platform locale can redraw the whole window. Only commit it once hidden.
+internal var foregroundLanguage by mutableStateOf<AppLanguage?>(null)
+    private set
+
+internal fun selectAppLanguage(language: AppLanguage) {
+    foregroundLanguage = language
+}
+
+internal fun localeContext(context: Context, language: AppLanguage?): Context {
+    if (language == null) return context
+    // Process resources can still include the previously committed app override.
+    val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.getSystemService(LocaleManager::class.java).systemLocales
+    } else {
+        Resources.getSystem().configuration.locales
+    }
+    val locales = if (language == AppLanguage.FOLLOW_SYSTEM) {
+        system
+    } else {
+        val preferred = Locale.forLanguageTag(language.languageTag)
+        val fallback = List(system.size()) { system[it] }.filterNot { it == preferred }
+        LocaleList(preferred, *fallback.toTypedArray())
+    }
+    return ContextThemeWrapper(context, context.theme).apply {
+        applyOverrideConfiguration(Configuration().apply { setLocales(locales) })
+    }
+}
+
 fun currentAppLanguage(context: Context): AppLanguage {
+    foregroundLanguage?.let { return it }
     val locale = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java)
             .applicationLocales
@@ -44,6 +80,7 @@ fun currentAppLanguage(context: Context): AppLanguage {
 }
 
 fun setAppLanguage(context: Context, language: AppLanguage) {
+    foregroundLanguage = null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java).applicationLocales =
             when (language) {

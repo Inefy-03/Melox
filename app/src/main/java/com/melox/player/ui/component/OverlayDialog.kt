@@ -1,21 +1,33 @@
 package com.melox.player.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.melox.player.R
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -61,6 +73,48 @@ internal fun OverlayDialog(
         dimColor = dimColor,
         content = { CompositionLocalProvider(LocalTopBarScrollContent provides null, content = content) },
     )
+}
+
+@Composable
+internal fun OverlayTextFieldDialog(
+    show: Boolean,
+    title: String,
+    state: TextFieldState,
+    label: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    requestFocusOnShow: Boolean = true,
+    confirmEnabled: Boolean = true,
+    inputTransformation: InputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val focus = remember { FocusRequester() }
+    OverlayDialog(show = show, modifier = modifier, title = title, onDismissRequest = onDismiss) {
+        LaunchedEffect(show, requestFocusOnShow) {
+            if (show && requestFocusOnShow) focus.requestFocus()
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            GlassTextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = label,
+                useLabelAsPlaceholder = true,
+                inputTransformation = inputTransformation,
+                keyboardOptions = keyboardOptions,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                trailingIcon = trailingIcon,
+            )
+            OverlayDialogActions(
+                dismissText = stringResource(R.string.clear_queue_confirm_cancel),
+                confirmText = stringResource(R.string.clear_queue_confirm_confirm),
+                onDismiss = onDismiss,
+                onConfirm = onConfirm,
+                confirmEnabled = confirmEnabled,
+            )
+        }
+    }
 }
 
 @Composable

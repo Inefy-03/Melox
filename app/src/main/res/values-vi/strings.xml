@@ -361,8 +361,6 @@
     <string name="settings_interface_scale_summary">Tỷ lệ hiển thị toàn cục (%1$d%%–%2$d%%)</string>
     <string name="settings_monet_palette_style">Kiểu bảng màu</string>
     <string name="settings_monet_color_spec">Đặc tả màu sắc</string>
-    <string name="settings_dynamic_color_summary">Điều chỉnh màu sắc ứng dụng theo nguồn màu đã chọn</string>
-    <string name="settings_dynamic_color_unsupported">Màu sắc động yêu cầu Android 12 trở lên</string>
     <string name="settings_dynamic_color_source_title">Nguồn màu</string>
     <string name="settings_dynamic_color_source_desktop">Hình nền màn hình chính</string>
     <string name="settings_dynamic_color_source_artwork">Ảnh bìa bài đang phát</string>

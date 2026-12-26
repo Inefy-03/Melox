@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,7 +20,6 @@ import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -49,16 +47,13 @@ import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
-import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
-import com.melox.player.ui.component.OverlayDialog
-import com.melox.player.ui.component.OverlayDialogActions
+import com.melox.player.ui.component.OverlayTextFieldDialog
 import com.melox.player.ui.theme.desktopCmfSupported
 import com.melox.player.ui.theme.monetColorSpecOptions
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import com.melox.player.ui.component.navigationBackIcon
@@ -214,13 +209,6 @@ fun ThemeSettingsScreen(
                                 onDynamicColorChange(checked)
                             },
                             title = stringResource(R.string.settings_dynamic_color_title),
-                            summary = stringResource(
-                                if (dynamicColorSupported) {
-                                    R.string.settings_dynamic_color_summary
-                                } else {
-                                    R.string.settings_dynamic_color_unsupported
-                                },
-                            ),
                             enabled = dynamicColorSupported,
                         )
                         AnimatedVisibility(
@@ -232,13 +220,11 @@ fun ThemeSettingsScreen(
                             label = "monetOptionsVisibility",
                         ) {
                             Column {
-                                val backdrop = LocalBottomSheetBlurBackdrop.current
                                 val followsDesktopPalette = dynamicColorSource == DynamicColorSource.DESKTOP &&
                                     !desktopCmfSupported(Build.VERSION.SDK_INT)
                                 val systemOption = listOf(stringResource(R.string.theme_mode_system))
                                 val styles = ThemePaletteStyle.entries
-                                GlassDropdownPreference(
-                                    backdrop = backdrop,
+                                OverlayDropdownPreference(
                                     title = stringResource(R.string.settings_monet_palette_style),
                                     items = if (followsDesktopPalette) systemOption else styles.map { it.name },
                                     selectedIndex = if (followsDesktopPalette) 0 else dynamicColorPaletteStyle.ordinal,
@@ -255,8 +241,7 @@ fun ThemeSettingsScreen(
                                     specs.isEmpty() -> listOf(stringResource(R.string.settings_monet_spec_2026))
                                     else -> specs.map { it.name }
                                 }
-                                GlassDropdownPreference(
-                                    backdrop = backdrop,
+                                OverlayDropdownPreference(
                                     title = stringResource(R.string.settings_monet_color_spec),
                                     items = specLabels,
                                     selectedIndex = if (followsDesktopPalette) 0 else specs.indexOf(dynamicColorSpec).coerceAtLeast(0),
@@ -506,35 +491,28 @@ private fun InterfaceScalePreference(percent: Int, onPercentChange: (Int) -> Uni
         },
         holdDownState = showEditor,
     )
-    OverlayDialog(show = showEditor, title = title, summary = summary, onDismissRequest = { showEditor = false }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(
-                state = editor,
-                modifier = Modifier.fillMaxWidth(),
-                inputTransformation = InputTransformation {
-                    if (length > 3 || !asCharSequence().all(Char::isDigit)) revertAllChanges()
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                trailingIcon = {
-                    Text(
-                        text = "%",
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                },
+    OverlayTextFieldDialog(
+        show = showEditor,
+        title = title,
+        state = editor,
+        label = summary,
+        onDismiss = { showEditor = false },
+        onConfirm = {
+            commit(editor.text.toString().toIntOrNull() ?: draft.roundToInt())
+            showEditor = false
+        },
+        inputTransformation = InputTransformation {
+            if (length > 3 || !asCharSequence().all(Char::isDigit)) revertAllChanges()
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        trailingIcon = {
+            Text(
+                text = "%",
+                modifier = Modifier.padding(horizontal = GlassTextFieldDefaults.InsideMargin.width),
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
             )
-            OverlayDialogActions(
-                dismissText = stringResource(R.string.clear_queue_confirm_cancel),
-                confirmText = stringResource(R.string.clear_queue_confirm_confirm),
-                onDismiss = { showEditor = false },
-                onConfirm = {
-                    commit(editor.text.toString().toIntOrNull() ?: draft.roundToInt())
-                    showEditor = false
-                },
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable

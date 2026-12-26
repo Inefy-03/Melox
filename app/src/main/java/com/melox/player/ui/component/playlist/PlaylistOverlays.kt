@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
@@ -26,8 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,11 +38,9 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.glass.GlassCard as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import com.melox.player.ui.component.OverlayBottomSheet
 import com.melox.player.ui.component.BottomSheetHeaderButton
-import com.melox.player.ui.component.OverlayDialog
-import com.melox.player.ui.component.OverlayDialogActions
+import com.melox.player.ui.component.OverlayTextFieldDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.component.overScrollVertical
@@ -211,34 +206,17 @@ fun PlaylistNameDialog(
     onConfirm: (String) -> Unit,
 ) {
     val name = rememberTextFieldState(initialName)
-    val focusRequester = remember { FocusRequester() }
     LaunchedEffect(show, initialName) {
         if (show) name.setTextAndPlaceCursorAtEnd(initialName)
     }
-    OverlayDialog(
+    OverlayTextFieldDialog(
         show = show,
         title = title,
-        enableWindowDim = true,
-        onDismissRequest = onDismiss,
-    ) {
-        LaunchedEffect(show, requestFocusOnShow) {
-            if (show && requestFocusOnShow) focusRequester.requestFocus()
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            GlassTextField(
-                state = name,
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                label = stringResource(R.string.playlist_name_hint),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-            )
-            OverlayDialogActions(
-                dismissText = stringResource(R.string.clear_queue_confirm_cancel),
-                confirmText = stringResource(R.string.clear_queue_confirm_confirm),
-                onDismiss = onDismiss,
-                onConfirm = { onConfirm(name.text.toString().trim()) },
-                confirmEnabled = name.text.isNotBlank(),
-            )
-        }
-    }
+        state = name,
+        label = stringResource(R.string.playlist_name_hint),
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(name.text.toString().trim()) },
+        confirmEnabled = name.text.isNotBlank(),
+        requestFocusOnShow = requestFocusOnShow,
+    )
 }

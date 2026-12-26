@@ -273,7 +273,7 @@ private fun PlaybackStylePreviews(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val spacing = 4.dp
+        val spacing = AppearancePreviewSpacing
         val columns = playlistGridColumnCount(landscape = false, availableWidth = maxWidth)
         val gaps = spacing * (columns - 1)
         val contentWidth = maxWidth - PlaylistGridHorizontalPadding * 2

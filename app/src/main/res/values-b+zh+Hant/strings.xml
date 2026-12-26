@@ -352,8 +352,6 @@
     <string name="settings_interface_scale_summary">全域顯示比例（%1$d%%–%2$d%%）</string>
     <string name="settings_monet_palette_style">色彩風格</string>
     <string name="settings_monet_color_spec">色彩規範</string>
-    <string name="settings_dynamic_color_summary">根據來源調整應用配色</string>
-    <string name="settings_dynamic_color_unsupported">動態取色需要 Android 12 或更高版本</string>
     <string name="settings_dynamic_color_source_title">取色來源</string>
     <string name="settings_dynamic_color_source_desktop">桌面桌布</string>
     <string name="settings_dynamic_color_source_artwork">歌曲封面</string>

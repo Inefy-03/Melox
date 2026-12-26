@@ -51,7 +51,7 @@ internal fun ThemeModeSelector(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppearancePreviewSpacing),
         ) {
             for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
                 ThemeModePreview(
@@ -85,6 +85,7 @@ private fun ThemeModePreview(
 }
 
 internal val AppearancePreviewInset = 6.dp
+internal val AppearancePreviewSpacing = 4.dp
 internal val AppearancePreviewBackground = Brush.verticalGradient(
     listOf(Color(0xFF406EFF), Color(0xFF55B9FA)),
 )

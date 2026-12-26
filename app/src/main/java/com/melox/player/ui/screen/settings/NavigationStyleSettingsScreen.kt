@@ -313,15 +313,15 @@ private fun NavigationStylePreviews(
     )
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val columns = navigationStylePreviewColumnCount(landscape, maxWidth)
-        val gaps = 4.dp * (columns - 1)
+        val gaps = AppearancePreviewSpacing * (columns - 1)
         val cardWidth = ((maxWidth - PreviewHorizontalPadding * 2 - gaps) / columns)
             .coerceIn(0.dp, if (landscape) 320.dp else 480.dp)
         Column(
             modifier = Modifier.width(cardWidth * columns + gaps).selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(AppearancePreviewSpacing),
         ) {
             for (row in NavigationStyles.chunked(columns)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppearancePreviewSpacing)) {
                     for (style in row) {
                         val available = style != BottomBarStyle.LIQUID_GLASS || liquidGlassSupported
                         AppearancePreviewCard(

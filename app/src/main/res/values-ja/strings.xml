@@ -352,8 +352,6 @@
     <string name="settings_interface_scale_summary">画面全体の拡大率（%1$d%%–%2$d%%）</string>
     <string name="settings_monet_palette_style">カラーパレットのスタイル</string>
     <string name="settings_monet_color_spec">カラー仕様</string>
-    <string name="settings_dynamic_color_summary">選んだ色の取得元に合わせてアプリの配色を変更します</string>
-    <string name="settings_dynamic_color_unsupported">ダイナミックカラーには Android 12 以降が必要です</string>
     <string name="settings_dynamic_color_source_title">色の取得元</string>
     <string name="settings_dynamic_color_source_desktop">ホーム画面の壁紙</string>
     <string name="settings_dynamic_color_source_artwork">再生中の曲のジャケット</string>

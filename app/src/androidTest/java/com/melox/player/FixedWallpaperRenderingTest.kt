@@ -9,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.PixelCopy
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -63,6 +65,7 @@ import com.melox.player.ui.component.LocalTopBarBlurSettings
 import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
 import com.melox.player.ui.component.LocalRootOverlayBackdropConsumers
 import com.melox.player.ui.component.OverlayDialog
+import com.melox.player.ui.component.OverlayDropdownPreference
 import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.TopBarBlurSettings
@@ -98,6 +101,69 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FixedWallpaperRenderingTest {
+    @Test
+    fun settingsDropdownCapturesTheRootBackdropUntilItsExitFinishes() {
+        val rowReady = CountDownLatch(1)
+        lateinit var backdrop: LayerBackdrop
+        lateinit var view: ComposeView
+        var row = ComposeRect.Zero
+
+        fun tap(x: Float, y: Float) {
+            val time = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(time, time, action, x, y, 0)
+                try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MeloxTheme(AppSettings()) {
+                            backdrop = rememberLayerBackdrop()
+                            val consumers = remember { mutableStateMapOf<Any, Unit>() }
+                            CompositionLocalProvider(
+                                LocalRootOverlayBackdropConsumers provides consumers,
+                                LocalBottomSheetBlurBackdrop provides backdrop,
+                            ) {
+                                Scaffold {
+                                    Box(
+                                        Modifier.fillMaxSize().captureRootOverlayBackdrop(backdrop) { false }
+                                            .background(MiuixTheme.colorScheme.surface),
+                                    ) {
+                                        OverlayDropdownPreference(
+                                            items = listOf("Spec2021", "Spec2025"),
+                                            selectedIndex = 0,
+                                            title = "Color Spec",
+                                            modifier = Modifier.onGloballyPositioned {
+                                                row = it.boundsInRoot()
+                                                rowReady.countDown()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(rowReady.await(5, TimeUnit.SECONDS))
+            scenario.onActivity {
+                assertNull(backdrop.backdropCoordinates)
+                tap(row.center.x, row.center.y)
+            }
+            runBlocking(Dispatchers.Main) {
+                withTimeout(5_000L) { snapshotFlow { backdrop.backdropCoordinates }.first { it != null } }
+            }
+            scenario.onActivity { tap(view.width / 2f, view.height * 0.8f) }
+            runBlocking(Dispatchers.Main) {
+                withTimeout(5_000L) { snapshotFlow { backdrop.backdropCoordinates }.first { it == null } }
+            }
+        }
+    }
+
     @Test
     fun rootBackdropRecordsOnlyWhileHostedOverlaysAreVisible() {
         val dialog = mutableStateOf(false)

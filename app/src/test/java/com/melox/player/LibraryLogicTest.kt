@@ -1002,6 +1002,12 @@ class LibraryLogicTest {
 
     @Test
     fun tagLibPropertyMapResolvesWavAndId3Aliases() {
+        val combined = parseAudioTagProperties(
+            linkedMapOf("tag:artist" to arrayOf(" A "), "ARTIST" to arrayOf("A", "B"),
+                "TITLE" to arrayOf("�"), "TIT2" to arrayOf(" Actual ")),
+        )
+        assertEquals("A/B", combined.artist)
+        assertEquals("Actual", combined.title)
         assertEquals(
             com.melox.player.data.library.LocalAudioTags(
                 title = "WAV title",

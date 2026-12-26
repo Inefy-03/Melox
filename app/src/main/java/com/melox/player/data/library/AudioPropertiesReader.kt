@@ -171,25 +171,29 @@ internal data class LocalAudioTags(
 internal fun parseAudioTagProperties(
     properties: Map<String, Array<String>>,
 ): LocalAudioTags {
-    val normalizedProperties = buildMap<String, Array<String>> {
+    val normalizedProperties = buildMap<String, Array<String>>(properties.size) {
         properties.forEach { (key, values) ->
             val normalizedKey = key.uppercase(Locale.ROOT)
             val shortKey = normalizedKey.substringAfterLast(':', missingDelimiterValue = normalizedKey)
-            listOf(normalizedKey, shortKey).distinct().forEach { candidate ->
-                put(candidate, (get(candidate)?.toList().orEmpty() + values.toList()).toTypedArray())
+            put(normalizedKey, get(normalizedKey)?.plus(values) ?: values)
+            if (shortKey != normalizedKey) {
+                put(shortKey, get(shortKey)?.plus(values) ?: values)
             }
         }
     }
 
     fun joinedValue(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
-        normalizedProperties[key]
-            ?.asSequence()
-            ?.map(String::trim)
-            ?.filter(String::isNotEmpty)
-            ?.filterNot { it.contains('�') }
-            ?.distinct()
-            ?.toList()
-            ?.takeIf(List<String>::isNotEmpty)
+        val values = normalizedProperties[key] ?: return@firstNotNullOfOrNull null
+        if (values.size == 1) {
+            return@firstNotNullOfOrNull values[0].trim().takeIf { it.isNotEmpty() && '�' !in it }
+        }
+        values.asSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .filterNot { it.contains('�') }
+            .distinct()
+            .toList()
+            .takeIf(List<String>::isNotEmpty)
             ?.joinToString("/")
     }
 

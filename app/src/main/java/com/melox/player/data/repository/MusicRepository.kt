@@ -59,12 +59,8 @@ class MusicRepository(context: Context) {
         cached
     }
 
-    suspend fun completeAudioDetails(
-        tracks: List<MusicTrack>,
-        onBatch: suspend (List<MusicTrack>) -> Unit = {},
-    ): List<MusicTrack> = withContext(detailReaders) {
-        tracks.enrichSortedTracks(::enrichTrack, onBatch)
-    }
+    suspend fun completeAudioDetails(tracks: List<MusicTrack>): List<MusicTrack> =
+        withContext(detailReaders) { tracks.enrichSortedTracks(::enrichTrack) }
 
     /** Establish membership before doing any optional file reads. */
     internal suspend fun discoverMusic(
@@ -74,7 +70,6 @@ class MusicRepository(context: Context) {
         customFolderUris: List<String> = emptyList(),
         skipShortAudio: Boolean = false,
         onlyFolder: LocalMusicFolder? = null,
-        onInitialTracks: suspend (List<MusicTrack>) -> Unit = {},
     ): List<MusicTrack> = withContext(Dispatchers.IO) {
         val previousTracksByUri = previousTracks.associateBy(MusicTrack::contentUri)
         val customFolderScopes = customFolderUris.mapNotNull(::customFolderScope)
@@ -101,7 +96,6 @@ class MusicRepository(context: Context) {
 
         var sortedTracks = queryFolderTracks()
         if (onlyTrackId != null || foldersToRead.isEmpty()) return@withContext sortedTracks
-        if (onlyFolder == null) onInitialTracks(sortedTracks)
         val discovery = CustomFolderAudioDiscovery(contentResolver)
         val customDocuments = foldersToRead.flatMap { uri ->
             discovery.enumerate(uri, onlyDirectoryId = onlyFolder?.documentId)

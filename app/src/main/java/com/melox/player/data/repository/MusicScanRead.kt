@@ -4,11 +4,10 @@ import com.melox.player.data.library.fullMusicFolderPath
 import com.melox.player.data.library.hasReusableAudioProperties
 import com.melox.player.model.MusicTrack
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.awaitAll
 
 internal const val MIN_AUDIO_DURATION_MS = 60_000L
 
@@ -65,41 +64,31 @@ private fun canonicalSharedStoragePath(path: String?): String? {
     return if (alias == null) normalized else "/storage/emulated/0" + normalized.removePrefix(alias)
 }
 
-/** The published preview stays immutable. At most two readers share the caller's IO dispatcher. */
-private const val DETAIL_BATCH_SIZE = 64
-
-private suspend fun List<MusicTrack>.readPendingTracks(
-    read: (MusicTrack) -> MusicTrack,
-    onBatch: suspend (List<MusicTrack>) -> Unit = {},
-): Array<MusicTrack>? {
+/** Balance slow files between two readers. Publish only after both have finished. */
+private suspend fun List<MusicTrack>.readPendingTracks(read: (MusicTrack) -> MusicTrack): Array<MusicTrack>? {
     val first = indexOfFirst { !it.audioPropertiesScanned }
     if (first < 0) return null
     val result = toTypedArray()
-    val pending = (first until size).filter { !result[it].audioPropertiesScanned }
-    for (wave in pending.chunked(DETAIL_BATCH_SIZE * 2)) {
-        val updates = coroutineScope {
-            wave.chunked(DETAIL_BATCH_SIZE).map { chunk ->
-                async {
-                    chunk.map { index ->
-                        ensureActive()
-                        index to read(result[index])
-                    }
-                }
-            }.awaitAll().flatten()
+    val next = AtomicInteger(first)
+    coroutineScope {
+        fun fill() {
+            while (true) {
+                val index = next.getAndIncrement()
+                if (index >= result.size) return
+                val track = result[index]
+                if (track.audioPropertiesScanned) continue
+                ensureActive()
+                result[index] = read(track)
+            }
         }
-        for ((index, track) in updates) {
-            result[index] = track
-        }
-        onBatch(result.asList().sortedWith(libraryOrder))
+        if (first < lastIndex) launch { fill() }
+        fill()
     }
     return result
 }
 
-internal suspend fun List<MusicTrack>.enrichSortedTracks(
-    read: (MusicTrack) -> MusicTrack,
-    onBatch: suspend (List<MusicTrack>) -> Unit = {},
-): List<MusicTrack> {
-    val result = readPendingTracks(read, onBatch) ?: return this
+internal suspend fun List<MusicTrack>.enrichSortedTracks(read: (MusicTrack) -> MusicTrack): List<MusicTrack> {
+    val result = readPendingTracks(read) ?: return this
     for (index in 1 until size) {
         if (libraryOrder.compare(result[index - 1], result[index]) > 0) {
             result.sortWith(libraryOrder)

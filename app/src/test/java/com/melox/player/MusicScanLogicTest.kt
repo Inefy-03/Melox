@@ -5,6 +5,10 @@ import com.melox.player.data.repository.customFolderPrefixForDocumentId
 import com.melox.player.data.repository.enrichSortedTracks
 import com.melox.player.data.repository.discoverDocumentTracks
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.AudioQuality
+import com.melox.player.model.resolveAudioQuality
+import com.melox.player.data.library.MusicLibrarySnapshotCodec
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import com.melox.player.data.repository.customFolderScopeForDocumentId
 import com.melox.player.data.repository.customFolderScopeMatches
@@ -89,22 +93,26 @@ class MusicScanLogicTest {
     }
 
     @Test
-    fun detailReadsPublishQualityInBoundedBatches() = runBlocking {
-        val tracks = List(130) { index ->
+    fun completedScanRestoresTitlesAndQualityTogetherWithoutReopeningFiles() = runBlocking {
+        val indexed = List(257) { index ->
             MusicTrack(index.toLong(), "Track $index", null, null, durationMs = 120_000L,
                 dateAddedEpochSeconds = 1L, dateModifiedEpochSeconds = 2L, fileName = "$index.flac",
                 fileSizeBytes = 100L, contentUri = "media/$index", titleSectionKey = "T",
-                titleSortKey = "%03d".format(index), audioPropertiesScanned = false)
+                titleSortKey = index.toString().padStart(3, '0'))
         }
-        val batches = mutableListOf<List<MusicTrack>>()
-        val result = tracks.enrichSortedTracks(
-            read = { it.copy(sampleRateHz = 96_000, bitDepth = 24, audioPropertiesScanned = true) },
-            onBatch = { batches += it },
-        )
-        assertEquals(2, batches.size)
-        assertEquals(128, batches.first().count(MusicTrack::audioPropertiesScanned))
-        assertEquals(130, batches.last().count(MusicTrack::audioPropertiesScanned))
-        assertTrue(result.all(MusicTrack::audioPropertiesScanned))
+        val completed = indexed.enrichSortedTracks { track ->
+            track.copy(title = "Tagged ${track.id}", sampleRateHz = 96_000,
+                bitDepth = if (track.id % 2 == 0L) 24 else 16, audioPropertiesScanned = true)
+        }
+        val bytes = ByteArrayOutputStream()
+        MusicLibrarySnapshotCodec.write(bytes, completed)
+        val restored = MusicLibrarySnapshotCodec.read(bytes.toByteArray().inputStream())
+        assertEquals(indexed.size, restored.size)
+        restored.forEach { track ->
+            assertEquals("Tagged ${track.id}", track.title)
+            assertEquals(if (track.id % 2 == 0L) AudioQuality.HI_RES else AudioQuality.SQ, track.resolveAudioQuality())
+        }
+        assertEquals(completed, restored.enrichSortedTracks { error("Cached song reopened") })
     }
 
     @Test

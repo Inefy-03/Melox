@@ -163,6 +163,7 @@ import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.library.rememberArtworkColor
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
+import com.melox.player.ui.component.library.prefetchArtwork
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.withTrackMetadata
@@ -459,9 +460,9 @@ fun MeloxApp(
         ),
     )
     var musicSortFieldOrdinal by rememberSaveable {
-        mutableIntStateOf(MusicSortField.TITLE.ordinal)
+        mutableIntStateOf(settings.musicSortFieldOrdinal)
     }
-    var musicSortDescending by rememberSaveable { mutableStateOf(false) }
+    var musicSortDescending by rememberSaveable { mutableStateOf(settings.musicSortDescending) }
     val songSearchQuery = rememberTextFieldState()
     var songSearchVisible by rememberSaveable { mutableStateOf(false) }
     var songSearchFocused by remember { mutableStateOf(false) }
@@ -893,6 +894,24 @@ fun MeloxApp(
         val rootScope = rememberCoroutineScope()
         val homeListState = rememberLazyListState()
         val songsListState = rememberLazyListState()
+        // Start the first cover requests before lazy rows mount. Visible rows share these loads.
+        LaunchedEffect(viewModel) {
+            if (currentRoute != AppRoute.ROOT || !settings.showSongListArtwork ||
+                visibleTabs.getOrNull(pagerState.currentPage) != BottomBarTab.SONGS
+            ) return@LaunchedEffect
+            val songs = viewModel.musicPresentation.first { it.queueItems.isNotEmpty() }.queueItems
+            if (currentRoute != AppRoute.ROOT || visibleTabs.getOrNull(pagerState.currentPage) != BottomBarTab.SONGS) {
+                return@LaunchedEffect
+            }
+            val first = songsListState.firstVisibleItemIndex
+            val pixels = with(density) { 48.dp.roundToPx() }
+            for (index in first until minOf(first + 4, songs.size)) {
+                val track = songs[index]
+                launch {
+                    prefetchArtwork(context, track.contentUri, track.dateModifiedEpochSeconds, track.fileSizeBytes, pixels)
+                }
+            }
+        }
         val songsSearchListState = rememberLazyListState()
         val themeSettingsListState = rememberLazyListState()
         var renderedBottomBarStyle by remember {

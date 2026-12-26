@@ -331,6 +331,10 @@ internal class DesktopLyrics(
 
     private fun skip(offset: Int): Boolean {
         val active = player ?: return false
+        if (offset < 0 && shouldRestartPreviousTrack(settings.previousTrackRestarts, active.currentPosition)) {
+            active.seekTo(0L)
+            return true
+        }
         val target = active.adjacentMediaItemIndex(offset) ?: return false
         active.seekToDefaultPosition(target)
         requestPlayback(true)

@@ -577,7 +577,9 @@ class PlaybackService : MediaSessionService() {
         val player = createPlayer(highPrecisionOutput)
         val publishColorOsMetadata = Build.VERSION.SDK_INT >= 36 &&
             (Build.BRAND.lowercase() in COLOR_OS_BRANDS || Build.MANUFACTURER.lowercase() in COLOR_OS_BRANDS)
-        sessionPlayer = PlaybackSessionPlayer(player, packageName, publishColorOsMetadata)
+        sessionPlayer = PlaybackSessionPlayer(player, packageName, publishColorOsMetadata) {
+            playbackLyricsSettings.previousTrackRestarts
+        }
         activePlayer = player
         playbackLyricsSettings = startupSettings
         desktopLyrics.updateSettings(startupSettings)

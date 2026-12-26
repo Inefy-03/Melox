@@ -77,6 +77,27 @@ class SystemTrackSkipIntegrationTest {
     }
 
     @Test
+    fun platformPreviousUsesTheCurrentRestartSettingAndFiveSecondBoundary() {
+        for ((enabled, position, expected) in listOf(
+            Triple(false, 6_000L, 0),
+            Triple(true, 5_000L, 0),
+            Triple(true, 5_001L, 1),
+        )) {
+            val fixture = Fixture(useLyricsPlayer = true, positionMs = position)
+            try {
+                val platform = PlatformMediaController(fixture.context, fixture.session.platformToken)
+                fixture.onMain {
+                    fixture.previousTrackRestarts = enabled
+                    platform.transportControls.skipToPrevious()
+                }
+                fixture.await { fixture.finishedInteractions > 0 }
+                assertEquals(listOf("seek:$expected", "play:$expected"), fixture.player.actions.toList())
+                fixture.onMain { assertEquals(0L, fixture.player.currentPosition) }
+            } finally { fixture.close() }
+        }
+    }
+
+    @Test
     fun platformMediaSessionPublishesAndClearsBothLyricKeys() {
         val fixture = Fixture(useLyricsPlayer = true)
         try {
@@ -100,7 +121,8 @@ class SystemTrackSkipIntegrationTest {
         } finally { fixture.close() }
     }
 
-    private class Fixture(useLyricsPlayer: Boolean = false) {
+    private class Fixture(useLyricsPlayer: Boolean = false, positionMs: Long = 0L) {
+        var previousTrackRestarts = true
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         lateinit var player: BufferingPlayer
@@ -111,9 +133,9 @@ class SystemTrackSkipIntegrationTest {
         init {
             lateinit var future: ListenableFuture<MediaController>
             onMain {
-                player = BufferingPlayer()
+                player = BufferingPlayer(positionMs)
                 val sessionPlayer = if (useLyricsPlayer) {
-                    PlaybackSessionPlayer(player, context.packageName, publishColorOsMetadata = false)
+                    PlaybackSessionPlayer(player, context.packageName, publishColorOsMetadata = false) { previousTrackRestarts }
                 } else player
                 session = MediaSession.Builder(context, sessionPlayer)
                     .setId("skip-test-${UUID.randomUUID()}")
@@ -145,12 +167,13 @@ class SystemTrackSkipIntegrationTest {
         fun close() = onMain { controller.release(); session.release(); player.release() }
     }
 
-    private class BufferingPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
+    private class BufferingPlayer(positionMs: Long) : SimpleBasePlayer(Looper.getMainLooper()) {
         val actions = CopyOnWriteArrayList<String>()
         private var current = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(
                 Player.COMMAND_PLAY_PAUSE, Player.COMMAND_GET_TIMELINE,
                 Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_METADATA,
+                Player.COMMAND_SEEK_TO_MEDIA_ITEM, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
                 Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
                 Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             ).build())
@@ -159,7 +182,7 @@ class SystemTrackSkipIntegrationTest {
             .setPlaylist(List(3) { index -> MediaItemData.Builder(index)
                 .setMediaItem(MediaItem.Builder().setMediaId("track-$index").build())
                 .setIsSeekable(true).setDurationUs(10_000_000L).build() })
-            .setCurrentMediaItemIndex(1).setContentPositionMs(0L).build()
+            .setCurrentMediaItemIndex(1).setContentPositionMs(positionMs).build()
 
         override fun getState(): State = current
 

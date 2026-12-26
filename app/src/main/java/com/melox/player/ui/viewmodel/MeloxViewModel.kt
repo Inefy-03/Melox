@@ -1390,6 +1390,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         if (restored.playbackPauseFade != previous.playbackPauseFade) {
             playbackController.setPlaybackPauseFade(restored.playbackPauseFade)
         }
+        if (restored.previousTrackRestarts != previous.previousTrackRestarts) {
+            playbackController.setPreviousTrackRestarts(restored.previousTrackRestarts)
+        }
         if (restored.customFolderUris != previous.customFolderUris || restored.skipShortAudio != previous.skipShortAudio) {
             viewModelScope.launch {
                 val previousScan = scanJob

@@ -8,6 +8,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import com.melox.player.model.LyricLine
 import org.json.JSONObject
 
@@ -45,6 +47,7 @@ internal class PlaybackSessionPlayer(
     player: Player,
     private val packageName: String,
     private val publishColorOsMetadata: Boolean,
+    private val previousTrackRestarts: () -> Boolean,
 ) :
     ForwardingSimpleBasePlayer(player) {
     private var lyrics: TrackLyrics? = null
@@ -52,6 +55,16 @@ internal class PlaybackSessionPlayer(
     private var notificationLyric: NotificationLyric? = null
 
     fun setPlaybackPlayer(player: Player) = setPlayer(player)
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        if (seekCommand == Player.COMMAND_SEEK_TO_PREVIOUS ||
+            seekCommand == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+        ) {
+            getPlayer().seekSystemPrevious(previousTrackRestarts())
+            return Futures.immediateVoidFuture()
+        }
+        return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+    }
 
     fun publishNotificationLyric(item: MediaItem?, text: NotificationLyricText?): Boolean {
         val next = if (item != null && text != null) {

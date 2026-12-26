@@ -2,11 +2,25 @@ package com.melox.player.optimization
 
 import androidx.media3.common.Player
 import com.melox.player.playback.resumeAfterSystemTrackSkip
+import com.melox.player.playback.seekSystemPrevious
 import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test
 
 class SystemTrackSkipTest {
+    @Test
+    fun previousUsesTheLiveSettingInsteadOfTheMedia3RestartThreshold() {
+        val source = PlayerSource()
+        source.index = 1
+        source.position = 6_000L
+        source.player.seekSystemPrevious(true)
+        source.position = 6_000L
+        source.player.seekSystemPrevious(false)
+        source.position = 5_000L
+        source.player.seekSystemPrevious(true)
+        assertEquals(listOf("restart:1:0", "seek:0", "seek:1"), source.actions)
+    }
+
     @Test
     fun pausedSkipResumesTheSelectedTrackAndPublishesIntentBeforeAudiblePlayback() {
         val source = PlayerSource()
@@ -51,6 +65,7 @@ class SystemTrackSkipTest {
 
     private class PlayerSource {
         var index = 0
+        var position = 0L
         var count = 2
         var state = Player.STATE_BUFFERING
         var playWhenReady = false
@@ -59,6 +74,9 @@ class SystemTrackSkipTest {
         val player = Proxy.newProxyInstance(Player::class.java.classLoader,
             arrayOf(Player::class.java)) { proxy, method, args ->
             when (method.name) {
+                "getCurrentPosition" -> position
+                "getCurrentMediaItemIndex" -> index
+                "seekTo" -> { position = args!![0] as Long; actions += "restart:$index:$position"; null }
                 "getMediaItemCount" -> count
                 "getPlaybackState" -> state
                 "getPlayWhenReady" -> playWhenReady

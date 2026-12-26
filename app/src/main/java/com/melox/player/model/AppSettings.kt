@@ -306,6 +306,7 @@ data class AppSettings(
     val lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     val showMiniPlayerLyrics: Boolean = true,
     val showArtworkLyrics: Boolean = false,
+    val superLyricEnabled: Boolean = true,
     val artworkLyricTextSizeSp: Int = DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP,
     val showNotificationLyrics: Boolean = false,
     val showDesktopLyrics: Boolean = false,

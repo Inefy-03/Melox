@@ -120,6 +120,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
             )
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
@@ -218,6 +219,7 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.ui)
     implementation(libs.reorderable)
+    implementation(libs.superlyric)
     implementation(files("../third_party/taglib/taglib-scan.aar"))
     implementation(libs.tinypinyin)
     testImplementation(libs.junit)

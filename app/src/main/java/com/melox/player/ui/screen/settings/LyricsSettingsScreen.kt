@@ -57,6 +57,7 @@ internal fun LyricsSettingsScreen(
     onShowArtworkLyricsChange: (Boolean) -> Unit,
     onArtworkLyricTextSizeChange: (Int) -> Unit,
     onShowNotificationLyricsChange: (Boolean) -> Unit,
+    onSuperLyricEnabledChange: (Boolean) -> Unit,
     onShowDesktopLyricsChange: (Boolean) -> Unit,
     onDesktopLyricsDisplayChange: (DesktopLyricsDisplay) -> Unit,
     onHideDesktopLyricsWhenPausedChange: (Boolean) -> Unit,
@@ -258,6 +259,11 @@ internal fun LyricsSettingsScreen(
                         )
                     }
                 }
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_superlyric),
+                    checked = settings.superLyricEnabled,
+                    onCheckedChange = onSuperLyricEnabledChange,
+                )
             }
         }
 

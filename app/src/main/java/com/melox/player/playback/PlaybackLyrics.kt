@@ -10,6 +10,7 @@ import com.melox.player.model.AppSettings
 import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
+import com.melox.player.model.PlaybackQueueItem
 import java.io.IOException
 import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
@@ -83,12 +84,21 @@ internal class PlaybackLyrics(
     private var loadJob: Job? = null
     private var annotationJob: Job? = null
     private var boundaryJob: Job? = null
+    private var superLyricJob: Job? = null
+    private var superLyricPublication: SuperLyricPublication? = null
+    private var superLyricPlaying = false
+    private var retrySuperLyricOnPlay = false
 
     fun update(player: Player?, settings: AppSettings, desktopEnabled: Boolean, refreshContentUri: String? = null) {
         this.player = player
+        if (this.settings.superLyricEnabled && !settings.superLyricEnabled) {
+            superLyricJob?.cancel()
+            superLyricPublication = null
+            SuperLyricPublisher.enqueueClear()
+        }
         this.settings = settings
         this.desktopEnabled = desktopEnabled
-        val target = if (desktopEnabled || settings.showNotificationLyrics) {
+        val target = if (desktopEnabled || settings.showNotificationLyrics || settings.superLyricEnabled) {
             player?.currentMediaItem?.toPlaybackQueueItem()?.takeIf { it.contentUri.isNotEmpty() }?.let { item ->
                 LyricsRequest(
                     mediaId = item.mediaId,
@@ -128,6 +138,11 @@ internal class PlaybackLyrics(
         updateDisplay()
     }
 
+    fun release() {
+        superLyricJob?.cancel()
+        if (settings.superLyricEnabled) SuperLyricPublisher.enqueueClear()
+    }
+
     private fun setDocument(value: LyricsDocument?) {
         if (document === value) return
         annotationJob?.cancel()
@@ -158,6 +173,7 @@ internal class PlaybackLyrics(
         boundaryJob?.cancel()
         val active = player
         val current = document
+        updateSuperLyric(active, current)
         render(active, current)
         boundaryJob = if (active?.isPlaying == true && current != null) scope.launch {
             while (isActive && active.isPlaying) {
@@ -176,6 +192,41 @@ internal class PlaybackLyrics(
             }
         } else null
     }
+
+    private fun updateSuperLyric(player: Player?, document: LyricsDocument?) {
+        val playing = player?.isPlaying == true
+        val resumed = playing && !superLyricPlaying
+        superLyricPlaying = playing
+        val track = if (settings.superLyricEnabled && player != null &&
+            player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+        ) player.currentMediaItem?.toPlaybackQueueItem() else null
+        val previous = superLyricPublication
+        if (track == null || document == null) {
+            superLyricJob?.cancel()
+            superLyricPublication = null
+            retrySuperLyricOnPlay = false
+            if (previous != null && (track == null || track.mediaId == previous.track.mediaId)) {
+                SuperLyricPublisher.enqueueClear()
+            }
+            return
+        }
+        val duration = player?.duration?.takeIf { it > 0L } ?: track.durationMs.coerceAtLeast(0L)
+        val publication = SuperLyricPublication(track, document, duration)
+        if (publication == previous && !(resumed && retrySuperLyricOnPlay)) return
+        superLyricJob?.cancel()
+        superLyricPublication = publication
+        retrySuperLyricOnPlay = false
+        superLyricJob = scope.launch {
+            retrySuperLyricOnPlay = !SuperLyricPublisher.isAvailable() ||
+                SuperLyricPublisher.publish(document, track, duration)
+        }
+    }
+
+    private data class SuperLyricPublication(
+        val track: PlaybackQueueItem,
+        val document: LyricsDocument,
+        val duration: Long,
+    )
 
     private fun render(player: Player?, document: LyricsDocument?) {
         val desktopDocument = annotatedDocument.takeIf { settings.autoDesktopLyricsReading } ?: document

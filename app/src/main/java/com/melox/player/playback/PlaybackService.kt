@@ -845,6 +845,7 @@ class PlaybackService : MediaSessionService() {
         (application as MeloxApplication).checkpointListening = null
         trackTransitions.release()
         sessionLyricsJob?.cancel()
+        playbackLyrics.release()
         desktopLyrics.release()
         flushListening()
         updateAudioEffectSession(C.AUDIO_SESSION_ID_UNSET)

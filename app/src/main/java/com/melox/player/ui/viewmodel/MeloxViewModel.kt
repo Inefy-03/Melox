@@ -612,6 +612,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowNotificationLyrics(enabled) }
     }
 
+    fun setSuperLyricEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSuperLyricEnabled(enabled) }
+    }
+
     fun setShowDesktopLyrics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowDesktopLyrics(enabled) }
     }

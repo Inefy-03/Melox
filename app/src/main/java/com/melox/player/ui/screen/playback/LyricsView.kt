@@ -59,6 +59,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -2442,7 +2443,7 @@ private fun DrawScope.drawLyricPhonetics(
         if (fade != null && time != null) {
             for (index in caption.glyphs) {
                 val unit = row.layouts[index]
-                val scale = unit.scaleAt(time, fade)
+                val scale = unit.scaleAt(time)
                 val rise = unit.glyph.floatAt(fade, scale) * effectScale
                 lift = minOf(lift, lyricReadingLift(rise, unit.height, scale, strength))
             }
@@ -3032,9 +3033,14 @@ private class PreparedLyricLineCache(
             warmup.ensureActive()
             synchronized(entries) { entries[key]?.let { return it } }
         }
-        val raster = prepareLyricTextRaster(layout, color, density, direction, remainingBytes)
-        remainingBytes -= raster?.byteCount ?: 0L
-        val padding = raster?.padding?.toFloat() ?: lyricGlyphOutsetPx(style.fontSize.value)
+        val latinRuns = if (wordEffects && text.any { it in 'A'..'Z' || it in 'a'..'z' }) {
+            LyricRunRasterizer(layout, color)
+        } else null
+        val paragraphRaster by lazy(LazyThreadSafetyMode.NONE) {
+            prepareLyricTextRaster(layout, color, density, direction, remainingBytes)?.also {
+                remainingBytes -= it.byteCount
+            }
+        }
         val clustersByRow = clusters.indices.groupBy { clusters[it].row }
         val rows = (0 until layout.lineCount).map { row ->
             val top = layout.getLineTop(row)
@@ -3097,8 +3103,20 @@ private class PreparedLyricLineCache(
                 )
                 val left = cluster.bounds.left
                 val right = cluster.bounds.right
-                val origin = Offset(left, top)
-                val bounds = Rect(
+                val isolated = if (latinRuns != null && !cluster.rtl && content.all {
+                        it in '!'..'~' || it in '\u00c0'..'\u024f' ||
+                            it in '\u0300'..'\u036f' || it in '\u2010'..'\u201f'
+                    }) {
+                    latinRuns.render(layoutText.layoutOffsets[cluster.range.first],
+                        layoutText.layoutOffsets[cluster.range.last] + 1, row, left, remainingBytes)
+                } else null
+                remainingBytes -= isolated?.first?.byteCount ?: 0L
+                val raster = isolated?.first ?: paragraphRaster
+                val padding = raster?.padding?.toFloat() ?: lyricGlyphOutsetPx(style.fontSize.value)
+                val origin = Offset(left, top) - (isolated?.second ?: Offset.Zero)
+                val bounds = if (isolated != null) {
+                    Rect(-origin, Size(isolated.first.image.width.toFloat(), isolated.first.image.height.toFloat()))
+                } else Rect(
                     if (left <= nativeLeft) -padding else 0f,
                     if (row == 0) -padding else 0f,
                     right - left + if (right >= nativeRight) padding else 0f,
@@ -3291,9 +3309,9 @@ private fun DrawScope.drawStaticLyricRow(
 private fun RowRenderData.revealFade(distance: Float, width: Float) =
     lyricFadeBounds(startDistance, endDistance, distance, minOf(width, endDistance - startDistance).coerceAtLeast(1f))
 
-private fun SyllableLayout.scaleAt(time: Long, fade: LyricFadeBounds): Float {
+private fun SyllableLayout.scaleAt(time: Long): Float {
     val pulse = glyphPulse ?: return 1f
-    if (!effects.scale || fade.endX <= glyph.startDistance ||
+    if (!effects.scale ||
         time <= animationSource.startTimeMs || time >= animationSource.endTimeMs
     ) return 1f
     return pulse.scale(pulse.valueAt(time))
@@ -3351,7 +3369,7 @@ private fun DrawScope.drawRowText(
             }
             continue
         }
-        val pulse = layout.glyphPulse.takeUnless { untouched }
+        val pulse = layout.glyphPulse
         val pulseValue = pulse?.valueAt(positionMs) ?: 0f
         val glyphScale = if (layout.effects.scale) pulse?.scale(pulseValue) ?: 1f else 1f
         val scaledGlyph = 1f + (glyphScale - 1f) * motionStrength

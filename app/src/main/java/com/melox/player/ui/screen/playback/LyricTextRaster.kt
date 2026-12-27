@@ -1,6 +1,10 @@
 package com.melox.player.ui.screen.playback
 
 import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.text.TextPaint
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -184,4 +188,38 @@ internal fun prepareLyricGlyphGlow(
     return LyricGlyphGlow(coverage.asImageBitmap(),
         Offset((start - raster.padding + offset[0]).toFloat(), (top - raster.padding + offset[1]).toFloat()),
         ColorFilter.tint(color))
+}
+
+/** Keep paragraph positions, but give each moving Latin cluster its own ink, including overhang. */
+internal class LyricRunRasterizer(private val layout: TextLayoutResult, private val color: Color) {
+    private val input = layout.layoutInput
+    private val textStyle = input.style
+    private val text = input.text.text
+    private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = input.fontFamilyResolver.resolve(textStyle.fontFamily, textStyle.fontWeight ?: FontWeight.Normal).value as Typeface
+        textSize = with(input.density) { textStyle.fontSize.toPx() }
+        isLinearText = true
+        this.color = this@LyricRunRasterizer.color.toArgb()
+        fontFeatureSettings = textStyle.fontFeatureSettings
+        if (textStyle.letterSpacing.isEm) letterSpacing = textStyle.letterSpacing.value
+        if (textStyle.letterSpacing.isSp) letterSpacing = with(input.density) { textStyle.letterSpacing.toPx() } / textSize
+    }
+    private val ink = android.graphics.Rect()
+
+    fun render(start: Int, end: Int, row: Int, left: Float, maxBytes: Long): Pair<LyricTextRaster, Offset>? {
+        paint.getTextBounds(text, start, end, ink)
+        if (ink.isEmpty) return null
+        val baseline = layout.getLineBaseline(row)
+        val x = kotlin.math.floor(left + ink.left) - 2f
+        val y = kotlin.math.floor(baseline + ink.top) - 2f
+        val width = ceil(left + ink.right - x).toInt() + 2
+        val height = ceil(baseline + ink.bottom - y).toInt() + 2
+        if (width > 4096 || height > 4096 || width * height * 4L > maxBytes) return null
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bitmap).drawTextRun(
+            text, start, end, layout.getLineStart(row), layout.getLineEnd(row),
+            left - x, baseline - y, false, paint,
+        )
+        return LyricTextRaster(bitmap.asImageBitmap(), 0, color) to Offset(x, y)
+    }
 }

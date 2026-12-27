@@ -320,6 +320,16 @@ class LyricRenderGeometryTest {
     }
 
     @Test
+    fun englishWordPulsesOverlapBeforeTheLastLetterIsHighlighted() {
+        val letters = List(4) { PreparedLyricGlyphPulse(0, 3000, it, 4) }
+        for (letter in letters) {
+            val value = letter.valueAt(1200)
+            assertTrue(letter.scale(value) > 1f)
+            assertTrue(letter.glowAlpha(value) > 0f)
+        }
+    }
+
+    @Test
     fun preparedGlyphPulsePreservesScaleAndGlowForLongAndShortWords() {
         for (duration in listOf(0L, 400L, 1_900L, 4_800L)) {
             val start = 1_000L

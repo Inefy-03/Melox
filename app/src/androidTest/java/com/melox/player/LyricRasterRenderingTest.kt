@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Paint
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.melox.player.ui.screen.playback.LyricRunRasterizer
 import com.melox.player.ui.screen.playback.drawLyricForeground
 import com.melox.player.ui.screen.playback.drawLyricRasterOrText
 import com.melox.player.ui.screen.playback.prepareLyricGlyphGlow
@@ -45,6 +47,29 @@ class LyricRasterRenderingTest {
         createFontFamilyResolver(InstrumentationRegistry.getInstrumentation().targetContext),
         density, LayoutDirection.Ltr,
     ).measure(text, TextStyle(fontSize = 32.sp))
+
+    @Test
+    fun movingLetterContainsOnlyItsOwnInkWithRoomForOverhang() {
+        val layout = measure("Hey, hey")
+        val runs = LyricRunRasterizer(layout, Color.White)
+        val left = layout.getBoundingBox(2).left
+        val (raster, offset) = requireNotNull(runs.render(2, 3, 0, left, 100_000))
+        val actual = render { raster.draw(this, offset + Offset(40f, 40f), 0f, raster.image.width.toFloat()) }
+        val expected = render {
+            drawIntoCanvas { canvas ->
+                val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG or
+                    android.graphics.Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    textSize = 32f
+                    isLinearText = true
+                    color = android.graphics.Color.WHITE
+                }
+                canvas.nativeCanvas.drawTextRun("Hey, hey", 2, 3, 0, 8, left + 40f,
+                    layout.firstBaseline + 40f, false, paint)
+            }
+        }
+        assertTrue(actual.any { it != 0 })
+        assertArrayEquals(expected, actual)
+    }
 
     @Test
     fun narrowLogicalConstraintsDoNotCropAnOverflowingGlyphFromItsRaster() {

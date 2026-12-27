@@ -28,6 +28,7 @@ import com.melox.player.ui.component.LocalGlassSearchPage
 import com.melox.player.ui.component.publishBottomSearchAction
 import com.melox.player.ui.component.registerGlassSearchSession
 import com.melox.player.ui.navigation.LocalOrdinaryBackDispatcherOwner
+import com.melox.player.ui.navigation.LocalPageBackEnabled
 import com.melox.player.ui.navigation.LocalWindowBackDispatcherOwner
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +138,8 @@ internal fun LibrarySearchBar(
     val searchBackOwner = LocalWindowBackDispatcherOwner.current.takeIf { onBackRequest != null }
         ?: ordinaryBackOwner
         ?: checkNotNull(LocalNavigationEventDispatcherOwner.current)
-    val ordinaryBackEnabled = onBackRequest == null && visible && backEnabled &&
+    val searchActive = backEnabled && LocalPageBackEnabled.current
+    val ordinaryBackEnabled = onBackRequest == null && visible && searchActive &&
         ordinaryBackOwner != null &&
         lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     // Activity 1.13 otherwise registers BackHandler in the disabled entry dispatcher.
@@ -147,7 +149,7 @@ internal fun LibrarySearchBar(
         }
     }
     registerGlassSearchSession(
-        visible, backEnabled, queryState, label, focused, onFocusedChange,
+        visible, searchActive, queryState, label, focused, onFocusedChange,
     ) { onVisibleChange(false) }
 }
 

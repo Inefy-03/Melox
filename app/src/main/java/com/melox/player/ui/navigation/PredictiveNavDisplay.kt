@@ -33,6 +33,8 @@ import top.yukonga.miuix.kmp.nav.transition.NavMotion
 import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+internal val LocalPageBackEnabled = compositionLocalOf { true }
+
 internal val LocalWindowBackDispatcherOwner =
     compositionLocalOf<NavigationEventDispatcherOwner?> { null }
 
@@ -145,7 +147,8 @@ fun PredictiveNavDisplay(
     )
     CompositionLocalProvider(
         LocalNavigationEventDispatcherOwner provides pageDispatcherOwner,
-        LocalWindowBackDispatcherOwner provides dispatcherOwner.takeIf { backEnabled },
+        LocalPageBackEnabled provides pageBackEnabled,
+        LocalWindowBackDispatcherOwner provides dispatcherOwner,
         LocalOrdinaryBackDispatcherOwner provides dispatcherOwner.takeIf {
             backEnabled && !predictiveBackEnabled
         },

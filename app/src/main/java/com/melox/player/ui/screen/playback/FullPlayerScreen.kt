@@ -1040,6 +1040,9 @@ internal fun FullPlayerScreen(
                                     }
                                     Spacer(Modifier.height(LANDSCAPE_PLAYER_ARTWORK_TO_PROGRESS_SPACING))
                                     PlayerDetails(
+                                        currentTrack = currentTrack,
+                                        playerActive = playerActive,
+                                        playbackBackgroundDark = playbackBackgroundDark,
                                         primaryControlAlpha = primaryControlAlpha,
                                         immersiveMode = immersiveMode,
                                         onToggleImmersiveMode = onToggleImmersiveMode,
@@ -1320,6 +1323,9 @@ internal fun FullPlayerScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         PlayerDetails(
+                                            currentTrack = currentTrack,
+                                            playerActive = playerActive,
+                                            playbackBackgroundDark = playbackBackgroundDark,
                                             primaryControlAlpha = primaryControlAlpha,
                                             immersiveMode = immersiveMode,
                                             onToggleImmersiveMode = onToggleImmersiveMode,
@@ -1529,6 +1535,9 @@ internal fun FullPlayerScreen(
                                 },
                                 detailsContent = {
                                     PlayerDetails(
+                                        currentTrack = currentTrack,
+                                        playerActive = playerActive,
+                                        playbackBackgroundDark = playbackBackgroundDark,
                                         primaryControlAlpha = primaryControlAlpha,
                                         primaryControlsBackdrop = controlsBackdrop,
                                         primaryControlsBackdropAlpha = {

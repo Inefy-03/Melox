@@ -638,6 +638,11 @@
     <string name="welcome_continue">続ける</string>
     <string name="lyrics_advance">次の行を早めに表示</string>
     <string name="lyrics_advance_summary">文字単位のタイミングがある歌詞では、次の行を最大 2 秒早く表示します。各文字のアニメーションは元のタイミングのままです（複数の歌い手がいる歌詞は対象外）。</string>
+    <string name="spectrum_off">非表示</string>
+    <string name="progress_info_title">進行状況バーの下に表示する情報</string>
+    <string name="progress_info_device">再生デバイス</string>
+    <string name="progress_info_format">音声形式</string>
+    <string name="progress_info_quality">音質</string>
     <string name="lyric_matches_collapse">折りたたむ</string>
     <plurals name="lyric_matches_expand">
         <item quantity="other">すべて表示（全%1$d行）</item>

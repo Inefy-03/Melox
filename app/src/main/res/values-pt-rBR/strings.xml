@@ -644,6 +644,11 @@
     <string name="welcome_continue">Continuar</string>
     <string name="lyrics_advance">Troca antecipada de linha</string>
     <string name="lyrics_advance_summary">Exibir a próxima linha da letra sincronizada até 2 segundos antes. A animação das palavras mantém a sincronização original (letras com vários vocalistas não são afetadas).</string>
+    <string name="spectrum_off">Desativado</string>
+    <string name="progress_info_title">Informações abaixo da barra de progresso</string>
+    <string name="progress_info_device">Dispositivo de reprodução</string>
+    <string name="progress_info_format">Formato de áudio</string>
+    <string name="progress_info_quality">Qualidade do áudio</string>
     <string name="lyric_matches_collapse">Recolher</string>
     <plurals name="lyric_matches_expand">
         <item quantity="one">Mostrar %1$d linha</item>

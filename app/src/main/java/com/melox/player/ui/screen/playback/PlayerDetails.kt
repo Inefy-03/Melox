@@ -1,4 +1,6 @@
 package com.melox.player.ui.screen.playback
+import com.melox.player.ui.ProgressInfoLabel
+import com.melox.player.model.MusicTrack
 
 import android.os.Build
 import top.yukonga.miuix.kmp.icon.symbol.*
@@ -112,6 +114,9 @@ internal fun PlayerDetails(
     onOpenQueue: () -> Unit,
     onOpenTrackActions: () -> Unit,
     modifier: Modifier = Modifier,
+    currentTrack: MusicTrack? = null,
+    playerActive: Boolean = true,
+    playbackBackgroundDark: Boolean = false,
     primaryControlAlpha: Float? = null,
     primaryControlsBackdrop: Backdrop? = null,
     primaryControlsBackdropAlpha: () -> Float = { 1f },
@@ -135,6 +140,9 @@ internal fun PlayerDetails(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlayerProgress(
+                currentTrack = currentTrack,
+                playerActive = playerActive,
+                playbackBackgroundDark = playbackBackgroundDark,
                 positionMs = positionMs,
                 durationMs = playback.durationMs,
                 playbackIteration = playback.playbackIteration,
@@ -397,6 +405,9 @@ private val PlayerProgressGlowDurationMillis = (
 
 @Composable
 private fun PlayerProgress(
+    currentTrack: MusicTrack?,
+    playerActive: Boolean,
+    playbackBackgroundDark: Boolean,
     positionMs: () -> Long,
     durationMs: Long,
     playbackIteration: Long,
@@ -602,22 +613,34 @@ private fun PlayerProgress(
                 )
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset(y = PLAYER_PROGRESS_LABEL_OFFSET),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            if (enabled) {
-                PlayerElapsedTime(displayedPosition, labelColor)
-            } else {
-                Text(unavailableTime, style = MiuixTheme.textStyles.footnote1, color = labelColor)
+        androidx.compose.ui.layout.Layout(
+            modifier = Modifier.fillMaxWidth().offset(y = PLAYER_PROGRESS_LABEL_OFFSET),
+            content = {
+                if (enabled) {
+                    PlayerElapsedTime(displayedPosition, labelColor)
+                } else {
+                    Text(unavailableTime, style = MiuixTheme.textStyles.footnote1, color = labelColor)
+                }
+                Text(
+                    text = if (enabled) remember(durationMs) { formatPlayerProgressTime(durationMs) } else unavailableTime,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = labelColor,
+                )
+                Box { ProgressInfoLabel(currentTrack, labelColor, playerActive, playbackBackgroundDark) }
+            },
+        ) { children, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val elapsed = children[0].measure(loose)
+            val total = children[1].measure(loose)
+            val width = constraints.maxWidth
+            val available = (width - 2 * maxOf(elapsed.width, total.width)).coerceIn(0, (width * .6f).toInt())
+            val device = children[2].measure(loose.copy(maxWidth = available))
+            val height = maxOf(elapsed.height, total.height, device.height)
+            layout(width, height) {
+                elapsed.placeRelative(0, (height - elapsed.height) / 2)
+                total.placeRelative(width - total.width, (height - total.height) / 2)
+                device.place((width - device.width) / 2, (height - device.height) / 2)
             }
-            Text(
-                text = if (enabled) remember(durationMs) { formatPlayerProgressTime(durationMs) } else unavailableTime,
-                style = MiuixTheme.textStyles.footnote1,
-                color = labelColor,
-            )
         }
     }
 }

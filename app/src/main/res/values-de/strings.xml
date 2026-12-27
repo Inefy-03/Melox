@@ -644,6 +644,11 @@
     <string name="welcome_continue">Weiter</string>
     <string name="lyrics_advance">Frühzeitiger Leitungswechsel</string>
     <string name="lyrics_advance_summary">Die nächste Zeile wortweise synchronisierter Liedtexte bis zu 2 Sekunden früher anzeigen. Die Wortanimation behält ihr ursprüngliches Timing bei (Liedtexte mit mehreren Stimmen sind nicht betroffen).</string>
+    <string name="spectrum_off">Aus</string>
+    <string name="progress_info_title">Info unter der Fortschrittsleiste</string>
+    <string name="progress_info_device">Wiedergabegerät</string>
+    <string name="progress_info_format">Audioformat</string>
+    <string name="progress_info_quality">Audioqualität</string>
     <string name="lyric_matches_collapse">Einklappen</string>
     <plurals name="lyric_matches_expand">
         <item quantity="one">%1$d Zeile anzeigen</item>

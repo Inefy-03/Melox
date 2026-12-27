@@ -2070,6 +2070,7 @@ fun MeloxApp(
             if (customBackgroundCardOpacityPreview == settings.customBackgroundCardOpacityPercent) customBackgroundCardOpacityPreview = null
         }
         CompositionLocalProvider(
+            LocalPlayerFeatures provides settings,
             LocalTrackMutationActions provides TrackMutationActions(
                 hiddenContentUris = hiddenTrackUris,
                 onHide = viewModel::hideTrack,
@@ -2474,6 +2475,7 @@ fun MeloxApp(
                                                             onOpenPlaybackStyle = {
                                                                 currentRoute = AppRoute.PLAYBACK_STYLE_SETTINGS
                                                             },
+                                                            onProgressInfoChange = viewModel::setProgressInfo,
                                                             onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,
                                                             onShowSongListArtworkChange =
                                                                 viewModel::setShowSongListArtwork,

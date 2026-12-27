@@ -91,6 +91,9 @@ fun usesDarkPlaybackBackground(
  *
  * [LIQUID_GLASS] is persisted like the other values; runtime support is gated by the UI layer.
  */
+enum class ProgressInfo { OFF, DEVICE, QUALITY, FORMAT, BITRATE, SAMPLE_RATE }
+
+
 enum class BottomBarStyle {
     NORMAL,
     FLOATING,
@@ -337,6 +340,7 @@ data class AppSettings(
     val showLyricsRomanization: Boolean = true,
     val lyricsTranslationLanguage: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     val showMiniPlayerLyrics: Boolean = true,
+    val progressInfo: ProgressInfo = ProgressInfo.DEVICE,
     val showArtworkLyrics: Boolean = false,
     val artworkLyricTextSizeSp: Int = DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP,
     val showNotificationLyrics: Boolean = false,

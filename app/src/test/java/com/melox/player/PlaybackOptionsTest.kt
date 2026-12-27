@@ -1,5 +1,9 @@
 package com.melox.player
 
+import android.media.AudioDeviceInfo
+import com.melox.player.ui.OutputKind
+import com.melox.player.ui.builtInOutputKind
+import com.melox.player.ui.outputKind
 import androidx.compose.runtime.MonotonicFrameClock
 import com.melox.player.playback.remainingExtensionSeconds
 import com.melox.player.playback.nextItemIndexAfterExtendedTimer
@@ -31,6 +35,31 @@ import kotlinx.coroutines.yield
 import kotlin.math.roundToInt
 
 class PlaybackOptionsTest {
+    @Test
+    fun builtInDevicePrioritizesFoldsAndKeepsPadsInSmallWindows() {
+        assertEquals(OutputKind.FOLD, builtInOutputKind(true, 720, 720))
+        assertEquals(OutputKind.FOLD, builtInOutputKind(true, 360, 360))
+        assertEquals(OutputKind.PHONE, builtInOutputKind(false, 360, 360))
+        assertEquals(OutputKind.PHONE, builtInOutputKind(false, 390, 599))
+        assertEquals(OutputKind.PAD, builtInOutputKind(false, 600, 0))
+        assertEquals(OutputKind.PAD, builtInOutputKind(false, 360, 800))
+    }
+
+    @Test
+    fun playbackDeviceUsesOnlyReportedBluetoothCategories() {
+        assertEquals(OutputKind.BLUETOOTH, outputKind(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+        assertEquals(OutputKind.BLUETOOTH, outputKind(AudioDeviceInfo.TYPE_BLUETOOTH_SCO))
+        assertEquals(OutputKind.HEADPHONES, outputKind(AudioDeviceInfo.TYPE_BLE_HEADSET))
+        assertEquals(OutputKind.SPEAKER, outputKind(AudioDeviceInfo.TYPE_BLE_SPEAKER))
+        assertEquals(OutputKind.PHONE, outputKind(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        assertEquals(OutputKind.WIRED, outputKind(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
+        assertEquals(OutputKind.USB, outputKind(AudioDeviceInfo.TYPE_USB_HEADSET))
+        assertEquals(OutputKind.HDMI, outputKind(AudioDeviceInfo.TYPE_HDMI_ARC))
+        assertEquals(OutputKind.CAST, outputKind(AudioDeviceInfo.TYPE_REMOTE_SUBMIX))
+        assertEquals(OutputKind.OTHER, outputKind(AudioDeviceInfo.TYPE_UNKNOWN))
+    }
+
+
     @Test
     fun shortIncomingClipCannotReinstateALongBeatPlan() {
         val tail = transitionAnalysis(120.0, 0.8, 148_000).copy(

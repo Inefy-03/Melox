@@ -1,6 +1,9 @@
 package com.melox.player.playback
 
 import android.content.Context
+import android.media.AudioTrack
+import java.lang.ref.WeakReference
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -16,6 +19,10 @@ import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 
+internal object PlaybackOutput {
+    val current = MutableStateFlow<WeakReference<AudioTrack>?>(null)
+}
+
 @UnstableApi
 internal class PrecisionRenderersFactory(
     context: Context,
@@ -23,6 +30,7 @@ internal class PrecisionRenderersFactory(
     private val replayGainMultiplier: () -> Float,
     private val equalizerGains: () -> List<Float>,
     private val stemMixer: TransitionStemMixer,
+    private val isActiveDeck: () -> Boolean,
     private val onFloatOutputChanged: (Boolean) -> Unit,
 ) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
@@ -65,21 +73,55 @@ internal class PrecisionRenderersFactory(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean,
-    ): AudioSink = object : ForwardingAudioSink(
-        DefaultAudioSink.Builder(context)
-            .setAudioProcessorChain(PcmPlaybackProcessorChain(equalizerGains = equalizerGains, gain = replayGainMultiplier, stemMixer = stemMixer))
-            .setEnableFloatOutput(highPrecisionEnabled)
-            .setEnableAudioOutputPlaybackParameters(false)
-            .build(),
-    ) {
-        override fun setListener(listener: AudioSink.Listener) {
-            super.setListener(object : AudioSink.Listener by listener {
-                override fun onAudioTrackInitialized(config: AudioSink.AudioTrackConfig) {
-                    listener.onAudioTrackInitialized(config)
-                    onFloatOutputChanged(highPrecisionEnabled && config.encoding == C.ENCODING_PCM_FLOAT)
+    ): AudioSink {
+        var output: WeakReference<AudioTrack>? = null
+        return object : ForwardingAudioSink(
+            DefaultAudioSink.Builder(context)
+                .setAudioTrackProvider { config, attributes, sessionId, trackContext ->
+                    DefaultAudioSink.AudioTrackProvider.DEFAULT
+                        .getAudioTrack(config, attributes, sessionId, trackContext)
+                        .also { output = WeakReference(it) }
                 }
+                .setAudioProcessorChain(
+                    PcmPlaybackProcessorChain(
+                        equalizerGains = equalizerGains,
+                        stemMixer = stemMixer,
+                        gain = replayGainMultiplier,
+                    ),
+                )
+                .setEnableFloatOutput(highPrecisionEnabled)
+                .setEnableAudioOutputPlaybackParameters(false)
+                .build(),
+        ) {
+            override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+                val position = super.getCurrentPositionUs(sourceEnded)
+                if (position != AudioSink.CURRENT_POSITION_NOT_SET) {
+                    if (isActiveDeck() && PlaybackOutput.current.value !== output) {
+                        PlaybackOutput.current.value = output
+                    }
+                }
+                return position
+            }
 
-            })
+            override fun flush() {
+                PlaybackOutput.current.compareAndSet(output, null)
+                super.flush()
+            }
+
+            override fun release() {
+                PlaybackOutput.current.compareAndSet(output, null)
+                super.release()
+            }
+
+            override fun setListener(listener: AudioSink.Listener) {
+                super.setListener(object : AudioSink.Listener by listener {
+                    override fun onAudioTrackInitialized(config: AudioSink.AudioTrackConfig) {
+                        listener.onAudioTrackInitialized(config)
+                        onFloatOutputChanged(highPrecisionEnabled && config.encoding == C.ENCODING_PCM_FLOAT)
+                    }
+
+                })
+            }
         }
     }
 }

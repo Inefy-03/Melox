@@ -966,7 +966,10 @@ class PlaybackService : MediaLibraryService() {
         val gain = createReplayGain()
         lateinit var deck: ExoPlayer
         val mixer = TransitionStemMixer()
-        val renderersFactory = PrecisionRenderersFactory(this, highPrecision, { gain.multiplier }, { equalizerGains }, mixer) { active ->
+        val renderersFactory = PrecisionRenderersFactory(
+            this, highPrecision, { gain.multiplier }, { equalizerGains }, mixer,
+            isActiveDeck = { deck === activePlayer },
+        ) { active ->
             serviceScope.launch {
                 if (::trackTransitions.isInitialized && deck in deckReplayGains) {
                     deckFloatOutputs[deck] = active

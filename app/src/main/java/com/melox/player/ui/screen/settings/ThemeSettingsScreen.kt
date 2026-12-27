@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
+import com.melox.player.model.ProgressInfo
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.MIN_INTERFACE_SCALE_PERCENT
 import com.melox.player.model.MAX_INTERFACE_SCALE_PERCENT
@@ -85,6 +86,7 @@ fun ThemeSettingsScreen(
     onDynamicColorSpecChange: (ThemeColorSpec) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
     onOpenPlaybackStyle: () -> Unit,
+    onProgressInfoChange: (ProgressInfo) -> Unit,
     onKeepPlayerScreenOnChange: (Boolean) -> Unit,
     onShowSongListArtworkChange: (Boolean) -> Unit,
     onAllowRectangularSongListArtworkChange: (Boolean) -> Unit,
@@ -340,6 +342,19 @@ fun ThemeSettingsScreen(
                                 StylePreferenceValue(stringResource(settings.coverShape.playbackStyleLabelRes))
                             },
                             onClick = onOpenPlaybackStyle,
+                        )
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.progress_info_title),
+                            items = listOf(
+                                stringResource(R.string.spectrum_off),
+                                stringResource(R.string.progress_info_device),
+                                stringResource(R.string.progress_info_quality),
+                                stringResource(R.string.progress_info_format),
+                                stringResource(R.string.song_info_bitrate),
+                                stringResource(R.string.song_info_sample_rate),
+                            ),
+                            selectedIndex = settings.progressInfo.ordinal,
+                            onSelectedIndexChange = { onProgressInfoChange(ProgressInfo.entries[it]) },
                         )
                         SwitchPreference(
                             title = stringResource(R.string.settings_keep_player_screen_on),

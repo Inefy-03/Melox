@@ -672,9 +672,30 @@
     <string name="welcome_continue">Continue</string>
     <string name="lyrics_advance">Early line switching</string>
     <string name="lyrics_advance_summary">Show the next line of word-timed lyrics up to 2 seconds early. Word animation keeps its original timing (multi-singer lyrics are unaffected).</string>
+    <string name="feature_spectrum">Audio spectrum</string>
+    <string name="spectrum_off">Off</string>
+    <string name="spectrum_bars">Bars</string>
+    <string name="spectrum_wave">Waves</string>
+    <string name="feature_barprogress">Mini player progress bar</string>
+    <string name="progress_info_title">Info below progress bar</string>
+    <string name="progress_info_device">Playback device</string>
+    <string name="progress_info_format">Audio format</string>
+    <string name="progress_info_quality">Audio quality</string>
     <string name="lyric_matches_collapse">Collapse</string>
     <plurals name="lyric_matches_expand">
         <item quantity="one">Show %1$d line</item>
         <item quantity="other">Show all %1$d lines</item>
     </plurals>
+    <string name="output_fold" translatable="false">Fold</string>
+    <string name="output_pad" translatable="false">Pad</string>
+    <string name="output_phone" translatable="false">Phone</string>
+    <string name="output_headphones" translatable="false">Bluetooth Headphones</string>
+    <string name="output_speaker" translatable="false">Bluetooth Speaker</string>
+    <string name="output_car" translatable="false">Car</string>
+    <string name="output_bluetooth" translatable="false">Bluetooth Device</string>
+    <string name="output_wired" translatable="false">Wired Headphones</string>
+    <string name="output_usb" translatable="false">USB</string>
+    <string name="output_hdmi" translatable="false">HDMI</string>
+    <string name="output_cast" translatable="false">Wireless Display</string>
+    <string name="output_other" translatable="false">Audio Device</string>
 </resources>

@@ -54,6 +54,7 @@ import com.melox.player.data.playlist.replacePlaylistTracks
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
+import com.melox.player.model.ProgressInfo
 import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.EqualizerEditSession
 import com.melox.player.model.EqualizerSettings
@@ -655,6 +656,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowMiniPlayerLyrics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowMiniPlayerLyrics(enabled) }
+    }
+
+    fun setProgressInfo(info: ProgressInfo) {
+        viewModelScope.launch { settingsRepository.setProgressInfo(info) }
     }
 
     fun setShowArtworkLyrics(enabled: Boolean) {

@@ -205,6 +205,7 @@ configurations.configureEach {
 dependencies {
     implementation(files("libs/media3-decoder-ffmpeg-1.12.0-rc01-ffmpeg9.1-arm64-v8a.aar"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.window)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)

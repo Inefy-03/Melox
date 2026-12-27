@@ -31,6 +31,7 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.AppSettings
+import com.melox.player.model.ProgressInfo
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.defaultNavigationOptions
 import com.melox.player.model.navigationOptionsStyle
@@ -300,6 +301,8 @@ class SettingsRepository(context: Context) {
                 ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
                 ?: LyricsTranslationLanguage.AUTO,
             showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
+            progressInfo = preferences[Keys.ProgressInfo]?.let { enumValueOrDefault(it, ProgressInfo.DEVICE) }
+                ?: if (preferences[Keys.BluetoothName] == false) ProgressInfo.OFF else ProgressInfo.DEVICE,
             showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
             artworkLyricTextSizeSp = (preferences[Keys.ArtworkLyricTextSizeSp] ?: DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP)
                 .coerceIn(ArtworkLyricTextSizeRange),
@@ -810,6 +813,13 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.ShowMiniPlayerLyrics] = enabled }
     }
 
+    suspend fun setProgressInfo(info: ProgressInfo) {
+        dataStore.edit {
+            it[Keys.ProgressInfo] = info.name
+            it.remove(Keys.BluetoothName)
+        }
+    }
+
     suspend fun setShowArtworkLyrics(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowArtworkLyrics] = enabled }
     }
@@ -1242,6 +1252,8 @@ class SettingsRepository(context: Context) {
         val ShowLyricsRomanization = booleanPreferencesKey("show_lyrics_romanization")
         val LyricsTranslationLanguage = stringPreferencesKey("lyrics_translation_language")
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")
+        val ProgressInfo = stringPreferencesKey("progress_info")
+        val BluetoothName = booleanPreferencesKey("bluetoothName")
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
         val ArtworkLyricTextSizeSp = intPreferencesKey("artwork_lyric_text_size_sp")
         val ShowNotificationLyrics = booleanPreferencesKey("show_notification_lyrics")

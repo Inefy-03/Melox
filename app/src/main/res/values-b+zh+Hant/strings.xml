@@ -638,6 +638,11 @@
     <string name="welcome_continue">繼續</string>
     <string name="lyrics_advance">提前換行</string>
     <string name="lyrics_advance_summary">逐字歌詞最多提前 2 秒切換到下一行，逐字動畫保持原時序（多主唱歌詞不受影響）</string>
+    <string name="spectrum_off">不顯示</string>
+    <string name="progress_info_title">進度下方資訊</string>
+    <string name="progress_info_device">播放裝置</string>
+    <string name="progress_info_format">歌曲格式</string>
+    <string name="progress_info_quality">音質</string>
     <string name="lyric_matches_collapse">收合</string>
     <plurals name="lyric_matches_expand">
         <item quantity="other">展開（共%1$d句）</item>

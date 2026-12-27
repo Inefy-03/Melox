@@ -283,42 +283,6 @@ private fun RowScope.MusicTrackLeadingContent(
     }
     val quality = if (descriptionOverride == null) remember(track) { track.resolveAudioQuality() } else null
     val contentAlpha = if (enabled) 1f else 0.45f
-    val qualityLabel = quality?.let {
-        stringResource(
-            when (it) {
-                AudioQuality.RAW -> R.string.music_quality_raw
-                AudioQuality.HI_RES -> R.string.music_quality_hi_res
-                AudioQuality.SQ -> R.string.music_quality_sq
-                AudioQuality.HQ -> R.string.music_quality_hq
-            },
-        )
-    }
-    val qualityColors = quality?.let {
-        val darkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        when (it) {
-            AudioQuality.RAW -> if (darkSurface) {
-                Color(0xFFFF858D) to Color(0xFF43191D)
-            } else {
-                Color(0xFFE24D4D) to Color(0xFFFFD6DA)
-            }
-            AudioQuality.HI_RES -> if (darkSurface) {
-                Color(0xFFE8C34A) to Color(0xFF3A3010)
-            } else {
-                Color(0xFFB88600) to Color(0xFFFFE1A8)
-            }
-            AudioQuality.SQ -> if (darkSurface) {
-                Color(0xFFC294F4) to Color(0xFF30203F)
-            } else {
-                Color(0xFF8A5ED3) to Color(0xFFE3D6FB)
-            }
-            AudioQuality.HQ -> if (darkSurface) {
-                Color(0xFF79B8FF) to Color(0xFF102A43)
-            } else {
-                Color(0xFF3A7DDE) to Color(0xFFD2E4FF)
-            }
-        }
-    }
-
     if (artworkContent != null) {
         artworkContent()
     } else if (artworkOverlayText == null && showArtwork) {
@@ -382,13 +346,7 @@ private fun RowScope.MusicTrackLeadingContent(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            qualityLabel?.let {
-                ProjectBadge(
-                    text = it,
-                    textColor = requireNotNull(qualityColors).first,
-                    containerColor = qualityColors.second,
-                )
-            }
+            quality?.let { AudioQualityBadge(it) }
             Text(
                 text = description,
                 modifier = Modifier.weight(1f),
@@ -399,6 +357,51 @@ private fun RowScope.MusicTrackLeadingContent(
             )
         }
     }
+}
+
+@Composable
+internal fun AudioQuality.label(): String = stringResource(
+    when (this) {
+        AudioQuality.RAW -> R.string.music_quality_raw
+        AudioQuality.HI_RES -> R.string.music_quality_hi_res
+        AudioQuality.SQ -> R.string.music_quality_sq
+        AudioQuality.HQ -> R.string.music_quality_hq
+    },
+)
+
+internal fun AudioQuality.badgeColors(darkSurface: Boolean): Pair<Color, Color> {
+    return when (this) {
+        AudioQuality.RAW -> if (darkSurface) {
+            Color(0xFFFF858D) to Color(0xFF43191D)
+        } else {
+            Color(0xFFE24D4D) to Color(0xFFFFD6DA)
+        }
+        AudioQuality.HI_RES -> if (darkSurface) {
+            Color(0xFFE8C34A) to Color(0xFF3A3010)
+        } else {
+            Color(0xFFB88600) to Color(0xFFFFE1A8)
+        }
+        AudioQuality.SQ -> if (darkSurface) {
+            Color(0xFFC294F4) to Color(0xFF30203F)
+        } else {
+            Color(0xFF8A5ED3) to Color(0xFFE3D6FB)
+        }
+        AudioQuality.HQ -> if (darkSurface) {
+            Color(0xFF79B8FF) to Color(0xFF102A43)
+        } else {
+            Color(0xFF3A7DDE) to Color(0xFFD2E4FF)
+        }
+    }
+}
+
+@Composable
+private fun AudioQualityBadge(quality: AudioQuality) {
+    val qualityColors = quality.badgeColors(MiuixTheme.colorScheme.surface.luminance() < 0.5f)
+    ProjectBadge(
+        text = quality.label(),
+        textColor = qualityColors.first,
+        containerColor = qualityColors.second,
+    )
 }
 
 @Composable

@@ -75,6 +75,11 @@ internal fun GlassTopBarButtonVisibility(
 @Composable
 internal fun Modifier.glassTopBarButtonTransition(): Modifier {
     val buttonProgress = LocalGlassTopBarButtonProgress.current ?: return this
+    return glassBarVisibilityMotion(buttonProgress)
+}
+
+@Composable
+internal fun Modifier.glassBarVisibilityMotion(buttonProgress: State<Float>): Modifier {
     val density = LocalDensity.current
     val effectsSupported = isRuntimeShaderSupported()
     val shadowOutsets = remember(density) { with(density) { barTransitionOutsets(GlassShadows.Regular) } }

@@ -54,6 +54,7 @@ import com.melox.player.data.playlist.replacePlaylistTracks
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
+import com.melox.player.model.SpectrumStyle
 import com.melox.player.model.ProgressInfo
 import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.EqualizerEditSession
@@ -663,6 +664,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun setBarProgress(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setBarProgress(enabled) }
+    }
+    fun setSpectrumStyle(style: SpectrumStyle) {
+        viewModelScope.launch { settingsRepository.setSpectrumStyle(style) }
     }
 
     fun setShowArtworkLyrics(enabled: Boolean) {

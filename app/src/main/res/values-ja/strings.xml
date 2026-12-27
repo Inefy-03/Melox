@@ -638,7 +638,10 @@
     <string name="welcome_continue">続ける</string>
     <string name="lyrics_advance">次の行を早めに表示</string>
     <string name="lyrics_advance_summary">文字単位のタイミングがある歌詞では、次の行を最大 2 秒早く表示します。各文字のアニメーションは元のタイミングのままです（複数の歌い手がいる歌詞は対象外）。</string>
+    <string name="feature_spectrum">再生画面のスペクトラム</string>
     <string name="spectrum_off">非表示</string>
+    <string name="spectrum_bars">バー</string>
+    <string name="spectrum_wave">波形</string>
     <string name="feature_barprogress">ミニプレーヤーの進行状況バー</string>
     <string name="progress_info_title">進行状況バーの下に表示する情報</string>
     <string name="progress_info_device">再生デバイス</string>

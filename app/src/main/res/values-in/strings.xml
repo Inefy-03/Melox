@@ -629,7 +629,10 @@
     <string name="welcome_continue">Lanjutkan</string>
     <string name="lyrics_advance">Peralihan jalur awal</string>
     <string name="lyrics_advance_summary">Tampilkan baris berikutnya dari lirik dengan waktu per kata hingga 2 detik lebih awal. Animasi kata tetap mengikuti waktu aslinya (lirik dengan beberapa vokalis tidak terpengaruh).</string>
+    <string name="feature_spectrum">Spektrum audio</string>
     <string name="spectrum_off">Nonaktif</string>
+    <string name="spectrum_bars">Batang</string>
+    <string name="spectrum_wave">Gelombang</string>
     <string name="feature_barprogress">Bilah progres pemutar mini</string>
     <string name="progress_info_title">Info di bawah bilah progres</string>
     <string name="progress_info_device">Perangkat pemutaran</string>

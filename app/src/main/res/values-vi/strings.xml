@@ -654,7 +654,10 @@
     <string name="welcome_continue">Tiếp tục</string>
     <string name="lyrics_advance">Chuyển dòng sớm</string>
     <string name="lyrics_advance_summary">Hiển thị dòng lời tiếp theo sớm tối đa 2 giây với lời có mốc thời gian theo từng từ. Hiệu ứng từng từ vẫn theo thời điểm gốc (không áp dụng cho lời có nhiều giọng hát chính).</string>
+    <string name="feature_spectrum">Phổ âm thanh</string>
     <string name="spectrum_off">Tắt</string>
+    <string name="spectrum_bars">Cột</string>
+    <string name="spectrum_wave">Sóng</string>
     <string name="feature_barprogress">Thanh tiến trình của trình phát thu nhỏ</string>
     <string name="progress_info_title">Thông tin dưới thanh tiến trình</string>
     <string name="progress_info_device">Thiết bị phát</string>

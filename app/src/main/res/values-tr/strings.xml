@@ -644,7 +644,10 @@
     <string name="welcome_continue">Devam</string>
     <string name="lyrics_advance">Erken hat değiştirme</string>
     <string name="lyrics_advance_summary">Sözcük zamanlamalı şarkı sözlerinin sonraki satırını en fazla 2 saniye erken göster. Sözcük animasyonunun zamanlaması değişmez (birden fazla vokal içeren sözler etkilenmez).</string>
+    <string name="feature_spectrum">Ses spektrumu</string>
     <string name="spectrum_off">Kapalı</string>
+    <string name="spectrum_bars">Çubuklar</string>
+    <string name="spectrum_wave">Dalgalar</string>
     <string name="feature_barprogress">Mini oynatıcı ilerleme çubuğu</string>
     <string name="progress_info_title">İlerleme çubuğunun altındaki bilgiler</string>
     <string name="progress_info_device">Oynatma cihazı</string>

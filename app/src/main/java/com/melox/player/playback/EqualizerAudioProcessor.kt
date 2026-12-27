@@ -15,7 +15,10 @@ import kotlin.math.sqrt
 internal val equalizerFrequencies = listOf(141, 234, 469, 844, 1300, 2200, 3700, 5800, 9000, 13800)
 
 @UnstableApi
-internal class EqualizerAudioProcessor(private val gains: () -> List<Float>) : BaseAudioProcessor() {
+internal class EqualizerAudioProcessor(
+    private val gains: () -> List<Float>,
+    private val clock: SpectrumClock?,
+) : BaseAudioProcessor() {
     private var applied: List<Float>? = null
     private var filters = emptyList<PeakFilter>()
     private var preamp = 1.0
@@ -29,6 +32,7 @@ internal class EqualizerAudioProcessor(private val gains: () -> List<Float>) : B
         }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        clock?.let { Spectrum.active?.reset(it) }
         applied = null
         filters = emptyList()
         preamp = 1.0
@@ -38,6 +42,15 @@ internal class EqualizerAudioProcessor(private val gains: () -> List<Float>) : B
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) return
+        clock?.let {
+            val format = inputAudioFormat
+            val frames = inputBuffer.remaining() / format.bytesPerFrame
+            it.advance(frames, format.sampleRate)
+            if (it.isActiveDeck()) {
+                Spectrum.active?.capture(it, inputBuffer, format.channelCount,
+                    format.encoding == C.ENCODING_PCM_FLOAT, format.sampleRate)
+            }
+        }
         val current = gains()
         if (current != applied) {
             val sampleRate = inputAudioFormat.sampleRate

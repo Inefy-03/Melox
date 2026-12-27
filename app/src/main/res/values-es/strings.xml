@@ -644,7 +644,10 @@
     <string name="welcome_continue">Continuar</string>
     <string name="lyrics_advance">Cambio de línea anticipado</string>
     <string name="lyrics_advance_summary">Mostrar la siguiente línea de la letra sincronizada hasta 2 segundos antes. La animación de las palabras conserva su sincronización original (no afecta a letras con varios vocalistas).</string>
+    <string name="feature_spectrum">Espectro de audio</string>
     <string name="spectrum_off">Desactivado</string>
+    <string name="spectrum_bars">Barras</string>
+    <string name="spectrum_wave">Ondas</string>
     <string name="feature_barprogress">Barra de progreso del minirreproductor</string>
     <string name="progress_info_title">Información bajo la barra de progreso</string>
     <string name="progress_info_device">Dispositivo de reproducción</string>

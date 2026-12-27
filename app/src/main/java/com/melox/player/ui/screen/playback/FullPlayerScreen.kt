@@ -830,6 +830,20 @@ internal fun FullPlayerScreen(
                         recordInPlace = recordInPlace,
                         active = playerActive,
                         onRecorded = onContentLayerRecorded,
+                    )
+                    .then(
+                        com.melox.player.ui.spectrumModifier(
+                            playerActive || drawInPlace || recordInPlace,
+                            playback.isPlaying || (playback.playWhenReady && playback.buffering),
+                            playback.positionDiscontinuityRevision,
+                            emphasisControlColor,
+                            safeStart = playerSafeStart,
+                            safeEnd = playerSafeEnd,
+                            verticalInsets = playerSafeTop + playerSafeBottom,
+                            artwork = if (immersiveArtwork && immersiveLayout == PlayerLayout.COMPACT_LANDSCAPE) {
+                                currentFrame
+                            } else Rect.Zero,
+                        ),
                     ),
             ) {
                 BoxWithConstraints(

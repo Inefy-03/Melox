@@ -612,6 +612,7 @@ class PlaybackController(context: Context) {
             queue = queue,
             currentIndex = player.currentMediaItemIndex.takeIf { queue.isNotEmpty() } ?: -1,
             isPlaying = displayedPlaying,
+            buffering = player.playbackState == Player.STATE_BUFFERING,
             playWhenReady = pendingPlaybackIntent ?: player.playWhenReady,
             positionMs = positionMs,
             playbackIteration = playbackIteration,

@@ -29,7 +29,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 data class TrackBeatAnalysis(
@@ -486,48 +485,6 @@ internal class BeatInputFeatures {
         }
         check(result.size == BAND_COUNT) { "BeatNet filter bank has ${result.size} bands instead of $BAND_COUNT" }
         return result
-    }
-
-    private fun fft(real: DoubleArray, imaginary: DoubleArray) {
-        var j = 0
-        for (i in 1 until FFT_SIZE) {
-            var bit = FFT_SIZE shr 1
-            while (j and bit != 0) {
-                j = j xor bit
-                bit = bit shr 1
-            }
-            j = j xor bit
-            if (i < j) {
-                val tr = real[i]; real[i] = real[j]; real[j] = tr
-                val ti = imaginary[i]; imaginary[i] = imaginary[j]; imaginary[j] = ti
-            }
-        }
-        var length = 2
-        while (length <= FFT_SIZE) {
-            val angle = -2 * PI / length
-            val wLengthReal = cos(angle)
-            val wLengthImaginary = sin(angle)
-            var start = 0
-            while (start < FFT_SIZE) {
-                var wr = 1.0
-                var wi = 0.0
-                for (offset in 0 until length / 2) {
-                    val even = start + offset
-                    val odd = even + length / 2
-                    val oddReal = real[odd] * wr - imaginary[odd] * wi
-                    val oddImaginary = real[odd] * wi + imaginary[odd] * wr
-                    real[odd] = real[even] - oddReal
-                    imaginary[odd] = imaginary[even] - oddImaginary
-                    real[even] += oddReal
-                    imaginary[even] += oddImaginary
-                    val nextWr = wr * wLengthReal - wi * wLengthImaginary
-                    wi = wr * wLengthImaginary + wi * wLengthReal
-                    wr = nextWr
-                }
-                start += length
-            }
-            length = length shl 1
-        }
     }
 
     companion object {

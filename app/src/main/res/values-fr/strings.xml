@@ -644,7 +644,10 @@
     <string name="welcome_continue">Continuer</string>
     <string name="lyrics_advance">Commutation de ligne anticipée</string>
     <string name="lyrics_advance_summary">Afficher la ligne suivante des paroles synchronisées jusqu’à 2 secondes à l’avance. L’animation des mots conserve sa synchronisation d’origine (les paroles à plusieurs voix ne sont pas affectées).</string>
+    <string name="feature_spectrum">Spectre audio</string>
     <string name="spectrum_off">Désactivé</string>
+    <string name="spectrum_bars">Barres</string>
+    <string name="spectrum_wave">Ondes</string>
     <string name="feature_barprogress">Barre de progression du mini-lecteur</string>
     <string name="progress_info_title">Informations sous la barre de progression</string>
     <string name="progress_info_device">Appareil de lecture</string>

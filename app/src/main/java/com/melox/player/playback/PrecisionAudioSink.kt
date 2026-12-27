@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioTrack
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.nio.ByteBuffer
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -74,6 +75,7 @@ internal class PrecisionRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink {
+        val clock = SpectrumClock(isActiveDeck)
         var output: WeakReference<AudioTrack>? = null
         return object : ForwardingAudioSink(
             DefaultAudioSink.Builder(context)
@@ -86,6 +88,7 @@ internal class PrecisionRenderersFactory(
                     PcmPlaybackProcessorChain(
                         equalizerGains = equalizerGains,
                         stemMixer = stemMixer,
+                        spectrumClock = clock,
                         gain = replayGainMultiplier,
                     ),
                 )
@@ -93,9 +96,22 @@ internal class PrecisionRenderersFactory(
                 .setEnableAudioOutputPlaybackParameters(false)
                 .build(),
         ) {
+            private var pending: ByteBuffer? = null
+
+            override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+                if (pending !== buffer) {
+                    pending = buffer
+                    clock.beginBuffer(presentationTimeUs)
+                }
+                val handled = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+                if (handled) pending = null
+                return handled
+            }
+
             override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
                 val position = super.getCurrentPositionUs(sourceEnded)
                 if (position != AudioSink.CURRENT_POSITION_NOT_SET) {
+                    clock.positionUs = position
                     if (isActiveDeck() && PlaybackOutput.current.value !== output) {
                         PlaybackOutput.current.value = output
                     }
@@ -105,6 +121,8 @@ internal class PrecisionRenderersFactory(
 
             override fun flush() {
                 PlaybackOutput.current.compareAndSet(output, null)
+                pending = null
+                clock.positionUs = Long.MIN_VALUE
                 super.flush()
             }
 

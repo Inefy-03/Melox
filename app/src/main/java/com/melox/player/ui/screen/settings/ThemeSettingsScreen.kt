@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
+import com.melox.player.model.SpectrumStyle
 import com.melox.player.model.ProgressInfo
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.MIN_INTERFACE_SCALE_PERCENT
@@ -86,6 +87,7 @@ fun ThemeSettingsScreen(
     onDynamicColorSpecChange: (ThemeColorSpec) -> Unit,
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
     onOpenPlaybackStyle: () -> Unit,
+    onSpectrumStyleChange: (SpectrumStyle) -> Unit,
     onProgressInfoChange: (ProgressInfo) -> Unit,
     onBarProgressChange: (Boolean) -> Unit,
     onKeepPlayerScreenOnChange: (Boolean) -> Unit,
@@ -348,6 +350,16 @@ fun ThemeSettingsScreen(
                             title = stringResource(R.string.feature_barprogress),
                             checked = settings.barProgress,
                             onCheckedChange = onBarProgressChange,
+                        )
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.feature_spectrum),
+                            items = listOf(
+                                stringResource(R.string.spectrum_off),
+                                stringResource(R.string.spectrum_bars),
+                                stringResource(R.string.spectrum_wave),
+                            ),
+                            selectedIndex = settings.spectrumStyle.ordinal,
+                            onSelectedIndexChange = { onSpectrumStyleChange(SpectrumStyle.entries[it]) },
                         )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.progress_info_title),

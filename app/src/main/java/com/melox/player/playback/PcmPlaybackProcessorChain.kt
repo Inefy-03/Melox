@@ -15,11 +15,15 @@ import kotlin.math.roundToInt
 internal class PcmPlaybackProcessorChain(
     equalizerGains: (() -> List<Float>)? = null,
     stemMixer: TransitionStemMixer? = null,
+    spectrumClock: SpectrumClock? = null,
     gain: (() -> Float)? = null,
 ) : AudioProcessorChain {
     private val sonic = SonicAudioProcessor()
-    private val processors = listOfNotNull(gain?.let { ReplayGainAudioProcessor(it, stemMixer) }, equalizerGains?.let(::EqualizerAudioProcessor), sonic)
-        .toTypedArray<AudioProcessor>()
+    private val processors = listOfNotNull(
+        gain?.let { ReplayGainAudioProcessor(it, stemMixer) },
+        equalizerGains?.let { EqualizerAudioProcessor(it, spectrumClock) },
+        sonic,
+    ).toTypedArray<AudioProcessor>()
 
     override fun getAudioProcessors(): Array<AudioProcessor> = processors
 

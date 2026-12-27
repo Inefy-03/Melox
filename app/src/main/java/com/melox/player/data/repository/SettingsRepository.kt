@@ -31,6 +31,7 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.AppSettings
+import com.melox.player.model.SpectrumStyle
 import com.melox.player.model.ProgressInfo
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.defaultNavigationOptions
@@ -304,6 +305,11 @@ class SettingsRepository(context: Context) {
             progressInfo = preferences[Keys.ProgressInfo]?.let { enumValueOrDefault(it, ProgressInfo.DEVICE) }
                 ?: if (preferences[Keys.BluetoothName] == false) ProgressInfo.OFF else ProgressInfo.DEVICE,
             barProgress = preferences[Keys.BarProgress] ?: false,
+            spectrumStyle = when {
+                preferences[Keys.Spectrum] != true -> SpectrumStyle.OFF
+                preferences[Keys.WaveSpectrum] == true -> SpectrumStyle.WAVE
+                else -> SpectrumStyle.BARS
+            },
             showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
             artworkLyricTextSizeSp = (preferences[Keys.ArtworkLyricTextSizeSp] ?: DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP)
                 .coerceIn(ArtworkLyricTextSizeRange),
@@ -823,6 +829,12 @@ class SettingsRepository(context: Context) {
     suspend fun setBarProgress(enabled: Boolean) {
         dataStore.edit { it[Keys.BarProgress] = enabled }
     }
+    suspend fun setSpectrumStyle(style: SpectrumStyle) {
+        dataStore.edit {
+            it[Keys.Spectrum] = style != SpectrumStyle.OFF
+            it[Keys.WaveSpectrum] = style == SpectrumStyle.WAVE
+        }
+    }
 
     suspend fun setShowArtworkLyrics(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowArtworkLyrics] = enabled }
@@ -1259,6 +1271,8 @@ class SettingsRepository(context: Context) {
         val ProgressInfo = stringPreferencesKey("progress_info")
         val BluetoothName = booleanPreferencesKey("bluetoothName")
         val BarProgress = booleanPreferencesKey("barProgress")
+        val WaveSpectrum = booleanPreferencesKey("waveSpectrum")
+        val Spectrum = booleanPreferencesKey("spectrum")
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
         val ArtworkLyricTextSizeSp = intPreferencesKey("artwork_lyric_text_size_sp")
         val ShowNotificationLyrics = booleanPreferencesKey("show_notification_lyrics")

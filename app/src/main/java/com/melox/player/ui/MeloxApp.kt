@@ -2475,6 +2475,7 @@ fun MeloxApp(
                                                             onOpenPlaybackStyle = {
                                                                 currentRoute = AppRoute.PLAYBACK_STYLE_SETTINGS
                                                             },
+                                                            onSpectrumStyleChange = viewModel::setSpectrumStyle,
                                                             onProgressInfoChange = viewModel::setProgressInfo,
                                                             onBarProgressChange = viewModel::setBarProgress,
                                                             onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,

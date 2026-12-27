@@ -629,7 +629,10 @@
     <string name="welcome_continue">계속</string>
     <string name="lyrics_advance">조기 회선 전환</string>
     <string name="lyrics_advance_summary">단어별 타이밍이 있는 가사의 다음 줄을 최대 2초 일찍 표시합니다. 단어 애니메이션은 원래 타이밍을 유지합니다(여러 보컬이 있는 가사는 제외).</string>
+    <string name="feature_spectrum">재생 화면 스펙트럼</string>
     <string name="spectrum_off">표시 안 함</string>
+    <string name="spectrum_bars">막대</string>
+    <string name="spectrum_wave">파형</string>
     <string name="feature_barprogress">미니 플레이어 진행률 표시줄</string>
     <string name="progress_info_title">진행률 표시줄 아래 정보</string>
     <string name="progress_info_device">재생 기기</string>

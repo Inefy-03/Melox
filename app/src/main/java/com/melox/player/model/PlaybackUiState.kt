@@ -119,6 +119,7 @@ data class PlaybackUiState(
     val positionAdvancingOverride: Boolean? = null,
     // The speed paired with the position sample while the speed control is optimistic.
     val positionSpeedOverride: Float? = null,
+    val buffering: Boolean = false,
 ) {
     val isPlaybackPositionAdvancing: Boolean
         get() = positionAdvancingOverride ?: isPlaying

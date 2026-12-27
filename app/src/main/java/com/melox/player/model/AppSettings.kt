@@ -93,6 +93,7 @@ fun usesDarkPlaybackBackground(
  */
 enum class ProgressInfo { OFF, DEVICE, QUALITY, FORMAT, BITRATE, SAMPLE_RATE }
 
+enum class SpectrumStyle { OFF, BARS, WAVE }
 
 enum class BottomBarStyle {
     NORMAL,
@@ -342,6 +343,7 @@ data class AppSettings(
     val showMiniPlayerLyrics: Boolean = true,
     val progressInfo: ProgressInfo = ProgressInfo.DEVICE,
     val barProgress: Boolean = false,
+    val spectrumStyle: SpectrumStyle = SpectrumStyle.OFF,
     val showArtworkLyrics: Boolean = false,
     val artworkLyricTextSizeSp: Int = DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP,
     val showNotificationLyrics: Boolean = false,

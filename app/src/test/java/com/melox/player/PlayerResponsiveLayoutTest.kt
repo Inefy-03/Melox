@@ -9,6 +9,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.melox.player.ui.SpectrumMapping
+import com.melox.player.ui.spectrumBarCount
+import com.melox.player.ui.spectrumWaveCount
+import com.melox.player.ui.waveSlope
+import com.melox.player.ui.spectrumStartInset
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
 import com.melox.player.ui.screen.playback.PLAYER_PORTRAIT_CONTENT_MAX_WIDTH
 import com.melox.player.ui.screen.playback.PlayerLayout
@@ -64,6 +69,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerResponsiveLayoutTest {
+    @Test
+    fun waveDensityGrowsMoreSlowlyOnWideScreens() {
+        val widths = listOf(200, 320, 360, 400, 480, 600, 840, 1024, 1280, 1800)
+        assertEquals(listOf(32, 32, 36, 40, 44, 48, 56, 64, 72, 72), widths.map { spectrumWaveCount(it.dp) })
+    }
+
+    @Test
+    fun waveKeepsContinuousSlopesAndLevelsOffAtTurns() {
+        assertEquals(.25f, waveSlope(.25f, .25f), .0001f)
+        assertEquals(-.25f, waveSlope(-.25f, -.25f), .0001f)
+        assertEquals(0f, waveSlope(.2f, -.3f), 0f)
+        assertEquals(0f, waveSlope(0f, 0f), 0f)
+        assertTrue(waveSlope(.01f, .9f) in .01f.. .02f)
+    }
+
+    @Test
+    fun spectrumOnlyAvoidsArtworkInCompactLandscape() {
+        val compact = PlayerLayout.COMPACT_LANDSCAPE
+        assertEquals(378f, spectrumStartInset(compact, 840f, 0f, 0f), 0f)
+        assertEquals(380f, spectrumStartInset(compact, 840f, 20f, 0f), 0f)
+        assertEquals(400f, spectrumStartInset(compact, 840f, 20f, 400f), 0f)
+        for (layout in listOf(PlayerLayout.PORTRAIT, PlayerLayout.WIDE_TWO_PANE)) {
+            assertEquals(0f, spectrumStartInset(layout, 840f, 20f, 400f), 0f)
+        }
+    }
+
+    @Test
+    fun spectrumDensityTracksAvailableWidthWithoutOvershooting() {
+        assertEquals(64, spectrumBarCount(100.dp))
+        assertEquals(96, spectrumBarCount(400.dp))
+        assertEquals(104, spectrumBarCount(440.dp))
+        assertEquals(200, spectrumBarCount(840.dp))
+        assertEquals(288, spectrumBarCount(1280.dp))
+        val mapping = SpectrumMapping(3, 5)
+        val values = mapping.sample(floatArrayOf(0f, 1f, .5f))
+        assertTrue(values.contentEquals(floatArrayOf(0f, .5f, 1f, .75f, .5f)))
+        assertTrue(mapping.sample(FloatArray(3)).all { it == 0f })
+    }
+
+
     @Test
     fun immersiveArtworkFillsPortraitWidthAndStaysInTheViewport() {
         val viewport = Rect(0f, 0f, 400f, 800f)

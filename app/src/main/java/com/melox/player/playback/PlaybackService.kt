@@ -31,7 +31,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.LibraryResult
+import com.melox.player.data.repository.MusicRepository
+import com.melox.player.data.library.visibleMusicTracks
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
@@ -113,8 +117,8 @@ internal const val EXTRA_EXTENSION_EXPECTED_INDEX = "extension_expected_index"
 private val COLOR_OS_BRANDS = setOf("oppo", "oneplus", "realme")
 
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var mediaSession: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var mediaSession: MediaLibrarySession? = null
     private val widgetCommands = ArrayDeque<WidgetPlaybackCommand>()
     private val widgetQueueReady = CompletableDeferred<Unit>()
     private var widgetCommandJob: Job? = null
@@ -208,7 +212,7 @@ class PlaybackService : MediaSessionService() {
     private val playbackSpeedCommand = SessionCommand(ACTION_SET_PLAYBACK_SPEED, Bundle.EMPTY)
     private val highPrecisionOutputCommand = SessionCommand(ACTION_SET_HIGH_PRECISION_OUTPUT, Bundle.EMPTY)
     private var playbackVolumeFade: PlaybackVolumeFade? = null
-    private var activePlayer: ExoPlayer? = null
+    @Volatile private var activePlayer: ExoPlayer? = null
     private var platformFocusRequest: AudioFocusRequest? = null
     private var audioFocusPauseRevision = 0L
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
@@ -323,7 +327,70 @@ class PlaybackService : MediaSessionService() {
             )
         }
     }
-    private val mediaSessionCallback = object : MediaSession.Callback {
+    private val carRoot by lazy {
+        MediaItem.Builder().setMediaId("songs").setMediaMetadata(
+            MediaMetadata.Builder().setTitle(getString(R.string.navigation_music))
+                .setIsBrowsable(true).setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build()
+        ).build()
+    }
+
+    private fun carAllowed(browser: MediaSession.ControllerInfo) = browser.isTrusted
+
+    private fun <T> carResult(browser: MediaSession.ControllerInfo, read: suspend () -> LibraryResult<T>):
+        com.google.common.util.concurrent.ListenableFuture<LibraryResult<T>> {
+        val result = SettableFuture.create<LibraryResult<T>>()
+        val job = serviceScope.launch(Dispatchers.IO) {
+            try {
+                val data = if (carAllowed(browser)) read() else null
+                result.set(if (data != null && carAllowed(browser)) data else
+                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_PERMISSION_DENIED))
+            } catch (failure: Exception) {
+                result.setException(failure)
+            }
+        }
+        job.invokeOnCompletion { if (!result.isDone) result.cancel(false) }
+        return result
+    }
+
+    private suspend fun carTracks(): List<com.melox.player.model.MusicTrack> {
+        val settings = settingsRepository.loadSettings()
+        return visibleMusicTracks(MusicRepository(this).loadCachedMusic().orEmpty(),
+            settings.blockedFolderPaths, settings.hiddenTrackUris)
+    }
+
+    private fun carItem(track: com.melox.player.model.MusicTrack): MediaItem {
+        val item = track.toPlaybackQueueItem(this).toMediaItem()
+        return item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon()
+            .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build()
+    }
+
+    private val mediaSessionCallback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
+        ) = Futures.immediateFuture(
+            if (carAllowed(browser)) LibraryResult.ofItem(carRoot, params)
+            else LibraryResult.ofError<MediaItem>(LibraryResult.RESULT_ERROR_PERMISSION_DENIED)
+        )
+
+        override fun onGetChildren(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
+            page: Int, pageSize: Int, params: LibraryParams?,
+        ) = carResult(browser) {
+            require(parentId == carRoot.mediaId)
+            val tracks = carTracks()
+            val first = (page.toLong() * pageSize).coerceIn(0L, tracks.size.toLong()).toInt()
+            val last = (first.toLong() + pageSize).coerceAtMost(tracks.size.toLong()).toInt()
+            LibraryResult.ofItemList(tracks.subList(first, last).map { carItem(it) }, params)
+        }
+
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String) =
+            carResult(browser) {
+                LibraryResult.ofItem(if (mediaId == carRoot.mediaId) carRoot else
+                    carItem(carTracks().first { it.id.toString() == mediaId }), null)
+            }
+
+
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun onPlayerCommandRequest(
             session: MediaSession,
@@ -365,7 +432,7 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
         ): com.google.common.util.concurrent.ListenableFuture<List<MediaItem>> =
-            resolveVisibleMediaItems(mediaItems)
+            resolveVisibleMediaItems(mediaItems, controller)
 
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -377,9 +444,9 @@ class PlaybackService : MediaSessionService() {
             val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             val job = serviceScope.launch {
                 try {
-                    val visible = visibleMediaItems(mediaItems)
+                    val visible = visibleMediaItems(mediaItems, controller)
                     val retainedUris = visible.mapTo(HashSet()) { it.toPlaybackQueueItem().contentUri }
-                    val sourceIndices = mediaItems.indices.filter {
+                    val sourceIndices = if (mediaItems.any { it.localConfiguration == null }) visible.indices.toList() else mediaItems.indices.filter {
                         mediaItems[it].toPlaybackQueueItem().contentUri in retainedUris
                     }
                     val selection = visibleQueueStart(sourceIndices, startIndex, startPositionMs)
@@ -401,7 +468,7 @@ class PlaybackService : MediaSessionService() {
             MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(
                     (if (controller.isTrusted) {
-                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                     } else {
                         MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS
                     }).buildUpon().apply {
@@ -664,10 +731,9 @@ class PlaybackService : MediaSessionService() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        mediaSession = MediaSession.Builder(this, sessionPlayer)
+        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, mediaSessionCallback)
             .setSessionActivity(sessionActivity)
             .setSessionExtras(sessionExtras())
-            .setCallback(mediaSessionCallback)
             .setMediaButtonPreferences(mediaButtonPreferences(player.currentPlaybackMode()))
             .build()
         trackTransitions.configure(startupSettings.trackTransition)
@@ -721,7 +787,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(
         controllerInfo: MediaSession.ControllerInfo,
-    ): MediaSession? = mediaSession
+    ): MediaLibrarySession? = mediaSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action != WidgetPlaybackCommand.ACTION) return super.onStartCommand(intent, flags, startId)
@@ -869,12 +935,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun resolveVisibleMediaItems(
-        mediaItems: List<MediaItem>,
+        mediaItems: List<MediaItem>, controller: MediaSession.ControllerInfo,
     ): com.google.common.util.concurrent.ListenableFuture<List<MediaItem>> {
         val result = SettableFuture.create<List<MediaItem>>()
         val job = serviceScope.launch {
             try {
-                result.set(visibleMediaItems(mediaItems))
+                result.set(visibleMediaItems(mediaItems, controller))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
@@ -885,8 +951,12 @@ class PlaybackService : MediaSessionService() {
         return result
     }
 
-    private suspend fun visibleMediaItems(mediaItems: List<MediaItem>): List<MediaItem> {
-        if (mediaItems.any { it.localConfiguration == null }) throw UnsupportedOperationException()
+    private suspend fun visibleMediaItems(mediaItems: List<MediaItem>, controller: MediaSession.ControllerInfo): List<MediaItem> {
+        if (mediaItems.any { it.localConfiguration == null }) {
+            require(carAllowed(controller))
+            val tracks = carTracks().associateBy { it.id.toString() }
+            return mediaItems.map { carItem(tracks.getValue(it.mediaId)) }
+        }
         val hiddenTrackUris = settingsRepository.loadPlaybackHiddenTrackUris()
         if (hiddenTrackUris.isEmpty()) return mediaItems
         return mediaItems.filterNot { it.toPlaybackQueueItem().contentUri in hiddenTrackUris }

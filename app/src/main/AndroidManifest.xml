@@ -79,6 +79,7 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- Media3's documented exported endpoint; MediaSession limits untrusted controllers. -->
         <service
             android:name=".playback.PlaybackService"
@@ -87,6 +88,8 @@
             tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
         <receiver

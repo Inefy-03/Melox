@@ -2,6 +2,7 @@ package com.melox.player
 
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.MotionDurationScale
+import com.melox.player.ui.screen.playback.lyricIntroPlacementOffset
 import com.melox.player.ui.screen.playback.LyricRowMotion
 import com.melox.player.ui.screen.playback.lyricCascadeDelays
 import com.melox.player.ui.screen.playback.lyricVisibleRowOrder
@@ -19,6 +20,18 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LyricRowMotionTest {
+    @Test
+    fun introPaddingChangePreservesEveryVisibleRowUntilPlacement() {
+        val before = 412
+        val after = 328
+        for (target in listOf(null, 4)) {
+            assertEquals(before, after + lyricIntroPlacementOffset(0, target, -12f, 72f))
+            assertEquals(after, before + lyricIntroPlacementOffset(target, 0, -12f, 72f))
+            assertEquals(0, lyricIntroPlacementOffset(target, target, -12f, 72f))
+        }
+        assertEquals(0, lyricIntroPlacementOffset(3, null, -12f, 72f))
+    }
+
     private val clock = BroadcastFrameClock()
     private var frameNanos = 0L
 

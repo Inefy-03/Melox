@@ -383,6 +383,14 @@ internal fun lyricRetentionIsMeasured(
 internal fun lyricEdgePaddingPx(viewportHeightPx: Int, reservePx: Int, offsetPx: Int, itemExtentPx: Float): Int =
     (viewportHeightPx / 2f + reservePx + offsetPx - itemExtentPx).roundToInt().coerceAtLeast(0)
 
+internal fun lyricIntroPlacementOffset(
+    placedWait: Int?, targetWait: Int?, introAnchor: Float, firstBaseline: Float,
+): Int = when {
+    placedWait == 0 && targetWait != 0 -> (firstBaseline - introAnchor).roundToInt()
+    placedWait != 0 && targetWait == 0 -> (introAnchor - firstBaseline).roundToInt()
+    else -> 0
+}
+
 internal fun lyricActualPlacementTranslation(
     previousTranslationPx: Float,
     previousTargetOffsetPx: Int?,
@@ -866,6 +874,11 @@ internal fun LyricsView(
         if (lastRowHeightPx == 0) 0f else lastRowHeightPx - edgeAnchor(document.lines.lastIndex)
     var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var placedWaitingIndex by remember(document) { mutableStateOf<Int?>(null) }
+    // LazyColumn changes its top padding before the next placement is captured.
+    // Keep the old visual origin until rowMotion takes over in the placement frame.
+    fun introOffset() = lyricIntroPlacementOffset(
+        placedWaitingIndex, latestWaitingIndex.value, waitAnchorFromNextTop, measuredFirstLineBottom(0),
+    )
     var lyricsOverscrollOffset by remember(document) { mutableFloatStateOf(0f) }
     fun precedingRowShift(index: Int, waitingIndex: Int?): Int =
         if (waitingIndex != null && index < waitingIndex) waitHeightPx else 0
@@ -1177,7 +1190,7 @@ internal fun LyricsView(
                     }
                     val previousVisualOffsets = readyLayout.visibleItemsInfo.associate { item ->
                         val shift = precedingRowShift(item.index, placedWaitingIndex)
-                        item.index to (item.offset + rowMotion.offset(item.index) - shift)
+                        item.index to (item.offset + rowMotion.offset(item.index) - shift + introOffset())
                     }
                     val viewportStart = readyLayout.viewportStartOffset + reservePx
                     visibleRowOrder = lyricVisibleRowOrder(
@@ -1187,7 +1200,7 @@ internal fun LyricsView(
                         viewportStart = viewportStart.toFloat(),
                         viewportEnd = viewportStart + viewportHeightPx.toFloat(),
                     )
-                    val placementTranslation = rowMotion.offset(visualFocusRenderIndex)
+                    val placementTranslation = rowMotion.offset(visualFocusRenderIndex) + introOffset()
                     val placementVelocity = rowMotion.velocity(visualFocusRenderIndex)
                     placement.snapToItem(
                         index = visualFocusRenderIndex,
@@ -1403,6 +1416,7 @@ internal fun LyricsView(
                 .overScrollVertical(onOffsetChanged = { lyricsOverscrollOffset = it })
                 .graphicsLayer {
                     alpha = if (hasPositionedInitialFocus) 1f else 0f
+                    translationY = introOffset().toFloat()
                 }
                 .layout { measurable, constraints ->
                         val keepAlivePx = keepAliveZone.roundToPx() + retainedTravelPx.roundToInt()
@@ -1536,7 +1550,7 @@ internal fun LyricsView(
                                         viewportStartOffset = layoutInfo.viewportStartOffset,
                                         viewportEndOffset = layoutInfo.viewportEndOffset,
                                         centerOffsetPx = centerOffsetPx,
-                                        anchorFromItemTopPx = firstLineBottom(index),
+                                        anchorFromItemTopPx = measuredFirstLineBottom(index),
                                     )
                                 }
                                 isUserBrowsingLyrics = false
@@ -1592,13 +1606,26 @@ internal fun LyricsView(
                 if (hasPositionedInitialFocus) {
                     Box(Modifier.matchParentSize().padding(horizontal = horizontalPadding).drawWithCache {
                         val lift = lyricAnimationMode == LyricAnimationMode.ALWAYS
+                        fun DrawScope.waitingCenter(index: Int): Float? {
+                            val layout = listState.layoutInfo
+                            val next = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return null
+                            val reserve = (layout.viewportSize.height - size.height) / 2f
+                            return next.offset - layout.viewportStartOffset - reserve + rowMotion.offset(index) +
+                                introOffset() + lyricsOverscrollOffset + dotsCenterFromNextTop
+                        }
                         fun DrawScope.drawOutgoing() {
                             val transition = waitingDots.transition
                             val opacity = if (transition != null && transition.outgoing.isNotEmpty()) {
                                 lyricWaitingExitAlpha(transition.elapsed.value)
                             } else 0f
                             val outgoing = if (opacity > 0f && transition != null) {
-                                transition.outgoing.map { it.copy(visibility = it.visibility * opacity) }
+                                transition.outgoing.mapNotNull { frame ->
+                                    // A direct handoff closes the gap in place. A skipped gap travels with its row.
+                                    val index = frame.wait.nextIndex
+                                    val center = if (index == focusLineIndex) frame.centerY
+                                        else waitingCenter(index) ?: return@mapNotNull null
+                                    frame.copy(centerY = center, visibility = frame.visibility * opacity)
+                                }
                             } else emptyList()
                             waitingDots.lastOutgoing = outgoing
                             for (frame in outgoing) drawInterlude(frame, emphasisColor, activeLyricAlpha, lift)
@@ -1638,17 +1665,11 @@ internal fun LyricsView(
                             drawOutgoing()
                             waitingDots.lastIncoming = null
                             if (placedWaitingIndex != nextIndex) return@onDrawBehind
-                            val layout = listState.layoutInfo
-                            val next = layout.visibleItemsInfo.firstOrNull { it.index == nextIndex }
-                                ?: return@onDrawBehind
-                            val reserve = (layout.viewportSize.height - size.height) / 2f
-                            val top = next.offset - layout.viewportStartOffset - reserve +
-                                rowMotion.offset(nextIndex) + lyricsOverscrollOffset
+                            val centerY = waitingCenter(nextIndex) ?: return@onDrawBehind
                             val time = lyricTimeProvider()
                             val transition = waitingDots.transition?.takeIf { it.incoming == waiting }
                             val visibility = minOf(waiting.visibility(time), transition?.enterAlpha() ?: 1f)
                             if (visibility <= 0f) return@onDrawBehind
-                            val centerY = top + dotsCenterFromNextTop
                             val alignment = if (document.isDuet) {
                                 if (nextAlignment == LyricAlignment.CENTER) 1f else 0f
                             } else alignmentProgress.value
@@ -1703,7 +1724,7 @@ private class WaitingDotsPresentation {
         wasActive = active
         if (active && previous?.wait == next.wait) return
 
-        // The old list item can leave the viewport on a seek. Keep its last drawn coordinates and fill.
+        // Retain the last visible fill across seek interruptions.
         if (canAnimateSeek) {
             val visible = lastOutgoing + listOfNotNull(lastIncoming?.takeIf { it.wait == previous.wait })
             val initialAlpha = visible.firstOrNull { it.wait == next.wait }?.visibility ?: 0f

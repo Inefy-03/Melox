@@ -465,6 +465,7 @@ fun MeloxApp(
     var musicSortDescending by rememberSaveable { mutableStateOf(settings.musicSortDescending) }
     val songSearchQuery = rememberTextFieldState()
     var songSearchVisible by rememberSaveable { mutableStateOf(false) }
+    var lyrics by remember { mutableStateOf(false) }
     var songSearchFocused by remember { mutableStateOf(false) }
     var selectedSongUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var songsSelectionMode by remember { mutableStateOf(false) }
@@ -913,6 +914,7 @@ fun MeloxApp(
             }
         }
         val songsSearchListState = rememberLazyListState()
+        val lyricSearchListState = rememberLazyListState()
         val themeSettingsListState = rememberLazyListState()
         var renderedBottomBarStyle by remember {
             mutableStateOf(settings.bottomBarStyle)
@@ -1596,6 +1598,9 @@ fun MeloxApp(
                     }
 
                     BottomBarTab.SONGS -> PlayerPage(
+                        searchHeader = { backdrop ->
+                            SearchTabs(lyrics, backdrop, Modifier.padding(top = 12.dp)) { lyrics = it }
+                        },
                         title = if (songsSelectionMode) {
                             if (selectedSongUris.isEmpty()) {
                                 stringResource(R.string.selection_choose_songs)
@@ -1642,6 +1647,7 @@ fun MeloxApp(
                         },
                         actions = {
                             val toggleSearch = {
+                                if (!songSearchVisible) lyrics = false
                                 songSearchVisible = !songSearchVisible
                                 songSearchFocused = songSearchVisible
                             }
@@ -1701,50 +1707,82 @@ fun MeloxApp(
                     ) { contentPadding, scrollBehavior ->
                         val searchQuery = LocalGlassSearchQuery.current
                         val showingSearch = searchQuery != null
-                        val songs = rememberLibrarySearch(
+                        val songResults = rememberLibrarySearch(
                             musicPresentation.queueItems, songSearchQuery, searchQuery, songSearchFields,
                             match = songSearchFields::match,
                         )
-                        MusicListScreen(
-                            showLocateAction = !showingSearch,
-                            showIndex = !showingSearch,
-                            showScrollBarWhenUnindexed = !showingSearch,
-                            currentTrackContentUri = compactPlayback.currentItem?.contentUri,
-                            miniPlayerTop = miniPlayerTop,
-                            playerContentBounds = playerContentBounds,
-                            onTrackClick = onSongListTrackClick,
-                            displayedTracks = songs.displayed,
-                            queueTracks = songs.queue,
-                            sectionIndexMap = musicPresentation.queueSectionIndexMap,
-                            scanStatus = uiState.scanStatus,
-                            currentTrackId = currentTrackId,
-                            query = songs.query,
-                            sortConfig = musicPresentation.sortConfig,
-                            onAddToQueue = viewModel::insertIntoQueue,
-                            onAddToPlaylist = { track ->
-                                openPlaylistPicker(listOf(track))
-                            },
-                            onGoToAlbum = openTrackAlbum,
-                            artistGroups = uiState.artists,
-                            onGoToArtist = openTrackArtist,
-                            onExternalEditReturned =
-                                viewModel::refreshTrackAfterExternalEdit,
-                            showMusicTagEditor = settings.showMusicTagEditor,
-                            showLyricoEditor = settings.showLyricoEditor,
-                            showLunaBeatEditor = settings.showLunaBeatEditor,
-                            showSaltAudioEditor = settings.showSaltAudioEditor,
-                            showSaltAudioAnalyzer = settings.showSaltAudioAnalyzer,
-                            scrollBehavior = scrollBehavior,
-                            listState = if (showingSearch) songsSearchListState else songsListState,
-                            onRefresh = if (settings.songListPullToRefresh && !showingSearch) {
-                                viewModel::scanMusic
-                            } else null,
-                            contentPadding = contentPadding,
-                            selectionMode = songsSelectionMode,
-                            selectedTrackUris = selectedSongUris,
-                            onSelectionChange = { selectedSongUris = it },
-                            onSelectionModeChange = { songsSelectionMode = it },
-                        )
+                        val lyricResults = if (showingSearch) {
+                            rememberLyricMatches(viewModel.lyricIndex, musicPresentation.queueItems, searchQuery.orEmpty(), settings)
+                        } else null
+                        val resultsPage: @Composable (LyricMatches?) -> Unit = { matches ->
+                            val songs = matches?.songs ?: songResults
+                            MusicListScreen(
+                                showLocateAction = !showingSearch,
+                                showIndex = !showingSearch,
+                                showScrollBarWhenUnindexed = !showingSearch,
+                                currentTrackContentUri = compactPlayback.currentItem?.contentUri,
+                                miniPlayerTop = miniPlayerTop,
+                                playerContentBounds = playerContentBounds,
+                                onTrackClick = onSongListTrackClick,
+                                displayedTracks = songs.displayed,
+                                afterTrack = if (matches == null) null else { track ->
+                                    val lines = matches.lines[track.contentUri].orEmpty()
+                                    item(key = "lyrics:${track.contentUri}", contentType = "lyrics") {
+                                        LyricMatchGroup(lines, matches.songs.query) { start ->
+                                            viewModel.playLyric(track, start)
+                                        }
+                                    }
+                                },
+                                queueTracks = songs.queue,
+                                sectionIndexMap = musicPresentation.queueSectionIndexMap,
+                                scanStatus = uiState.scanStatus,
+                                currentTrackId = currentTrackId,
+                                query = songs.query,
+                                sortConfig = musicPresentation.sortConfig,
+                                onAddToQueue = viewModel::insertIntoQueue,
+                                onAddToPlaylist = { track ->
+                                    openPlaylistPicker(listOf(track))
+                                },
+                                onGoToAlbum = openTrackAlbum,
+                                artistGroups = uiState.artists,
+                                onGoToArtist = openTrackArtist,
+                                onExternalEditReturned =
+                                    viewModel::refreshTrackAfterExternalEdit,
+                                showMusicTagEditor = settings.showMusicTagEditor,
+                                showLyricoEditor = settings.showLyricoEditor,
+                                showLunaBeatEditor = settings.showLunaBeatEditor,
+                                showSaltAudioEditor = settings.showSaltAudioEditor,
+                                showSaltAudioAnalyzer = settings.showSaltAudioAnalyzer,
+                                scrollBehavior = scrollBehavior,
+                                listState = when {
+                                    matches != null -> lyricSearchListState
+                                    showingSearch -> songsSearchListState
+                                    else -> songsListState
+                                },
+                                onRefresh = if (settings.songListPullToRefresh && !showingSearch) {
+                                    viewModel::scanMusic
+                                } else null,
+                                contentPadding = contentPadding,
+                                selectionMode = songsSelectionMode,
+                                selectedTrackUris = selectedSongUris,
+                                onSelectionChange = { selectedSongUris = it },
+                                onSelectionModeChange = { songsSelectionMode = it },
+                            )
+                        }
+                        if (lyricResults == null) {
+                            resultsPage(null)
+                        } else {
+                            val query = searchQuery.orEmpty()
+                            val songsReady = query.isBlank() || songResults.query == query
+                            val lyricsReady = query.isBlank() || lyricResults.songs.query == query.trim()
+                            SearchResultsPager(
+                                lyrics = lyrics,
+                                songsReady = songSearchVisible && songsReady,
+                                lyricsReady = songSearchVisible && lyricsReady,
+                            ) { page ->
+                                resultsPage(if (page == 1) lyricResults else null)
+                            }
+                        }
                     }
 
                     BottomBarTab.LIBRARY -> libraryContent(outerPadding, null, null)

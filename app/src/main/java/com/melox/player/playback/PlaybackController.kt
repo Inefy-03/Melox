@@ -182,6 +182,7 @@ class PlaybackController(context: Context) {
         tracks: List<MusicTrack>,
         startIndex: Int,
         requestedMode: PlaybackMode? = null,
+        positionMs: Long = C.TIME_UNSET,
     ) {
         if (startIndex !in tracks.indices) return
         cancelHomeRecommendationPlayback()
@@ -209,7 +210,7 @@ class PlaybackController(context: Context) {
             controller.setMediaItems(
                 reordered.queue.map(PlaybackQueueItem::toMediaItem),
                 reordered.currentIndex,
-                C.TIME_UNSET,
+                positionMs,
             )
             controller.shuffleModeEnabled = false
             controller.repeatMode = playbackMode.toPlayerRepeatMode()

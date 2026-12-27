@@ -644,4 +644,9 @@
     <string name="welcome_continue">Devam</string>
     <string name="lyrics_advance">Erken hat değiştirme</string>
     <string name="lyrics_advance_summary">Sözcük zamanlamalı şarkı sözlerinin sonraki satırını en fazla 2 saniye erken göster. Sözcük animasyonunun zamanlaması değişmez (birden fazla vokal içeren sözler etkilenmez).</string>
+    <string name="lyric_matches_collapse">Daralt</string>
+    <plurals name="lyric_matches_expand">
+        <item quantity="one">Satırı göster (%1$d)</item>
+        <item quantity="other">Tüm satırları göster (%1$d)</item>
+    </plurals>
 </resources>

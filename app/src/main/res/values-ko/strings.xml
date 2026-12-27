@@ -629,4 +629,8 @@
     <string name="welcome_continue">계속</string>
     <string name="lyrics_advance">조기 회선 전환</string>
     <string name="lyrics_advance_summary">단어별 타이밍이 있는 가사의 다음 줄을 최대 2초 일찍 표시합니다. 단어 애니메이션은 원래 타이밍을 유지합니다(여러 보컬이 있는 가사는 제외).</string>
+    <string name="lyric_matches_collapse">접기</string>
+    <plurals name="lyric_matches_expand">
+        <item quantity="other">펼치기(총 %1$d줄)</item>
+    </plurals>
 </resources>

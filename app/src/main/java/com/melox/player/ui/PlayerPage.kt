@@ -31,12 +31,14 @@ internal fun PlayerPage(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
+    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit)? = null,
     layoutKey: Any? = null,
     content: @Composable (PaddingValues, ScrollBehavior) -> Unit,
 ) = key(layoutKey) {
     val landscapeNavigation = LocalLandscapeNavigation.current.takeIf { isRootPage }
     val replaceTitle = landscapeNavigation?.labels?.contains(title) == true
     PageScaffold(
+        searchHeader = searchHeader,
         hasAlphabetIndex = hasAlphabetIndex,
         topBar = {
             TopBarBackdrop {

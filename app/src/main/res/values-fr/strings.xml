@@ -644,4 +644,9 @@
     <string name="welcome_continue">Continuer</string>
     <string name="lyrics_advance">Commutation de ligne anticipée</string>
     <string name="lyrics_advance_summary">Afficher la ligne suivante des paroles synchronisées jusqu’à 2 secondes à l’avance. L’animation des mots conserve sa synchronisation d’origine (les paroles à plusieurs voix ne sont pas affectées).</string>
+    <string name="lyric_matches_collapse">Réduire</string>
+    <plurals name="lyric_matches_expand">
+        <item quantity="one">Afficher %1$d ligne</item>
+        <item quantity="other">Afficher les %1$d lignes</item>
+    </plurals>
 </resources>

@@ -257,6 +257,7 @@ internal fun PageScaffold(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
     hasAlphabetIndex: Boolean = false,
+    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val indexTopBarHeight = remember(hasAlphabetIndex) {
@@ -349,7 +350,9 @@ internal fun PageScaffold(
                 val searchScrollContent = remember { TopBarScrollContent() }
                 val searchSafeTopPadding = searchTopInsets.asPaddingValues()
                 val searchSafePadding = safeInsets.asPaddingValues()
-                val searchResultPadding = remember(searchSafeTopPadding, searchSafePadding, searchTopPadding) {
+                val headerHeight = if (searchHeader == null) 0.dp else
+                    12.dp + com.melox.player.ui.glass.GlassTabRowDefaults.NeutralHeight
+                val searchResultPadding = remember(searchSafeTopPadding, searchSafePadding, searchTopPadding, headerHeight) {
                     object : PaddingValues {
                         override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
 
@@ -358,7 +361,7 @@ internal fun PageScaffold(
                         override fun calculateTopPadding(): Dp =
                             searchSafeTopPadding.calculateTopPadding() + searchTopPadding() +
                                 GlassSearchOverlayDefaults.BarHeight +
-                                GlassSearchOverlayDefaults.VerticalPadding * 2
+                                GlassSearchOverlayDefaults.VerticalPadding * 2 + headerHeight
 
                         override fun calculateBottomPadding(): Dp = searchSafePadding.calculateBottomPadding()
                     }
@@ -400,6 +403,8 @@ internal fun PageScaffold(
                         clearContentDescription = stringResource(R.string.search_clear),
                         cancelContentDescription = stringResource(R.string.search_cancel),
                         background = searchWallpaper,
+                        belowBarHeight = headerHeight,
+                        belowBar = searchHeader,
                     ) { draft ->
                         val exiting = if (searchExpanded) Modifier else Modifier.clearAndSetSemantics { }
                             .pointerInput(Unit) {

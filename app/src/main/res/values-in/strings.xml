@@ -629,4 +629,8 @@
     <string name="welcome_continue">Lanjutkan</string>
     <string name="lyrics_advance">Peralihan jalur awal</string>
     <string name="lyrics_advance_summary">Tampilkan baris berikutnya dari lirik dengan waktu per kata hingga 2 detik lebih awal. Animasi kata tetap mengikuti waktu aslinya (lirik dengan beberapa vokalis tidak terpengaruh).</string>
+    <string name="lyric_matches_collapse">Ciutkan</string>
+    <plurals name="lyric_matches_expand">
+        <item quantity="other">Tampilkan semua %1$d baris</item>
+    </plurals>
 </resources>

@@ -229,6 +229,8 @@ fun GlassSearchOverlay(
     clearContentDescription: String = "Clear",
     cancelContentDescription: String = "Cancel",
     background: (@Composable BoxScope.() -> Unit)? = null,
+    belowBarHeight: Dp = 0.dp,
+    belowBar: (@Composable (Backdrop?) -> Unit)? = null,
     content: @Composable ColumnScope.(String) -> Unit = {},
 ) {
     val transition = updateTransition(expanded, label = "glassSearch")
@@ -306,7 +308,7 @@ fun GlassSearchOverlay(
         } else {
             null
         }
-        val baseBandHeight = GlassSearchOverlayDefaults.BarHeight +
+        val baseBandHeight = GlassSearchOverlayDefaults.BarHeight + belowBarHeight +
             GlassSearchOverlayDefaults.VerticalPadding * 2 + GlassSearchOverlayDefaults.ProgressiveBlurOverhang
         val bandLayoutModifier = remember(topInsets, searchTopPadding, baseBandHeight) {
             Modifier.layout { measurable, constraints ->
@@ -525,6 +527,19 @@ fun GlassSearchOverlay(
                             tint = colors.onSurface,
                         )
                     }
+                }
+            }
+            if (belowBar != null) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .then(horizontalInsetsModifier)
+                        .windowInsetsPadding(topInsets)
+                        .padding(horizontal = GlassSearchOverlayDefaults.HorizontalPadding)
+                        .padding(top = searchTopPadding() + GlassSearchOverlayDefaults.VerticalPadding +
+                            GlassSearchOverlayDefaults.BarHeight)
+                        .graphicsLayer { translationY = -topInsets.getTop(this) * (1f - progress.value) },
+                ) {
+                    belowBar(contentBackdrop)
                 }
             }
         }

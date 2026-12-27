@@ -674,4 +674,11 @@
     <string name="welcome_continue">Продолжить</string>
     <string name="lyrics_advance">Раннее переключение линии</string>
     <string name="lyrics_advance_summary">Показывать следующую строку текста с пословной синхронизацией на 2 секунды раньше. Время анимации слов не меняется (тексты с несколькими вокалистами не затрагиваются).</string>
+    <string name="lyric_matches_collapse">Свернуть</string>
+    <plurals name="lyric_matches_expand">
+        <item quantity="one">Развернуть (%1$d строка)</item>
+        <item quantity="few">Показать все %1$d строки</item>
+        <item quantity="many">Показать все %1$d строк</item>
+        <item quantity="other">Показать все %1$d строк</item>
+    </plurals>
 </resources>

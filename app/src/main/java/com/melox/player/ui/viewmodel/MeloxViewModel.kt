@@ -437,7 +437,31 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, FolderPresentationState())
 
+    internal val lyricIndex = com.melox.player.data.repository.LyricSearchIndex(application, lyricsRepository)
+    private val editedLyrics = MutableStateFlow<Pair<String, Long>?>(null)
+
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val priorities = loadedSettings.map { loaded ->
+                loaded.value.let { it.lyricsSourcePriority to it.lyricsFormatPriority }
+            }.distinctUntilChanged()
+            combine(visibleTracks, priorities, scanStatus, editedLyrics) { tracks, _, status, edit ->
+                if ((status is ScanStatus.Success || status is ScanStatus.Idle) && tracks.isNotEmpty()) tracks to edit else null
+            }.collectLatest { work ->
+                if (work == null) {
+                    if (scanStatus.value !is ScanStatus.Scanning) lyricIndex.finishUpdate()
+                    return@collectLatest
+                }
+                try {
+                    work.second?.let { lyricIndex.invalidate(it.first) }
+                    lyricIndex.beginUpdate()
+                    lyricIndex.update(work.first, loadedSettings.value.value) { playbackState.value.isPlaying }
+                } catch (_: android.database.sqlite.SQLiteException) {
+                    // The cache can be evicted or unavailable when storage is full.
+                }
+                lyricIndex.finishUpdate()
+            }
+        }.invokeOnCompletion { lyricIndex.close() }
         playbackController.setHighPrecisionOutput(initialSettings.highPrecisionOutput)
         playbackController.setPlaybackSpeed(initialSettings.playbackSpeed)
         playbackController.setAutoExtendSleepTimer(initialSettings.autoExtendSleepTimer)
@@ -1439,6 +1463,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun playLyric(track: MusicTrack, time: Long) {
+        if (track in visibleMusicTracks(listOf(track), hiddenFolderPaths.value, hiddenTrackUris.value)) playbackController.playQueue(listOf(track), 0, positionMs = time)
+    }
+
     fun playTracks(
         tracks: List<MusicTrack>,
         startIndex: Int,
@@ -1483,6 +1511,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 if (playbackState.value.currentItem?.trackId == trackId) {
                     lyricsRefreshRevision.value += 1L
                 }
+                editedLyrics.value = track.contentUri to System.nanoTime()
                 playbackController.refreshPlaybackLyrics(track.contentUri)
             }
         }

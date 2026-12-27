@@ -110,6 +110,7 @@ fun MusicListScreen(
     currentTrackContentUri: String? = null,
     miniPlayerTop: Float? = null,
     playerContentBounds: Rect = Rect.Zero,
+    afterTrack: (LazyListScope.(MusicTrack) -> Unit)? = null,
     leadingItemCount: Int = 0,
     leadingContent: LazyListScope.() -> Unit = {},
     emptyContent: (@Composable (Modifier) -> Unit)? = null,
@@ -219,11 +220,7 @@ fun MusicListScreen(
                     }
                 }
             } else {
-                itemsIndexed(
-                    items = displayedTracks,
-                    key = { _, track -> track.id },
-                    contentType = { _, _ -> "track" },
-                ) { index, track ->
+                val trackRow: @Composable (Int, MusicTrack) -> Unit = { index, track ->
                     MusicTrackRow(
                         track = track,
                         isCurrent = track.id == currentTrackId,
@@ -254,6 +251,16 @@ fun MusicListScreen(
                             }
                         },
                     )
+                }
+                if (afterTrack == null) {
+                    itemsIndexed(displayedTracks, key = { _, track -> track.id }, contentType = { _, _ -> "track" }) { index, track ->
+                        trackRow(index, track)
+                    }
+                } else {
+                    displayedTracks.forEachIndexed { index, track ->
+                        item(key = track.id, contentType = "track") { trackRow(index, track) }
+                        afterTrack(track)
+                    }
                 }
             }
         }

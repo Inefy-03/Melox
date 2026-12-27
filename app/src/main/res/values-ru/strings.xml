@@ -675,6 +675,7 @@
     <string name="lyrics_advance">Раннее переключение линии</string>
     <string name="lyrics_advance_summary">Показывать следующую строку текста с пословной синхронизацией на 2 секунды раньше. Время анимации слов не меняется (тексты с несколькими вокалистами не затрагиваются).</string>
     <string name="spectrum_off">Не показывать</string>
+    <string name="feature_barprogress">Индикатор прогресса мини-плеера</string>
     <string name="progress_info_title">Сведения под шкалой воспроизведения</string>
     <string name="progress_info_device">Устройство воспроизведения</string>
     <string name="progress_info_format">Формат аудио</string>

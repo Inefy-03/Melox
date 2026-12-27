@@ -30,6 +30,8 @@ import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackUiState
+import com.melox.player.ui.barProgress
+import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.withoutPosition
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.ui.component.animation.InteractiveHighlight
@@ -282,6 +284,15 @@ internal fun MiniPlayerHost(
         onChromeChanged(chrome)
     }
     MiniPlayer(
+        progressModifier = if (drawInPlace) {
+            barProgress(
+                playback = viewModel.playbackState,
+                cornerRadius = chrome.cornerRadius,
+                circular = chrome.style == BottomBarStyle.GLASS ||
+                    (chrome.liquidGlassActive && chrome.backdrop != null),
+                alpha = inPlaceContentAlpha?.invoke() ?: 1f,
+            )
+        } else Modifier,
         playback = playback,
         artworkState = artworkState,
         circularArtwork = circularArtwork,

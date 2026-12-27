@@ -335,6 +335,7 @@ class PlayerSheetRenderingTest {
                                 }
                                 MiuixTheme {
                                     PlayerSheetContentOverlay(
+                                        playbackState = remember { kotlinx.coroutines.flow.MutableStateFlow(PlaybackUiState()) },
                                         transition = transition,
                                         miniPlayerContentLayer = miniContentLayer,
                                         fullPlayerBackgroundLayer = fullLayer,

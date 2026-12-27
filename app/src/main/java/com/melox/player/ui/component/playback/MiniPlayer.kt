@@ -125,6 +125,7 @@ internal fun MiniPlayer(
     onPlayerControlsBoundsChanged: (Rect) -> Unit,
     onArtworkBoundsChanged: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    progressModifier: Modifier = Modifier,
     circularArtwork: Boolean = false,
     squareArtwork: Boolean = false,
     subtitleContent: (@Composable (String?, String, TextStyle, Color, Dp) -> Unit)? = null,
@@ -341,6 +342,7 @@ internal fun MiniPlayer(
                         highlight.then(interactiveHighlight.trackingGestureModifier)
                     } else Modifier,
                 )
+                .then(progressModifier)
                 .onGloballyPositioned { contentCoordinates = it },
             contentAlignment = Alignment.Center,
         ) {

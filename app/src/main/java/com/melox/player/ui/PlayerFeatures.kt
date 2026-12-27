@@ -60,6 +60,47 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val LocalPlayerFeatures = compositionLocalOf { AppSettings() }
 
+@Composable
+internal fun barProgress(
+    playback: StateFlow<PlaybackUiState>,
+    cornerRadius: Dp,
+    circular: Boolean,
+    alpha: Float = 1f,
+): Modifier {
+    if (alpha <= 0f || !LocalPlayerFeatures.current.barProgress) return Modifier
+    val state = playback.collectAsStateWithLifecycle()
+    val color = MiuixTheme.colorScheme.primary.copy(alpha = alpha)
+    val squircle = isSquircleEnabled() && !circular
+    return Modifier.drawWithCache {
+        val height = 2.dp.toPx()
+        val top = size.height - height
+        val outline = Path().apply {
+            addSquircleRect(size.width, size.height, cornerRadius.toPx(), squircleEnabled = squircle)
+        }
+        // Map time to the visible top edge. Only the panel outline trims the fill.
+        val slice = Path().apply { addRect(Rect(0f, top, size.width, top + 0.25f)) }
+        val bounds = Path.combine(PathOperation.Intersect, outline, slice).getBounds()
+        onDrawWithContent {
+            drawContent()
+            val item = state.value
+            if (item.durationMs > 0 && item.positionMs > 0 && bounds.width > 0f) {
+                val fraction = (item.positionMs.toFloat() / item.durationMs).coerceAtMost(1f)
+                val radius = height / 2
+                // The straight edge ends at the panel contour when playback reaches 100%.
+                val capX = bounds.left + (bounds.width * fraction).coerceAtLeast(radius).coerceAtMost(bounds.width)
+                clipPath(outline) {
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(-radius, top),
+                        size = Size(capX + height, height),
+                        cornerRadius = CornerRadius(radius),
+                    )
+                }
+            }
+        }
+    }
+}
+
 private sealed interface ProgressLabel {
     data class Value(val kind: ProgressInfo, val text: String, val output: OutputKind? = null) : ProgressLabel
     data class Quality(val quality: AudioQuality) : ProgressLabel

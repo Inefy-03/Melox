@@ -303,6 +303,7 @@ class SettingsRepository(context: Context) {
             showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
             progressInfo = preferences[Keys.ProgressInfo]?.let { enumValueOrDefault(it, ProgressInfo.DEVICE) }
                 ?: if (preferences[Keys.BluetoothName] == false) ProgressInfo.OFF else ProgressInfo.DEVICE,
+            barProgress = preferences[Keys.BarProgress] ?: false,
             showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
             artworkLyricTextSizeSp = (preferences[Keys.ArtworkLyricTextSizeSp] ?: DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP)
                 .coerceIn(ArtworkLyricTextSizeRange),
@@ -819,6 +820,9 @@ class SettingsRepository(context: Context) {
             it.remove(Keys.BluetoothName)
         }
     }
+    suspend fun setBarProgress(enabled: Boolean) {
+        dataStore.edit { it[Keys.BarProgress] = enabled }
+    }
 
     suspend fun setShowArtworkLyrics(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowArtworkLyrics] = enabled }
@@ -1254,6 +1258,7 @@ class SettingsRepository(context: Context) {
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")
         val ProgressInfo = stringPreferencesKey("progress_info")
         val BluetoothName = booleanPreferencesKey("bluetoothName")
+        val BarProgress = booleanPreferencesKey("barProgress")
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
         val ArtworkLyricTextSizeSp = intPreferencesKey("artwork_lyric_text_size_sp")
         val ShowNotificationLyrics = booleanPreferencesKey("show_notification_lyrics")

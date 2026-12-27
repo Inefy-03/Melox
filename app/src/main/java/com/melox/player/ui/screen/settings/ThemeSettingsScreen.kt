@@ -87,6 +87,7 @@ fun ThemeSettingsScreen(
     onDynamicColorSourceChange: (DynamicColorSource) -> Unit,
     onOpenPlaybackStyle: () -> Unit,
     onProgressInfoChange: (ProgressInfo) -> Unit,
+    onBarProgressChange: (Boolean) -> Unit,
     onKeepPlayerScreenOnChange: (Boolean) -> Unit,
     onShowSongListArtworkChange: (Boolean) -> Unit,
     onAllowRectangularSongListArtworkChange: (Boolean) -> Unit,
@@ -342,6 +343,11 @@ fun ThemeSettingsScreen(
                                 StylePreferenceValue(stringResource(settings.coverShape.playbackStyleLabelRes))
                             },
                             onClick = onOpenPlaybackStyle,
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.feature_barprogress),
+                            checked = settings.barProgress,
+                            onCheckedChange = onBarProgressChange,
                         )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.progress_info_title),

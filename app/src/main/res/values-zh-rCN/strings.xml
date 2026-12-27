@@ -639,6 +639,7 @@
     <string name="lyrics_advance">提前换行</string>
     <string name="lyrics_advance_summary">逐字歌词最多提前2秒切换至下一行，逐字动画保持原时序（多主唱歌词不受影响）</string>
     <string name="spectrum_off">不显示</string>
+    <string name="feature_barprogress">播放栏进度条</string>
     <string name="progress_info_title">进度下方信息</string>
     <string name="progress_info_device">播放设备</string>
     <string name="progress_info_format">歌曲格式</string>

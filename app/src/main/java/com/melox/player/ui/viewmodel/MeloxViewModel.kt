@@ -661,6 +661,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     fun setProgressInfo(info: ProgressInfo) {
         viewModelScope.launch { settingsRepository.setProgressInfo(info) }
     }
+    fun setBarProgress(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setBarProgress(enabled) }
+    }
 
     fun setShowArtworkLyrics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowArtworkLyrics(enabled) }

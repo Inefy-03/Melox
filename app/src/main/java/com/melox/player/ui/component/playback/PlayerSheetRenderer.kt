@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melox.player.model.PlaybackUiState
+import com.melox.player.ui.barProgress
+import kotlinx.coroutines.flow.StateFlow
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.ui.glass.GlassShape
 import com.melox.player.ui.glass.GlassShadows
@@ -300,6 +302,7 @@ internal fun PlayerSheetMiniControlsInputOverlay(
 @Composable
 internal fun PlayerSheetContentOverlay(
     transition: PlayerSheetTransitionState,
+    playbackState: StateFlow<PlaybackUiState>,
     miniPlayerContentLayer: GraphicsLayer,
     fullPlayerBackgroundLayer: GraphicsLayer,
     fullPlayerContentLayer: GraphicsLayer,
@@ -428,6 +431,16 @@ internal fun PlayerSheetContentOverlay(
                 },
             )
             .then(glassSurfaceModifier)
+            // Anchor progress to the moving panel, outside the split metadata and controls layers.
+            .then(
+                barProgress(
+                    playback = playbackState,
+                    cornerRadius = cornerRadii.bottomStart.dp,
+                    circular = miniPlayerChrome?.style == BottomBarStyle.GLASS ||
+                        (miniPlayerChrome?.liquidGlassActive == true && miniPlayerChrome.backdrop != null),
+                    alpha = playerSheetMiniContentAlpha(progress),
+                ),
+            )
             .then(
                 if (miniPlayerChrome?.style == BottomBarStyle.GLASS) {
                     Modifier.drawWithContent {

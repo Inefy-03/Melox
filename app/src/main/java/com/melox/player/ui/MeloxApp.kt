@@ -2476,6 +2476,7 @@ fun MeloxApp(
                                                                 currentRoute = AppRoute.PLAYBACK_STYLE_SETTINGS
                                                             },
                                                             onProgressInfoChange = viewModel::setProgressInfo,
+                                                            onBarProgressChange = viewModel::setBarProgress,
                                                             onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,
                                                             onShowSongListArtworkChange =
                                                                 viewModel::setShowSongListArtwork,
@@ -3333,6 +3334,7 @@ fun MeloxApp(
                         modifier = Modifier.zIndex(3f),
                     )
                     PlayerSheetContentOverlay(
+                        playbackState = viewModel.playbackState,
                         transition = playerTransition,
                         miniPlayerContentLayer = miniPlayerContentLayer,
                         fullPlayerBackgroundLayer = fullPlayerBackgroundLayer,

@@ -120,6 +120,8 @@ internal data class MiniPlayerChrome(
     val smallPlayerBar: Boolean = false,
     val useIosLikeLayout: Boolean = false,
     val glassBackdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop? = null,
+    /** Aligns the player card with the bottom edge of its slot instead of reserving the floating bottom gap. */
+    val cardBottomAligned: Boolean = false,
 ) {
     val usesSmallPlayerBar: Boolean
         get() = smallPlayerBar && style.supportsSmallPlayerBar && !useIosLikeLayout
@@ -216,7 +218,7 @@ internal fun PlayerScaffold(
     blurEnabled: Boolean,
     backdropRefreshKey: Any,
     backdropPagingSignal: () -> Float,
-    miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
+    miniPlayer: @Composable (MiniPlayerChrome, Modifier) -> Unit,
     bottomSearchAction: BottomSearchAction? = null,
     showBottomSearch: Boolean = bottomSearchAction != null,
     searchExpanded: Boolean = false,
@@ -246,6 +248,7 @@ internal fun PlayerScaffold(
         effectiveStyle = effectiveStyle,
     )
     val landscape = isMiuixWideLayout(windowWidth, windowHeight)
+    val phoneLandscape = isPhoneLandscape(windowWidth, windowHeight)
     val effectiveSmallPlayerBar = smallPlayerBar && !landscape && effectiveStyle.supportsSmallPlayerBar
     val expandNavigationRail = landscape && windowWidth >= 1200.dp
     val navigationRailState = rememberNavigationRailState(
@@ -291,6 +294,26 @@ internal fun PlayerScaffold(
         ) {
             onNavigationRailExpandedChange(navigationRailState.isExpanded)
         }
+    }
+    if (landscape && effectiveStyle == BottomBarStyle.GLASS && phoneLandscape) {
+        key(navigationItems) {
+            GlassLandscapeBottomBarPlayerScaffold(
+                navigationItems = navigationItems,
+                selectedTab = selectedSidebarPrimaryTab ?: selectedTab,
+                onTabSelected = onTabSelected,
+                blurEnabled = blurEnabled,
+                isDark = isDark,
+                playerNavigationOffset = playerNavigationOffset,
+                miniPlayer = miniPlayer,
+                refreshSignal = backdropRefreshSignal ?: { 0f },
+                bottomSearchAction = bottomSearchAction,
+                showBottomSearch = showBottomSearch,
+                searchExpanded = searchExpanded,
+                searchOpen = searchOpen,
+                content = { padding -> stableContent(padding, false) },
+            )
+        }
+        return
     }
     if (landscape && effectiveStyle == BottomBarStyle.GLASS) {
         key(navigationItems, sidebarShortcutItems) {
@@ -439,6 +462,7 @@ internal fun PlayerScaffold(
                                     liquidGlassActive = false,
                                     isDark = isDark,
                                 ),
+                                Modifier,
                             )
                         }
                     }
@@ -505,6 +529,7 @@ internal fun PlayerScaffold(
                                         liquidGlassActive = false,
                                         isDark = isDark,
                                     ),
+                                    Modifier,
                                 )
                                 Spacer(
                                     modifier = Modifier
@@ -619,6 +644,16 @@ internal fun isMiuixWideLayout(
         (windowWidth >= 600.dp && heightToWidthRatio < 1.2f)
 }
 
+/**
+ * 手机横屏：宽大于高且短边 < 600dp（与 MGAide `rememberIsPhoneLandscapeLive` 同口径）。
+ * 横屏宽屏（平板 / 折叠屏展开，短边 ≥ 600dp）保留左侧栏，不套用手机横屏底栏。
+ */
+internal fun isPhoneLandscape(
+    windowWidth: Dp,
+    windowHeight: Dp,
+): Boolean = windowWidth > windowHeight && windowHeight > 0.dp &&
+    minOf(windowWidth, windowHeight) < 600.dp
+
 internal val LocalAdaptiveWindowSize = staticCompositionLocalOf<IntSize?> { null }
 
 @Composable
@@ -704,7 +739,7 @@ private fun BasePlayerScaffold(
     showNavigation: Boolean,
     navigationHideMotion: NavSettleSpec.Tween?,
     playerNavigationOffset: () -> Float,
-    miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
+    miniPlayer: @Composable (MiniPlayerChrome, Modifier) -> Unit,
     backdropRefreshSignal: (() -> Float)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -738,6 +773,7 @@ private fun BasePlayerScaffold(
                             liquidGlassActive = false,
                             isDark = isDark,
                         ),
+                        Modifier,
                     )
                 }
                 AnimatedVisibility(

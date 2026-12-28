@@ -278,12 +278,14 @@ internal fun MiniPlayerHost(
     onPlayerContentBoundsChanged: (Rect) -> Unit,
     onPlayerControlsBoundsChanged: (Rect) -> Unit,
     onArtworkBoundsChanged: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val playback by compactPlayback
     SideEffect {
         onChromeChanged(chrome)
     }
     MiniPlayer(
+        modifier = modifier,
         progressModifier = if (drawInPlace) {
             barProgress(
                 playback = viewModel.playbackState,

@@ -398,6 +398,7 @@ fun MeloxApp(
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
     val landscape = isMiuixWideLayout(windowWidth, windowHeight)
+    val phoneLandscape = isPhoneLandscape(windowWidth, windowHeight)
     val requestedBottomBarStyle = resolveBottomBarStyle(
         settings.bottomBarStyle,
         liquidGlassSupported,
@@ -1503,7 +1504,7 @@ fun MeloxApp(
                 },
             ) {
             // Each page owns its top bar so the title moves with the Pager, like the Miuix demo.
-            val rootPageNestedScroll = if (requestedBottomBarStyle == BottomBarStyle.GLASS && !landscape) {
+            val rootPageNestedScroll = if (requestedBottomBarStyle == BottomBarStyle.GLASS && (!landscape || phoneLandscape)) {
                 // Let the root scrollable settle edge drags handed off by its preview rows.
                 remember { object : NestedScrollConnection { } }
             } else {
@@ -1515,7 +1516,7 @@ fun MeloxApp(
                     .fillMaxSize()
                     .overScrollHorizontal()
                     .trackFixedWallpaperMotion(),
-                userScrollEnabled = !(landscape && requestedBottomBarStyle == BottomBarStyle.GLASS) && rootPagerUserScrollEnabled(
+                userScrollEnabled = !(landscape && !phoneLandscape && requestedBottomBarStyle == BottomBarStyle.GLASS) && rootPagerUserScrollEnabled(
                     selectedTab = visibleTabs.getOrElse(playerPagerState.selectedPage) {
                         visibleTabs.firstOrNull() ?: BottomBarTab.SONGS
                     },
@@ -2031,7 +2032,7 @@ fun MeloxApp(
                 targetPage = selectedTab,
             )
             if (shouldHaptic) hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            val wideSidebar = landscape && requestedBottomBarStyle == BottomBarStyle.GLASS
+            val wideSidebar = landscape && !phoneLandscape && requestedBottomBarStyle == BottomBarStyle.GLASS
             if (showEqualizer) viewModel.finishEqualizerEdit()
             Snapshot.withMutableSnapshot {
                 if (wideSidebar && (showEqualizer || currentRoute != AppRoute.ROOT)) {
@@ -2108,7 +2109,7 @@ fun MeloxApp(
             val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
         val currentRouteIsRoot = !showEqualizer && currentRoute == AppRoute.ROOT
         val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS &&
-            !landscape && settings.bottomBarItemCount <= 4
+            (!landscape || phoneLandscape) && settings.bottomBarItemCount <= 4
         val useCurrentBottomSearch = useBottomSearch &&
             (currentRouteIsRoot || !renderedNavigationOptions.hideBottomBarOnSecondary)
             // Overlay content is composed by the root popup host.
@@ -2225,8 +2226,9 @@ fun MeloxApp(
                                 pagerState.currentPage + pagerState.currentPageOffsetFraction +
                                     if (settings.librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
                             },
-                            miniPlayer = { chrome ->
+                            miniPlayer = { chrome, modifier ->
                                 MiniPlayerHost(
+                                    modifier = modifier,
                                     viewModel = viewModel,
                                     compactPlayback = compactPlaybackState,
                                     artworkState = miniArtworkState,
@@ -2350,7 +2352,8 @@ fun MeloxApp(
                                     entry<AppNavDestination>(
                                         contentKey = AppNavDestination::entryContentKey,
                                         transition = if (
-                                            landscape && shouldUseImmediateSidebarNavigation(windowWidth, windowHeight, requestedBottomBarStyle) &&
+                                            landscape && !phoneLandscape &&
+                                            shouldUseImmediateSidebarNavigation(windowWidth, windowHeight, requestedBottomBarStyle) &&
                                             sidebarEntryRoute != null
                                         ) ImmediateNavigationTransition else null,
                                         swipeDismiss = when {

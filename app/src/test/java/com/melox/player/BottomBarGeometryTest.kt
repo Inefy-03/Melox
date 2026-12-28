@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.ui.landscapeMiniPlayerBottomInsets
+import com.melox.player.ui.LandscapeContentScale
+import com.melox.player.ui.LandscapeDockEasing
 import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.ui.floatingBottomBarAvailableWidth
 import com.melox.player.ui.floatingBottomBarSpring
@@ -15,6 +17,7 @@ import com.melox.player.ui.floatingNavigationBarBottomPadding
 import com.melox.player.ui.normalMiniPlayerBottomPadding
 import com.melox.player.ui.remainingFloatingBottomPadding
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.model.BottomBarStyle
 import org.junit.Test
@@ -133,6 +136,32 @@ class BottomBarGeometryTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun landscapeBottomBarSharesSingleScaleAndDocksWithHyperbolicEasing() {
+        assertEquals(0.78f, LandscapeContentScale)
+        assertEquals(0f, LandscapeDockEasing.transform(0f), 1e-6f)
+        assertEquals(1f, LandscapeDockEasing.transform(1f), 2e-3f)
+        assertTrue(LandscapeDockEasing.transform(0.5f) > LandscapeDockEasing.transform(0.25f))
+        assertTrue(LandscapeDockEasing.transform(0.9f) > LandscapeDockEasing.transform(0.5f))
+    }
+
+    @Test
+    fun landscapeCardBottomAlignedKeepsGlassPlaybackGeometry() {
+        val chrome = MiniPlayerChrome(
+            style = BottomBarStyle.GLASS,
+            backdrop = null,
+            blurActive = false,
+            liquidGlassActive = false,
+            isDark = false,
+            cardBottomAligned = true,
+        )
+        assertTrue(chrome.cardBottomAligned)
+        assertEquals(52.dp, chrome.height)
+        assertEquals(26.dp, chrome.cornerRadius)
+        assertEquals(36.dp, chrome.artworkSize)
+        assertEquals(0.25f, chrome.contentFraction)
     }
 
     @Test

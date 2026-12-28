@@ -30,6 +30,7 @@ import com.melox.player.ui.floatingBottomBarAvailableWidth
 import com.melox.player.ui.floatingNavigationBarBottomPadding
 import com.melox.player.ui.dockedNavigationBarCornerGap
 import com.melox.player.ui.isMiuixWideLayout
+import com.melox.player.ui.isPhoneLandscape
 import com.melox.player.ui.navigation.navigationTransitionCornerRadius
 import com.melox.player.ui.navigation.ordinaryBackHandlerEnabled
 import com.melox.player.ui.navigation.predictiveBackHandlerEnabled
@@ -683,6 +684,19 @@ class NavigationAndThemeTest {
         assertTrue(isMiuixWideLayout(windowWidth = 600.dp, windowHeight = 500.dp))
         assertFalse(isMiuixWideLayout(windowWidth = 600.dp, windowHeight = 720.dp))
         assertTrue(isMiuixWideLayout(windowWidth = 840.dp, windowHeight = 1200.dp))
+    }
+
+    @Test
+    fun phoneLandscapeRequiresLandscapeOrientationAndShortEdgeUnderSixHundredDp() {
+        assertTrue(isPhoneLandscape(windowWidth = 844.dp, windowHeight = 390.dp))
+        assertTrue(isPhoneLandscape(windowWidth = 640.dp, windowHeight = 360.dp))
+        assertTrue(isPhoneLandscape(windowWidth = 599.dp, windowHeight = 400.dp))
+        assertTrue(isPhoneLandscape(windowWidth = 600.dp, windowHeight = 500.dp))
+        assertFalse(isPhoneLandscape(windowWidth = 390.dp, windowHeight = 844.dp))
+        assertFalse(isPhoneLandscape(windowWidth = 700.dp, windowHeight = 600.dp))
+        assertFalse(isPhoneLandscape(windowWidth = 1200.dp, windowHeight = 800.dp))
+        assertFalse(isPhoneLandscape(windowWidth = 800.dp, windowHeight = 0.dp))
+        assertFalse(isPhoneLandscape(windowWidth = 0.dp, windowHeight = 0.dp))
     }
 
     @Test

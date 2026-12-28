@@ -391,7 +391,7 @@ class NavigationBarInteractionTest {
                                 isDark = false,
                                 showNavigation = showNavigation.value,
                                 playerNavigationOffset = { 0f },
-                                miniPlayer = { chrome ->
+                                miniPlayer = { chrome, _ ->
                                     val drag = rememberPlayerSheetVerticalDragModifier(
                                         enabled = true,
                                         hasItem = true,

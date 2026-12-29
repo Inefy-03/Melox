@@ -276,10 +276,13 @@
     <string name="settings_about_title">앱에 대하여</string>
     <string name="backup_title">백업 및 복원</string>
     <string name="backup_location">백업 위치</string>
-    <string name="backup_default_location">내부저장소 / 다운로드 / Melox</string>
+    <string name="backup_default_location">내부저장소 / Documents / Melox</string>
     <string name="backup_internal_location">내부저장소 / %1$s</string>
     <string name="backup_change_location">백업 위치 변경</string>
     <string name="backup_use_default_location">기본 위치 사용</string>
+    <string name="auto_backup">자동 백업</string>
+    <string name="auto_backup_summary">매일 앱을 처음 열 때 자동으로 백업하고 최신 자동 백업 한 개만 보관합니다.</string>
+    <string name="auto_backup_failed">자동 백업 실패</string>
     <string name="backup_section">백업</string>
     <string name="backup_summary">재생목록, 청취통계, 설정 백업</string>
     <string name="backup_restore_section">복원</string>
@@ -289,7 +292,7 @@
     <string name="backup_restore_confirm_message">선택한 데이터를 백업 내용으로 대체합니다.</string>
     <string name="backup_saved">백업 성공</string>
     <string name="backup_restored">복원 성공</string>
-    <string name="backup_permission_denied">다운로드에 백업을 저장하기 위해서는 스토리지 접근이 필요합니다.</string>
+    <string name="backup_permission_denied">Documents에 백업을 저장하기 위해서는 스토리지 접근이 필요합니다.</string>
     <string name="backup_location_error">백업폴더를 사용할 수 없습니다.</string>
     <string name="backup_save_error">백업을 저장할 수 없습니다.</string>
     <string name="backup_restore_error">백업을 복원할 수 없습니다.</string>

@@ -49,6 +49,12 @@ internal class BackupRepository(
 
     fun location(): BackupLocation = storage.location()
 
+    var autoBackupEnabled: Boolean
+        get() = storage.autoBackupEnabled
+        set(value) { storage.autoBackupEnabled = value }
+
+    fun autoBackupDue(): Boolean = storage.autoBackupDue()
+
     suspend fun checkLocation(location: BackupLocation) = withContext(Dispatchers.IO) {
         storage.requireLocation(location)
     }
@@ -64,20 +70,25 @@ internal class BackupRepository(
         storage.setLocation(tree)
     }
 
-    suspend fun save(playlists: List<LocalPlaylist>, tracks: List<MusicTrack>, language: AppLanguage, location: BackupLocation) =
-        withWorkingDirectory { workspace ->
-            storage.requireLocation(location)
-            val songs = BackupSongs(tracks)
-            val payload = workspace.resolve("payload").apply { mkdir() }
-            playlistRepository.writeBackup(payload, playlists)
-            settingsRepository.writePlaylistSortBackup(payload, playlists.mapTo(HashSet(), LocalPlaylist::id))
-            listeningStatistics().writeBackup(payload.resolve(BackupArchive.LISTENING), songs::export)
-            settingsRepository.writeBackup(payload) { songs.export(it) }
-            payload.resolve(BackupArchive.LANGUAGE).writeText(language.languageTag)
-            val archive = workspace.resolve("backup.zip")
-            BackupArchive.write(payload, archive)
-            storage.save(archive, location)
-        }
+    suspend fun save(
+        playlists: List<LocalPlaylist>,
+        tracks: List<MusicTrack>,
+        language: AppLanguage,
+        location: BackupLocation,
+        automatic: Boolean = false,
+    ) = withWorkingDirectory { workspace ->
+        storage.requireLocation(location)
+        val songs = BackupSongs(tracks)
+        val payload = workspace.resolve("payload").apply { mkdir() }
+        playlistRepository.writeBackup(payload, playlists)
+        settingsRepository.writePlaylistSortBackup(payload, playlists.mapTo(HashSet(), LocalPlaylist::id))
+        listeningStatistics().writeBackup(payload.resolve(BackupArchive.LISTENING), songs::export)
+        settingsRepository.writeBackup(payload) { songs.export(it) }
+        payload.resolve(BackupArchive.LANGUAGE).writeText(language.languageTag)
+        val archive = workspace.resolve("backup.zip")
+        BackupArchive.write(payload, archive)
+        storage.save(archive, location, automatic)
+    }
 
     suspend fun preview(uri: Uri): RestorePreview = withWorkingDirectory { workspace ->
         val scopes = extract(uri, workspace, null)

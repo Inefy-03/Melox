@@ -284,10 +284,13 @@
     <string name="settings_about_title">Sobre o aplicativo</string>
     <string name="backup_title">Backup e restauração</string>
     <string name="backup_location">Local de backup</string>
-    <string name="backup_default_location">Armazenamento interno / Download / Melox</string>
+    <string name="backup_default_location">Armazenamento interno / Documents / Melox</string>
     <string name="backup_internal_location">Armazenamento interno / %1$s</string>
     <string name="backup_change_location">Alterar local de backup</string>
     <string name="backup_use_default_location">Usar local padrão</string>
+    <string name="auto_backup">Backup automático</string>
+    <string name="auto_backup_summary">Fazer backup ao abrir o app pela primeira vez no dia e manter apenas o backup automático mais recente.</string>
+    <string name="auto_backup_failed">Falha no backup automático</string>
     <string name="backup_section">Backup</string>
     <string name="backup_summary">Fazer backup de playlists, estatísticas de audição e configurações</string>
     <string name="backup_restore_section">Restaurar</string>
@@ -297,7 +300,7 @@
     <string name="backup_restore_confirm_message">Isso substitui os dados selecionados pelo conteúdo do backup</string>
     <string name="backup_saved">Backup bem sucedido</string>
     <string name="backup_restored">Restauração bem sucedida</string>
-    <string name="backup_permission_denied">O acesso ao armazenamento é necessário para salvar backups em Downloads.</string>
+    <string name="backup_permission_denied">O acesso ao armazenamento é necessário para salvar backups em Documents.</string>
     <string name="backup_location_error">Não foi possível usar esta pasta de backup.</string>
     <string name="backup_save_error">Não foi possível salvar o backup.</string>
     <string name="backup_restore_error">Não foi possível restaurar o backup.</string>

@@ -284,10 +284,13 @@
     <string name="settings_about_title">À propos de l\'application</string>
     <string name="backup_title">Sauvegarde et restauration</string>
     <string name="backup_location">Emplacement de sauvegarde</string>
-    <string name="backup_default_location">Stockage interne / Téléchargement / Melox</string>
+    <string name="backup_default_location">Stockage interne / Documents / Melox</string>
     <string name="backup_internal_location">Stockage interne / %1$s</string>
     <string name="backup_change_location">Modifier l\'emplacement de sauvegarde</string>
     <string name="backup_use_default_location">Utiliser l\'emplacement par défaut</string>
+    <string name="auto_backup">Sauvegarde automatique</string>
+    <string name="auto_backup_summary">Sauvegarder à la première ouverture de l’application chaque jour et ne conserver que la dernière sauvegarde automatique.</string>
+    <string name="auto_backup_failed">Échec de la sauvegarde automatique</string>
     <string name="backup_section">Sauvegarde</string>
     <string name="backup_summary">Sauvegarder les listes de lecture, les statistiques d\'écoute et les paramètres</string>
     <string name="backup_restore_section">Restaurer</string>
@@ -297,7 +300,7 @@
     <string name="backup_restore_confirm_message">Cela remplace les données sélectionnées par le contenu de la sauvegarde</string>
     <string name="backup_saved">Sauvegarde réussie</string>
     <string name="backup_restored">Restauration réussie</string>
-    <string name="backup_permission_denied">Un accès au stockage est requis pour enregistrer les sauvegardes dans les téléchargements.</string>
+    <string name="backup_permission_denied">Un accès au stockage est requis pour enregistrer les sauvegardes dans Documents.</string>
     <string name="backup_location_error">Impossible d\'utiliser ce dossier de sauvegarde.</string>
     <string name="backup_save_error">Impossible d\'enregistrer la sauvegarde.</string>
     <string name="backup_restore_error">Impossible de restaurer la sauvegarde.</string>

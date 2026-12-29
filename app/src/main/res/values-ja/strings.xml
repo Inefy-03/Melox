@@ -283,10 +283,13 @@
     <string name="settings_about_title">アプリについて</string>
     <string name="backup_title">バックアップと復元</string>
     <string name="backup_location">バックアップの保存先</string>
-    <string name="backup_default_location">内部ストレージ / Download / Melox</string>
+    <string name="backup_default_location">内部ストレージ / Documents / Melox</string>
     <string name="backup_internal_location">内部ストレージ / %1$s</string>
     <string name="backup_change_location">保存先を変更</string>
     <string name="backup_use_default_location">既定の保存先を使用</string>
+    <string name="auto_backup">自動バックアップ</string>
+    <string name="auto_backup_summary">毎日最初にアプリを開いたときに自動でバックアップし、最新の1件のみを保持します。</string>
+    <string name="auto_backup_failed">自動バックアップに失敗しました</string>
     <string name="backup_section">バックアップ</string>
     <string name="backup_summary">プレイリスト、再生統計、設定をバックアップ</string>
     <string name="backup_restore_section">復元</string>
@@ -296,7 +299,7 @@
     <string name="backup_restore_confirm_message">選択したデータがバックアップの内容で上書きされます</string>
     <string name="backup_saved">バックアップが完了しました</string>
     <string name="backup_restored">復元が完了しました</string>
-    <string name="backup_permission_denied">Downloads フォルダにバックアップを保存するには、ストレージへのアクセスを許可してください。</string>
+    <string name="backup_permission_denied">Documents フォルダにバックアップを保存するには、ストレージへのアクセスを許可してください。</string>
     <string name="backup_location_error">このフォルダはバックアップの保存先に使用できません。</string>
     <string name="backup_save_error">バックアップを保存できませんでした。</string>
     <string name="backup_restore_error">バックアップを復元できませんでした。</string>

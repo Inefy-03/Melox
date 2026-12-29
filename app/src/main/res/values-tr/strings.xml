@@ -284,10 +284,13 @@
     <string name="settings_about_title">Uygulama hakkında</string>
     <string name="backup_title">Yedekle ve geri yükle</string>
     <string name="backup_location">Yedekleme konumu</string>
-    <string name="backup_default_location">Dahili depolama / İndirme / Melox</string>
+    <string name="backup_default_location">Dahili depolama / Documents / Melox</string>
     <string name="backup_internal_location">Dahili depolama / %1$s</string>
     <string name="backup_change_location">Yedekleme konumunu değiştir</string>
     <string name="backup_use_default_location">Varsayılan konumu kullan</string>
+    <string name="auto_backup">Otomatik yedekleme</string>
+    <string name="auto_backup_summary">Her gün uygulama ilk açıldığında yedekle ve yalnızca son otomatik yedeği sakla.</string>
+    <string name="auto_backup_failed">Otomatik yedekleme başarısız oldu</string>
     <string name="backup_section">Yedekleme</string>
     <string name="backup_summary">Çalma listelerini, dinleme istatistiklerini ve ayarları yedekleyin</string>
     <string name="backup_restore_section">Geri Yükle</string>
@@ -297,7 +300,7 @@
     <string name="backup_restore_confirm_message">Bu, seçilen verileri yedeklemenin içeriğiyle değiştirir.</string>
     <string name="backup_saved">Yedekleme başarılı</string>
     <string name="backup_restored">Geri yükleme başarılı</string>
-    <string name="backup_permission_denied">Yedeklemeleri İndirilenler\'e kaydetmek için depolama erişimi gereklidir.</string>
+    <string name="backup_permission_denied">Yedeklemeleri Documents klasörüne kaydetmek için depolama erişimi gereklidir.</string>
     <string name="backup_location_error">Bu yedekleme klasörü kullanılamadı.</string>
     <string name="backup_save_error">Yedek kaydedilemedi.</string>
     <string name="backup_restore_error">Yedekleme geri yüklenemedi.</string>

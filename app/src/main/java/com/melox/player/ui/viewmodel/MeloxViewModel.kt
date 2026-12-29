@@ -87,6 +87,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -101,6 +102,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -139,6 +141,7 @@ private data class LoadedSettings(
 
 internal data class BackupUiState(
     val location: BackupLocation,
+    val autoBackupEnabled: Boolean,
     val busy: Boolean = false,
     val locationUnavailable: Boolean = false,
     val restoreUri: Uri? = null,
@@ -163,10 +166,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     } else null
     private val playlistRepository = meloxApplication.playlistRepository
     private val backupRepository = meloxApplication.backupRepository
-    private val mutableBackupState = MutableStateFlow(BackupUiState(backupRepository.location()))
+    private val mutableBackupState = MutableStateFlow(
+        BackupUiState(backupRepository.location(), backupRepository.autoBackupEnabled),
+    )
     internal val backupState = mutableBackupState.asStateFlow()
-    private val mutableBackupToasts = MutableSharedFlow<BackupToast>(extraBufferCapacity = 1)
-    internal val backupToasts = mutableBackupToasts.asSharedFlow()
+    private val mutableBackupToasts = Channel<BackupToast>(Channel.BUFFERED)
+    internal val backupToasts = mutableBackupToasts.receiveAsFlow()
     private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
     private val lyricsRepository = meloxApplication.lyricsRepository
     private val playbackController = PlaybackController(application)
@@ -1243,14 +1248,34 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    internal fun setAutoBackupEnabled(enabled: Boolean) {
+        val state = mutableBackupState.value
+        if (state.busy) return
+        backupRepository.autoBackupEnabled = enabled
+        mutableBackupState.value = state.copy(autoBackupEnabled = enabled)
+    }
+
+    internal fun backupIfDue() {
+        if (!backupRepository.autoBackupDue()) return
+        runBackupOperation(R.string.auto_backup_failed) { state ->
+            if (meloxApplication.backupRecoveryFailed) throw IOException("Incomplete backup recovery")
+            saveBackup(state.location, automatic = true)
+            state.copy(locationUnavailable = false)
+        }
+    }
+
     internal fun backup() = runBackupOperation(R.string.backup_save_error) { state ->
-        backupRepository.checkLocation(state.location)
+        saveBackup(state.location, automatic = false)
+        showBackupToast(R.string.backup_saved)
+        state.copy(locationUnavailable = false)
+    }
+
+    private suspend fun saveBackup(location: BackupLocation, automatic: Boolean) {
+        backupRepository.checkLocation(location)
         playlistsLoaded.first { it }
         val tracks = backupMatchingTracks()
         meloxApplication.checkpointListening?.invoke()
-        backupRepository.save(playlists.value, tracks, currentAppLanguage(meloxApplication), state.location)
-        showBackupToast(R.string.backup_saved)
-        state
+        backupRepository.save(playlists.value, tracks, currentAppLanguage(meloxApplication), location, automatic)
     }
 
     internal fun previewRestore(uri: Uri) = runBackupOperation(R.string.backup_restore_error) { state ->
@@ -1444,7 +1469,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun showBackupToast(@StringRes message: Int, count: Int? = null) {
-        mutableBackupToasts.tryEmit(BackupToast(message, count))
+        mutableBackupToasts.trySend(BackupToast(message, count))
     }
 
     private fun runBackupOperation(@StringRes error: Int, action: suspend (BackupUiState) -> BackupUiState) {
@@ -1459,7 +1484,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancellation
             } catch (failure: Exception) {
                 Log.w("MeloxBackup", "Backup operation failed", failure)
-                val message = when (failure) {
+                val message = if (error == R.string.auto_backup_failed) error else when (failure) {
                     is InvalidBackupException -> if (error == R.string.backup_restore_error) R.string.backup_invalid else error
                     is MissingBackupDataException -> R.string.backup_missing_selection
                     is BackupRollbackException -> R.string.backup_rollback_error

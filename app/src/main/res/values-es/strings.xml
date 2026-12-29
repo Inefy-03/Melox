@@ -284,10 +284,13 @@
     <string name="settings_about_title">Acerca de la aplicación</string>
     <string name="backup_title">Copia de seguridad y restauración</string>
     <string name="backup_location">Ubicación de copia de seguridad</string>
-    <string name="backup_default_location">Almacenamiento interno / Descargar / Melox</string>
+    <string name="backup_default_location">Almacenamiento interno / Documents / Melox</string>
     <string name="backup_internal_location">Almacenamiento interno / %1$s</string>
     <string name="backup_change_location">Cambiar ubicación de copia de seguridad</string>
     <string name="backup_use_default_location">Usar ubicación predeterminada</string>
+    <string name="auto_backup">Copia de seguridad automática</string>
+    <string name="auto_backup_summary">Crear una copia al abrir la aplicación por primera vez cada día y conservar solo la última copia automática.</string>
+    <string name="auto_backup_failed">Error al crear la copia de seguridad automática</string>
     <string name="backup_section">Copia de seguridad</string>
     <string name="backup_summary">Copia de seguridad de listas de reproducción, estadísticas de escucha y configuraciones</string>
     <string name="backup_restore_section">Restaurar</string>
@@ -297,7 +300,7 @@
     <string name="backup_restore_confirm_message">Esto reemplaza los datos seleccionados con el contenido de la copia de seguridad.</string>
     <string name="backup_saved">Copia de seguridad exitosa</string>
     <string name="backup_restored">Restauración exitosa</string>
-    <string name="backup_permission_denied">Se requiere acceso al almacenamiento para guardar copias de seguridad en Descargas.</string>
+    <string name="backup_permission_denied">Se requiere acceso al almacenamiento para guardar copias de seguridad en Documents.</string>
     <string name="backup_location_error">No se pudo utilizar esta carpeta de respaldo.</string>
     <string name="backup_save_error">No se pudo guardar la copia de seguridad.</string>
     <string name="backup_restore_error">No se pudo restaurar la copia de seguridad.</string>

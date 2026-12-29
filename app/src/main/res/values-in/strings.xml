@@ -276,10 +276,13 @@
     <string name="settings_about_title">Tentang aplikasi</string>
     <string name="backup_title">Cadangkan &amp; pulihkan</string>
     <string name="backup_location">Lokasi cadangan</string>
-    <string name="backup_default_location">Penyimpanan internal / Unduh / Melox</string>
+    <string name="backup_default_location">Penyimpanan internal / Documents / Melox</string>
     <string name="backup_internal_location">Penyimpanan internal / %1$s</string>
     <string name="backup_change_location">Ubah lokasi pencadangan</string>
     <string name="backup_use_default_location">Gunakan lokasi default</string>
+    <string name="auto_backup">Pencadangan otomatis</string>
+    <string name="auto_backup_summary">Cadangkan saat aplikasi pertama kali dibuka setiap hari. Hanya cadangan otomatis terbaru yang disimpan.</string>
+    <string name="auto_backup_failed">Pencadangan otomatis gagal</string>
     <string name="backup_section">Cadangan</string>
     <string name="backup_summary">Cadangkan daftar putar, statistik pendengaran, dan pengaturan</string>
     <string name="backup_restore_section">Pulihkan</string>
@@ -289,7 +292,7 @@
     <string name="backup_restore_confirm_message">Ini mengganti data yang dipilih dengan konten cadangan</string>
     <string name="backup_saved">Pencadangan berhasil</string>
     <string name="backup_restored">Pemulihan berhasil</string>
-    <string name="backup_permission_denied">Akses penyimpanan diperlukan untuk menyimpan cadangan di Unduhan.</string>
+    <string name="backup_permission_denied">Akses penyimpanan diperlukan untuk menyimpan cadangan di Documents.</string>
     <string name="backup_location_error">Tidak dapat menggunakan folder cadangan ini.</string>
     <string name="backup_save_error">Tidak dapat menyimpan cadangan.</string>
     <string name="backup_restore_error">Tidak dapat memulihkan cadangan.</string>

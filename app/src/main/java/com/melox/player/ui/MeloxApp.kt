@@ -2800,6 +2800,7 @@ fun MeloxApp(
                                                             onBack = navigateBack,
                                                             onSetLocation = { viewModel.setBackupLocation(it) },
                                                             onCheckLocation = viewModel::refreshBackupLocation,
+                                                            onAutoBackupChange = viewModel::setAutoBackupEnabled,
                                                             onBackup = { viewModel.backup() },
                                                             onPreviewRestore = { viewModel.previewRestore(it) },
                                                             onRestore = viewModel::restoreBackup,

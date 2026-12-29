@@ -284,10 +284,13 @@
     <string name="settings_about_title">Über App</string>
     <string name="backup_title">Sichern und Wiederherstellen</string>
     <string name="backup_location">Sicherungsspeicherort</string>
-    <string name="backup_default_location">Interner Speicher / Download / Melox</string>
+    <string name="backup_default_location">Interner Speicher / Documents / Melox</string>
     <string name="backup_internal_location">Interner Speicher / %1$s</string>
     <string name="backup_change_location">Sicherungsspeicherort ändern</string>
     <string name="backup_use_default_location">Standardspeicherort verwenden</string>
+    <string name="auto_backup">Automatische Sicherung</string>
+    <string name="auto_backup_summary">Beim ersten Öffnen der App pro Tag sichern und nur die neueste automatische Sicherung behalten.</string>
+    <string name="auto_backup_failed">Automatische Sicherung fehlgeschlagen</string>
     <string name="backup_section">Sicherung</string>
     <string name="backup_summary">Wiedergabelisten, Hörstatistiken und Einstellungen sichern</string>
     <string name="backup_restore_section">Wiederherstellen</string>
@@ -297,7 +300,7 @@
     <string name="backup_restore_confirm_message">Dadurch werden die ausgewählten Daten durch den Inhalt der Sicherung ersetzt</string>
     <string name="backup_saved">Sicherung erfolgreich</string>
     <string name="backup_restored">Wiederherstellung erfolgreich</string>
-    <string name="backup_permission_denied">Speicherzugriff ist erforderlich, um Backups in Downloads zu speichern.</string>
+    <string name="backup_permission_denied">Speicherzugriff ist erforderlich, um Backups in Documents zu speichern.</string>
     <string name="backup_location_error">Dieser Sicherungsordner konnte nicht verwendet werden.</string>
     <string name="backup_save_error">Die Sicherung konnte nicht gespeichert werden.</string>
     <string name="backup_restore_error">Die Sicherung konnte nicht wiederhergestellt werden.</string>

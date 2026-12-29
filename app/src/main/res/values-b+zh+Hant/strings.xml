@@ -283,10 +283,13 @@
     <string name="settings_about_title">關於應用</string>
     <string name="backup_title">備份與恢復</string>
     <string name="backup_location">備份位置</string>
-    <string name="backup_default_location">內部儲存 / Download / Melox</string>
+    <string name="backup_default_location">內部儲存 / Documents / Melox</string>
     <string name="backup_internal_location">內部儲存 / %1$s</string>
     <string name="backup_change_location">更改備份位置</string>
     <string name="backup_use_default_location">使用預設位置</string>
+    <string name="auto_backup">自動備份</string>
+    <string name="auto_backup_summary">每天首次開啟應用程式時自動備份，僅保留最新一份</string>
+    <string name="auto_backup_failed">自動備份失敗</string>
     <string name="backup_section">備份</string>
     <string name="backup_summary">備份播放清單、聆聽統計、設定項目</string>
     <string name="backup_restore_section">恢復</string>
@@ -296,7 +299,7 @@
     <string name="backup_restore_confirm_message">備份檔案中的內容會覆蓋所選的目前資料</string>
     <string name="backup_saved">備份成功</string>
     <string name="backup_restored">恢復成功</string>
-    <string name="backup_permission_denied">儲存到 Download 資料夾需要儲存權限。</string>
+    <string name="backup_permission_denied">儲存到 Documents 資料夾需要儲存權限。</string>
     <string name="backup_location_error">無法使用此備份資料夾。</string>
     <string name="backup_save_error">無法儲存備份。</string>
     <string name="backup_restore_error">無法恢復備份。</string>

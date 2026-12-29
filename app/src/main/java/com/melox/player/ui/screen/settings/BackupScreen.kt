@@ -69,6 +69,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -81,6 +82,7 @@ internal fun BackupScreen(
     onBack: () -> Unit,
     onSetLocation: (Uri?) -> Unit,
     onCheckLocation: () -> Unit,
+    onAutoBackupChange: (Boolean) -> Unit,
     onBackup: () -> Unit,
     onPreviewRestore: (Uri) -> Unit,
     onRestore: (BackupScope) -> Unit,
@@ -112,9 +114,23 @@ internal fun BackupScreen(
         folderToAuthorize = null
         if (uri != null && original != null) onShareScanFolder(original, uri)
     }
+    var enableAfterPermission by rememberSaveable { mutableStateOf(false) }
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onBackup()
-        else showToast(context, R.string.backup_permission_denied, Toast.LENGTH_SHORT)
+        when {
+            !granted -> showToast(context, R.string.backup_permission_denied, Toast.LENGTH_SHORT)
+            enableAfterPermission -> onAutoBackupChange(true)
+            else -> onBackup()
+        }
+        enableAfterPermission = false
+    }
+    fun requestStorageIfNeeded(automatic: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && state.location.tree == null &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            enableAfterPermission = automatic
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (automatic) onAutoBackupChange(true) else onBackup()
     }
     LaunchedEffect(state.location) {
         onCheckLocation()
@@ -182,20 +198,26 @@ internal fun BackupScreen(
             ),
             overscrollEffect = null,
         ) {
+            item(key = "auto_backup") {
+                PageCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                    SwitchPreference(
+                        title = stringResource(R.string.auto_backup),
+                        summary = stringResource(R.string.auto_backup_summary),
+                        checked = state.autoBackupEnabled,
+                        enabled = !state.busy,
+                        onCheckedChange = { enabled ->
+                            if (enabled) requestStorageIfNeeded(automatic = true) else onAutoBackupChange(false)
+                        },
+                    )
+                }
+            }
             item(key = "actions") {
                 PageCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = stringResource(R.string.backup_section),
                         summary = stringResource(R.string.backup_summary),
                         enabled = !state.busy,
-                        onClick = {
-                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && state.location.tree == null &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
-                                storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            } else onBackup()
-                        },
+                        onClick = { requestStorageIfNeeded(automatic = false) },
                     )
                     ArrowPreference(
                         title = stringResource(R.string.backup_restore_section),

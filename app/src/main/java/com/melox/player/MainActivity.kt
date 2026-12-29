@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         started = true
         publishPlaybackUiVisibility()
+        viewModel.backupIfDue()
     }
 
     override fun onStop() {

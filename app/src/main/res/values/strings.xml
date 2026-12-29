@@ -308,10 +308,13 @@
     <string name="settings_about_title">About app</string>
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_location">Backup location</string>
-    <string name="backup_default_location">Internal storage / Download / Melox</string>
+    <string name="backup_default_location">Internal storage / Documents / Melox</string>
     <string name="backup_internal_location">Internal storage / %1$s</string>
     <string name="backup_change_location">Change backup location</string>
     <string name="backup_use_default_location">Use default location</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_summary">Back up the first time you open the app each day. Only the latest automatic backup is kept.</string>
+    <string name="auto_backup_failed">Automatic backup failed</string>
     <string name="backup_section">Backup</string>
     <string name="backup_summary">Back up playlists, listening statistics, and settings</string>
     <string name="backup_restore_section">Restore</string>
@@ -321,7 +324,7 @@
     <string name="backup_restore_confirm_message">This replaces the selected data with the contents of the backup</string>
     <string name="backup_saved">Backup successful</string>
     <string name="backup_restored">Restore successful</string>
-    <string name="backup_permission_denied">Storage access is required to save backups in Downloads.</string>
+    <string name="backup_permission_denied">Storage access is required to save backups in Documents.</string>
     <string name="backup_location_error">Could not use this backup folder.</string>
     <string name="backup_save_error">Could not save the backup.</string>
     <string name="backup_restore_error">Could not restore the backup.</string>

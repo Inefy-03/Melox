@@ -292,10 +292,13 @@
     <string name="settings_about_title">Giới thiệu ứng dụng</string>
     <string name="backup_title">Sao lưu &amp; khôi phục</string>
     <string name="backup_location">Vị trí sao lưu</string>
-    <string name="backup_default_location">Bộ nhớ trong / Download / Melox</string>
+    <string name="backup_default_location">Bộ nhớ trong / Documents / Melox</string>
     <string name="backup_internal_location">Bộ nhớ trong / %1$s</string>
     <string name="backup_change_location">Đổi vị trí sao lưu</string>
     <string name="backup_use_default_location">Dùng vị trí mặc định</string>
+    <string name="auto_backup">Sao lưu tự động</string>
+    <string name="auto_backup_summary">Tự động sao lưu vào lần đầu mở ứng dụng mỗi ngày và chỉ giữ bản sao lưu tự động mới nhất.</string>
+    <string name="auto_backup_failed">Sao lưu tự động thất bại</string>
     <string name="backup_section">Sao lưu</string>
     <string name="backup_summary">Sao lưu danh sách phát, thống kê nghe nhạc và cài đặt</string>
     <string name="backup_restore_section">Khôi phục</string>
@@ -305,7 +308,7 @@
     <string name="backup_restore_confirm_message">Thao tác này sẽ thay thế dữ liệu đã chọn bằng nội dung trong bản sao lưu</string>
     <string name="backup_saved">Sao lưu thành công</string>
     <string name="backup_restored">Khôi phục thành công</string>
-    <string name="backup_permission_denied">Cần quyền truy cập bộ nhớ để lưu bản sao lưu vào thư mục Download.</string>
+    <string name="backup_permission_denied">Cần quyền truy cập bộ nhớ để lưu bản sao lưu vào thư mục Documents.</string>
     <string name="backup_location_error">Không thể sử dụng thư mục sao lưu này.</string>
     <string name="backup_save_error">Không thể lưu bản sao lưu.</string>
     <string name="backup_restore_error">Không thể khôi phục bản sao lưu.</string>

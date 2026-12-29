@@ -300,10 +300,13 @@
     <string name="settings_about_title">О приложении</string>
     <string name="backup_title">Резервное копирование и восстановление</string>
     <string name="backup_location">Место резервного копирования</string>
-    <string name="backup_default_location">Внутренняя память/Загрузка/Melox</string>
+    <string name="backup_default_location">Внутренняя память/Documents/Melox</string>
     <string name="backup_internal_location">Внутренняя память / %1$s</string>
     <string name="backup_change_location">Изменить местоположение резервной копии</string>
     <string name="backup_use_default_location">Использовать местоположение по умолчанию</string>
+    <string name="auto_backup">Автоматическое резервное копирование</string>
+    <string name="auto_backup_summary">Создавать копию при первом запуске приложения за день и хранить только последнюю автоматическую копию.</string>
+    <string name="auto_backup_failed">Не удалось создать автоматическую резервную копию</string>
     <string name="backup_section">Резервное копирование</string>
     <string name="backup_summary">Резервное копирование плейлистов, статистики прослушивания и настроек</string>
     <string name="backup_restore_section">Восстановить</string>
@@ -313,7 +316,7 @@
     <string name="backup_restore_confirm_message">Выбранные данные заменяются содержимым резервной копии.</string>
     <string name="backup_saved">Резервное копирование выполнено успешно</string>
     <string name="backup_restored">Восстановление выполнено успешно</string>
-    <string name="backup_permission_denied">Для сохранения резервных копий в разделе «Загрузки» требуется доступ к хранилищу.</string>
+    <string name="backup_permission_denied">Для сохранения резервных копий в разделе «Documents» требуется доступ к хранилищу.</string>
     <string name="backup_location_error">Невозможно использовать эту папку резервных копий.</string>
     <string name="backup_save_error">Не удалось сохранить резервную копию.</string>
     <string name="backup_restore_error">Не удалось восстановить резервную копию.</string>

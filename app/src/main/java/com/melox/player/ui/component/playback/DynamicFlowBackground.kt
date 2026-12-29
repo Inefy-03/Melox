@@ -440,6 +440,34 @@ internal class DynamicFlowArtwork(artwork: Bitmap) {
     val meshSeed = cover.dynamicFlowMeshSeed()
 }
 
+/**
+ * 用播放页 DynamicFlow 同一管线烘焙一帧静态流光图（桌面小组件与设置页预览共用）：
+ * 输出尺寸与实时渲染的工作缓冲一致（按屏幕密度降采样），由调用方缩放到目标卡片。
+ */
+internal fun generateDynamicFlowStaticFrame(
+    cover: Bitmap,
+    dark: Boolean,
+    widthPx: Int,
+    heightPx: Int,
+    densityDpi: Int,
+): Bitmap {
+    val artwork = DynamicFlowArtwork(cover)
+    val backgroundColor = dynamicFlowBackgroundColor(artwork.cover, dark)
+    val workingSize = dynamicFlowWorkingSize(IntSize(widthPx, heightPx), densityDpi)
+    return DynamicFlowFrameBufferPool().render(
+        displayedFrame = null,
+        cover = artwork.cover,
+        meshSeed = artwork.meshSeed,
+        width = workingSize.width,
+        height = workingSize.height,
+        timeMillis = scaledDynamicFlowTimeMs(9_000L, DYNAMIC_FLOW_DEFAULT_SPEED_TENTHS),
+        blurRadius = dynamicFlowBlurRadius(DYNAMIC_FLOW_DEFAULT_BLUR, densityDpi),
+        washPrimaryArgb = dynamicFlowPrimaryWashColor(backgroundColor, dark).toArgb(),
+        washSecondaryArgb = dynamicFlowSecondaryWashColor(dark).toArgb(),
+        backgroundArgb = backgroundColor.toArgb(),
+    )
+}
+
 private class DynamicFlowSource(
     artwork: DynamicFlowArtwork?,
     backgroundColor: Color,

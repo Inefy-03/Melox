@@ -15,6 +15,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="com.miui.home.launcher.permission.INSTALL_WIDGET" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission
@@ -135,6 +139,54 @@
                 <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_playback_widget_wide_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiDynamicCompactPlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_dynamic_playback_widget_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_dynamic_playback_widget_compact_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiDynamicWidePlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_dynamic_playback_widget_wide_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_dynamic_playback_widget_wide_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiDynamicBarTitlePlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_dynamic_playback_widget_bar_title_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_dynamic_playback_widget_bar_title_info" />
+            <meta-data android:name="miuiWidget" android:value="true" />
+            <meta-data android:name="miuiAutoScale" android:value="false" />
+        </receiver>
+        <receiver
+            android:name=".widget.XiaomiDynamicBarCoverPlaybackWidgetProvider"
+            android:exported="false"
+            android:label="@string/xiaomi_dynamic_playback_widget_bar_cover_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/xiaomi_dynamic_playback_widget_bar_cover_info" />
             <meta-data android:name="miuiWidget" android:value="true" />
             <meta-data android:name="miuiAutoScale" android:value="false" />
         </receiver>

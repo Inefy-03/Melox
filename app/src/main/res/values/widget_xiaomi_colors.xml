@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 小米小组件默认表面色：封面占位底与 2×2 小封面底色 -->
+    <color name="widget_xiaomi_surface">#FFF5F7F9</color>
+</resources>

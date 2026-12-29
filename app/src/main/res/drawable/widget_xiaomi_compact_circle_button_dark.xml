@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小米 2×2 右上角「打开应用」圆形按钮底（深色板）：约 12% 白色圆片 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#1FFFFFFF" />
+</shape>

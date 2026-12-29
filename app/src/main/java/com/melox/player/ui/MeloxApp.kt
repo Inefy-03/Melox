@@ -2585,6 +2585,8 @@ fun MeloxApp(
                                                         )
 
                                                     AppRoute.WIDGET_SETTINGS -> WidgetSettingsScreen(
+                                                        settings = settings,
+                                                        artworkItem = artworkItem,
                                                         bottomContentPadding = routeBottomPadding,
                                                         listState = rememberLazyListState(),
                                                         scrollBehavior = MiuixScrollBehavior(),

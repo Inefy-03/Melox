@@ -32,67 +32,85 @@ private data class PendingXiaomiWidgetPin(val existingIds: IntArray, val expires
 
 private val pendingXiaomiWidgetPins = mutableMapOf<PlaybackWidgetVariant, PendingXiaomiWidgetPin>()
 
-internal fun requestPlaybackWidget(context: Context, compact: Boolean): WidgetPinResult {
-    val xiaomiVariant = if (compact) PlaybackWidgetVariant.XIAOMI_COMPACT else PlaybackWidgetVariant.XIAOMI_WIDE
-    val provider = ComponentName(context, xiaomiVariant.provider)
+internal fun requestPlaybackWidget(context: Context, variant: PlaybackWidgetVariant): WidgetPinResult {
+    return try {
+        if (variant.xiaomi) {
+            val xiaomi = requestXiaomiWidget(context, variant)
+            if (xiaomi != null) return xiaomi
+        }
+        val fallback = when (variant) {
+            PlaybackWidgetVariant.ANDROID_WIDE,
+            PlaybackWidgetVariant.ANDROID_COMPACT -> variant
+            PlaybackWidgetVariant.XIAOMI_WIDE -> PlaybackWidgetVariant.ANDROID_WIDE
+            PlaybackWidgetVariant.XIAOMI_COMPACT -> PlaybackWidgetVariant.ANDROID_COMPACT
+            PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE,
+            PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT,
+            PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE,
+            PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER -> return WidgetPinResult.UNAVAILABLE
+        }
+        requestPinnedWidget(context, fallback)
+    } catch (_: SecurityException) {
+        WidgetPinResult.UNAVAILABLE
+    } catch (_: IllegalStateException) {
+        WidgetPinResult.UNAVAILABLE
+    }
+}
+
+/** 返回 null 表示当前桌面不是小米桌面（未找到安装广播接收器），由调用方走标准固定流程。 */
+private fun requestXiaomiWidget(context: Context, variant: PlaybackWidgetVariant): WidgetPinResult? {
+    val provider = ComponentName(context, variant.provider)
     val install = Intent(XIAOMI_INSTALL_WIDGET).setClassName(XIAOMI_HOME, XIAOMI_INSTALL_WIDGET_RECEIVER)
         .putExtra("miui.intent.extra.provider_component_name", provider)
         .putExtra(Intent.EXTRA_UID, Process.myUid())
         .putExtra("packageName", provider.packageName)
         .putExtra("className", provider.className)
         .putExtra("install-widget", true)
-
-    return try {
-        val manager = AppWidgetManager.getInstance(context)
-        val receiver = context.packageManager.queryBroadcastReceivers(install, 0)
-            .mapNotNull { it.activityInfo }
-            .firstOrNull { it.exported && it.enabled }
-        if (receiver != null) {
-            val mode = xiaomiShortcutPermissionMode(context)
-            val permission = receiver.permission
-            when {
-                permission != null && context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED ->
-                    WidgetPinResult.SHORTCUT_PERMISSION_REQUIRED
-                mode == null -> WidgetPinResult.UNAVAILABLE
-                mode != AppOpsManager.MODE_ALLOWED -> WidgetPinResult.SHORTCUT_PERMISSION_REQUIRED
-                else -> {
-                    // The Xiaomi install broadcast has no success callback. Capture the existing
-                    // IDs so a subsequent update can confirm a new binding for this request.
-                    pendingXiaomiWidgetPins[xiaomiVariant] = PendingXiaomiWidgetPin(
-                        existingIds = manager.getAppWidgetIds(provider),
-                        expiresAt = SystemClock.elapsedRealtime() + XIAOMI_PIN_CONFIRMATION_WINDOW_MS,
-                    )
-                    try {
-                        context.sendBroadcast(install)
-                    } catch (exception: RuntimeException) {
-                        pendingXiaomiWidgetPins.remove(xiaomiVariant)
-                        throw exception
-                    }
-                    WidgetPinResult.REQUESTED
-                }
-            }
-        } else {
-            val variant = if (compact) PlaybackWidgetVariant.ANDROID_COMPACT else PlaybackWidgetVariant.ANDROID_WIDE
-            if (!manager.isRequestPinAppWidgetSupported) return WidgetPinResult.UNAVAILABLE
-            val callback = PendingIntent.getBroadcast(
-                context,
-                variant.ordinal,
-                Intent(context, PlaybackWidgetProvider::class.java).setAction(ACTION_PLAYBACK_WIDGET_PINNED),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_CANCEL_CURRENT,
+    val receiver = context.packageManager.queryBroadcastReceivers(install, 0)
+        .mapNotNull { it.activityInfo }
+        .firstOrNull { it.exported && it.enabled }
+        ?: return null
+    val mode = xiaomiShortcutPermissionMode(context)
+    val permission = receiver.permission
+    return when {
+        permission != null && context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED ->
+            WidgetPinResult.SHORTCUT_PERMISSION_REQUIRED
+        mode == null -> WidgetPinResult.UNAVAILABLE
+        mode != AppOpsManager.MODE_ALLOWED -> WidgetPinResult.SHORTCUT_PERMISSION_REQUIRED
+        else -> {
+            // The Xiaomi install broadcast has no success callback. Capture the existing
+            // IDs so a subsequent update can confirm a new binding for this request.
+            val manager = AppWidgetManager.getInstance(context)
+            pendingXiaomiWidgetPins[variant] = PendingXiaomiWidgetPin(
+                existingIds = manager.getAppWidgetIds(provider),
+                expiresAt = SystemClock.elapsedRealtime() + XIAOMI_PIN_CONFIRMATION_WINDOW_MS,
             )
-            var requested = false
             try {
-                requested = manager.requestPinAppWidget(ComponentName(context, variant.provider), null, callback)
-            } finally {
-                if (!requested) callback.cancel()
+                context.sendBroadcast(install)
+            } catch (exception: RuntimeException) {
+                pendingXiaomiWidgetPins.remove(variant)
+                throw exception
             }
-            if (requested) WidgetPinResult.REQUESTED else WidgetPinResult.UNAVAILABLE
+            WidgetPinResult.REQUESTED
         }
-    } catch (_: SecurityException) {
-        WidgetPinResult.UNAVAILABLE
-    } catch (_: IllegalStateException) {
-        WidgetPinResult.UNAVAILABLE
     }
+}
+
+private fun requestPinnedWidget(context: Context, variant: PlaybackWidgetVariant): WidgetPinResult {
+    val manager = AppWidgetManager.getInstance(context)
+    if (!manager.isRequestPinAppWidgetSupported) return WidgetPinResult.UNAVAILABLE
+    val callback = PendingIntent.getBroadcast(
+        context,
+        variant.ordinal,
+        Intent(context, PlaybackWidgetProvider::class.java).setAction(ACTION_PLAYBACK_WIDGET_PINNED),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_CANCEL_CURRENT,
+    )
+    var requested = false
+    try {
+        requested = manager.requestPinAppWidget(ComponentName(context, variant.provider), null, callback)
+    } finally {
+        if (!requested) callback.cancel()
+    }
+    return if (requested) WidgetPinResult.REQUESTED else WidgetPinResult.UNAVAILABLE
 }
 
 internal fun xiaomiWidgetPermissionIntent(context: Context): Intent =

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小米小组件 2×1（封面版）：
+     - 去掉左侧歌名 / 艺术家，改放 40dp 圆角矩形专辑封面（圆角 10dp，与 2×2 小封面同款底与描边）；
+     - 封面右侧紧跟播放 / 暂停按钮，最右侧为「下一首」按钮；
+     - 两个按钮不套圆底，图标与尺寸同 2×2 播放控制行（播放 / 暂停与下一首均为 34dp，白色矢量 + 色板着色）；
+     - 背景、色板与标题版同一套；点封面 / 背景打开应用。
+     容器自适应（见 XiaomiWidgetRenderer.barCoverViews）：内容行上下 padding 为 0，
+     由 center_vertical 按卡片实际高度自动均分上下留白（不因上下 padding 过大把封面容器挤出裁切）；
+     左右 padding = (H - cover)/2，封面容器边长 cover = min(40dp, H - 12dp)，
+     播放键左侧间距随 cover / inset 联动，保持距卡左 63dp；图片显示方式与 2×2 / 4×2 完全一致。
+     XML 里的 dimen 仅为初始布局占位值。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_xiaomi_background"
+    android:clipToOutline="true"
+    tools:ignore="UseAppTint,UselessLeaf"
+    tools:targetApi="s">
+
+    <ImageView
+        android:id="@+id/widget_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_xiaomi_background"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:id="@+id/widget_bar_cover_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/widget_xiaomi_bar_cover_inset">
+
+        <ImageView
+            android:id="@+id/widget_cover"
+            android:layout_width="@dimen/widget_xiaomi_compact_cover_size"
+            android:layout_height="@dimen/widget_xiaomi_compact_cover_size"
+            android:background="@drawable/widget_xiaomi_compact_cover_background"
+            android:clipToOutline="true"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_album_placeholder" />
+
+        <ImageButton
+            android:id="@+id/widget_play_pause"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="@dimen/widget_xiaomi_bar_cover_action_gap"
+            android:background="@null"
+            android:contentDescription="@string/widget_play_pause_desc"
+            android:enabled="false"
+            android:scaleType="fitCenter"
+            android:src="@drawable/mg_ic_widget_play"
+            android:tint="@android:color/white" />
+
+        <!-- RemoteViews 不允许 Space，用空白 FrameLayout 撑开中间空白 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/widget_next"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@null"
+            android:contentDescription="@string/widget_next_desc"
+            android:enabled="false"
+            android:scaleType="fitCenter"
+            android:src="@drawable/mg_ic_widget_skip_next"
+            android:tint="@android:color/white" />
+    </LinearLayout>
+</FrameLayout>

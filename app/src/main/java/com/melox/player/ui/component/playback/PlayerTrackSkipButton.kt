@@ -49,7 +49,7 @@ internal fun PlayerTrackSkipButton(
     ) {
         Box(
             modifier = Modifier.size(iconSize).graphicsLayer {
-                val scale = motion.scale.value * press.scale.value
+                val scale = TRACK_SKIP_VISUAL_SCALE * motion.scale.value * press.scale.value
                 scaleX = scale
                 scaleY = scale
             },
@@ -72,7 +72,7 @@ internal fun PlayerTrackSkipButton(
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(iconSize).graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, (0.75f + 23.3972f) / 48f)
+                    transformOrigin = TransformOrigin.Center
                     scaleY = motion.barHeight.value
                     translationX = direction * TRACK_SKIP_BAR_TRAVEL * size.width / 24f *
                         motion.bar.value

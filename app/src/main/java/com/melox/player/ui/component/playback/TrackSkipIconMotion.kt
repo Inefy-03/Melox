@@ -51,6 +51,11 @@ internal class TrackSkipIconMotion {
     }
 }
 
-internal const val TRACK_SKIP_GLYPH_WIDTH = 22.3531f - 1.875f
+// Match the previous visible heights while preserving the symbol aspect ratios.
+internal const val TRACK_SKIP_VISUAL_SCALE = 22.6472f / (878f * 24f / 1330f)
+internal fun playPauseVisualScale(playing: Boolean): Float =
+    if (playing) (59f / 64f) / (914f / 1330f) else (20.18f / 24f) / (946f / 1330f)
+
+internal const val TRACK_SKIP_GLYPH_WIDTH = 826f * 24f / 1330f
 internal const val TRACK_SKIP_TRIANGLE_TRAVEL = TRACK_SKIP_GLYPH_WIDTH * 0.13f
 internal const val TRACK_SKIP_BAR_TRAVEL = TRACK_SKIP_GLYPH_WIDTH * 0.36f

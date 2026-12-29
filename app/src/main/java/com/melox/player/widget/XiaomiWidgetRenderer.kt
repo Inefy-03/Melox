@@ -150,7 +150,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
             } else {
                 coverBaseDp
             }
-            // 左上角小封面：API 31+ 原图交给 ImageView 圆角背景 + outline；低版本烘圆角方图
+
             val thumb = compactCoverThumb(context, artwork, coverDp)
             if (thumb == null) setImageViewResource(R.id.widget_cover, R.drawable.ic_album_placeholder)
             else setImageViewBitmap(R.id.widget_cover, thumb)
@@ -192,22 +192,9 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
             val density = context.resources.displayMetrics.density
             val marginPx = (12f * density).roundToInt()
             setViewPadding(R.id.widget_root, marginPx, marginPx, marginPx, marginPx)
-            // 显式写 VISIBLE / GONE：RemoteViews 增量 apply，不写可见性会残留上一次的 GONE。
-            if (artwork != null) {
-                setViewVisibility(R.id.widget_cover, View.VISIBLE)
-                val coverPx = ((height - 24f) * density).roundToInt().coerceAtLeast(32)
-                val safeCover = if (artwork.config == Bitmap.Config.HARDWARE) {
-                    artwork.copy(Bitmap.Config.ARGB_8888, false)
-                } else {
-                    artwork
-                }
-                val sideDp = coverPx / density
-                val coverArt = roundedArtwork(context, sideDp, sideDp, 12f, safeCover)
-                if (safeCover !== artwork) safeCover.recycle()
-                setImageViewBitmap(R.id.widget_cover, coverArt)
-            } else {
-                setViewVisibility(R.id.widget_cover, View.GONE)
-            }
+            val sideDp = (height - 24f).coerceAtLeast(32f / density)
+            setViewVisibility(R.id.widget_cover, View.VISIBLE)
+            setImageViewBitmap(R.id.widget_cover, roundedArtwork(context, sideDp, sideDp, 12f, artwork))
             setTextViewText(
                 R.id.widget_title,
                 if (state.hasTrack) {
@@ -303,8 +290,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
                 setViewLayoutWidth(coverId, coverPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
                 setViewLayoutHeight(coverId, coverPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
             }
-            // 图片显示方式与 2×2 / 4×2 一致：API 31+ 原图交给 ImageView centerCrop + 圆角 outline，
-            // 低版本由 compactCoverThumb 烘圆角。
+
             val thumb = compactCoverThumb(context, artwork, coverPx / density, cornerDp = 6f)
             if (thumb == null) setImageViewResource(coverId, R.drawable.ic_album_placeholder)
             else setImageViewBitmap(coverId, thumb)
@@ -382,7 +368,6 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
             context.getString(R.string.widget_xiaomi_empty)
         }
 
-    /** 2×2 / 2×1 封面版小封面：API 31+ 原图交给 ImageView 圆角背景 + outline；低版本烘圆角方图。 */
     private fun compactCoverThumb(
         context: Context,
         artwork: Bitmap?,
@@ -418,19 +403,23 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
         val radius = radiusDp * outputScale
         val geometry = ArtworkGeometry(bitmapWidth, bitmapHeight, radius)
         preparedArtwork.get(geometry)?.let { return it }
+        val safeSource = if (source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+        } else source
         val scale = maxOf(bitmapWidth.toFloat() / source.width, bitmapHeight.toFloat() / source.height)
         val transform = Matrix().apply {
             setScale(scale, scale)
             postTranslate((bitmapWidth - source.width * scale) / 2f, (bitmapHeight - source.height * scale) / 2f)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            shader = BitmapShader(safeSource, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                 .apply { setLocalMatrix(transform) }
         }
         return createBitmap(bitmapWidth, bitmapHeight).also {
             Canvas(it).drawPath(Path().apply {
                     addSquircleRect(bitmapWidth.toFloat(), bitmapHeight.toFloat(), radius)
                 }.asAndroidPath(), paint)
+            if (safeSource !== source) safeSource.recycle()
             preparedArtwork.put(geometry, it)
         }
     }

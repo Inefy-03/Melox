@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.VideoEffects
+import top.yukonga.miuix.kmp.icon.symbol.MagicClone
 import com.melox.player.ui.screen.playback.PLAYER_HEADER_MARQUEE_SPACING_FRACTION
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
@@ -60,6 +62,7 @@ import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melox.player.model.*
 import com.melox.player.playback.Spectrum
@@ -394,14 +397,19 @@ internal fun ProgressInfoLabel(track: MusicTrack?, color: Color, playerActive: B
             val quality = (current as? ProgressLabel.Quality)?.quality
             val value = current as? ProgressLabel.Value
             val text = quality?.label() ?: value?.text ?: return@Row
+            val labelColor = quality?.badgeColors(playbackBackgroundDark)?.first ?: color
             if (quality != null) {
+                val symbol = when (quality) {
+                    AudioQuality.RAW, AudioQuality.HI_RES -> MiuixIcons.Symbol.VideoEffects
+                    AudioQuality.HQ, AudioQuality.SQ -> MiuixIcons.Symbol.MagicClone
+                }
                 Icon(
-                    painter = painterResource(R.drawable.ic_audio_quality),
+                    imageVector = symbol.toImageVector(),
                     contentDescription = null,
-                    modifier = Modifier.size(iconSize),
-                    tint = quality.badgeColors(playbackBackgroundDark).first,
+                    modifier = Modifier.size(16.dp),
+                    tint = labelColor,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(2.dp))
             } else if (value?.output != null) {
                 Icon(
                     imageVector = value.output.icon.toImageVector(),
@@ -415,8 +423,10 @@ internal fun ProgressInfoLabel(track: MusicTrack?, color: Color, playerActive: B
                 text,
                 modifier = Modifier.weight(1f, fill = false)
                     .progressInfoMarquee(playerActive && !transition.isRunning),
-                color = color,
-                style = style.copy(fontWeight = FontWeight.Medium),
+                color = labelColor,
+                style = style,
+                fontSize = if (quality != null) 12.sp else style.fontSize,
+                fontWeight = if (quality != null) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
             )

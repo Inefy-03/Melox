@@ -612,7 +612,7 @@ class PlaybackService : MediaLibraryService() {
         val notificationProvider = object : DefaultMediaNotificationProvider(this) {
             override fun getNotificationContentTitle(metadata: MediaMetadata): CharSequence? =
                 metadata.displayTitle ?: super.getNotificationContentTitle(metadata)
-        }.apply { setSmallIcon(R.drawable.ic_notification_melox) }
+        }.apply { setSmallIcon(R.mipmap.ic_launcher) }
         setMediaNotificationProvider(notificationProvider)
         snapshotStore = PlaybackSnapshotStore(this)
         miniSnapshotStore = MiniPlaybackSnapshotStore(this)
@@ -840,7 +840,7 @@ class PlaybackService : MediaLibraryService() {
             ),
         )
         val notification = NotificationCompat.Builder(this, channel)
-            .setSmallIcon(R.drawable.ic_notification_melox)
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(session.player.currentMediaItem?.mediaMetadata?.title ?: getString(R.string.app_name))
             .setContentIntent(session.sessionActivity)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)

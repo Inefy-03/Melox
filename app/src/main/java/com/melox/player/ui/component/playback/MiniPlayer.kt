@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,7 +55,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -449,17 +449,11 @@ internal fun MiniPlayer(
                             label = "miniPlayPauseIcon",
                         ) { playing ->
                             Icon(
-                                painter = painterResource(
-                                    if (playing) {
-                                        R.drawable.ic_player_pause
-                                    } else {
-                                        R.drawable.ic_player_play
-                                    },
-                                ),
+                                imageVector = (if (playing) MiuixIcons.Symbol.PauseFill else MiuixIcons.Symbol.PlayFill).toImageVector(),
                                 contentDescription = stringResource(
                                     if (playing) R.string.pause else R.string.play,
                                 ),
-                                modifier = Modifier.size(playPauseIconSize),
+                                modifier = Modifier.size(playPauseIconSize).scale(playPauseVisualScale(playing)),
                             )
                         }
                     }

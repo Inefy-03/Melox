@@ -1,6 +1,8 @@
 package com.melox.player.ui.screen.playback
 
 import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.runtime.getValue
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,7 +73,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import com.melox.player.ui.component.TopBarIconSize
 import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.basic.Icon
 import com.melox.player.ui.component.IconButton
@@ -88,7 +91,11 @@ private val QueueArtworkSize = 48.dp
 private val QueueArtworkCornerRadius = 6.dp
 private val QueueRowHeight = QueueArtworkSize + 16.dp
 private val QueueCurrentInset = 16.dp
-private val QueueRowPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
+private val QueueActionInset = 12.dp
+private val QueueActionSpacing = 8.dp
+// Center standard IconButtons within the same columns as the glass header actions.
+private val QueueActionSlot = Modifier.width(GlassBottomSheetDefaults.ButtonSize).wrapContentWidth()
+private val QueueRowPadding = PaddingValues(start = 16.dp, top = 8.dp, end = QueueActionInset, bottom = 8.dp)
 private val QueuePlacement = spring<IntOffset>()
 private val QueueActionEnter = fadeIn(animationSpec = GlassMotion.navShowHide())
 private val QueueActionExit = fadeOut(animationSpec = GlassMotion.navShowHide())
@@ -437,8 +444,8 @@ internal fun QueueSheet(
                     val currentTrackAvailable = displayedCurrentIndex in draftQueue.indices
                     val queueNotEmpty = queue.isNotEmpty()
                     Row(
-                        modifier = Modifier.padding(end = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(end = QueueActionInset),
+                        horizontalArrangement = Arrangement.spacedBy(QueueActionSpacing),
                     ) {
                         BottomSheetHeaderButton(
                             onClick = {
@@ -674,31 +681,32 @@ private fun QueueSheetRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onPlayNext,
-                        minWidth = GlassBottomSheetDefaults.ButtonSize,
+                        modifier = QueueActionSlot,
                         glassEnabled = false,
                         enabled = showPlayNext && !movingNext,
                     ) {
                         Icon(
-                            painter = painterResource(
-                                if (beforeCurrent) R.drawable.ic_queue_play_next_end
-                                else R.drawable.ic_queue_play_next_start,
-                            ),
+                            imageVector = if (beforeCurrent) {
+                                MiuixIcons.Symbol.ExpandList.toImageVector()
+                            } else {
+                                MiuixIcons.Symbol.CollapseList.toImageVector()
+                            },
                             contentDescription = stringResource(R.string.move_after_current),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(TopBarIconSize),
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(QueueActionSpacing))
                 }
             }
             IconButton(
                 onClick = onRemove,
-                minWidth = GlassBottomSheetDefaults.ButtonSize,
+                modifier = QueueActionSlot,
                 glassEnabled = false,
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
+                    imageVector = MiuixIcons.Symbol.Subtract.toImageVector(weight = SymbolWeights.Demibold),
                     contentDescription = stringResource(R.string.remove_from_queue),
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(TopBarIconSize),
                 )
             }
         },

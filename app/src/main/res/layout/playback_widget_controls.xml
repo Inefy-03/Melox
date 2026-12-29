@@ -17,7 +17,6 @@
         android:contentDescription="@string/previous_track"
         android:enabled="false"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_widget_previous"
         android:tint="@color/playback_widget_content" />
 
     <ImageButton
@@ -29,7 +28,6 @@
         android:contentDescription="@string/play"
         android:enabled="false"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_widget_wide_play"
         android:tint="@color/playback_widget_content" />
 
     <ImageButton
@@ -41,6 +39,5 @@
         android:contentDescription="@string/next_track"
         android:enabled="false"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_widget_next"
         android:tint="@color/playback_widget_content" />
 </LinearLayout>

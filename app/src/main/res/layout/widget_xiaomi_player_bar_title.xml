@@ -75,7 +75,6 @@
             android:enabled="false"
             android:padding="@dimen/widget_xiaomi_bar_button_padding"
             android:scaleType="fitCenter"
-            android:src="@drawable/mg_ic_widget_play"
             android:tint="@android:color/white" />
     </LinearLayout>
 </FrameLayout>

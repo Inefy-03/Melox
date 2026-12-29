@@ -19,7 +19,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.res.painterResource
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.PlayFill
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -182,7 +184,7 @@ class PlayerControlPressInputTest {
                                 ) {
                                     fixture.buttonIndication.set(LocalIndication.current)
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_player_play),
+                                        imageVector = MiuixIcons.Symbol.PlayFill.toImageVector(),
                                         contentDescription = null,
                                         modifier = Modifier.size(42.dp).graphicsLayer {
                                             scaleX = press.scale.value

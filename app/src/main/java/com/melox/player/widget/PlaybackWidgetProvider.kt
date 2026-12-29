@@ -311,7 +311,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
             val compact = variant.layout == R.layout.playback_widget_compact
-            val source = previewCover ?: liveArtwork.visible ?: if (state.hasTrack) placeholderCover(context) else null
+            val source = previewCover ?: liveArtwork.visible ?: placeholderCover(context)
             if (variant.dynamic) {
                 val appearance = xiaomiAppearance
                 val buttonTint = colorsForArtwork(source)?.second?.foreground?.toArgb()
@@ -331,7 +331,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                                 val fallback = withContext(widgetWorker) {
                                     val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
                                     val dark = resolveXiaomiWidgetDark(
-                                        appearance, source, state.hasTrack, night == Configuration.UI_MODE_NIGHT_YES,
+                                        appearance, source, source != null, night == Configuration.UI_MODE_NIGHT_YES,
                                     )
                                     XiaomiWidgetRenderer(WidgetImageBudget(256, 256, 1), buttonTint).viewsForSize(
                                         context, variant, state, source, dark, appearance.backgroundStyle,
@@ -439,7 +439,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
         ): RemoteViews {
             val metrics = context.resources.displayMetrics
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            val dark = resolveXiaomiWidgetDark(appearance, source, state.hasTrack, night == Configuration.UI_MODE_NIGHT_YES)
+            val dark = resolveXiaomiWidgetDark(appearance, source, source != null, night == Configuration.UI_MODE_NIGHT_YES)
             val device = (context.applicationContext as MeloxApplication).playbackDevice.value.kind.widgetSymbol
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 }
                 ?.toFloat() ?: variant.minWidthDp

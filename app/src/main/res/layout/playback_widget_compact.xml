@@ -53,7 +53,6 @@
                 android:contentDescription="@string/play"
                 android:enabled="false"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_widget_wide_play"
                 android:tint="@android:color/white" />
 
             <LinearLayout

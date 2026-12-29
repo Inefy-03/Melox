@@ -49,7 +49,6 @@
                 android:contentDescription="@string/widget_play_pause_desc"
                 android:enabled="false"
                 android:scaleType="centerInside"
-                android:src="@drawable/mg_ic_widget_play"
                 android:tint="@android:color/white" />
         </FrameLayout>
 
@@ -68,7 +67,6 @@
                 android:contentDescription="@string/widget_next_desc"
                 android:enabled="false"
                 android:scaleType="centerInside"
-                android:src="@drawable/mg_ic_widget_skip_next"
                 android:tint="@android:color/white" />
         </FrameLayout>
     </LinearLayout>

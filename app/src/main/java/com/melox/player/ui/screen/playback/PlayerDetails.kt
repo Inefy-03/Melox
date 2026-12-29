@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.draw.scale
+import com.melox.player.ui.component.playback.playPauseVisualScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -344,11 +346,9 @@ internal fun AnimatedPlayPauseButton(
             label = "playPauseIcon",
         ) { playing ->
             Icon(
-                painter = painterResource(
-                    if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                ),
+                imageVector = (if (playing) MiuixIcons.Symbol.PauseFill else MiuixIcons.Symbol.PlayFill).toImageVector(),
                 contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize).scale(playPauseVisualScale(playing)),
                 tint = tint,
             )
         }

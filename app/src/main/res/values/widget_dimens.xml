@@ -2,5 +2,6 @@
 <resources>
     <dimen name="playback_widget_corner_radius">16dp</dimen>
     <dimen name="playback_widget_wide_artwork_margin">12dp</dimen>
-    <dimen name="playback_widget_wide_artwork_corner_radius">10dp</dimen>
+    <dimen name="playback_widget_wide_artwork_corner_radius">12dp</dimen>
+    <dimen name="widget_artist_text_size">12sp</dimen>
 </resources>

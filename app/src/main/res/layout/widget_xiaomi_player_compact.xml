@@ -1,18 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小米小组件 2×2：背景与 4×2 同源（composeWidgetBackground 位图 + 圆角 outline）。
-     内容版式对齐小米控制中心音乐卡（146dp 卡片实测比例）：
-     - 内边距统一 13dp（@dimen/widget_xiaomi_compact_inset，≈ 卡宽 9%）：封面距卡上=距卡左=13dp、
-       歌名/艺术家左缘与封面左缘同列；右上圆钮距卡上=距卡右=13dp（顶边与封面顶边同线、右边与文字列右缘同线）；
-     - 左上封面 40dp（≈ 卡宽 27%）、圆角 10dp（≈ 封面 25%）；
-     - 右上「打开应用」28dp 圆形半透明按钮（距上/右各 13dp，与封面顶边对齐），
-       内嵌 16dp 内容区的投屏图标（图标占圆约 50%，与小米圆钮 49% 同比例）；
-     - 歌名 15sp 粗体（CJK 字高≈40px，对齐小米 39px）、艺术家 12sp（70% 透明度），整体底对齐：封面 → 弹性空白 → 歌名 / 艺术家 → 按钮行；
-     - 按钮行：上一首 / 下一首 28dp、播放键 34dp 居中（可见三角约 18×21dp），播放键约为上一首 1.3~1.4 倍，与小米 54×64 / 42×44 同级；
-       小米控制键**不对齐文字列**：实测小米上一首可见笔画距卡左≈19.7dp、下一首距卡右≈21.7dp，
-       比 13dp 文字列更靠内约 7dp。这里直接取消负边距，按钮视图贴 13dp 内边距，
-       矢量内留白（24dp 视口 0.58 缩放后每侧≈7dp）让可见笔画落在距卡边≈20dp 处，与小米一致；
-     - 右上按钮默认**不套圆底**（没设备不套圈），有外接音频输出设备时才由 Provider 套上圆片并
-       把图标换成对应设备图标（设备识别与 miuix 图标见 WidgetAudioDevice.kt）。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
@@ -48,8 +34,6 @@
                 android:layout_width="@dimen/widget_xiaomi_compact_cover_size"
                 android:layout_height="@dimen/widget_xiaomi_compact_cover_size"
                 android:layout_alignParentStart="true"
-                android:background="@drawable/widget_xiaomi_compact_cover_background"
-                android:clipToOutline="true"
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_album_placeholder" />
@@ -68,7 +52,7 @@
                 android:layout_alignParentEnd="true"
                 android:background="@null"
                 android:contentDescription="@string/widget_open_app_desc"
-                android:padding="6dp"
+                android:padding="2dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/mg_ic_widget_cast"
                 android:tint="@android:color/white" />
@@ -102,62 +86,13 @@
             android:maxLines="1"
             android:text="@string/widget_xiaomi_empty"
             android:textColor="#D9FFFFFF"
-            android:textSize="12sp" />
+            android:textSize="@dimen/widget_artist_text_size" />
 
-        <!-- 按钮行：上一首 / 下一首 28dp 贴 13dp 内边距（可见笔画距卡边≈20dp，不对齐文字列）、
-             播放键 34dp 居中。行高取播放键 34dp，三键垂直居中同线。 -->
-        <LinearLayout
+        <include
             android:id="@+id/widget_compact_controls"
+            layout="@layout/playback_widget_controls"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/widget_previous"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:background="@null"
-                android:contentDescription="@string/widget_prev_desc"
-                android:enabled="false"
-                android:scaleType="fitCenter"
-                android:src="@drawable/mg_ic_widget_skip_previous"
-                android:tint="@android:color/white" />
-
-            <!-- 用 LinearLayout（而非 FrameLayout）承载播放键：RemoteViews 的
-                 setViewLayoutWidth/Height 只对 LinearLayout/RelativeLayout 子视图生效，
-                 平板等比缩放时播放键才能跟着缩小。 -->
-            <LinearLayout
-                android:id="@+id/widget_compact_play_slot"
-                android:layout_width="0dp"
-                android:layout_height="34dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/widget_play_pause"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@null"
-                    android:contentDescription="@string/widget_play_pause_desc"
-                    android:enabled="false"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/mg_ic_widget_play"
-                    android:tint="@android:color/white" />
-            </LinearLayout>
-
-            <ImageButton
-                android:id="@+id/widget_next"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:background="@null"
-                android:contentDescription="@string/widget_next_desc"
-                android:enabled="false"
-                android:scaleType="fitCenter"
-                android:src="@drawable/mg_ic_widget_skip_next"
-                android:tint="@android:color/white" />
-        </LinearLayout>
+            android:layout_height="36dp"
+            android:layout_marginTop="4dp" />
     </LinearLayout>
 </FrameLayout>

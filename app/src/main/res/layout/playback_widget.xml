@@ -23,8 +23,6 @@
         android:layout_marginTop="@dimen/playback_widget_wide_artwork_margin"
         android:layout_marginBottom="@dimen/playback_widget_wide_artwork_margin"
         android:adjustViewBounds="true"
-        android:background="@drawable/playback_widget_artwork_background"
-        android:clipToOutline="true"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
         android:src="@drawable/ic_album_placeholder" />
@@ -44,7 +42,7 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_weight="3"
             android:clipChildren="false"
             android:clipToPadding="false">
 
@@ -54,7 +52,7 @@
                 android:layout_height="72dp"
                 android:layout_gravity="center_vertical"
                 android:gravity="center_vertical"
-                android:paddingStart="4dp"
+                android:paddingStart="8dp"
                 android:orientation="vertical">
 
                 <TextView
@@ -62,7 +60,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"
                     android:includeFontPadding="false"
                     android:maxLines="2"
                     android:text="@string/app_name"
@@ -79,7 +77,7 @@
                     android:maxLines="1"
                     android:text="@string/queue_empty"
                     android:textColor="@color/playback_widget_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="@dimen/widget_artist_text_size" />
             </LinearLayout>
         </FrameLayout>
 
@@ -87,6 +85,6 @@
             layout="@layout/playback_widget_controls"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="2" />
     </LinearLayout>
 </RelativeLayout>

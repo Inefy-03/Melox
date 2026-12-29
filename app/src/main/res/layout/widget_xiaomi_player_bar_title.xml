@@ -62,7 +62,7 @@
                 android:maxLines="1"
                 android:text="@string/widget_xiaomi_empty"
                 android:textColor="#D9FFFFFF"
-                android:textSize="12sp" />
+                android:textSize="@dimen/widget_artist_text_size" />
         </LinearLayout>
 
         <ImageButton

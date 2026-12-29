@@ -4,11 +4,18 @@ import android.content.ActivityNotFoundException
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,10 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.ui.PlayerPagerNavigationSpringSpec
 import com.melox.player.model.AppSettings
 import com.melox.player.model.PlaybackQueueItem
-import com.melox.player.ui.component.library.rememberArtworkBitmap
-import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmap
+import com.melox.player.ui.component.library.rememberArtworkBitmapLoadState
+import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmapLoadState
 import com.melox.player.ui.component.showToast
 import com.melox.player.widget.PlaybackWidgetVariant
 import com.melox.player.widget.WidgetPinResult
@@ -40,34 +48,6 @@ private val WidgetPreviewOrder = listOf(
     PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE,
     PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER,
 )
-
-@get:StringRes
-private val PlaybackWidgetVariant.titleRes: Int
-    get() = when (this) {
-        PlaybackWidgetVariant.ANDROID_WIDE -> R.string.playback_widget_wide_name
-        PlaybackWidgetVariant.ANDROID_COMPACT -> R.string.playback_widget_compact_name
-        PlaybackWidgetVariant.XIAOMI_COMPACT -> R.string.xiaomi_playback_widget_compact_name
-        PlaybackWidgetVariant.XIAOMI_WIDE -> R.string.xiaomi_playback_widget_wide_name
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT -> R.string.xiaomi_dynamic_playback_widget_compact_name
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE -> R.string.xiaomi_dynamic_playback_widget_wide_name
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE -> R.string.xiaomi_dynamic_playback_widget_bar_title_name
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER -> R.string.xiaomi_dynamic_playback_widget_bar_cover_name
-    }
-
-private val PlaybackWidgetVariant.sizeCells: Pair<Int, Int>
-    get() = when (this) {
-        PlaybackWidgetVariant.ANDROID_WIDE,
-        PlaybackWidgetVariant.XIAOMI_WIDE,
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE,
-        -> 4 to 2
-        PlaybackWidgetVariant.ANDROID_COMPACT,
-        PlaybackWidgetVariant.XIAOMI_COMPACT,
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT,
-        -> 2 to 2
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE,
-        PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER,
-        -> 2 to 1
-    }
 
 @Composable
 internal fun WidgetSettingsScreen(
@@ -116,20 +96,27 @@ internal fun WidgetSettingsScreen(
         showRequestResult(result)
     }
 
-    val artwork = artworkItem?.let {
-        rememberArtworkBitmap(
+    val trackCover = artworkItem?.let {
+        rememberArtworkBitmapLoadState(
             contentUri = it.contentUri,
             dateModifiedEpochSeconds = it.dateModifiedEpochSeconds,
             fileSizeBytes = it.fileSizeBytes,
             size = 240.dp,
             foreground = true,
         )
-    } ?: rememberPlaceholderArtworkBitmap(240.dp)
+    }
+    val cover = if (trackCover == null || (!trackCover.isLoading && trackCover.bitmap == null)) {
+        rememberPlaceholderArtworkBitmapLoadState(240.dp)
+    } else trackCover
     val previewTitle = artworkItem?.title?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.music_unknown_title)
     val previewArtist = artworkItem?.artist?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.music_unknown_artist)
 
+    val preview = rememberWidgetPreviewFrame(cover.bitmap, cover.isLoading, previewTitle, previewArtist, settings)
+    val pending = cover.isLoading || preview?.artwork !== cover.bitmap
+    val pager = rememberPagerState { WidgetPreviewOrder.size }
+    val scope = rememberCoroutineScope()
     PreferenceListPage(
         titleRes = R.string.settings_widgets_title,
         bottomContentPadding = bottomContentPadding,
@@ -137,19 +124,28 @@ internal fun WidgetSettingsScreen(
         scrollBehavior = scrollBehavior,
         onBack = onBack,
     ) {
-        items(WidgetPreviewOrder, key = { it.name }) { variant ->
-            val (columns, rows) = variant.sizeCells
-            WidgetPreviewCard(
-                variant = variant,
-                title = stringResource(variant.titleRes),
-                subtitle = stringResource(R.string.widget_size_cells, columns, rows),
-                titleText = previewTitle,
-                artistText = previewArtist,
-                artwork = artwork,
-                settings = settings,
-                onAdd = { addWidget(variant) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+        item {
+            val variant = WidgetPreviewOrder[pager.currentPage]
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                WidgetGallery(
+                    pager = pager,
+                    onSelect = { index -> scope.launch { pager.animateScrollToPage(index, animationSpec = PlayerPagerNavigationSpringSpec) } },
+                ) { index, tilt ->
+                    WidgetPreview(WidgetPreviewOrder[index], preview, pending, tilt)
+                }
+                AddWidgetButton { addWidget(variant) }
+            }
         }
+    }
+}
+
+@Composable
+private fun AddWidgetButton(onClick: () -> Unit) {
+    Button(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        onClick = onClick,
+    ) {
+        Text(stringResource(R.string.widget_add_to_home), color = MiuixTheme.colorScheme.onPrimary)
     }
 }

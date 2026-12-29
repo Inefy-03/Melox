@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小米小组件 4×2：与 2×2 / 两个 2×1 同源（composeWidgetBackground 位图 + 圆角 outline）：
-     背景跟随播放界面设置（模糊封面 / 动态流光 + 深浅模式），圆角交给宿主按真实尺寸裁；
-     内容 = 左封面（正方形，随高度伸缩）+ 右文字列；右上角浮层「打开应用」按钮（28dp，
-     距卡上/右各 10dp，与封面距上/左 10dp 对齐：圆钮顶边与封面顶边同线、右边与内容右缘同线）。
-     按钮行：上一首贴内容列左缘、播放暂停居中、下一首贴内容列右缘（两侧等距，无额外边距）。
-     字号固定 18sp / 12sp（不随任何自定义设置缩放）。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_container"
@@ -41,84 +35,61 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp">
+            android:paddingStart="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
 
-            <!-- 文字块：占据按钮行以上空间并垂直居中 -->
+            <TextView
+                android:id="@+id/widget_state_label"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingBottom="4dp"
+                android:paddingEnd="24dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/widget_state_continue"
+                android:textSize="14sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:gravity="center_vertical">
+                android:paddingStart="8dp">
 
-                <!-- 状态：播放中/继续播放 -->
-                <TextView
-                    android:id="@+id/widget_state_label"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/widget_state_continue"
-                    android:textColor="#D9FFFFFF"
-                    android:textSize="12sp" />
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
 
-                <!-- 歌名（最多两行） -->
                 <TextView
                     android:id="@+id/widget_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="2"
-                    android:lineSpacingExtra="2dp"
+                    android:ellipsize="end"
                     android:text="@string/widget_xiaomi_empty"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="18sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- 控制按钮行：上一首顶左缘 / 播放暂停居中 / 下一首顶右缘 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:id="@+id/widget_prev"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:scaleType="fitCenter"
-                    android:contentDescription="@string/widget_prev_desc"
-                    android:src="@drawable/mg_ic_widget_skip_previous" />
 
                 <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1">
-
-                    <ImageView
-                        android:id="@+id/widget_play_pause"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_gravity="center"
-                        android:scaleType="fitCenter"
-                        android:contentDescription="@string/widget_play_pause_desc"
-                        android:src="@drawable/mg_ic_widget_play" />
-                </FrameLayout>
-
-                <ImageView
-                    android:id="@+id/widget_next"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:scaleType="fitCenter"
-                    android:contentDescription="@string/widget_next_desc"
-                    android:src="@drawable/mg_ic_widget_skip_next" />
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="2" />
             </LinearLayout>
+
+            <include
+                layout="@layout/playback_widget_controls"
+                android:layout_width="match_parent"
+                android:layout_height="32dp" />
         </LinearLayout>
     </LinearLayout>
 
     <!-- 右上「打开应用」按钮：与 2×2 同款 28dp 圆片 + 6dp 内边距（图标内容区 16dp），
-         距卡上/右各 10dp，与左侧封面距上/左 10dp（MusicWidgetCore.contentMarginDp）对齐。
+         距卡上/右各 12dp，与左侧封面距上/左 12dp（MusicWidgetCore.contentMarginDp）对齐。
          默认不套圆底（background=@null）；有外接音频输出设备时才由 Provider 设置圆片背景并换成
          对应设备图标（miuix symbol 光栅化位图，见 WidgetAudioDevice.kt 的 bindOpenAppButton）。
          作为根 FrameLayout 的右上角浮层；根容器有上下 padding（适应布局档位）时随内容一起内缩。 -->
@@ -127,11 +98,11 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:layout_gravity="top|end"
-        android:layout_marginTop="10dp"
-        android:layout_marginEnd="10dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
         android:background="@null"
         android:contentDescription="@string/widget_open_app_desc"
-        android:padding="6dp"
+        android:padding="2dp"
         android:scaleType="fitCenter"
         android:src="@drawable/mg_ic_widget_cast"
         android:tint="@android:color/white" />

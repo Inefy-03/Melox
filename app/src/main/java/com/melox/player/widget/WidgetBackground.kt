@@ -75,7 +75,9 @@ internal fun resolveXiaomiWidgetDark(
     systemDark: Boolean,
 ): Boolean {
     val appDark = effectiveThemeMode(appearance.themeMode, systemDark) == ThemeMode.DARK
-    val artworkDark = if (hasTrack && cover != null) {
+    val needsSample = appearance.backgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW &&
+        appearance.dynamicFlowStyle == PlaybackColorStyle.ADAPTIVE
+    val artworkDark = if (needsSample && hasTrack && cover != null) {
         withPlaybackArtworkSample(cover) { sample ->
             playbackArtworkBackgroundIsDark(null, sample.samplePlaybackArtworkColors()?.lightCoverage)
         }

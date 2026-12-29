@@ -1,17 +1,26 @@
 package com.melox.player.ui.screen.settings
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.offset
+import com.melox.player.widget.barIconOffsets
+import com.melox.player.widget.WidgetSkipIconDp
+import com.melox.player.widget.WidgetCompactToggleIconDp
+import com.melox.player.widget.WidgetToggleIconDp
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.NextFill
+import top.yukonga.miuix.kmp.icon.symbol.PauseFill
+import top.yukonga.miuix.kmp.icon.symbol.PreviousFill
+import com.melox.player.widget.barCoverGeometry
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,7 +31,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.platform.LocalDensity
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -38,7 +49,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,15 +57,18 @@ import androidx.compose.ui.unit.sp
 import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.ui.component.Icon
-import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.library.extractArtworkColor
+import com.melox.player.ui.theme.ArtworkContainerColors
+import com.melox.player.model.PlaybackBackgroundStyle
+import com.melox.player.ui.component.playback.createBlurredArtwork
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import com.melox.player.ui.theme.artworkPalette
 import com.melox.player.widget.PlaybackWidgetVariant
 import com.melox.player.MeloxApplication
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import com.melox.player.widget.MediaSessionIconAlpha
 import com.melox.player.widget.widgetSymbol
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import com.melox.player.widget.XiaomiWidgetAppearance
 import com.melox.player.widget.composeWidgetBackground
 import com.melox.player.widget.resolveXiaomiWidgetDark
@@ -64,88 +77,61 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * 设置页的小组件预览卡片：上方标题 + 尺寸副标题，中间按真实版式缩放的预览，右下角「添加到桌面」圆钮。
- * 六个小米桌面小组件（原有 2×2 / 4×2 与背景跟随 2×2 / 4×2 / 2×1 标题 / 2×1 封面）共用同一张卡片。
- */
-@Composable
-internal fun WidgetPreviewCard(
-    variant: PlaybackWidgetVariant,
-    title: String,
-    subtitle: String,
-    titleText: String,
-    artistText: String,
-    artwork: Bitmap?,
-    settings: AppSettings,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
+internal class WidgetPreviewFrame(
+    val artwork: Bitmap?,
+    val title: String,
+    val artist: String,
+    val classic: ArtworkContainerColors?,
+    val foreground: Color?,
+    val dark: Boolean,
+    val style: PlaybackBackgroundStyle,
 ) {
-    PageCard(
-        modifier = modifier,
-        cornerRadius = 20.dp,
-        insideMargin = PaddingValues(20.dp),
-    ) {
-        Text(
-            text = title,
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = subtitle,
-            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(14.dp))
-        WidgetPreview(
-            variant = variant,
-            artwork = artwork,
-            titleText = titleText,
-            artistText = artistText,
-            settings = settings,
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.primary)
-                    .clickable(role = Role.Button, onClick = onAdd),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
-                    contentDescription = stringResource(R.string.widget_add_to_home),
-                    modifier = Modifier.size(22.dp),
-                    tint = MiuixTheme.colorScheme.onPrimary,
-                )
-            }
-        }
+    // All aspect ratios crop the same blurred square. Only flow frames depend on size.
+    val blurred by lazy {
+        if (style == PlaybackBackgroundStyle.BLURRED_ARTWORK && artwork != null) createBlurredArtwork(artwork) else null
     }
 }
 
 @Composable
-private fun WidgetPreview(
-    variant: PlaybackWidgetVariant,
+internal fun rememberWidgetPreviewFrame(
     artwork: Bitmap?,
-    titleText: String,
-    artistText: String,
+    loading: Boolean,
+    title: String,
+    artist: String,
     settings: AppSettings,
+): WidgetPreviewFrame? {
+    val palette = settings.artworkPalette()
+    val appearance = XiaomiWidgetAppearance.from(settings)
+    val systemDark = isSystemInDarkTheme()
+    val frame by produceState<WidgetPreviewFrame?>(null, artwork, loading, title, artist, palette, appearance, systemDark) {
+        if (loading) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val seed = artwork?.extractArtworkColor()
+            val classic = seed?.let { palette.containerColors(it, systemDark) }
+            val foreground = if (systemDark) classic?.foreground else seed?.let { palette.containerColors(it, true).foreground }
+            val dark = resolveXiaomiWidgetDark(appearance, artwork, hasTrack = true, systemDark = systemDark)
+            WidgetPreviewFrame(artwork, title, artist, classic, foreground, dark, appearance.backgroundStyle)
+        }
+    }
+    return frame
+}
+
+@Composable
+internal fun WidgetPreview(
+    variant: PlaybackWidgetVariant,
+    frame: WidgetPreviewFrame?,
+    pending: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (frame == null) {
+            InfiniteProgressIndicator(color = MiuixTheme.colorScheme.onSurface)
+            return@BoxWithConstraints
+        }
         val previewWidth = minOf(maxWidth, 340.dp)
         val previewHeight = previewWidth / 2.15f
         val width: Dp
@@ -172,101 +158,76 @@ private fun WidgetPreview(
                 height = width / 2.54f
             }
         }
-        when (variant) {
-            PlaybackWidgetVariant.XIAOMI_COMPACT ->
-                ClassicXiaomiCompactPreview(width, height, artwork, titleText, artistText, settings)
-            PlaybackWidgetVariant.XIAOMI_WIDE ->
-                ClassicXiaomiWidePreview(width, height, artwork, titleText, artistText, settings)
-            else -> XiaomiPreview(variant, width, height, artwork, titleText, artistText, settings)
+        Box(modifier.size(width, height)) {
+            when (variant) {
+                PlaybackWidgetVariant.XIAOMI_COMPACT ->
+                    ClassicXiaomiCompactPreview(width, height, frame.artwork, frame.title, frame.artist, frame.classic)
+                PlaybackWidgetVariant.XIAOMI_WIDE ->
+                    ClassicXiaomiWidePreview(width, height, frame.artwork, frame.title, frame.artist, frame.classic)
+                else -> XiaomiPreview(variant, width, height, frame.takeUnless { pending })
+            }
         }
     }
 }
 
-private data class XiaomiPreviewBackground(val dark: Boolean, val bitmap: Bitmap)
+private data class XiaomiPreviewBackground(val frame: WidgetPreviewFrame, val bitmap: Bitmap)
 
-/**
- * 背景跟随小米小组件（2×2 / 4×2 / 2×1 标题 / 2×1 封面）共用的预览外壳：背景与深浅模式跟随播放界面设置，
- * 与真实小组件同源（[resolveXiaomiWidgetDark] + [composeWidgetBackground]），在 IO 线程合成。
- */
 @Composable
 private fun XiaomiPreview(
     variant: PlaybackWidgetVariant,
     width: Dp,
     height: Dp,
-    artwork: Bitmap?,
-    titleText: String,
-    artistText: String,
-    settings: AppSettings,
+    frame: WidgetPreviewFrame?,
 ) {
     val context = LocalContext.current
-    val appearance = remember(settings.playbackBackgroundStyle, settings.dynamicFlowStyle, settings.themeMode) {
-        XiaomiWidgetAppearance(
-            backgroundStyle = settings.playbackBackgroundStyle,
-            dynamicFlowStyle = settings.dynamicFlowStyle,
-            themeMode = settings.themeMode,
-        )
-    }
-    val systemDark = isSystemInDarkTheme()
-    val background by produceState<XiaomiPreviewBackground?>(
-        null,
-        artwork,
-        appearance,
-        systemDark,
-        width,
-        height,
-    ) {
-        value = withContext(Dispatchers.IO) {
-            val dark = resolveXiaomiWidgetDark(appearance, artwork, hasTrack = true, systemDark = systemDark)
-            val bitmap = composeWidgetBackground(
+    val background by produceState<XiaomiPreviewBackground?>(null, frame, width, height) {
+        // Cancel an unfinished background immediately when a newer cover starts loading.
+        if (frame == null) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val bitmap = frame.blurred ?: composeWidgetBackground(
                 context = context,
-                cover = artwork,
+                cover = frame.artwork,
                 wDp = width.value.roundToInt().coerceAtLeast(64),
                 hDp = height.value.roundToInt().coerceAtLeast(64),
-                dark = dark,
-                backgroundStyle = appearance.backgroundStyle,
+                dark = frame.dark,
+                backgroundStyle = frame.style,
             )
-            XiaomiPreviewBackground(dark, bitmap)
+            XiaomiPreviewBackground(frame, bitmap)
         }
     }
-    val dark = background?.dark ?: systemDark
-    val palette = remember(dark) { widgetPalette(dark) }
+    val rendered = background
+    if (rendered == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            InfiniteProgressIndicator(color = MiuixTheme.colorScheme.onSurface)
+        }
+        return
+    }
+    val artwork = rendered.frame.artwork
+    val titleText = rendered.frame.title
+    val artistText = rendered.frame.artist
+    val dark = rendered.frame.dark
     val output by (context.applicationContext as MeloxApplication).playbackDevice.collectAsStateWithLifecycle()
     val audioDevice = output.kind.widgetSymbol
-    val titleColor = Color(palette.title)
-    val stateColor = Color(palette.state)
-    val iconTint = Color(palette.iconTint)
+    val iconTint = rendered.frame.foreground ?: Color(widgetPalette(dark).iconTint)
     Box(
         modifier = Modifier
             .size(width, height)
-            .clip(RoundedCornerShape(16.dp)),
+            .clip(widgetPreviewShape(height, variant == PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE || variant == PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER)),
     ) {
-        val rendered = background
-        if (rendered != null) {
-            Image(
-                bitmap = remember(rendered.bitmap) { rendered.bitmap.asImageBitmap() },
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().background(
-                    if (dark) {
-                        Brush.verticalGradient(listOf(Color(0xFF3A3D42), Color(0xFF242424)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xFFF7F8FA), Color(0xFFE9ECF1)))
-                    }
-                ),
-            )
-        }
+        Image(
+            bitmap = remember(rendered.bitmap) { rendered.bitmap.asImageBitmap() },
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
         when (variant) {
             PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT -> XiaomiCompactPreviewBody(
                 height = height,
                 artwork = artwork,
                 titleText = titleText,
                 artistText = artistText,
-                titleColor = titleColor,
-                stateColor = stateColor,
+                titleColor = iconTint,
+                stateColor = iconTint,
                 iconTint = iconTint,
                 dark = dark,
                 audioDevice = audioDevice,
@@ -275,9 +236,8 @@ private fun XiaomiPreview(
                 height = height,
                 artwork = artwork,
                 titleText = titleText,
-                artistText = artistText,
-                titleColor = titleColor,
-                stateColor = stateColor,
+                titleColor = iconTint,
+                stateColor = iconTint,
                 iconTint = iconTint,
                 dark = dark,
                 audioDevice = audioDevice,
@@ -285,8 +245,8 @@ private fun XiaomiPreview(
             PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE -> XiaomiBarTitlePreviewBody(
                 titleText = titleText,
                 artistText = artistText,
-                titleColor = titleColor,
-                stateColor = stateColor,
+                titleColor = iconTint,
+                stateColor = iconTint,
                 iconTint = iconTint,
                 dark = dark,
             )
@@ -314,9 +274,9 @@ private fun XiaomiCompactPreviewBody(
 ) {
     // 以手机 2×2（146dp 卡片）为基准等比缩小，保证预览里底部三键与文字不被裁切
     val scale = (height / 146.dp).coerceIn(0.6f, 1f)
-    Column(modifier = Modifier.fillMaxSize().padding(13.dp * scale)) {
+    Column(modifier = Modifier.fillMaxSize().padding(12.dp * scale)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            PreviewCover(artwork, size = 40.dp * scale, corner = 10.dp * scale, stroke = true)
+            PreviewCover(artwork, size = 48.dp * scale, corner = 10.dp * scale, stroke = true)
             Spacer(Modifier.weight(1f))
             PreviewOpenAppButton(iconTint, dark, audioDevice, size = 28.dp * scale)
         }
@@ -337,16 +297,20 @@ private fun XiaomiCompactPreviewBody(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp * scale))
+        Spacer(Modifier.height(4.dp * scale))
         Row(
-            modifier = Modifier.fillMaxWidth().height(34.dp * scale),
+            modifier = Modifier.fillMaxWidth().height(maxOf(WidgetToggleIconDp.dp, 36.dp * scale)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PreviewIcon(R.drawable.mg_ic_widget_skip_previous, iconTint, 28.dp * scale)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                PreviewIcon(R.drawable.mg_ic_widget_pause, iconTint, 34.dp * scale)
+                PreviewControl(MiuixIcons.Symbol.PreviousFill, iconTint, WidgetSkipIconDp.dp)
             }
-            PreviewIcon(R.drawable.mg_ic_widget_skip_next, iconTint, 28.dp * scale)
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetToggleIconDp.dp)
+            }
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp)
+            }
         }
     }
 }
@@ -357,54 +321,63 @@ private fun XiaomiWidePreviewBody(
     height: Dp,
     artwork: Bitmap?,
     titleText: String,
-    artistText: String,
     titleColor: Color,
     stateColor: Color,
     iconTint: Color,
     dark: Boolean,
     audioDevice: VariableSymbol?,
 ) {
-    val coverSide = (height - 20.dp).coerceAtLeast(24.dp)
+    val coverSide = (height - 24.dp).coerceAtLeast(24.dp)
+    val bottom = 4.dp + ((height - 32.dp) * .2f - WidgetToggleIconDp.dp / 2).coerceAtLeast(0.dp)
     Box(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-            PreviewCover(artwork, size = coverSide, corner = coverSide * 0.11f)
+        Row(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            PreviewCover(artwork, size = coverSide, corner = 12.dp)
             Column(
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 4.dp, bottom = bottom),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.Center,
+                Box(
+                    modifier = Modifier.height(24.dp).padding(start = 8.dp, end = 24.dp, bottom = 4.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
                         text = stringResource(R.string.widget_state_playing),
                         color = stateColor,
-                        fontSize = 12.sp,
+                        style = MiuixTheme.textStyles.body2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
+                }
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp),
+                ) {
+                    Spacer(Modifier.weight(1f))
                     Text(
                         text = titleText,
                         color = titleColor,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.weight(2f))
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.height(WidgetToggleIconDp.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PreviewIcon(R.drawable.mg_ic_widget_skip_previous, iconTint, 30.dp)
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewIcon(R.drawable.mg_ic_widget_pause, iconTint, 40.dp)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        PreviewControl(MiuixIcons.Symbol.PreviousFill, iconTint, WidgetSkipIconDp.dp)
                     }
-                    PreviewIcon(R.drawable.mg_ic_widget_skip_next, iconTint, 30.dp)
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetToggleIconDp.dp)
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp)
+                    }
                 }
             }
         }
-        Box(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+        Box(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
             PreviewOpenAppButton(iconTint, dark, audioDevice)
         }
     }
@@ -455,7 +428,7 @@ private fun XiaomiBarTitlePreviewBody(
                     .background(if (dark) Color(0x1FFFFFFF) else Color(0x141A1A1A)),
                 contentAlignment = Alignment.Center,
             ) {
-                PreviewIcon(R.drawable.mg_ic_widget_pause, iconTint, 20.dp * scale)
+                PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, 20.dp * scale)
             }
         }
     }
@@ -468,45 +441,24 @@ private fun XiaomiBarCoverPreviewBody(
     iconTint: Color,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val scale = minOf(maxWidth / 145.dp, maxHeight / 57.dp)
-        val cover = 40.dp * scale
-        val inset = 8.5.dp * scale
-        val gap = (63.dp * scale - inset - cover).coerceAtLeast(0.dp)
-        val button = 34.dp * scale
+        val density = LocalDensity.current
+        val (coverPx, insetPx) = barCoverGeometry(maxHeight.value, density.density)
+        val cover = with(density) { coverPx.toDp() }
+        val inset = with(density) { insetPx.toDp() }
+        val offsets = barIconOffsets((maxWidth - inset - cover).value, playing = true)
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = inset),
+            modifier = Modifier.fillMaxSize().padding(start = inset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PreviewCover(artwork, size = cover, corner = cover / 4, stroke = true)
-            Spacer(Modifier.width(gap))
-            PreviewIcon(R.drawable.mg_ic_widget_pause, iconTint, button)
-            Spacer(Modifier.weight(1f))
-            PreviewIcon(R.drawable.mg_ic_widget_skip_next, iconTint, button)
-        }
-    }
-}
-
-private data class ClassicXiaomiColors(val background: Color, val foreground: Color)
-
-/** 原有小米小组件的着色与真实渲染同源：取封面主色的 Miuix 容器色（浅/深两套按系统深浅选）。 */
-@Composable
-private fun rememberClassicXiaomiColors(artwork: Bitmap?, settings: AppSettings): ClassicXiaomiColors? {
-    val dark = isSystemInDarkTheme()
-    val palette = remember(settings.dynamicColorEnabled, settings.dynamicColorPaletteStyle, settings.dynamicColorSpec) {
-        settings.artworkPalette()
-    }
-    val colors by produceState<ClassicXiaomiColors?>(null, artwork, palette, dark) {
-        value = if (artwork == null) {
-            null
-        } else {
-            withContext(Dispatchers.Default) {
-                val accent = artwork.extractArtworkColor() ?: return@withContext null
-                val container = palette.containerColors(accent, dark)
-                ClassicXiaomiColors(container.background, container.foreground)
+            PreviewCover(artwork, size = cover, corner = 6.dp, stroke = true)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetSkipIconDp.dp, Modifier.offset(x = offsets.first.dp))
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp, Modifier.offset(x = offsets.second.dp))
             }
         }
     }
-    return colors
 }
 
 /** 原有小米 4×2（封面取色）：容器色表面 + 左封面 + 右文字列与三键控制。 */
@@ -517,35 +469,34 @@ private fun ClassicXiaomiWidePreview(
     artwork: Bitmap?,
     titleText: String,
     artistText: String,
-    settings: AppSettings,
+    colors: ArtworkContainerColors?,
 ) {
     val dark = isSystemInDarkTheme()
-    val colors = rememberClassicXiaomiColors(artwork, settings)
     val background = colors?.background ?: if (dark) Color(0xFF121417) else Color(0xFFF5F7F9)
     val foreground = colors?.foreground ?: if (dark) Color(0xFFF5F5F5) else Color(0xFF191919)
     val coverSide = (height - 24.dp).coerceAtLeast(24.dp)
     Box(
         modifier = Modifier
             .size(width, height)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(widgetPreviewShape())
             .background(background),
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp)) {
-                PreviewCover(artwork, size = coverSide, corner = 10.dp)
+                PreviewCover(artwork, size = coverSide, corner = 12.dp)
             }
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp),
             ) {
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 4.dp),
+                    modifier = Modifier.weight(3f).fillMaxWidth().padding(start = 8.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         text = titleText,
                         color = foreground,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -559,17 +510,17 @@ private fun ClassicXiaomiWidePreview(
                     )
                 }
                 Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(2f).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AndroidSkipIcon(previous = true, tint = foreground)
+                        PreviewControl(MiuixIcons.Symbol.PreviousFill, foreground, WidgetSkipIconDp.dp)
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewIcon(R.drawable.ic_player_pause, foreground, 24.dp)
+                        PreviewControl(MiuixIcons.Symbol.PauseFill, foreground, WidgetToggleIconDp.dp)
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AndroidSkipIcon(previous = false, tint = foreground)
+                        PreviewControl(MiuixIcons.Symbol.NextFill, foreground, WidgetSkipIconDp.dp)
                     }
                 }
             }
@@ -585,16 +536,14 @@ private fun ClassicXiaomiCompactPreview(
     artwork: Bitmap?,
     titleText: String,
     artistText: String,
-    settings: AppSettings,
+    colors: ArtworkContainerColors?,
 ) {
-    val dark = isSystemInDarkTheme()
-    val colors = rememberClassicXiaomiColors(artwork, settings)
     val background = colors?.background ?: Color.Black
     val foreground = colors?.foreground ?: Color.White
     Box(
         modifier = Modifier
             .size(width, height)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(widgetPreviewShape())
             .background(Color(0xFF2A2D32)),
     ) {
         if (artwork != null) {
@@ -638,7 +587,7 @@ private fun ClassicXiaomiCompactPreview(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                PreviewIcon(R.drawable.ic_player_pause, foreground, 24.dp)
+                PreviewControl(MiuixIcons.Symbol.PauseFill, foreground, WidgetCompactToggleIconDp.dp)
             }
         }
     }
@@ -651,7 +600,7 @@ private fun PreviewCover(
     corner: Dp,
     stroke: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(corner)
+    val shape = widgetCoverShape(corner)
     Box(
         modifier = Modifier
             .size(size)
@@ -704,19 +653,13 @@ private fun PreviewOpenAppButton(
 }
 
 @Composable
-private fun AndroidSkipIcon(previous: Boolean, tint: Color) {
-    Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-        PreviewIcon(
-            if (previous) R.drawable.ic_player_previous_triangle else R.drawable.ic_player_next_triangle,
-            tint,
-            20.dp,
-        )
-        PreviewIcon(
-            if (previous) R.drawable.ic_player_previous_bar else R.drawable.ic_player_next_bar,
-            tint,
-            20.dp,
-        )
-    }
+private fun PreviewControl(symbol: VariableSymbol, tint: Color, size: Dp, modifier: Modifier = Modifier) {
+    Image(
+        painter = rememberSymbolPainter(symbol, weight = SymbolWeights.Regular),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        colorFilter = ColorFilter.tint(tint),
+    )
 }
 
 @Composable
@@ -732,4 +675,17 @@ private fun PreviewIcon(
         modifier = modifier.size(size),
         tint = tint,
     )
+}
+
+@Composable
+private fun widgetCoverShape(radius: Dp): GenericShape {
+    val radiusPx = with(LocalDensity.current) { radius.toPx() }
+    return remember(radiusPx) { GenericShape { size, _ -> addSquircleRect(size.width, size.height, radiusPx) } }
+}
+
+
+@Composable
+private fun widgetPreviewShape(height: Dp? = null, bar: Boolean = false): GenericShape {
+    val radius = androidx.compose.ui.res.dimensionResource(R.dimen.widget_xiaomi_corner_radius)
+    return widgetCoverShape(if (bar && height != null) minOf(radius, height / 2) else radius + 2.dp)
 }

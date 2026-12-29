@@ -32,6 +32,19 @@ class ArtworkLoadStateTest {
     }
 
     @Test
+    fun widgetCommitsEveryTrackOnceEvenWhenTheBitmapIsReusedOrMissing() {
+        val artwork = WidgetArtworkSelection<String, String>()
+        for ((key, result) in listOf("a" to "cover", "b" to "cover", "c" to null, "d" to null)) {
+            val request = checkNotNull(artwork.select(key))
+            assertTrue(artwork.loading)
+            assertTrue(artwork.complete(request, result))
+            assertFalse(artwork.loading)
+            assertEquals(result, artwork.visible)
+            assertFalse(artwork.complete(request, "late"))
+        }
+    }
+
+    @Test
     fun widgetDiscardsLateCoverResultsAcrossRapidSkipsAndClearedPlayback() {
         val artwork = WidgetArtworkSelection<String, String>()
         val first = checkNotNull(artwork.select("a"))

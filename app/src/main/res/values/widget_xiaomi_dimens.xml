@@ -1,20 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="widget_xiaomi_corner_radius">16dp</dimen>
-    <!-- 对齐小米控制中心音乐卡比例：封面约占卡宽 27%（146dp 卡 ≈ 40dp），圆角约封面边长 25%（≈ 10dp） -->
-    <!-- 统一内边距：内容列 13dp；右上圆钮距上/右同取 13dp，使圆钮顶边与封面顶边同线、
-         圆钮右边与文字列右缘同线（封面距上=距左=13dp，圆钮距上=距右=13dp） -->
-    <dimen name="widget_xiaomi_compact_inset">13dp</dimen>
-    <dimen name="widget_xiaomi_compact_cover_size">40dp</dimen>
+    <dimen name="widget_xiaomi_compact_inset">12dp</dimen>
+    <dimen name="widget_xiaomi_compact_cover_size">48dp</dimen>
     <dimen name="widget_xiaomi_compact_cover_corner">10dp</dimen>
     <!-- 小米 2×1 播放条（标题版 / 封面版）：水平 14dp、垂直 8dp 内边距；圆形按钮 36dp（8dp 内边距 → 20dp 图标） -->
     <dimen name="widget_xiaomi_bar_padding_h">14dp</dimen>
     <dimen name="widget_xiaomi_bar_padding_v">8dp</dimen>
-    <!-- 封面版：左右内边距与封面 → 播放键间距由 Provider 按桌面实际尺寸动态计算，
-         这里只作 XML 初始值；上下 padding 为 0，由居中对齐自动均分上下留白以免裁切封面容器。
-         自适应公式见 XiaomiPlaybackWidgetProvider.barCoverViews。 -->
-    <dimen name="widget_xiaomi_bar_cover_inset">8.7dp</dimen>
-    <dimen name="widget_xiaomi_bar_cover_action_gap">14.3dp</dimen>
+    <dimen name="widget_xiaomi_bar_cover_size">40dp</dimen>
     <dimen name="widget_xiaomi_bar_button_size">36dp</dimen>
     <dimen name="widget_xiaomi_bar_button_padding">8dp</dimen>
 </resources>

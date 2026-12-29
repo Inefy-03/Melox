@@ -7,18 +7,22 @@ internal class WidgetArtworkSelection<K : Any, T : Any> {
     private var request: Request<K>? = null
     val key: K? get() = request?.key
 
+    var loading = false
+        private set
     var visible: T? = null
         private set
 
     fun select(key: K?): Request<K>? {
         if (this.key == key) return null
         request = key?.let(::Request)
+        loading = request != null
         if (key == null) visible = null
         return request
     }
 
     fun complete(request: Request<K>, artwork: T?): Boolean {
-        if (this.request !== request || visible === artwork) return false
+        if (this.request !== request || !loading) return false
+        loading = false
         visible = artwork
         return true
     }

@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -32,7 +35,7 @@ import kotlin.math.roundToInt
  * - 状态与封面来自 [PlaybackWidgetProvider] 的实时 / 落盘快照，控制按钮发往
  *   [PlaybackWidgetProvider] 既有广播动作（TOGGLE / PREVIOUS / NEXT）。
  */
-internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
+internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, private val buttonTint: Int? = null) {
     private data class BackgroundKey(
         val source: Bitmap?, val generation: Int, val width: Int, val height: Int,
         val dark: Boolean, val style: PlaybackBackgroundStyle, val density: Int, val pixels: Int,
@@ -98,23 +101,14 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         setViewLayoutMargin(
             R.id.widget_compact_controls,
             RemoteViews.MARGIN_TOP,
-            scaled(3f).toFloat(),
+            scaled(4f).toFloat(),
             TypedValue.COMPLEX_UNIT_PX,
         )
-        val playPx = scaled(34f)
-        setViewLayoutHeight(R.id.widget_compact_play_slot, playPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-        setViewLayoutWidth(R.id.widget_play_pause, playPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-        setViewLayoutHeight(R.id.widget_play_pause, playPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-        val sidePx = scaled(28f)
-        for (id in intArrayOf(R.id.widget_previous, R.id.widget_next)) {
-            setViewLayoutWidth(id, sidePx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-            setViewLayoutHeight(id, sidePx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-        }
+        val rowPx = maxOf(scaled(36f), (WidgetToggleIconDp * density).roundToInt())
+        setViewLayoutHeight(R.id.widget_compact_controls, rowPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
         val openPx = scaled(28f)
         setViewLayoutWidth(R.id.widget_open_app, openPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
         setViewLayoutHeight(R.id.widget_open_app, openPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-        val openPadPx = scaled(6f)
-        setViewPadding(R.id.widget_open_app, openPadPx, openPadPx, openPadPx, openPadPx)
         return coverBaseDp * scale
     }
 
@@ -130,7 +124,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark)
+        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             setTextViewText(R.id.widget_title, widgetTitleText(context, state))
@@ -165,16 +159,13 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
             setOnClickPendingIntent(R.id.widget_title, launch)
             setOnClickPendingIntent(R.id.widget_artist, launch)
             setOnClickPendingIntent(R.id.widget_open_app, launch)
-            setImageViewResource(
-                R.id.widget_play_pause,
-                if (state.playing) R.drawable.mg_ic_widget_pause else R.drawable.mg_ic_widget_play,
-            )
+            bindPlaybackIcons(context, state.playing)
             setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_pause_desc))
             bindWidgetControl(context, R.id.widget_previous, PlaybackWidgetProvider.ACTION_PREVIOUS, state.hasTrack)
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
             bindWidgetControl(context, R.id.widget_next, PlaybackWidgetProvider.ACTION_NEXT, state.hasTrack)
-            setTextColor(R.id.widget_title, palette.title)
-            setTextColor(R.id.widget_artist, palette.state)
+            setTextColor(R.id.widget_title, palette.iconTint)
+            setTextColor(R.id.widget_artist, palette.iconTint)
             for (id in intArrayOf(R.id.widget_previous, R.id.widget_play_pause, R.id.widget_next)) {
                 setInt(id, "setColorFilter", palette.iconTint)
             }
@@ -195,22 +186,23 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark)
+        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             val density = context.resources.displayMetrics.density
-            val marginPx = (10f * density).roundToInt()
+            val marginPx = (12f * density).roundToInt()
             setViewPadding(R.id.widget_root, marginPx, marginPx, marginPx, marginPx)
             // 显式写 VISIBLE / GONE：RemoteViews 增量 apply，不写可见性会残留上一次的 GONE。
             if (artwork != null) {
                 setViewVisibility(R.id.widget_cover, View.VISIBLE)
-                val coverPx = ((height - 20f) * density).roundToInt().coerceAtLeast(32)
+                val coverPx = ((height - 24f) * density).roundToInt().coerceAtLeast(32)
                 val safeCover = if (artwork.config == Bitmap.Config.HARDWARE) {
                     artwork.copy(Bitmap.Config.ARGB_8888, false)
                 } else {
                     artwork
                 }
-                val coverArt = squareCoverBitmap(safeCover, minOf(coverPx, artworkEdge))
+                val sideDp = coverPx / density
+                val coverArt = roundedArtwork(context, sideDp, sideDp, 12f, safeCover)
                 if (safeCover !== artwork) safeCover.recycle()
                 setImageViewBitmap(R.id.widget_cover, coverArt)
             } else {
@@ -228,23 +220,20 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
                 R.id.widget_state_label,
                 context.getString(if (state.playing) R.string.widget_state_playing else R.string.widget_state_continue),
             )
-            setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, 18f)
-            setTextViewTextSize(R.id.widget_state_label, TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(R.id.widget_title, palette.title)
-            setTextColor(R.id.widget_state_label, palette.state)
-            setImageViewResource(
-                R.id.widget_play_pause,
-                if (state.playing) R.drawable.mg_ic_widget_pause else R.drawable.mg_ic_widget_play,
-            )
+            val bottom = (4f + ((height - 32f) * .2f - WidgetToggleIconDp / 2f).coerceAtLeast(0f))
+            setViewPadding(R.id.widget_text_column, (12f * density).roundToInt(), (4f * density).roundToInt(), 0, (bottom * density).roundToInt())
+            setTextColor(R.id.widget_title, palette.iconTint)
+            setTextColor(R.id.widget_state_label, palette.iconTint)
+            bindPlaybackIcons(context, state.playing)
             setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_pause_desc))
-            for (id in intArrayOf(R.id.widget_prev, R.id.widget_play_pause, R.id.widget_next)) {
+            for (id in intArrayOf(R.id.widget_previous, R.id.widget_play_pause, R.id.widget_next)) {
                 setInt(id, "setColorFilter", palette.iconTint)
             }
             setOnClickPendingIntent(R.id.widget_background, launch)
             setOnClickPendingIntent(R.id.widget_title, launch)
             setOnClickPendingIntent(R.id.widget_state_label, launch)
             setOnClickPendingIntent(R.id.widget_open_app, launch)
-            bindWidgetControl(context, R.id.widget_prev, PlaybackWidgetProvider.ACTION_PREVIOUS, state.hasTrack)
+            bindWidgetControl(context, R.id.widget_previous, PlaybackWidgetProvider.ACTION_PREVIOUS, state.hasTrack)
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
             bindWidgetControl(context, R.id.widget_next, PlaybackWidgetProvider.ACTION_NEXT, state.hasTrack)
             bindOpenAppButton(context, palette, audioDevice, budget.iconEdge)
@@ -262,23 +251,20 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark)
+        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             setTextViewText(R.id.widget_title, widgetTitleText(context, state))
             setTextViewText(R.id.widget_artist, widgetArtistText(context, state))
             setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextViewTextSize(R.id.widget_artist, TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(R.id.widget_title, palette.title)
-            setTextColor(R.id.widget_artist, palette.state)
+            setTextColor(R.id.widget_title, palette.iconTint)
+            setTextColor(R.id.widget_artist, palette.iconTint)
             setOnClickPendingIntent(R.id.widget_background, launch)
             setOnClickPendingIntent(R.id.widget_title, launch)
             setOnClickPendingIntent(R.id.widget_artist, launch)
-            bindBarCircleButton(
-                R.id.widget_play_pause,
-                palette,
-                if (state.playing) R.drawable.mg_ic_widget_pause else R.drawable.mg_ic_widget_play,
-            )
+            bindBarCircleButton(R.id.widget_play_pause, palette)
+            bindPlaybackIcons(context, state.playing)
             setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_pause_desc))
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
         }
@@ -295,51 +281,38 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark)
+        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
-            // 容器自适应（不裁图片）：内容行上下 padding 保持 0、由 center_vertical 按实际卡片高度
-            // 自动均分上下留白，避免上下 padding 过大把 40dp 封面容器挤出/裁切；
-            // 左右 padding 设为与理论上下留白相同的 inset，封面容器固定正方形 coverPx，
-            // 播放键间距随 coverPx / inset 联动，保持距卡左 63dp。
             val res = context.resources
             val density = res.displayMetrics.density
-            val minInsetPx = 6f * density
-            val heightPx = height * density
-            val coverPx = minOf(
-                res.getDimension(R.dimen.widget_xiaomi_compact_cover_size),
-                heightPx - 2f * minInsetPx,
-            ).roundToInt().coerceAtLeast(1)
-            val insetPx = ((heightPx - coverPx) / 2f).roundToInt().coerceAtLeast(minInsetPx.roundToInt())
+            val (coverPx, insetPx) = barCoverGeometry(height, density)
             val contentId = R.id.widget_bar_cover_content
             val coverId = R.id.widget_cover
+            setViewPadding(contentId, insetPx, 0, 0, 0)
+            val available = width - (insetPx + coverPx) / density
+            val offsets = barIconOffsets(available, state.playing)
+            // Shifting a centered child by x requires 2x asymmetric padding.
+            fun shift(slot: Int, offset: Float) {
+                val px = (offset * 2f * density).roundToInt()
+                setViewPadding(slot, maxOf(px, 0), 0, maxOf(-px, 0), 0)
+            }
+            shift(R.id.widget_play_slot, offsets.first)
+            shift(R.id.widget_next_slot, offsets.second)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setViewPadding(contentId, insetPx, 0, insetPx, 0)
                 setViewLayoutWidth(coverId, coverPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
                 setViewLayoutHeight(coverId, coverPx.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-                val playScreenPx = 63f * density
-                val gapPx = (playScreenPx - insetPx - coverPx).roundToInt()
-                setViewLayoutMargin(
-                    R.id.widget_play_pause,
-                    RemoteViews.MARGIN_START,
-                    gapPx.toFloat(),
-                    TypedValue.COMPLEX_UNIT_PX,
-                )
             }
             // 图片显示方式与 2×2 / 4×2 一致：API 31+ 原图交给 ImageView centerCrop + 圆角 outline，
             // 低版本由 compactCoverThumb 烘圆角。
-            val thumb = compactCoverThumb(context, artwork, coverPx / density)
+            val thumb = compactCoverThumb(context, artwork, coverPx / density, cornerDp = 6f)
             if (thumb == null) setImageViewResource(coverId, R.drawable.ic_album_placeholder)
             else setImageViewBitmap(coverId, thumb)
             setOnClickPendingIntent(R.id.widget_background, launch)
             setOnClickPendingIntent(coverId, launch)
-            setImageViewResource(
-                R.id.widget_play_pause,
-                if (state.playing) R.drawable.mg_ic_widget_pause else R.drawable.mg_ic_widget_play,
-            )
+            bindPlaybackIcons(context, state.playing)
             setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_pause_desc))
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
-            setImageViewResource(R.id.widget_next, R.drawable.mg_ic_widget_skip_next)
             setContentDescription(R.id.widget_next, context.getString(R.string.widget_next_desc))
             bindWidgetControl(context, R.id.widget_next, PlaybackWidgetProvider.ACTION_NEXT, state.hasTrack)
             for (id in intArrayOf(R.id.widget_play_pause, R.id.widget_next)) {
@@ -385,14 +358,13 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
     }
 
     /** 2×1 圆形按钮：深浅圆片底（12% 白 / 8% 墨）+ 图标 + 色板着色，与 2×2 右上圆钮同款底。 */
-    private fun RemoteViews.bindBarCircleButton(id: Int, palette: WidgetPalette, iconRes: Int) {
+    private fun RemoteViews.bindBarCircleButton(id: Int, palette: WidgetPalette) {
         setInt(
             id,
             "setBackgroundResource",
             if (palette.isDark) R.drawable.widget_xiaomi_compact_circle_button_dark
             else R.drawable.widget_xiaomi_compact_circle_button,
         )
-        setImageViewResource(id, iconRes)
         setInt(id, "setColorFilter", palette.iconTint)
     }
 
@@ -416,15 +388,9 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         artwork: Bitmap?,
         coverSizeDp: Float = context.resources.getDimension(R.dimen.widget_xiaomi_compact_cover_size) /
             context.resources.displayMetrics.density,
+        cornerDp: Float = context.resources.getDimension(R.dimen.widget_xiaomi_compact_cover_corner) /
+            context.resources.displayMetrics.density,
     ): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (artwork == null) return null
-            val size = (coverSizeDp * context.resources.displayMetrics.density).roundToInt()
-            return squareCoverBitmap(artwork, size.coerceIn(1, artworkEdge))
-        }
-        val resources = context.resources
-        val density = resources.displayMetrics.density
-        val cornerDp = resources.getDimension(R.dimen.widget_xiaomi_compact_cover_corner) / density
         return roundedArtwork(context, coverSizeDp, coverSizeDp, cornerDp, artwork)
     }
 
@@ -462,8 +428,26 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
                 .apply { setLocalMatrix(transform) }
         }
         return createBitmap(bitmapWidth, bitmapHeight).also {
-            Canvas(it).drawRoundRect(0f, 0f, bitmapWidth.toFloat(), bitmapHeight.toFloat(), radius, radius, paint)
+            Canvas(it).drawPath(Path().apply {
+                    addSquircleRect(bitmapWidth.toFloat(), bitmapHeight.toFloat(), radius)
+                }.asAndroidPath(), paint)
             preparedArtwork.put(geometry, it)
         }
     }
+}
+
+internal fun barIconOffsets(available: Float, playing: Boolean): Pair<Float, Float> {
+    val (left, right) = if (playing) WidgetIcons.pauseBounds else WidgetIcons.playBounds
+    val (nextLeft, nextRight) = WidgetIcons.nextBounds
+    val gap = (available - (right - left) - (nextRight - nextLeft)) / 3f
+    return (gap - left - available / 4f) to (available / 4f - gap - nextRight)
+}
+
+internal fun barCoverGeometry(heightDp: Float, density: Float): Pair<Int, Int> {
+    val height = (heightDp * density).roundToInt()
+    val base = (40f * density).roundToInt()
+    val cover = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        minOf(base, height - 2 * (6f * density).roundToInt()).coerceAtLeast(1)
+    } else base
+    return cover to ((height - cover) / 2).coerceAtLeast(0)
 }

@@ -31,11 +31,22 @@ import kotlin.math.roundToInt
  * - 状态与封面来自 [PlaybackWidgetProvider] 的实时 / 落盘快照，控制按钮发往
  *   [PlaybackWidgetProvider] 既有广播动作（TOGGLE / PREVIOUS / NEXT）。
  */
-internal object XiaomiWidgetRenderer {
+internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
+    private data class BackgroundKey(
+        val source: Bitmap?, val generation: Int, val width: Int, val height: Int,
+        val dark: Boolean, val style: PlaybackBackgroundStyle, val density: Int, val pixels: Int,
+    )
+
+    companion object {
+        private val backgrounds = object : LruCache<BackgroundKey, Bitmap>(8 * 1024 * 1024) {
+            override fun sizeOf(key: BackgroundKey, value: Bitmap) = value.allocationByteCount
+        }
+    }
+
 
     private data class ArtworkGeometry(val width: Int, val height: Int, val radius: Float)
 
-    private const val ARTWORK_SAMPLE_PX = 512
+    private val artworkEdge = budget.coverEdge
     private var preparedArtworkSource: Bitmap? = null
     private val preparedArtwork = LruCache<ArtworkGeometry, Bitmap>(8)
     private var placeholder: Pair<Int, Bitmap>? = null
@@ -167,7 +178,7 @@ internal object XiaomiWidgetRenderer {
                 setInt(id, "setColorFilter", palette.iconTint)
             }
             // 右上角按钮：有外接音频设备 → 套圆片底并显示设备图标；没设备 → 不套圈（投屏图标）。
-            bindOpenAppButton(context, palette, audioDevice)
+            bindOpenAppButton(context, palette, audioDevice, budget.iconEdge)
         }
     }
 
@@ -198,7 +209,7 @@ internal object XiaomiWidgetRenderer {
                 } else {
                     artwork
                 }
-                val coverArt = squareCoverBitmap(safeCover, coverPx)
+                val coverArt = squareCoverBitmap(safeCover, minOf(coverPx, artworkEdge))
                 if (safeCover !== artwork) safeCover.recycle()
                 setImageViewBitmap(R.id.widget_cover, coverArt)
             } else {
@@ -235,7 +246,7 @@ internal object XiaomiWidgetRenderer {
             bindWidgetControl(context, R.id.widget_prev, PlaybackWidgetProvider.ACTION_PREVIOUS, state.hasTrack)
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
             bindWidgetControl(context, R.id.widget_next, PlaybackWidgetProvider.ACTION_NEXT, state.hasTrack)
-            bindOpenAppButton(context, palette, audioDevice)
+            bindOpenAppButton(context, palette, audioDevice, budget.iconEdge)
         }
     }
 
@@ -344,17 +355,15 @@ internal object XiaomiWidgetRenderer {
         dark: Boolean,
         backgroundStyle: PlaybackBackgroundStyle,
     ) {
-        setImageViewBitmap(
-            R.id.widget_background,
-            composeWidgetBackground(
-                context = context,
-                cover = artwork,
-                wDp = width.roundToInt().coerceAtLeast(64),
-                hDp = height.roundToInt().coerceAtLeast(64),
-                dark = dark,
-                backgroundStyle = backgroundStyle,
-            ),
+        val key = BackgroundKey(
+            artwork, artwork?.generationId ?: 0, width.roundToInt().coerceAtLeast(64),
+            height.roundToInt().coerceAtLeast(64), dark, backgroundStyle,
+            context.resources.displayMetrics.densityDpi, budget.backgroundPixels,
         )
+        val image = backgrounds.get(key) ?: composeWidgetBackground(
+            context, artwork, key.width, key.height, dark, backgroundStyle, key.pixels,
+        ).also { backgrounds.put(key, it) }
+        setImageViewBitmap(R.id.widget_background, image)
         // 圆角不烘进位图：交给宿主按真实尺寸裁（与 4×2 同口径）
         setInt(R.id.widget_background, "setBackgroundResource", R.drawable.widget_background_clip_xiaomi)
         setBoolean(R.id.widget_background, "setClipToOutline", true)
@@ -407,7 +416,11 @@ internal object XiaomiWidgetRenderer {
         coverSizeDp: Float = context.resources.getDimension(R.dimen.widget_xiaomi_compact_cover_size) /
             context.resources.displayMetrics.density,
     ): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return artwork
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (artwork == null) return null
+            val size = (coverSizeDp * context.resources.displayMetrics.density).roundToInt()
+            return squareCoverBitmap(artwork, size.coerceIn(1, artworkEdge))
+        }
         val resources = context.resources
         val density = resources.displayMetrics.density
         val cornerDp = resources.getDimension(R.dimen.widget_xiaomi_compact_cover_corner) / density
@@ -424,14 +437,14 @@ internal object XiaomiWidgetRenderer {
         val source = artwork ?: run {
             val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             placeholder?.takeIf { it.first == nightMode }?.second
-                ?: renderPlaceholderArtwork(context, ARTWORK_SAMPLE_PX)
+                ?: renderPlaceholderArtwork(context, artworkEdge)
                     ?.also { placeholder = nightMode to it }
         } ?: return null
         if (preparedArtworkSource !== source) {
             preparedArtworkSource = source
             preparedArtwork.evictAll()
         }
-        val outputEdge = minOf(ARTWORK_SAMPLE_PX, maxOf(source.width, source.height))
+        val outputEdge = minOf(artworkEdge, maxOf(source.width, source.height))
         val outputScale = outputEdge / maxOf(width, height)
         val bitmapWidth = (width * outputScale).roundToInt().coerceAtLeast(1)
         val bitmapHeight = (height * outputScale).roundToInt().coerceAtLeast(1)

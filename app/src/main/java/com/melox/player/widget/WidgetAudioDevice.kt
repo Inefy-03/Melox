@@ -306,9 +306,10 @@ internal fun RemoteViews.bindOpenAppButton(
     context: Context,
     palette: WidgetPalette,
     audioDevice: WidgetAudioDeviceKind?,
+    maxIconEdge: Int,
 ) {
     val density = context.resources.displayMetrics.density
-    val deviceIconPx = (16f * density).roundToInt().coerceAtLeast(16)
+    val deviceIconPx = (16f * density).roundToInt().coerceIn(1, maxIconEdge)
     setInt(R.id.widget_open_app, "setColorFilter", palette.iconTint)
     if (audioDevice != null) {
         setInt(

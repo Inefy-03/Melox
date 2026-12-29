@@ -7,8 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
+import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.Shader
 import com.melox.player.model.AppSettings
@@ -95,7 +94,16 @@ internal fun resolveXiaomiWidgetDark(
 }
 
 /** 位图像素上限：ARGB 8888 下 ≈1.1M 像素，给文字/图标位图留余量。 */
-private const val MAX_BG_PIXELS = 1_100_000f
+private const val MAX_BG_PIXELS = 1_100_000
+
+// Use one screen of the 1.5-screen limit, shared across all RemoteViews sizes.
+// Reserve a quarter for the cover and a quarter for icons and allocation overhead.
+internal class WidgetImageBudget(width: Int, height: Int, count: Int) {
+    private val pixels = (width.toLong() * height / count).coerceIn(1, 2_200_000).toInt()
+    val backgroundPixels = (pixels / 2).coerceAtLeast(1)
+    val coverEdge = sqrt(pixels / 4.0).toInt().coerceIn(1, 512)
+    val iconEdge = sqrt(pixels / 8.0).toInt().coerceIn(1, 96)
+}
 
 /** 超采样系数：桌面回报的是最小尺寸，显示端放大时边缘更锐。 */
 private const val RENDER_OVERSAMPLE = 1.25f
@@ -116,13 +124,14 @@ internal fun composeWidgetBackground(
     hDp: Int,
     dark: Boolean,
     backgroundStyle: PlaybackBackgroundStyle,
+    maxPixels: Int = MAX_BG_PIXELS,
 ): Bitmap {
     val density = context.resources.displayMetrics.density
     val w0 = (wDp * density).coerceAtLeast(64f)
     val h0 = (hDp * density).coerceAtLeast(64f)
-    val renderScale = minOf(RENDER_OVERSAMPLE, sqrt(MAX_BG_PIXELS / (w0 * h0)))
-    val wPx = (w0 * renderScale).toInt().coerceAtLeast(64)
-    val hPx = (h0 * renderScale).toInt().coerceAtLeast(64)
+    val renderScale = minOf(RENDER_OVERSAMPLE, sqrt(maxPixels / (w0 * h0)))
+    val wPx = (w0 * renderScale).toInt().coerceIn(1, maxPixels)
+    val hPx = (h0 * renderScale).toInt().coerceIn(1, maxPixels / wPx)
 
     val out = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
@@ -193,29 +202,19 @@ private fun drawDynamicFlowScrim(canvas: Canvas, dark: Boolean, wPx: Int, hPx: I
  * 交给 4×2 布局里的 ImageView 按实际高度缩放。
  */
 internal fun squareCoverBitmap(cover: Bitmap, sidePx: Int): Bitmap {
-    val side = sidePx.coerceAtLeast(32)
-    val srcScale = max(side.toFloat() / cover.width, side.toFloat() / cover.height)
-    val srcW = (cover.width * srcScale).toInt().coerceAtLeast(side)
-    val srcH = (cover.height * srcScale).toInt().coerceAtLeast(side)
-    val scaled = Bitmap.createScaledBitmap(cover, srcW, srcH, true)
-    val cropped = Bitmap.createBitmap(scaled, (srcW - side) / 2, (srcH - side) / 2, side, side)
-    val out = roundedBitmap(cropped, side * 0.11f)
-    if (cropped !== scaled) cropped.recycle()
-    if (scaled !== cover) scaled.recycle()
-    return out
-}
-
-/** 把 src 按圆角矩形裁出透明角（ARGB_8888 输出），用于 API 31 以下的小封面。 */
-internal fun roundedBitmap(src: Bitmap, radiusPx: Float): Bitmap {
-    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val rect = RectF(0f, 0f, src.width.toFloat(), src.height.toFloat())
-    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-    paint.shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-    paint.xfermode = null
-    paint.shader = null
-    return out
+    val side = sidePx.coerceAtLeast(1)
+    val scale = side.toFloat() / minOf(cover.width, cover.height)
+    val transform = Matrix().apply {
+        setScale(scale, scale)
+        postTranslate((side - cover.width * scale) / 2f, (side - cover.height * scale) / 2f)
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(transform)
+        }
+    }
+    return Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also {
+        val radius = side * 0.11f
+        Canvas(it).drawRoundRect(0f, 0f, side.toFloat(), side.toFloat(), radius, radius, paint)
+    }
 }

@@ -20,6 +20,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XiaomiWidgetTest {
+    @Test
+    fun combinedWidgetImagesFitTheDisplayBudget() {
+        for ((width, height) in listOf(360 to 640, 720 to 1280, 1080 to 2400, 2560 to 1600)) {
+            for (count in 1..16) {
+                val budget = com.melox.player.widget.WidgetImageBudget(width, height, count)
+                val pixels = budget.backgroundPixels + budget.coverEdge * budget.coverEdge +
+                    budget.iconEdge * budget.iconEdge
+                assertTrue(pixels.toLong() * count <= width.toLong() * height)
+            }
+        }
+    }
+
 
     @Test
     fun appearanceFollowsPlaybackBackgroundAndThemeSettings() {

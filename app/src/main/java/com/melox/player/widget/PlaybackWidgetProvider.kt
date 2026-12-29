@@ -56,6 +56,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -68,7 +69,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
         val live = liveState
         if (live != null) {
             selectLiveArtwork(context.applicationContext, live.artworkKey)
-            render(context, manager, ids, variant, live)
+            runAsync { render(context, manager, ids, variant, live).joinAll() }
             return
         }
         runAsync {
@@ -80,13 +81,13 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 hasTrack = true,
                 artworkKey = track.toPlaybackArtworkKey(),
             )
-            render(context, manager, ids, variant, liveState ?: preview)
+            render(context, manager, ids, variant, liveState ?: preview).joinAll()
             if (track != null && liveState == null) {
                 val cover = withTimeoutOrNull(2_500L) {
                     loadWidgetCover(context, track.toPlaybackArtworkKey())
                 }
                 if (cover != null && liveState == null) {
-                    render(context, manager, ids, variant, preview, previewCover = cover)
+                    render(context, manager, ids, variant, preview, previewCover = cover).joinAll()
                 }
             }
         }
@@ -278,6 +279,9 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             null
         }
 
+        private val widgetWorker = Dispatchers.Default.limitedParallelism(1)
+        private val pendingRenders = mutableMapOf<Int, Job>()
+
         private fun render(
             context: Context,
             manager: AppWidgetManager,
@@ -285,8 +289,8 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             variant: PlaybackWidgetVariant,
             state: WidgetState,
             previewCover: Bitmap? = null,
-        ) {
-            if (ids.isEmpty()) return
+        ): List<Job> {
+            if (ids.isEmpty()) return emptyList()
             val launch = PendingIntent.getActivity(
                 context,
                 0,
@@ -296,6 +300,46 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             )
             val compact = variant.layout == R.layout.playback_widget_compact
             val source = previewCover ?: liveArtwork.visible
+            if (variant.dynamic) {
+                val appearance = xiaomiAppearance
+                return ids.map { id ->
+                    pendingRenders.remove(id)?.cancel()
+                    val job = artworkScope.launch {
+                        try {
+                            val views = withContext(widgetWorker) {
+                                val options = manager.getAppWidgetOptions(id)
+                                buildDynamicViews(context, variant, state, source, appearance, launch, options)
+                            }
+                            ensureActive()
+                            try {
+                                manager.updateAppWidget(id, views)
+                            } catch (rejected: IllegalArgumentException) {
+                                Log.w(TAG, "Retrying widget with one small layout", rejected)
+                                val fallback = withContext(widgetWorker) {
+                                    val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                                    val dark = resolveXiaomiWidgetDark(
+                                        appearance, source, state.hasTrack, night == Configuration.UI_MODE_NIGHT_YES,
+                                    )
+                                    XiaomiWidgetRenderer(WidgetImageBudget(256, 256, 1)).viewsForSize(
+                                        context, variant, state, source, dark, appearance.backgroundStyle,
+                                        null, launch, variant.minWidthDp, variant.minHeightDp,
+                                    )
+                                }
+                                ensureActive()
+                                manager.updateAppWidget(id, fallback)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            Log.w(TAG, "Could not render dynamic widget", failure)
+                        } finally {
+                            if (pendingRenders[id] === coroutineContext[Job]) pendingRenders.remove(id)
+                        }
+                    }
+                    pendingRenders[id] = job
+                    job
+                }
+            }
             val useAndroidTint = !variant.xiaomi && !compact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             val classicXiaomi = variant.xiaomi && !variant.dynamic
             val accent = if (classicXiaomi || useAndroidTint) colorForArtwork(source) else null
@@ -303,28 +347,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 containerColors ?: (artworkPalette.containerColors(accent, dark = false) to
                     artworkPalette.containerColors(accent, dark = true)).also { containerColors = it }
             } else null
-            val appearance = xiaomiAppearance
-            val xiaomiDark = if (variant.dynamic) {
-                val systemDark = (context.resources.configuration.uiMode and
-                    Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                resolveXiaomiWidgetDark(appearance, source, state.hasTrack, systemDark)
-            } else false
-            val audioDevice = if (variant.dynamic) WidgetAudioDeviceDetector.current(context) else null
             fun viewsForSize(width: Float, height: Float): RemoteViews {
-                if (variant.dynamic) {
-                    return XiaomiWidgetRenderer.viewsForSize(
-                        context = context,
-                        variant = variant,
-                        state = state,
-                        artwork = source,
-                        dark = xiaomiDark,
-                        backgroundStyle = appearance.backgroundStyle,
-                        audioDevice = audioDevice,
-                        launch = launch,
-                        width = width,
-                        height = height,
-                    )
-                }
                 return RemoteViews(context.packageName, variant.layout).apply {
                     setTextViewText(
                         R.id.widget_title,
@@ -399,6 +422,44 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
                 } catch (exception: RuntimeException) {
                     Log.w(TAG, "Could not deliver playback widget", exception)
                 }
+            }
+            return emptyList()
+        }
+
+        private suspend fun buildDynamicViews(
+            context: Context, variant: PlaybackWidgetVariant, state: WidgetState, source: Bitmap?,
+            appearance: XiaomiWidgetAppearance, launch: PendingIntent, options: Bundle,
+        ): RemoteViews {
+            val metrics = context.resources.displayMetrics
+            val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val dark = resolveXiaomiWidgetDark(appearance, source, state.hasTrack, night == Configuration.UI_MODE_NIGHT_YES)
+            val device = WidgetAudioDeviceDetector.current(context)
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 }
+                ?.toFloat() ?: variant.minWidthDp
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 }
+                ?.toFloat() ?: variant.minHeightDp
+            val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                @Suppress("DEPRECATION")
+                options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                    .orEmpty().filter { it.width > 0 && it.height > 0 }.distinct().take(16)
+            } else emptyList()
+            val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat().coerceAtLeast(minWidth)
+            val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat().coerceAtLeast(minHeight)
+            val dual = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && (maxWidth != minWidth || maxHeight != minHeight)
+            val count = if (dual) 2 else sizes.size.coerceAtLeast(1)
+            val renderer = XiaomiWidgetRenderer(WidgetImageBudget(metrics.widthPixels, metrics.heightPixels, count))
+            val job = kotlinx.coroutines.currentCoroutineContext()[Job]
+            fun views(width: Float, height: Float): RemoteViews {
+                job?.ensureActive()
+                return renderer.viewsForSize(
+                    context, variant, state, source, dark, appearance.backgroundStyle, device, launch, width, height,
+                )
+            }
+            return when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sizes.isNotEmpty() ->
+                    RemoteViews(sizes.associateWith { views(it.width, it.height) })
+                dual -> RemoteViews(views(maxWidth, minHeight), views(minWidth, maxHeight))
+                else -> views(minWidth, minHeight)
             }
         }
 

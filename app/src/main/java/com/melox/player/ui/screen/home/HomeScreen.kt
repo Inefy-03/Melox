@@ -202,7 +202,7 @@ fun HomeScreen(
 
                 recommendationTracks.isNotEmpty() -> {
                     item(key = "home_recommendation_title") {
-                        HomeSectionTitle(R.string.home_recommendation_title)
+                        HomeSectionTitle(R.string.home_recommendation_title, bottomPadding = 0.dp)
                     }
                     item(key = "home_recommendations") {
                         val pagerState = rememberPagerState(
@@ -225,9 +225,9 @@ fun HomeScreen(
                             pageSize = PageSize.Fixed(artworkSize),
                             contentPadding = contentPadding.adjustPadding(
                                 start = { it + HomeRecommendationHorizontalContentPadding },
-                                top = { 0.dp },
+                                top = { HomeTitleBottomSpacing },
                                 end = { it + HomeRecommendationHorizontalContentPadding },
-                                bottom = { 0.dp },
+                                bottom = { HomeRecommendationSectionBottomSpacing },
                             ),
                             flingBehavior = edgeScroll.flingBehavior,
                             pageSpacing = HomeRecommendationPageSpacing,
@@ -235,8 +235,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .expandHorizontalScrollViewport(contentPadding)
                                 .fillMaxWidth()
-                                .padding(bottom = HomeRecommendationSectionBottomSpacing)
-                                .height(artworkSize + HomeRecommendationInfoHeight)
+                                // Keep the existing gaps inside the pager so Tilt can draw past the card.
                                 .then(edgeScroll.modifier)
                                 .pointerInput(Unit) {
                                     awaitEachGesture {
@@ -647,6 +646,7 @@ internal fun HomeSectionTitle(
     onClick: (() -> Unit)? = null,
     topPadding: Dp = 2.dp,
     endPadding: Dp = 16.dp,
+    bottomPadding: Dp = HomeTitleBottomSpacing,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Row(
@@ -663,7 +663,7 @@ internal fun HomeSectionTitle(
                     Modifier
                 },
             )
-            .padding(start = 28.dp, top = topPadding, end = endPadding, bottom = 10.dp),
+            .padding(start = 28.dp, top = topPadding, end = endPadding, bottom = bottomPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -990,5 +990,6 @@ private val HomeRecommendationColorFadeHeight = 16.dp
 private val HomeRecommendationMetadataHorizontalPadding = 18.dp
 private val HomeRecommendationMetadataBottomPadding = 14.dp
 internal val HomeSectionSpacing = 32.dp
+private val HomeTitleBottomSpacing = 10.dp
 private val HomeRecommendationSectionBottomSpacing = 14.dp
 private val HomeEmptyCardContentHeight = 160.dp

@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +61,7 @@ import org.junit.runner.RunWith
 import com.melox.player.ui.FloatingBottomBarVisibility
 import com.melox.player.ui.GlassPortraitPlayerScaffold
 import com.melox.player.ui.LocalAdaptiveWindowSize
+import com.melox.player.ui.PlayerPage
 import com.melox.player.ui.glass.GlassSegmentedTabRow
 import com.melox.player.ui.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBar as OfficialGlassNavigationBar
@@ -75,6 +77,7 @@ import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.GlassMenuHost
 import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
+import com.melox.player.ui.component.library.LibraryViewButton
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.ui.component.playback.PlayerSheetTransitionState
@@ -87,6 +90,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -559,6 +563,108 @@ class NavigationBarInteractionTest {
             instrumentation.waitForIdleSync()
             scenario.onActivity { input.backCompleted() }
             await("Back did not return to the page stack") { stack.size == 1 }
+        }
+    }
+
+    @Test
+    @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+    fun libraryViewMenuKeepsItsAnchorWhileThePageRebuilds() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val split = mutableStateOf(false)
+        data class PageMount(val split: Boolean, val menuClosing: Boolean, val anchorAttached: Boolean)
+        val pages = ConcurrentLinkedQueue<PageMount>()
+        val menus = mutableStateMapOf<Any, GlassMenuEntry>()
+
+        fun <T : Any> await(message: String, sample: () -> T?): T {
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            while (true) {
+                sample()?.let { return it }
+                check(SystemClock.elapsedRealtime() < deadline) { message }
+                SystemClock.sleep(16)
+            }
+        }
+
+        fun click(label: String) {
+            val clicked = await("Control never became clickable: $label") {
+                val root = instrumentation.uiAutomation.rootInActiveWindow ?: return@await null
+                fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
+                        var target: AccessibilityNodeInfo? = node
+                        while (target != null && !target.isClickable) target = target.parent
+                        if (target?.isVisibleToUser == true) return target
+                    }
+                    for (index in 0 until node.childCount) {
+                        node.getChild(index)?.let { child -> find(child)?.let { return it } }
+                    }
+                    return null
+                }
+                find(root)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)?.takeIf { it }
+            }
+            assertTrue(clicked)
+        }
+
+        fun currentMenu(): Pair<Any, Boolean>? {
+            var result: Pair<Any, Boolean>? = null
+            instrumentation.runOnMainSync {
+                result = menus.entries.singleOrNull()?.let { it.key to it.value.needsBackdrop() }
+            }
+            return result
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            CompositionLocalProvider(LocalGlassMenus provides menus) {
+                                Scaffold(popupHost = { GlassMenuLayer(menus) }) {
+                                    val splitView = split.value
+                                    PlayerPage(
+                                        title = "Library",
+                                        outerPadding = PaddingValues(),
+                                        scrollBehavior = MiuixScrollBehavior(),
+                                        useSmallTopAppBar = false,
+                                        layoutKey = splitView,
+                                        actions = { if (splitView) Text("Sort") },
+                                        trailingAction = {
+                                            LibraryViewButton(splitView, onSplitViewChange = { split.value = it })
+                                        },
+                                    ) { _, _ ->
+                                        DisposableEffect(Unit) {
+                                            val menu = menus.entries.singleOrNull()
+                                            pages.add(
+                                                PageMount(
+                                                    split = splitView,
+                                                    menuClosing = menu?.value?.needsBackdrop?.invoke() == true,
+                                                    anchorAttached = (menu?.key as? GlassPopupAnchor)
+                                                        ?.containerCoordinates?.isAttached == true,
+                                                ),
+                                            )
+                                            onDispose { }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+            val anchor = await("The view menu did not register") { currentMenu() }.first
+            await("The initial page did not mount") { pages.poll() }
+            for ((enabled, option) in listOf(true to R.string.library_view_split, false to R.string.library_view_preview)) {
+                click(context.getString(R.string.library_view_action))
+                click(context.getString(option))
+                assertEquals(
+                    "The new page must mount while the original anchor is attached and the menu is closing",
+                    PageMount(split = enabled, menuClosing = true, anchorAttached = true),
+                    await("The page did not rebuild") { pages.poll() },
+                )
+                val settled = await("The original menu did not settle") {
+                    currentMenu()?.takeIf { !it.second }
+                }
+                assertTrue("The menu must keep the original anchor", settled.first === anchor)
+            }
         }
     }
 

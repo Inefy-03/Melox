@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -258,9 +259,10 @@ internal fun PageScaffold(
     topBar: @Composable () -> Unit = {},
     hasAlphabetIndex: Boolean = false,
     searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?, Float) -> Unit)? = null,
+    layoutKey: Any? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val indexTopBarHeight = remember(hasAlphabetIndex) {
+    val indexTopBarHeight = remember(layoutKey, hasAlphabetIndex) {
         if (hasAlphabetIndex) mutableIntStateOf(0) else null
     }
     val indexBottomPadding = LocalAlphabetIndexBottomPadding.current
@@ -270,10 +272,10 @@ internal fun PageScaffold(
     val blurSettings = LocalTopBarBlurSettings.current
     val effectsActive = blurSettings.blurEnabled && isRuntimeShaderSupported()
     val topBackdrop = if (effectsActive) rememberLayerBackdrop() else null
-    val scrollContent = remember { TopBarScrollContent() }
-    val searchPage = remember { GlassSearchPage() }
+    val scrollContent = remember(layoutKey) { TopBarScrollContent() }
+    val searchPage = remember(layoutKey) { GlassSearchPage() }
     val searchExpanded = searchPage.isExpanded
-    val searchAlpha = rememberGlassSearchBarAlpha(searchExpanded)
+    val searchAlpha = key(layoutKey) { rememberGlassSearchBarAlpha(searchExpanded) }
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
     val image = LocalCustomPageBackground.current
@@ -342,7 +344,7 @@ internal fun PageScaffold(
                     PageWallpaper(image, dimAlpha, fixedWallpaper,
                         Modifier.matchParentSize().then(surfaceBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier))
                     CompositionLocalProvider(LocalPageAlphabetIndexPadding provides indexPadding) {
-                        content(pagePadding)
+                        key(layoutKey) { content(pagePadding) }
                     }
                 }
             }

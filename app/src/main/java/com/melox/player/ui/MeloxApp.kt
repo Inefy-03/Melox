@@ -305,6 +305,7 @@ fun MeloxApp(
     }
     val playlistState by viewModel.playlistState.collectAsStateWithLifecycle()
     val settings = uiState.settings
+    var librarySplitView by remember(settings.librarySplitView) { mutableStateOf(settings.librarySplitView) }
     val context = LocalContext.current
     LaunchedEffect(viewModel, context) {
         viewModel.queueActionMessages.collect { message ->
@@ -1079,7 +1080,7 @@ fun MeloxApp(
         val sidebarRoutes = sidebarTabs.mapNotNull { it.standaloneRoute }
         val libraryContent: @Composable (PaddingValues, Int?, (() -> Unit)?) -> Unit =
             { outerPadding, standaloneSection, onBack ->
-                val split = standaloneSection == null && settings.librarySplitView
+                val split = standaloneSection == null && librarySplitView
                 val section = standaloneSection ?: libraryPagerSelection.selectedPage.takeIf { split }
                 val overview = section == null
                 val sectionRoute = standaloneSection?.let(libraryRoutes::get)
@@ -1207,6 +1208,8 @@ fun MeloxApp(
                                 )
                             }
                         }
+                    },
+                    trailingAction = {
                         if (standaloneSection == null) {
                             LibraryViewButton(
                                 splitView = split,
@@ -1217,6 +1220,7 @@ fun MeloxApp(
                                             librarySearchVisible = false
                                             librarySearchFocused = false
                                         }
+                                        librarySplitView = enabled
                                         viewModel.setLibrarySplitView(enabled)
                                     }
                                 },
@@ -1502,7 +1506,7 @@ fun MeloxApp(
                 modifier = Modifier.fillMaxSize(),
                 refreshSignal = {
                     pagerState.currentPage + pagerState.currentPageOffsetFraction +
-                        if (settings.librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
+                        if (librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
                 },
             ) {
             // Each page owns its top bar so the title moves with the Pager, like the Miuix demo.
@@ -2143,7 +2147,7 @@ fun MeloxApp(
                     val destinationHasSearch = !showEqualizer && useCurrentBottomSearch && when (currentRoute) {
                         AppRoute.ROOT -> when (navigationPresentationTab) {
                             BottomBarTab.SONGS, BottomBarTab.ALBUMS, BottomBarTab.ARTISTS -> true
-                            BottomBarTab.LIBRARY -> settings.librarySplitView &&
+                            BottomBarTab.LIBRARY -> librarySplitView &&
                                 libraryPagerSelection.selectedPage != LIBRARY_FOLDERS_TAB_INDEX
                             else -> false
                         }
@@ -2187,7 +2191,7 @@ fun MeloxApp(
                                 val target = sidebarRoutes[index]
                                 val librarySection = libraryRoutes.indexOf(target)
                                 val libraryTab = visibleTabs.indexOf(BottomBarTab.LIBRARY)
-                                if (settings.librarySplitView && librarySection >= 0 && libraryTab >= 0) {
+                                if (librarySplitView && librarySection >= 0 && libraryTab >= 0) {
                                     onNavigationTabSelected(libraryTab)
                                     libraryPagerSelection.snapToPage(librarySection)
                                 } else {
@@ -2226,7 +2230,7 @@ fun MeloxApp(
                             backdropRefreshKey = currentRoute,
                             backdropPagingSignal = {
                                 pagerState.currentPage + pagerState.currentPageOffsetFraction +
-                                    if (settings.librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
+                                    if (librarySplitView) libraryPagerState.currentPageOffsetFraction else 0f
                             },
                             miniPlayer = { chrome ->
                                 MiniPlayerHost(

@@ -30,14 +30,23 @@ internal fun PlayerPage(
     subtitleVisible: Boolean = true,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    trailingAction: @Composable () -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
     searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?, Float) -> Unit)? = null,
     layoutKey: Any? = null,
     content: @Composable (PaddingValues, ScrollBehavior) -> Unit,
-) = key(layoutKey) {
+) {
     val landscapeNavigation = LocalLandscapeNavigation.current.takeIf { isRootPage }
     val replaceTitle = landscapeNavigation?.labels?.contains(title) == true
+    val pageNavigationIcon: @Composable () -> Unit = { key(layoutKey) { navigationIcon() } }
+    val pageBottomContent: @Composable () -> Unit = { key(layoutKey) { bottomContent() } }
+    val pageActions: @Composable RowScope.() -> Unit = {
+        key(layoutKey) { actions() }
+        // Keep the menu anchor attached while the mode-dependent slots are rebuilt.
+        trailingAction()
+    }
     PageScaffold(
+        layoutKey = layoutKey,
         searchHeader = searchHeader,
         hasAlphabetIndex = hasAlphabetIndex,
         topBar = {
@@ -50,9 +59,9 @@ internal fun PlayerPage(
                             MiuixTheme.colorScheme.onSurfaceVariantSummary
                         } else Color.Transparent,
                         scrollBehavior = scrollBehavior,
-                        navigationIcon = navigationIcon,
-                        actions = actions,
-                        bottomContent = bottomContent,
+                        navigationIcon = pageNavigationIcon,
+                        actions = pageActions,
+                        bottomContent = pageBottomContent,
                     )
                 } else if (useSmallTopAppBar) {
                     SmallTopAppBar(
@@ -63,10 +72,10 @@ internal fun PlayerPage(
                         } else Color.Transparent,
                         inlineTitleEnabled = !replaceTitle,
                         modifier = Modifier,
-                        navigationIcon = navigationIcon,
-                        actions = actions,
+                        navigationIcon = pageNavigationIcon,
+                        actions = pageActions,
                         scrollBehavior = scrollBehavior,
-                        bottomContent = bottomContent,
+                        bottomContent = pageBottomContent,
                     )
                 } else {
                     TopAppBar(
@@ -76,10 +85,10 @@ internal fun PlayerPage(
                             MiuixTheme.colorScheme.onSurfaceVariantSummary
                         } else Color.Transparent,
                         modifier = Modifier,
-                        navigationIcon = navigationIcon,
-                        actions = actions,
+                        navigationIcon = pageNavigationIcon,
+                        actions = pageActions,
                         scrollBehavior = scrollBehavior,
-                        bottomContent = bottomContent,
+                        bottomContent = pageBottomContent,
                     )
                 }
             }

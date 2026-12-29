@@ -51,7 +51,6 @@ import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.playback.PLAYER_FULL_ARTWORK_CORNER_RADIUS
 import com.melox.player.ui.component.topBarIconSize
 import com.melox.player.ui.screen.playback.ImmersiveFeather
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -317,7 +316,7 @@ private fun PlaybackStyleArtworkPreview(
     shape: CoverShape,
     allowRectangularImmersiveArtwork: Boolean,
 ) {
-    Card(
+    PageCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 20.dp,
         insideMargin = PaddingValues(0.dp),

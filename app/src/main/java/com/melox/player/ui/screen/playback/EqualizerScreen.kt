@@ -63,7 +63,6 @@ import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.overScrollVertical
 import com.melox.player.ui.component.topBarIconSize
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -173,7 +172,7 @@ internal fun EqualizerScreen(
             item(key = "equalizer_bands") {
                 // Reveal Custom and cancel any in-flight band gesture when applying a reset.
                 key(resetGeneration) {
-                    Card(
+                    PageCard(
                         modifier = Modifier.fillMaxWidth()
                             .padding(horizontal = cardOuterSpacing)
                             .padding(bottom = cardOuterSpacing),

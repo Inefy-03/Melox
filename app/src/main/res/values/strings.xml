@@ -712,5 +712,13 @@
     <string name="output_usb" translatable="false">USB</string>
     <string name="output_hdmi" translatable="false">HDMI</string>
     <string name="output_cast" translatable="false">Wireless Display</string>
+    <string name="output_soundbar" translatable="false">Soundbar</string>
+    <string name="output_tv" translatable="false">TV</string>
+    <string name="output_computer" translatable="false">Computer</string>
+    <string name="output_watch" translatable="false">Watch</string>
+    <string name="output_band" translatable="false">Smart Band</string>
+    <string name="output_glasses" translatable="false">Smart Glasses</string>
+    <string name="output_console" translatable="false">Game Console</string>
+    <string name="output_hearing_aid" translatable="false">Hearing Aid</string>
     <string name="output_other" translatable="false">Audio Device</string>
 </resources>

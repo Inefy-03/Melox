@@ -16,6 +16,11 @@ import com.melox.player.ui.component.library.trimArtworkMemoryCache
 import com.melox.player.ui.component.playback.trimBlurredArtworkMemoryCache
 import com.melox.player.ui.locale.setAppLanguage
 import com.melox.player.widget.PlaybackWidgetProvider
+import com.melox.player.playback.playbackDevices
+import com.melox.player.playback.selectedDevice
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -25,6 +30,9 @@ class MeloxApplication : Application() {
     internal val playlistRepository by lazy { PlaylistRepository(this) }
     internal val lyricsRepository by lazy { LyricsRepository(this) }
     internal val lyricReadings by lazy { LyricReadings { assets.open("readings/$it") } }
+    internal val playbackDevice by lazy {
+        playbackDevices(this).stateIn(MainScope(), SharingStarted.Eagerly, selectedDevice(this))
+    }
     internal val playbackUiVisibility = MutableStateFlow(PlaybackUiVisibility.BACKGROUND)
     internal val settingsRepository by lazy { SettingsRepository(this) }
     internal val backupRepository by lazy { BackupRepository(this, playlistRepository, settingsRepository) { listeningStatistics } }

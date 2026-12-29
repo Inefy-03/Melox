@@ -51,8 +51,11 @@ import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.theme.artworkPalette
 import com.melox.player.widget.PlaybackWidgetVariant
-import com.melox.player.widget.WidgetAudioDeviceDetector
-import com.melox.player.widget.WidgetAudioDeviceKind
+import com.melox.player.MeloxApplication
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import com.melox.player.widget.MediaSessionIconAlpha
+import com.melox.player.widget.widgetSymbol
 import com.melox.player.widget.XiaomiWidgetAppearance
 import com.melox.player.widget.composeWidgetBackground
 import com.melox.player.widget.resolveXiaomiWidgetDark
@@ -227,7 +230,8 @@ private fun XiaomiPreview(
     }
     val dark = background?.dark ?: systemDark
     val palette = remember(dark) { widgetPalette(dark) }
-    val audioDevice = remember(context) { WidgetAudioDeviceDetector.current(context) }
+    val output by (context.applicationContext as MeloxApplication).playbackDevice.collectAsStateWithLifecycle()
+    val audioDevice = output.kind.widgetSymbol
     val titleColor = Color(palette.title)
     val stateColor = Color(palette.state)
     val iconTint = Color(palette.iconTint)
@@ -306,7 +310,7 @@ private fun XiaomiCompactPreviewBody(
     stateColor: Color,
     iconTint: Color,
     dark: Boolean,
-    audioDevice: WidgetAudioDeviceKind?,
+    audioDevice: VariableSymbol?,
 ) {
     // 以手机 2×2（146dp 卡片）为基准等比缩小，保证预览里底部三键与文字不被裁切
     val scale = (height / 146.dp).coerceIn(0.6f, 1f)
@@ -358,7 +362,7 @@ private fun XiaomiWidePreviewBody(
     stateColor: Color,
     iconTint: Color,
     dark: Boolean,
-    audioDevice: WidgetAudioDeviceKind?,
+    audioDevice: VariableSymbol?,
 ) {
     val coverSide = (height - 20.dp).coerceAtLeast(24.dp)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -673,7 +677,7 @@ private fun PreviewCover(
 private fun PreviewOpenAppButton(
     iconTint: Color,
     dark: Boolean,
-    audioDevice: WidgetAudioDeviceKind?,
+    audioDevice: VariableSymbol?,
     size: Dp = 28.dp,
 ) {
     val iconSize = size * (16f / 28f)
@@ -686,18 +690,15 @@ private fun PreviewOpenAppButton(
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = rememberSymbolPainter(audioDevice.symbol, weight = SymbolWeights.Regular),
+                painter = rememberSymbolPainter(audioDevice, weight = SymbolWeights.Regular),
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
                 colorFilter = ColorFilter.tint(iconTint),
             )
         }
     } else {
-        Box(
-            modifier = Modifier.size(size).padding(size * (6f / 28f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            PreviewIcon(R.drawable.mg_ic_widget_cast, iconTint, iconSize)
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            PreviewIcon(R.drawable.mg_ic_widget_cast, iconTint.copy(alpha = MediaSessionIconAlpha), size * (24f / 28f))
         }
     }
 }

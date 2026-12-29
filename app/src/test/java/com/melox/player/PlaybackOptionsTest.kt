@@ -1,9 +1,11 @@
 package com.melox.player
 
 import android.media.AudioDeviceInfo
-import com.melox.player.ui.OutputKind
+import com.melox.player.playback.OutputKind
+import com.melox.player.playback.refineBluetooth
+import com.melox.player.widget.widgetSymbol
 import com.melox.player.ui.builtInOutputKind
-import com.melox.player.ui.outputKind
+import com.melox.player.playback.outputKind
 import androidx.compose.runtime.MonotonicFrameClock
 import com.melox.player.playback.remainingExtensionSeconds
 import com.melox.player.playback.nextItemIndexAfterExtendedTimer
@@ -46,6 +48,34 @@ class PlaybackOptionsTest {
     }
 
     @Test
+    fun widgetUsesSharedDeviceSymbolsAndLeavesLocalPlaybackUnbadged() {
+        for (kind in listOf(OutputKind.PHONE, OutputKind.PAD, OutputKind.FOLD)) {
+            assertEquals(null, kind.widgetSymbol)
+        }
+        for ((kind, symbol) in mapOf(
+            OutputKind.HEADPHONES to "BluetoothHeadphones",
+            OutputKind.BLUETOOTH to "BluetoothMediaDevice",
+            OutputKind.WIRED to "Earphones",
+            OutputKind.HDMI to "WiredHdmi",
+            OutputKind.EXTERNAL_PHONE to "PhoneBackupRestore",
+            OutputKind.OTHER to "XiaoaiMemory",
+        )) {
+            assertEquals(symbol, kind.icon.name)
+            assertEquals(symbol, kind.widgetSymbol?.name)
+        }
+    }
+
+    @Test
+    fun bluetoothNamesOnlyRefineCompatibleDevices() {
+        assertEquals(OutputKind.HEADPHONES, refineBluetooth(OutputKind.BLUETOOTH, "AirPods Pro"))
+        assertEquals(OutputKind.HEADPHONES, refineBluetooth(OutputKind.BLUETOOTH, "WF-1000XM5"))
+        assertEquals(OutputKind.SPEAKER, refineBluetooth(OutputKind.SPEAKER, "Buds"))
+        assertEquals(OutputKind.HEADPHONES, refineBluetooth(OutputKind.HEADPHONES, "Soundcore"))
+        assertEquals(OutputKind.BAND, refineBluetooth(OutputKind.WATCH, "Smart Band 9"))
+        assertEquals(OutputKind.BLUETOOTH, refineBluetooth(OutputKind.BLUETOOTH, "Scarlet"))
+    }
+
+    @Test
     fun playbackDeviceUsesOnlyReportedBluetoothCategories() {
         assertEquals(OutputKind.BLUETOOTH, outputKind(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
         assertEquals(OutputKind.BLUETOOTH, outputKind(AudioDeviceInfo.TYPE_BLUETOOTH_SCO))
@@ -54,7 +84,7 @@ class PlaybackOptionsTest {
         assertEquals(OutputKind.PHONE, outputKind(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
         assertEquals(OutputKind.WIRED, outputKind(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
         assertEquals(OutputKind.USB, outputKind(AudioDeviceInfo.TYPE_USB_HEADSET))
-        assertEquals(OutputKind.HDMI, outputKind(AudioDeviceInfo.TYPE_HDMI_ARC))
+        assertEquals(OutputKind.SOUNDBAR, outputKind(AudioDeviceInfo.TYPE_HDMI_ARC))
         assertEquals(OutputKind.CAST, outputKind(AudioDeviceInfo.TYPE_REMOTE_SUBMIX))
         assertEquals(OutputKind.OTHER, outputKind(AudioDeviceInfo.TYPE_UNKNOWN))
     }

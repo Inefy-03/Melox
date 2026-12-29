@@ -54,6 +54,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
@@ -184,6 +185,11 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
         }
 
         internal fun observeWidgetAppearance(application: MeloxApplication) {
+            artworkScope.launch {
+                application.playbackDevice.map { it.kind.widgetSymbol }.distinctUntilChanged().drop(1).collect {
+                    notifyXiaomiWidgets(application, dynamic = true, deviceOnly = true)
+                }
+            }
             application.registerComponentCallbacks(object : ComponentCallbacks {
                 private var nightMode = application.resources.configuration.uiMode and
                     Configuration.UI_MODE_NIGHT_MASK
@@ -207,10 +213,13 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun notifyXiaomiWidgets(application: MeloxApplication, dynamic: Boolean) {
+        private fun notifyXiaomiWidgets(application: MeloxApplication, dynamic: Boolean, deviceOnly: Boolean = false) {
             val manager = AppWidgetManager.getInstance(application)
             for (variant in PlaybackWidgetVariant.entries) {
                 if (!variant.xiaomi || variant.dynamic != dynamic) continue
+                if (deviceOnly && variant != PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE &&
+                    variant != PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT
+                ) continue
                 if (manager.getAppWidgetIds(ComponentName(application, variant.provider)).isNotEmpty()) {
                     application.sendBroadcast(Intent(application, variant.provider).setAction(ACTION_XIAOMI_UPDATE))
                 }
@@ -433,7 +442,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             val metrics = context.resources.displayMetrics
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             val dark = resolveXiaomiWidgetDark(appearance, source, state.hasTrack, night == Configuration.UI_MODE_NIGHT_YES)
-            val device = WidgetAudioDeviceDetector.current(context)
+            val device = (context.applicationContext as MeloxApplication).playbackDevice.value.kind.widgetSymbol
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 }
                 ?.toFloat() ?: variant.minWidthDp
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 }

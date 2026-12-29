@@ -1,6 +1,7 @@
 package com.melox.player.widget
 
 import android.app.PendingIntent
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -58,7 +59,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         artwork: Bitmap?,
         dark: Boolean,
         backgroundStyle: PlaybackBackgroundStyle,
-        audioDevice: WidgetAudioDeviceKind?,
+        audioDevice: VariableSymbol?,
         launch: PendingIntent,
         width: Float,
         height: Float,
@@ -124,7 +125,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         artwork: Bitmap?,
         dark: Boolean,
         backgroundStyle: PlaybackBackgroundStyle,
-        audioDevice: WidgetAudioDeviceKind?,
+        audioDevice: VariableSymbol?,
         launch: PendingIntent,
         width: Float,
         height: Float,
@@ -178,7 +179,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
                 setInt(id, "setColorFilter", palette.iconTint)
             }
             // 右上角按钮：有外接音频设备 → 套圆片底并显示设备图标；没设备 → 不套圈（投屏图标）。
-            bindOpenAppButton(context, palette, audioDevice, budget.iconEdge)
+            bindOpenAppButton(context, palette, audioDevice, budget.iconEdge, scale)
         }
     }
 
@@ -189,7 +190,7 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget) {
         artwork: Bitmap?,
         dark: Boolean,
         backgroundStyle: PlaybackBackgroundStyle,
-        audioDevice: WidgetAudioDeviceKind?,
+        audioDevice: VariableSymbol?,
         launch: PendingIntent,
         width: Float,
         height: Float,

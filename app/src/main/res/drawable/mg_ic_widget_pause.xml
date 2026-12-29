@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 播放界面同款双竖条，缩到原 widget 图标视觉大小（复用 64 viewport path，group scale 0.68）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+  <group android:pivotX="32" android:pivotY="32" android:scaleX="0.68" android:scaleY="0.68">
+    <path
+        android:pathData="M18,3C19.657,3 21,4.343 21,6V59C21,60.657 19.657,62 18,62H12C10.343,62 9,60.657 9,59V6C9,4.343 10.343,3 12,3H18ZM52,3C53.657,3 55,4.343 55,6V59C55,60.657 53.657,62 52,62H46C44.343,62 43,60.657 43,59V6C43,4.343 44.343,3 46,3H52Z"
+        android:fillColor="#ffffff"/>
+  </group>
+</vector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小米 2×2 右上角「打开应用」圆形按钮底（浅色板）：约 8% 墨色圆片，
+     对应小米控制中心音乐卡右上角约 10% 白色圆片（深色板见 widget_xiaomi_compact_circle_button_dark） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#141A1A1A" />
+</shape>

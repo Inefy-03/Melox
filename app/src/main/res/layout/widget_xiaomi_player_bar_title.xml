@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小米小组件 2×1（标题版）：参照小米 2×1 音乐小部件（歌名 + 艺术家 + 右侧圆形播放/暂停钮）。
+     - 背景与 2×2 / 4×2 同源（composeWidgetBackground 位图 + 圆角 outline）；
+     - 内边距水平 14dp / 垂直 8dp，内容垂直居中；
+     - 左侧文字列：歌名 15sp 粗体 + 艺术家 12sp（70% 透明度），单行省略；
+     - 右侧 36dp 圆形半透明播放/暂停按钮（深浅圆片底由 Provider 按色板设置，图标 20dp）；
+     - 点文字 / 背景打开应用；字号固定 15sp / 12sp（不随任何自定义设置缩放）。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_xiaomi_background"
+    android:clipToOutline="true"
+    tools:ignore="UseAppTint,UselessLeaf"
+    tools:targetApi="s">
+
+    <ImageView
+        android:id="@+id/widget_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_xiaomi_background"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/widget_xiaomi_bar_padding_h"
+        android:paddingTop="@dimen/widget_xiaomi_bar_padding_v"
+        android:paddingEnd="@dimen/widget_xiaomi_bar_padding_h"
+        android:paddingBottom="@dimen/widget_xiaomi_bar_padding_v">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="@android:color/white"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_xiaomi_empty"
+                android:textColor="#D9FFFFFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/widget_play_pause"
+            android:layout_width="@dimen/widget_xiaomi_bar_button_size"
+            android:layout_height="@dimen/widget_xiaomi_bar_button_size"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_xiaomi_compact_circle_button_dark"
+            android:contentDescription="@string/widget_play_pause_desc"
+            android:enabled="false"
+            android:padding="@dimen/widget_xiaomi_bar_button_padding"
+            android:scaleType="fitCenter"
+            android:src="@drawable/mg_ic_widget_play"
+            android:tint="@android:color/white" />
+    </LinearLayout>
+</FrameLayout>

@@ -52,6 +52,7 @@ class MeloxApplication : Application() {
         fairMemoryManager = FairMemoryManager(::trimImageCaches)
         fairMemoryManager.register(this)
         PlaybackWidgetProvider.observeArtworkPalette(this)
+        PlaybackWidgetProvider.observeWidgetAppearance(this)
     }
 
     @Suppress("DEPRECATION")

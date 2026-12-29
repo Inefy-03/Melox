@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HyperOS/小米系 · 紧凑规格：与 4×2 统一跟随系统小部件背景圆角（同 Melox），
+     避免平板与手机上同一个系统圆角规格下出现两种半径。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#00000000" />
+    <corners android:radius="@dimen/widget_xiaomi_corner_radius" />
+</shape>

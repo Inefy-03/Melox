@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +62,7 @@ import com.melox.player.R
 import com.melox.player.data.library.displayArtistName
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.ui.component.library.LocalAllowRectangularSongListArtwork
+import com.melox.player.ui.component.library.LocalSongListArtworkVisible
 import com.melox.player.ui.component.library.TrackArtwork
 import java.io.Serializable
 import kotlinx.coroutines.launch
@@ -646,24 +648,27 @@ private fun QueueSheetRow(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val showArtwork = LocalSongListArtworkVisible.current
     BasicComponent(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = QueueRowHeight),
         holdDownState = highlighted,
         insideMargin = QueueRowPadding,
         onClick = onSelect,
-        startAction = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TrackArtwork(
-                    contentUri = item.contentUri,
-                    dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
-                    fileSizeBytes = item.fileSizeBytes,
-                    size = QueueArtworkSize,
-                    cornerRadius = QueueArtworkCornerRadius,
-                    allowRectangular = LocalAllowRectangularSongListArtwork.current,
-                )
-                Spacer(Modifier.width(4.dp))
+        startAction = if (showArtwork) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TrackArtwork(
+                        contentUri = item.contentUri,
+                        dateModifiedEpochSeconds = item.dateModifiedEpochSeconds,
+                        fileSizeBytes = item.fileSizeBytes,
+                        size = QueueArtworkSize,
+                        cornerRadius = QueueArtworkCornerRadius,
+                        allowRectangular = LocalAllowRectangularSongListArtwork.current,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
             }
-        },
+        } else null,
         endActions = {
             AnimatedVisibility(visible = showPlayNext, enter = QueueActionEnter, exit = QueueActionExit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

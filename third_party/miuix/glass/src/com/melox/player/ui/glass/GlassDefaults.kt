@@ -3,6 +3,7 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassShadow
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -14,10 +15,7 @@ object GlassDefaults {
     /** Default corner radius of a glass surface. */
     val CornerRadius: Dp = 24.dp
 
-/** Default corner smoothing. 1 uses the continuous corner profile. */
-    val Smoothing: Float = 1f
-
-/**
+    /**
      * Density, in pixels per dp, at which [GlassStyle] and [GlassShadow] values are authored.
      * Pixel values are scaled by `density / SourceDensity` to preserve physical size across screens.
      */

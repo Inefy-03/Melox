@@ -75,7 +75,6 @@ import com.melox.player.ui.component.GlassMenuEntry
 import com.melox.player.ui.component.GlassMenuHost
 import com.melox.player.ui.component.GlassMenuLayer
 import com.melox.player.ui.component.LocalGlassMenus
-import com.melox.player.ui.component.glassTopBarButtonTransition
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDING
 import com.melox.player.ui.component.playback.PlayerSheetTransitionState
@@ -287,11 +286,11 @@ class NavigationBarInteractionTest {
                                 selectionMode = selection.value,
                                 modifier = Modifier.onSizeChanged { groupWidth.set(it.width) },
                                 selectionActions = {
-                                    Box(Modifier.size(44.dp).glassTopBarButtonTransition()
+                                    Box(Modifier.size(44.dp)
                                         .onSizeChanged { selectedWidth.set(it.width) })
                                 },
                                 defaultActions = {
-                                    Box(Modifier.width(96.dp).height(44.dp).glassTopBarButtonTransition()
+                                    Box(Modifier.width(96.dp).height(44.dp)
                                         .drawWithContent {
                                             drawContent()
                                             if (selection.value && selectedWidth.get() > 0) {
@@ -342,7 +341,6 @@ class NavigationBarInteractionTest {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                                 FloatingBottomBarVisibility(
                                     visible = visible.value,
-                                    animateBlur = false,
                                     modifier = Modifier.onSizeChanged { reservedHeight.set(it.height) },
                                     playerNavigationOffset = { 0f },
                                 ) {
@@ -461,7 +459,7 @@ class NavigationBarInteractionTest {
     }
 
     @Test
-    fun iconDropdownOwnsPredictiveBackUntilItsPanelExits() {
+    fun iconDropdownReleasesPredictiveBackWhenDismissed() {
         val input = DirectNavigationEventInput()
         val stack = navBackStackOf(MenuRoute(false), MenuRoute(true))
         val anchorBounds = AtomicReference(Rect.Zero)
@@ -555,11 +553,10 @@ class NavigationBarInteractionTest {
                 input.backProgressed(NavigationEvent(progress = 0.5f))
                 input.backCompleted()
                 assertFalse(expanded)
-                assertTrue(ownsBack())
-                input.backCompleted()
+                assertFalse(ownsBack())
                 assertEquals(2, stack.size)
             }
-            await("The closing dropdown never released Back") { !ownsBack() }
+            instrumentation.waitForIdleSync()
             scenario.onActivity { input.backCompleted() }
             await("Back did not return to the page stack") { stack.size == 1 }
         }

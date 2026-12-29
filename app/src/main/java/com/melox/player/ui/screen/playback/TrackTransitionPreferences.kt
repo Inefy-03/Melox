@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -17,7 +18,8 @@ import com.melox.player.R
 import com.melox.player.model.TrackTransitionMode
 import com.melox.player.model.TrackTransitionSettings
 import com.melox.player.ui.component.LocalBottomSheetBlurBackdrop
-import com.melox.player.ui.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlin.math.roundToInt
 
@@ -31,14 +33,18 @@ internal fun TrackTransitionPreferences(
     GlassDropdownPreference(
         title = stringResource(R.string.track_transition_mode),
         backdrop = LocalBottomSheetBlurBackdrop.current,
-        items = listOf(
-            stringResource(R.string.track_transition_default),
-            stringResource(R.string.track_transition_crossfade),
-            stringResource(R.string.track_transition_smart),
-        ),
-        itemSummaries = listOf(null, null, stringResource(R.string.track_transition_experimental)),
-        selectedIndex = settings.mode.ordinal,
-        onSelectedIndexChange = { index -> TrackTransitionMode.entries.getOrNull(index)?.let(onModeChange) },
+        entry = DropdownEntry(TrackTransitionMode.entries.map { mode ->
+            DropdownItem(
+                text = stringResource(when (mode) {
+                    TrackTransitionMode.DEFAULT -> R.string.track_transition_default
+                    TrackTransitionMode.CROSSFADE -> R.string.track_transition_crossfade
+                    TrackTransitionMode.SMART -> R.string.track_transition_smart
+                }),
+                summary = if (mode == TrackTransitionMode.SMART) stringResource(R.string.track_transition_experimental) else null,
+                selected = settings.mode == mode,
+                onClick = { onModeChange(mode) },
+            )
+        }),
     )
     CapturedAnimatedVisibility(
         visible = settings.mode != TrackTransitionMode.DEFAULT,

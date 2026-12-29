@@ -3,6 +3,7 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
@@ -80,7 +81,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.upstream.glass.glassPanel
+import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterial as UpstreamGlassMaterial
 import top.yukonga.miuix.kmp.upstream.glass.GlassNavigationBarDefaults as UpstreamGlassNavigationBarDefaults
@@ -148,7 +149,7 @@ object GlassNavigationBarDefaults {
 
     /** The rim traced around the bar. */
     @Composable
-    fun stroke(): GlassStroke = GlassStrokes.forTheme(
+    fun stroke(): EdgeStroke = GlassEdgeStrokes.forTheme(
         isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
     )
 

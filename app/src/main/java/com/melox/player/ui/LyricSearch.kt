@@ -25,8 +25,8 @@ import com.melox.player.ui.component.library.LibrarySearchResult
 import com.melox.player.ui.component.library.LocalSongListArtworkVisible
 import com.melox.player.model.*
 import com.melox.player.ui.component.library.formatDuration
-import com.melox.player.ui.glass.GlassTabRow
-import com.melox.player.ui.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import kotlinx.coroutines.*
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun SearchTabs(
     lyrics: Boolean,
     backdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
+    surfaceAlpha: Float,
     modifier: Modifier = Modifier,
     select: (Boolean) -> Unit,
 ) {
@@ -43,6 +44,7 @@ internal fun SearchTabs(
         selectedIndex = if (lyrics) 1 else 0,
         onSelect = { select(it == 1) },
         backdrop = backdrop,
+        surfaceAlpha = surfaceAlpha,
         colors = GlassTabRowDefaults.neutralColors(),
         height = GlassTabRowDefaults.NeutralHeight,
         modifier = modifier.fillMaxWidth(),

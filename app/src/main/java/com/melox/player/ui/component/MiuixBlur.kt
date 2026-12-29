@@ -43,11 +43,13 @@ internal val LocalTopBarBlurSettings = compositionLocalOf<TopBarBlurSettings> {
 internal val LocalBottomSheetBlurBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 internal val LocalRootOverlayBackdropConsumers = compositionLocalOf<MutableMap<Any, Unit>?> { null }
 
+@Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 @Composable
-internal fun Modifier.captureRootOverlayBackdrop(backdrop: LayerBackdrop?, menuActive: () -> Boolean): Modifier {
+internal fun Modifier.captureRootOverlayBackdrop(backdrop: LayerBackdrop?, menuNeedsBackdrop: () -> Boolean): Modifier {
     if (backdrop == null) return this
     val consumers = LocalRootOverlayBackdropConsumers.current
-    return if (consumers?.isNotEmpty() == true || menuActive()) {
+    val popups = top.yukonga.miuix.kmp.utils.LocalPopupStates.current
+    return if (consumers?.isNotEmpty() == true || menuNeedsBackdrop() || popups.isNotEmpty()) {
         layerBackdrop(backdrop)
     } else this
 }

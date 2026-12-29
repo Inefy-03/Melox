@@ -257,7 +257,7 @@ internal fun PageScaffold(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
     hasAlphabetIndex: Boolean = false,
-    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit)? = null,
+    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?, Float) -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val indexTopBarHeight = remember(hasAlphabetIndex) {
@@ -351,7 +351,7 @@ internal fun PageScaffold(
                 val searchSafeTopPadding = searchTopInsets.asPaddingValues()
                 val searchSafePadding = safeInsets.asPaddingValues()
                 val headerHeight = if (searchHeader == null) 0.dp else
-                    12.dp + com.melox.player.ui.glass.GlassTabRowDefaults.NeutralHeight
+                    12.dp + top.yukonga.miuix.kmp.glass.GlassTabRowDefaults.NeutralHeight
                 val searchResultPadding = remember(searchSafeTopPadding, searchSafePadding, searchTopPadding, headerHeight) {
                     object : PaddingValues {
                         override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp

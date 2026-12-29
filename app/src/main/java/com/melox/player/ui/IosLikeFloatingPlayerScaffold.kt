@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import androidx.compose.runtime.remember
 import com.melox.player.ui.glass.popupShadowOutsets
-import com.melox.player.ui.glass.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShadows
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment

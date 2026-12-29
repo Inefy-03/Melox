@@ -1,6 +1,9 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:OptIn(top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi::class)
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+
 package top.yukonga.miuix.kmp.upstream.glass
 
 import androidx.compose.animation.core.CubicBezierEasing
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -88,9 +90,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlurBand
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -100,6 +101,10 @@ import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.glass as miuixGlass
+import top.yukonga.miuix.kmp.glass.glassShadow as miuixGlassShadow
+import top.yukonga.miuix.kmp.material.GlassCapsule
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -132,14 +137,13 @@ private val SearchModeEasing: Easing = run {
 }
 
 /** Default values for [GlassSearchOverlay]. */
-private val SearchOverlayProgressiveGradient = ProgressiveBlur.Top.copy(curve = 0.5f)
 
 /** Default values for [GlassSearchOverlay]. */
 object GlassSearchOverlayDefaults {
     val BarHeight = 44.dp
     val HorizontalPadding = GlassTopAppBarDefaults.HorizontalPadding
     val VerticalPadding = 4.dp
-    val ProgressiveBlurOverhang = 24.dp
+    val ProgressiveBlurOverhang = top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults.ProgressiveBlurOverhang
 
     @Composable
     fun material(): GlassMaterial = GlassNavigationRailDefaults.material()
@@ -230,7 +234,7 @@ fun GlassSearchOverlay(
     cancelContentDescription: String = "Cancel",
     background: (@Composable BoxScope.() -> Unit)? = null,
     belowBarHeight: Dp = 0.dp,
-    belowBar: (@Composable (Backdrop?) -> Unit)? = null,
+    belowBar: (@Composable (Backdrop?, Float) -> Unit)? = null,
     content: @Composable ColumnScope.(String) -> Unit = {},
 ) {
     val transition = updateTransition(expanded, label = "glassSearch")
@@ -250,9 +254,9 @@ fun GlassSearchOverlay(
         computedStateOf { expanded || progress.value > 1f / 255f }
     }
     SideEffect { onActiveChange(active) }
-    LaunchedEffect(expanded, queryState) {
+    LaunchedEffect(expanded) {
+        queryState.clearText()
         if (expanded && pageActive) {
-            queryState.clearText()
             if (requestFocusOnExpand) {
                 focusRequester.requestFocus()
                 keyboard?.show()
@@ -261,9 +265,6 @@ fun GlassSearchOverlay(
             focusManager.clearFocus()
             keyboard?.hide()
         }
-    }
-    LaunchedEffect(active, queryState) {
-        if (!active) queryState.clearText()
     }
     if (!active) return
     NavigationBackHandler(
@@ -297,6 +298,12 @@ fun GlassSearchOverlay(
         val blurActive = blurEnabled && isRuntimeShaderSupported()
         val contentBackdrop = if (blurActive) rememberLayerBackdrop() else null
         val currentScrollOffset by rememberUpdatedState(scrollOffset)
+        val contentScrolled by remember { computedStateOf { currentScrollOffset() > 0.5f } }
+        val bandProgress = animateFloatAsState(
+            targetValue = if (expanded && contentScrolled) 1f else 0f,
+            animationSpec = top.yukonga.miuix.kmp.glass.GlassMotion.headerBandFade(),
+            label = "glassSearchHeaderMask",
+        )
         val pillMaterialProgress = if (contentBackdrop != null && scrollMaterialThreshold.isSpecified) {
             val thresholdPx = with(LocalDensity.current) { scrollMaterialThreshold.toPx() }
             val hasOverlap by remember(thresholdPx) { computedStateOf { currentScrollOffset() > thresholdPx } }
@@ -338,56 +345,45 @@ fun GlassSearchOverlay(
                     SearchOverlayContent(queryState, content)
                 }
             }
-            if (contentBackdrop != null) {
-                val blendColors = remember(colors.surface) {
-                    listOf(BlendColorEntry(colors.surface.copy(alpha = 0.3f)))
-                }
-                val blurColors = BlurDefaults.blurColors(blendColors = blendColors)
-                val rampDistancePx = with(LocalDensity.current) { GlassTopAppBarDefaults.ProgressiveBlurRampDistance.toPx() }
-                val bandActive by remember(rampDistancePx) {
-                    computedStateOf { (currentScrollOffset() / rampDistancePx).coerceIn(0f, 1f) > 0.001f }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(bandLayoutModifier)
-                        .graphicsLayer {
-                            alpha = (scrollOffset() / GlassTopAppBarDefaults.ProgressiveBlurRampDistance.toPx()).coerceIn(0f, 1f)
-                        }
-                        .progressiveTextureBlur(
-                            backdrop = contentBackdrop,
-                            shape = RectangleShape,
-                            gradient = SearchOverlayProgressiveGradient,
-                            blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                            colors = blurColors,
-                            enabled = bandActive,
-                        ),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(bandLayoutModifier)
-                        .graphicsLayer {
-                            alpha = (scrollOffset() / GlassTopAppBarDefaults.ProgressiveBlurRampDistance.toPx()).coerceIn(0f, 1f)
-                        }
-                        .drawWithCache {
-                            val insetFraction = (topInsets.getTop(this).toFloat() / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.8f)
-                            val fadeBrush = Brush.verticalGradient(
-                                0f to colors.surface,
-                                insetFraction to colors.surface,
-                                0.82f to colors.surface.copy(alpha = 0.85f),
-                                1f to Color.Transparent,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(bandLayoutModifier)
+                    .graphicsLayer { alpha = bandProgress.value }
+                    .then(
+                        if (contentBackdrop != null) {
+                            val blendColors = remember(colors.surface) {
+                                listOf(BlendColorEntry(colors.surface.copy(alpha = 0.3f)))
+                            }
+                            val bandActive by remember { computedStateOf { bandProgress.value > 0.001f } }
+                            Modifier.progressiveTextureBlurBand(
+                                backdrop = contentBackdrop,
+                                shape = RectangleShape,
+                                blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
+                                colors = BlurDefaults.blurColors(blendColors = blendColors),
+                                enabled = bandActive,
                             )
-                            onDrawBehind { drawRect(fadeBrush) }
+                        } else {
+                            Modifier.drawWithCache {
+                                val insetFraction = (topInsets.getTop(this).toFloat() / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.8f)
+                                val fadeBrush = Brush.verticalGradient(
+                                    0f to colors.surface,
+                                    insetFraction to colors.surface,
+                                    0.82f to colors.surface.copy(alpha = 0.85f),
+                                    1f to Color.Transparent,
+                                )
+                                onDrawBehind { drawRect(fadeBrush) }
+                            }
                         },
-                )
-            }
-            val pillShape = remember { GlassShape(GlassSearchOverlayDefaults.BarHeight / 2) }
-            val glassPillModifier = if (contentBackdrop != null) {
+                    ),
+            )
+            val pillShape = rememberSquircleShape(GlassCapsule)
+            val pillModifier = if (pillMaterialProgress != null) {
                 Modifier
-                    .glassShadow(pillShape, shadow, 1f)
-                    .glass(
+            } else if (contentBackdrop != null) {
+                Modifier
+                    .miuixGlassShadow(pillShape, shadow, 1f)
+                    .miuixGlass(
                         backdrop = contentBackdrop,
                         shape = pillShape,
                         style = style,
@@ -396,7 +392,7 @@ fun GlassSearchOverlay(
                         shading = false,
                     )
             } else {
-                Modifier.background(colors.surfaceContainerHigh, CircleShape)
+                Modifier.background(colors.surfaceContainerHigh, pillShape)
             }
             Box(
                 modifier = Modifier
@@ -441,7 +437,7 @@ fun GlassSearchOverlay(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(if (pillMaterialProgress == null) glassPillModifier else Modifier),
+                                .then(pillModifier),
                         ) {
                             if (pillMaterialProgress != null && contentBackdrop != null) {
                                 ScrollSearchPillBackground(
@@ -518,7 +514,7 @@ fun GlassSearchOverlay(
                         enabled = expanded,
                         modifier = Modifier
                             .size(GlassSearchOverlayDefaults.BarHeight)
-                            .then(if (pillMaterialProgress == null) glassPillModifier else Modifier),
+                            .then(pillModifier),
                     ) {
                         Icon(
                             closeIcon,
@@ -539,7 +535,8 @@ fun GlassSearchOverlay(
                             GlassSearchOverlayDefaults.BarHeight)
                         .graphicsLayer { translationY = -topInsets.getTop(this) * (1f - progress.value) },
                 ) {
-                    belowBar(contentBackdrop)
+                    // GlassTabRow animates its own material ramp from this target.
+                    belowBar(contentBackdrop, if (expanded && contentScrolled) 1f else 0f)
                 }
             }
         }
@@ -562,7 +559,7 @@ private fun ScrollSearchPillBackground(
     val showGlass by remember { computedStateOf { currentProgress() > 0.001f } }
     Box(
         modifier = modifier
-            .glassShadow(shape, shadow, currentProgress)
+            .miuixGlassShadow(shape, shadow, currentProgress)
             .background(fill, shape),
     ) {
         if (showGlass) {
@@ -570,7 +567,7 @@ private fun ScrollSearchPillBackground(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = currentProgress() }
-                    .glass(
+                    .miuixGlass(
                         backdrop = backdrop,
                         shape = shape,
                         style = style,

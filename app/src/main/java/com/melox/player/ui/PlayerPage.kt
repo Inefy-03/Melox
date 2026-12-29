@@ -31,7 +31,7 @@ internal fun PlayerPage(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
-    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit)? = null,
+    searchHeader: (@Composable (top.yukonga.miuix.kmp.blur.Backdrop?, Float) -> Unit)? = null,
     layoutKey: Any? = null,
     content: @Composable (PaddingValues, ScrollBehavior) -> Unit,
 ) = key(layoutKey) {

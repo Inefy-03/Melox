@@ -3,6 +3,7 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassShadows
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable

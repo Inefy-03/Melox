@@ -1,3 +1,5 @@
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+
 package com.melox.player.ui.component.liquid
 
 import top.yukonga.miuix.kmp.material.EdgeStroke
@@ -12,18 +14,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.ui.glass.GlassShape
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.material.GlassShape as UpstreamGlassShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as GlassLayerBackdrop
-import androidx.compose.ui.draw.dropShadow
+import top.yukonga.miuix.kmp.internal.squircleDropShadow
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -34,6 +34,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.effect
 import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -49,7 +50,7 @@ internal fun Modifier.miniPlayerSurface(
     highlightAlpha: Float = 1f,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
     style: BottomBarStyle = BottomBarStyle.FLOATING,
-    glassShape: GlassShape = GlassShape(cornerRadius),
+    glassShape: GlassShape? = null,
     showGlassStroke: Boolean = true,
     glassBackdrop: GlassLayerBackdrop? = null,
 ): Modifier {
@@ -60,24 +61,16 @@ internal fun Modifier.miniPlayerSurface(
     }
     val usableBackdrop = backdrop.takeIf { blurActive || liquidGlassActive }
     val resolvedHighlightAlpha = highlightAlpha.coerceIn(0f, 1f)
-    // Glass uses the official rounded pill for sampling and clipping. Other surfaces
-    // retain their caller's outer Miuix squircle mask.
     val samplingShape = RoundedCornerShape(cornerRadius)
     return then(
         when {
             style == BottomBarStyle.GLASS -> {
-                val surfaceShape = UpstreamGlassShape(
-                    topStart = glassShape.topStart,
-                    topEnd = glassShape.topEnd,
-                    bottomEnd = glassShape.bottomEnd,
-                    bottomStart = glassShape.bottomStart,
-                    smoothing = glassShape.smoothing,
-                )
+                val shape = glassShape ?: rememberSquircleShape(GlassShape(cornerRadius))
                 val stroke = if (showGlassStroke) GlassNavigationBarDefaults.stroke() else null
                 if (glassBackdrop != null && blurActive && isRuntimeShaderSupported()) {
                     Modifier.glassPanel(
                         backdrop = glassBackdrop,
-                        shape = surfaceShape,
+                        shape = shape,
                         style = GlassDefaults.Style,
                         alpha = resolvedHighlightAlpha,
                         material = GlassNavigationBarDefaults.material(),
@@ -89,9 +82,9 @@ internal fun Modifier.miniPlayerSurface(
                     // GlassPanel's fallback fades its children too. The shared player
                     // overlay already owns the alpha of each recorded content layer.
                     val fill = MiuixTheme.colorScheme.surfaceContainer
-                    Modifier.clip(surfaceShape)
+                    Modifier.clip(shape)
                         .background(fill.copy(alpha = fill.alpha * resolvedHighlightAlpha))
-                        .then(if (stroke != null) Modifier.edgeStroke(surfaceShape, stroke, resolvedHighlightAlpha)
+                        .then(if (stroke != null) Modifier.edgeStroke(shape, stroke, resolvedHighlightAlpha)
                             else Modifier)
                 }
             }
@@ -149,29 +142,11 @@ internal fun Modifier.miniPlayerSurface(
     )
 }
 
+@Composable
 internal fun Modifier.miuixFloatingBarShadow(
     cornerRadius: Dp,
-    isDark: Boolean,
     alpha: Float = 1f,
-): Modifier = miuixFloatingBarShadow(
-    shape = RoundedCornerShape(cornerRadius),
-    isDark = isDark,
-    alpha = alpha,
+): Modifier = squircleDropShadow(
+    cornerRadius = cornerRadius,
+    shadow = Shadow(radius = 10.dp, color = Color.Black, alpha = 0.2f * alpha.coerceIn(0f, 1f)),
 )
-
-internal fun Modifier.miuixFloatingBarShadow(
-    shape: Shape,
-    isDark: Boolean,
-    alpha: Float = 1f,
-): Modifier {
-    val resolvedAlpha = alpha.coerceIn(0f, 1f)
-    if (resolvedAlpha <= 0f) return this
-    return dropShadow(
-        shape = shape,
-        shadow = Shadow(
-            radius = 10.dp,
-            color = Color.Black,
-            alpha = (if (isDark) 0.2f else 0.1f) * resolvedAlpha,
-        ),
-    )
-}

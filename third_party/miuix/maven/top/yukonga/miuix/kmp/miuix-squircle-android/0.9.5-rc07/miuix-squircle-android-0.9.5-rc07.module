@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../miuix-squircle/0.9.5-rc07/miuix-squircle-0.9.5-rc07.module",
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-squircle",
+    "version": "0.9.5-rc07",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc07"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-squircle.aar",
+          "url": "miuix-squircle-android-0.9.5-rc07.aar",
+          "size": 69173,
+          "sha512": "58ee192394d6dd23874caa4d40712580bf23defe8d787712e7be30bdae6de71c1dd9f613c05b4e6cf0f5b8156bb0d5ea3932678e3b217c43e9d462819fe2d464",
+          "sha256": "e150e0c783f37b04b292f96476cde890af3bb1d7f608ff30cba5f431fddaf341",
+          "sha1": "eef21c8cec0d882351164c9bfc3ed00a7f69fb0e",
+          "md5": "280058fbc82a0c938e7702c49d388a44"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-material",
+          "version": {
+            "requires": "0.9.5-rc07"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-squircle.aar",
+          "url": "miuix-squircle-android-0.9.5-rc07.aar",
+          "size": 69173,
+          "sha512": "58ee192394d6dd23874caa4d40712580bf23defe8d787712e7be30bdae6de71c1dd9f613c05b4e6cf0f5b8156bb0d5ea3932678e3b217c43e9d462819fe2d464",
+          "sha256": "e150e0c783f37b04b292f96476cde890af3bb1d7f608ff30cba5f431fddaf341",
+          "sha1": "eef21c8cec0d882351164c9bfc3ed00a7f69fb0e",
+          "md5": "280058fbc82a0c938e7702c49d388a44"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "miuix-squircle-android-0.9.5-rc07-sources.jar",
+          "url": "miuix-squircle-android-0.9.5-rc07-sources.jar",
+          "size": 14797,
+          "sha512": "7142fab6a32600bac6fc3fb4a2168dfe3d7586d8f3bc01befa487b65ba276d883e3c08e6c119366e7cf314456380fe0c89e49094a91bc1e661ae15c0827ea2e3",
+          "sha256": "9ef024190a3b0b32569b651d97f3434d4e3210946338e2d3245eaa4c7cf8eeb6",
+          "sha1": "59a1e94d7df3d4205c19795ebb7f0fa13e40a6da",
+          "md5": "f53247cb20ee023dd68c06e91d9782d7"
+        }
+      ]
+    }
+  ]
+}

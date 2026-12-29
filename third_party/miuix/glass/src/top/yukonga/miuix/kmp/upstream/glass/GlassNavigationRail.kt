@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -122,6 +121,9 @@ import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.glassPanel as miuixGlassPanel
+import top.yukonga.miuix.kmp.material.GlassCapsule
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -350,8 +352,9 @@ fun GlassNavigationRail(
             statusBarInsets
                 .only(WindowInsetsSides.Top)
                 .union(systemBars)
-                .union(captionBar.only(WindowInsetsSides.Horizontal))
-                .union(displayCutout.only(WindowInsetsSides.Horizontal))
+                .union(captionBar)
+                .union(displayCutout)
+                .union(WindowInsets(top = GlassNavigationRailDefaults.Margin - GlassNavigationRailDefaults.CollapsedTop))
                 .union(railBottomInsets)
         }
         Modifier.windowInsetsPadding(combinedInsets)
@@ -485,10 +488,12 @@ private fun GlassNavigationRailPanel(
     val expanded = state.expanded
     // The corner eases from the capsule's half-height to the panel's radius on the morph's clock,
     // read when the outline is built rather than in composition.
-    val shape = remember(state) {
-        val corner = RailMorphCorner { state.progress }
-        GlassShape(corner, corner, corner, corner)
-    }
+    val shape = rememberSquircleShape(
+        remember(state) {
+            val corner = RailMorphCorner { state.progress }
+            GlassShape(corner, corner, corner, corner)
+        },
+    )
     val itemWidth = expandedWidth - RailItemHorizontalMargin * 2
     val secondaryTop = RailExpandedRowTop + RailRowPitch * items.size + RailDividerSectionHeight
     val contentHeight = if (secondaryItems.isEmpty()) {
@@ -564,7 +569,7 @@ private fun GlassNavigationRailPanel(
                     y = lerp(collapsedTop.toPx(), expandedTop.toPx(), state.progress).fastRoundToInt(),
                 )
             }
-            .glassPanel(
+            .miuixGlassPanel(
                 backdrop = backdrop,
                 shape = shape,
                 style = style,
@@ -574,9 +579,7 @@ private fun GlassNavigationRailPanel(
                 shadow = shadow,
                 shading = false,
                 fallback = if (backdrop == null || !isRuntimeShaderSupported()) {
-                    Modifier
-                        .clip(shape)
-                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer)
                 } else {
                     null
                 },
@@ -799,7 +802,7 @@ private fun RailToggle(
         label = "railSideBarIconAlpha",
     )
     if (expanded) {
-        GlassIconButton(
+        top.yukonga.miuix.kmp.glass.GlassIconButton(
             onClick = onClick,
             inheritTopBarMaterial = false,
             size = size,
@@ -951,7 +954,7 @@ private fun NavigationRailRow(
                 val placeable = measurable.measure(Constraints.fixed(width, height))
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(x, y) }
             }
-            .clip(CircleShape)
+            .clip(rememberSquircleShape(GlassCapsule))
             .indication(interactionSource, LocalIndication.current)
             .hoverable(interactionSource, enabled = expanded)
             .semantics(mergeDescendants = true) {
@@ -1127,7 +1130,7 @@ private fun SecondaryNavigationRailRow(
                 val fraction = rowProgress().coerceIn(0f, 1f)
                 this.alpha = ((fraction - 0.35f) / 0.65f).coerceIn(0f, 1f)
             }
-            .clip(CircleShape)
+            .clip(rememberSquircleShape(GlassCapsule))
             .clickable(
                 enabled = expanded,
                 role = Role.Tab,

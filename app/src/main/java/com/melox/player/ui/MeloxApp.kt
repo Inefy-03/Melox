@@ -704,6 +704,9 @@ fun MeloxApp(
         detailSelectionActive = false
     }
     val glassMenus = remember { mutableStateMapOf<Any, GlassMenuEntry>() }
+    val menuNeedsBackdrop by remember {
+        derivedStateOf(structuralEqualityPolicy()) { glassMenus.values.any { it.needsBackdrop() } }
+    }
     val menuOwnsBack by remember {
         derivedStateOf(structuralEqualityPolicy()) { glassMenus.values.any { it.ownsBack() } }
     }
@@ -1598,8 +1601,8 @@ fun MeloxApp(
                     }
 
                     BottomBarTab.SONGS -> PlayerPage(
-                        searchHeader = { backdrop ->
-                            SearchTabs(lyrics, backdrop, Modifier.padding(top = 12.dp)) { lyrics = it }
+                        searchHeader = { backdrop, surfaceAlpha ->
+                            SearchTabs(lyrics, backdrop, surfaceAlpha, Modifier.padding(top = 12.dp)) { lyrics = it }
                         },
                         title = if (songsSelectionMode) {
                             if (selectedSongUris.isEmpty()) {
@@ -2128,7 +2131,7 @@ fun MeloxApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack }
+                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuNeedsBackdrop }
                         .then(if (opaqueRoot) Modifier.background(MiuixTheme.colorScheme.surface) else Modifier),
                 ) {
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
@@ -3347,7 +3350,6 @@ fun MeloxApp(
                         collapsedCornerRadius =
                             miniPlayerChrome?.cornerRadius ?: if (miniPlayerUsesNormalChrome) 18.dp else 32.dp,
                         floatingMiniPlayer = !miniPlayerUsesNormalChrome,
-                        isDark = isDark,
                         immersiveArtwork = immersiveArtwork,
                     )
                     PlayerSheetArtworkOverlay(

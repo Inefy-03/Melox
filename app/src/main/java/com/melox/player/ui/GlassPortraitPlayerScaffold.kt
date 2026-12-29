@@ -121,7 +121,6 @@ internal fun GlassPortraitPlayerScaffold(
                 )
                 FloatingBottomBarVisibility(
                     visible = showNavigation,
-                    animateBlur = effectsSupported,
                     playerNavigationOffset = playerNavigationOffset,
                 ) {
                     // Fill the player gutters, reserving space inside them only for the search action.
@@ -131,7 +130,7 @@ internal fun GlassPortraitPlayerScaffold(
                         onSelect = onTabSelected,
                         backdrop = backdrop,
                         defaultWindowInsetsPadding = false,
-                        enabled = showNavigation,
+                        visible = showNavigation,
                         // Reserve the destination action before its page registers the callback.
                         trailingAction = if (displayBottomSearch) {
                             {

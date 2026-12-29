@@ -3,6 +3,8 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -38,7 +40,7 @@ fun glassSurface(
 ): @Composable (Shape) -> Modifier = { providedShape ->
     Modifier.glassPanel(
         backdrop = backdrop,
-        shape = resolveGlassSurfaceShape(providedShape, cornerRadius),
+        shape = rememberSquircleShape(resolveGlassSurfaceShape(providedShape, cornerRadius)),
         style = visuals.style,
         alpha = visuals.alpha,
         material = visuals.material,

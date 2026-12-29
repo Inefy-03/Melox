@@ -80,6 +80,9 @@ object GlassMotion {
     @Stable
     fun <T> navShowHide(): SpringSpec<T> = springOf(1f, 0.3f)
 
+    /** A finer settle threshold keeps the last scale step small even on a wide bar. */
+    internal fun navigationBarScale(): SpringSpec<Float> = transformSpring(1f, 0.3f)
+
     /** Default spring used by the segmented tab indicator. */
     @Stable
     fun <T> default(): SpringSpec<T> = springOf(0.95f, 0.35f)

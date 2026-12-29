@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../miuix-material/0.9.5-rc07/miuix-material-0.9.5-rc07.module",
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-material",
+    "version": "0.9.5-rc07",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-material.aar",
+          "url": "miuix-material-android-0.9.5-rc07.aar",
+          "size": 217041,
+          "sha512": "fa28c816503a9c54f17484490f74d613a4ec2fb546e3065a377fa0ff33b909eda88b1c0141010227a1817ffd50b1bef2166e7b4c3a54744c21387edd4ea26e0a",
+          "sha256": "41aa16d292192b3f0a7eff05d8f6c63fe09f4cbdcb2bd9824cf241210afe1757",
+          "sha1": "8deee1ade95d7b0c4d3db23a03174b8c4c70c4b0",
+          "md5": "5b963ded3d3f50753788c8b138d5705e"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.androidx.lifecycle",
+          "module": "lifecycle-runtime",
+          "version": {
+            "requires": "2.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-material.aar",
+          "url": "miuix-material-android-0.9.5-rc07.aar",
+          "size": 217041,
+          "sha512": "fa28c816503a9c54f17484490f74d613a4ec2fb546e3065a377fa0ff33b909eda88b1c0141010227a1817ffd50b1bef2166e7b4c3a54744c21387edd4ea26e0a",
+          "sha256": "41aa16d292192b3f0a7eff05d8f6c63fe09f4cbdcb2bd9824cf241210afe1757",
+          "sha1": "8deee1ade95d7b0c4d3db23a03174b8c4c70c4b0",
+          "md5": "5b963ded3d3f50753788c8b138d5705e"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "miuix-material-android-0.9.5-rc07-sources.jar",
+          "url": "miuix-material-android-0.9.5-rc07-sources.jar",
+          "size": 55921,
+          "sha512": "2ab8977dbb6b84b316e94ed1ca3be49208935bd051f4988477fa371a2626d875dd86f977144c5630de3d307409667e55064842a8b4a3818b359dcab863d4fd46",
+          "sha256": "e42c5b3029b63b6ea23b3022917fb707e5fd36551b3bc933a0ab3fc093c5de93",
+          "sha1": "6db2de9f601608728fd1f25b0c49829febfa6518",
+          "md5": "76f9e7e810fe263f29edd514e13e7ff0"
+        }
+      ]
+    }
+  ]
+}

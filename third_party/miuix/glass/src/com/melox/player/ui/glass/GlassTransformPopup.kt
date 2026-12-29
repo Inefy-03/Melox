@@ -3,6 +3,8 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassShadow
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
@@ -113,8 +115,9 @@ internal data class GlassAnchorSurface(
     val style: GlassStyle,
     val material: GlassMaterial,
     val underlayMaterial: GlassMaterial?,
-    val stroke: GlassStroke?,
+    val stroke: EdgeStroke?,
     val fill: Color,
+    val shadow: GlassShadow?,
 )
 
 /** Marks the button's modifier so its renderer can publish the actual surface to this anchor. */
@@ -348,7 +351,17 @@ fun BoxScope.GlassTransformPopup(
     val travel = remember { TransformTravel() }
     val hostOrigin = remember { mutableStateOf(Offset.Zero) }
 
+    val shadowAlpha = remember(anchorSurface, visuals.alpha, materialProgress) {
+        {
+            if (anchorSurface != null && anchorSurface.shadow == null) {
+                visuals.alpha * materialProgress.value
+            } else {
+                visuals.alpha
+            }
+        }
+    }
     GlassPopupSurface(
+        shadowAlpha = shadowAlpha,
         onDismissRequest = onDismissRequest,
         backdrop = menuBackdrop,
         sizing = sizing,

@@ -1,9 +1,11 @@
 package com.melox.player.ui.component
 
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melox.player.ui.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 
 @Composable
@@ -14,19 +16,27 @@ internal fun OverlayDropdownMenu(
     modifier: Modifier = Modifier,
     startAction: (@Composable () -> Unit)? = null,
 ) {
-    val availableIndices = entry.items.indices.filter { entry.items[it].enabled || entry.items[it].selected }
-    val availableItems = availableIndices.map(entry.items::get)
+    val menu = if (itemIcons.isEmpty()) entry else DropdownEntry(
+        items = entry.items.mapIndexed { index, item ->
+            val image = itemIcons.getOrNull(index) ?: return@mapIndexed item
+            DropdownItem(
+                text = item.text,
+                selected = item.selected,
+                enabled = item.enabled,
+                summary = item.summary,
+                children = item.children,
+                icon = { Icon(imageVector = image, contentDescription = null, modifier = it) },
+                onClick = item.onClick,
+            )
+        },
+        enabled = entry.enabled,
+    )
     GlassDropdownPreference(
         title = title,
         modifier = modifier,
         backdrop = LocalBottomSheetBlurBackdrop.current,
-        enabled = entry.enabled,
         showValue = false,
         startAction = startAction,
-        items = availableItems.map { it.text },
-        itemIcons = availableIndices.map(itemIcons::getOrNull),
-        itemEnabled = availableItems.map { it.enabled },
-        selectedIndex = availableItems.indexOfFirst { it.selected },
-        onSelectedIndexChange = { availableItems[it].onClick?.invoke() },
+        entry = menu,
     )
 }

@@ -70,9 +70,11 @@ import com.melox.player.R
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackUiState
-import com.melox.player.ui.glass.GlassShape
-import com.melox.player.ui.glass.GlassShadows
-import com.melox.player.ui.glass.glassShadow
+import androidx.compose.ui.draw.clip
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.glassShadow
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.ui.NORMAL_BAR_STROKE_ALPHA
 import com.melox.player.ui.component.animation.InteractiveHighlight
@@ -137,6 +139,7 @@ internal fun MiniPlayer(
     val isGlass = chrome.style == BottomBarStyle.GLASS
     val isGlassLayout = isGlass && !chrome.useIosLikeLayout
     val surfaceCornerRadius = chrome.cornerRadius
+    val glassShape = if (isGlass) rememberSquircleShape(GlassShape(surfaceCornerRadius)) else null
     val artworkCornerRadius = chrome.artworkCornerRadius(circularArtwork)
     val normalOutlineColor = DividerDefaults.DividerColor.copy(
         alpha = NORMAL_BAR_STROKE_ALPHA,
@@ -252,6 +255,11 @@ internal fun MiniPlayer(
                 playerBounds = coordinates.boundsInRoot()
                 onPlayerBoundsChanged(playerBounds)
             }
+            .then(
+                if (glassShape != null && surfaceVisible) {
+                    Modifier.glassShadow(glassShape, GlassShadows.Float).clip(glassShape)
+                } else Modifier,
+            )
             .then(pressModifier)
             .then(expansionGestureModifier)
             .clickable(
@@ -267,10 +275,8 @@ internal fun MiniPlayer(
                 modifier = Modifier
                     .matchParentSize()
                     .then(
-                        if (isGlass) Modifier.glassShadow(GlassShape(surfaceCornerRadius), GlassShadows.Float)
-                        else if (isNormal) Modifier else Modifier.miuixFloatingBarShadow(
+                        if (isGlass || isNormal) Modifier else Modifier.miuixFloatingBarShadow(
                             cornerRadius = surfaceCornerRadius,
-                            isDark = chrome.isDark,
                         ),
                     )
                     .then(
@@ -280,6 +286,7 @@ internal fun MiniPlayer(
                     .miniPlayerSurface(
                         cornerRadius = surfaceCornerRadius,
                         style = chrome.style,
+                        glassShape = glassShape,
                         backdrop = chrome.backdrop,
                         glassBackdrop = chrome.glassBackdrop,
                         blurActive = chrome.blurActive,
@@ -308,7 +315,7 @@ internal fun MiniPlayer(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .miuixFloatingBarShadow(surfaceCornerRadius, chrome.isDark),
+                    .miuixFloatingBarShadow(surfaceCornerRadius),
             )
         }
         Box(

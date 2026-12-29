@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.melox.player.ui.component.GlassTopBarButtonVisibility
 import com.melox.player.ui.component.Icon
-import com.melox.player.ui.component.glassTopBarButtonTransition
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.TopAppBarState
@@ -115,7 +114,7 @@ internal fun MusicLocationAction(
                         }
                     }
                 },
-                modifier = Modifier.glassTopBarButtonTransition().semantics { role = Role.Button },
+                modifier = Modifier.semantics { role = Role.Button },
                 backdrop = backdrop,
                 inheritTopBarMaterial = false,
                 material = GlassNavigationBarDefaults.material(),

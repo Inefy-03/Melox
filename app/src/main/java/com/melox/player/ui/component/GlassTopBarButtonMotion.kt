@@ -1,3 +1,5 @@
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+
 package com.melox.player.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
@@ -8,9 +10,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
+import top.yukonga.miuix.kmp.glass.internal.LocalGlassTopAppBarButtonProgress
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -18,8 +19,9 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Box
+import top.yukonga.miuix.kmp.glass.rememberVisibilityPressGuard
+import top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,36 +30,29 @@ import androidx.compose.ui.zIndex
 import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.upstream.glass.barTransitionOutsets
-
-private val LocalGlassTopBarButtonProgress = staticCompositionLocalOf<State<Float>?> { null }
+import top.yukonga.miuix.kmp.glass.barTransitionOutsets
 
 /** The alternate-button motion from Miuix GlassTopAppBar, applied per control. */
 @Composable
 internal fun GlassTopBarButtonVisibility(
     visible: Boolean,
     modifier: Modifier = Modifier,
-    exitAlignment: Alignment.Horizontal? = null,
+    exitAlignment: Alignment.Horizontal = Alignment.Start,
     content: @Composable () -> Unit,
 ) {
-    val parentProgress = LocalGlassTopBarButtonProgress.current
+    val pressGuard = rememberVisibilityPressGuard(visible)
     AnimatedVisibility(
         visible = visible,
         modifier = if (visible) modifier.zIndex(1f) else modifier
-            .then(if (exitAlignment == null) Modifier else Modifier.layout { measurable, constraints ->
+            .layout { measurable, constraints ->
                 // Keep the outgoing controls anchored without reserving their width.
                 val child = measurable.measure(constraints)
                 layout(constraints.minWidth, child.height) {
                     child.place(exitAlignment.align(child.width, constraints.minWidth, layoutDirection), 0)
                 }
-            })
+            }
             .clearAndSetSemantics { }
-            .focusProperties { canFocus = false }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                }
-            },
+            .focusProperties { canFocus = false },
         enter = EnterTransition.None,
         exit = ExitTransition.None,
     ) {
@@ -65,17 +60,16 @@ internal fun GlassTopBarButtonVisibility(
             transitionSpec = { GlassMotion.navShowHide() },
             label = "glassTopBarButtonVisibility",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
-        val buttonProgress = remember(parentProgress, progress) {
-            derivedStateOf { (parentProgress?.value ?: 1f) * progress.value }
+        val density = LocalDensity.current
+        val shadow = LocalGlassHeaderContext.current?.shadow
+        val bounds = remember(density, shadow) { with(density) { barTransitionOutsets(shadow) } }
+        Box(pressGuard.graphicsLayer {
+            alpha = progress.value.coerceIn(0f, 1f)
+            outsets = if (alpha < 1f) bounds else LayerOutsets.Zero
+        }) {
+            CompositionLocalProvider(LocalGlassTopAppBarButtonProgress provides progress, content = content)
         }
-        CompositionLocalProvider(LocalGlassTopBarButtonProgress provides buttonProgress, content = content)
     }
-}
-
-@Composable
-internal fun Modifier.glassTopBarButtonTransition(): Modifier {
-    val buttonProgress = LocalGlassTopBarButtonProgress.current ?: return this
-    return glassBarVisibilityMotion(buttonProgress)
 }
 
 @Composable

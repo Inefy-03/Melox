@@ -344,7 +344,6 @@ class PlayerSheetRenderingTest {
                                         miniPlayerInteractiveHighlight = highlight,
                                         collapsedCornerRadius = 18.dp,
                                         floatingMiniPlayer = false,
-                                        isDark = false,
                                         immersiveArtwork = true,
                                     )
                                 }

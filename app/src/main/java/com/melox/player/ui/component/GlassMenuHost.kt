@@ -15,14 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
@@ -37,7 +32,7 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 internal class GlassMenuEntry(
     val content: @Composable BoxScope.() -> Unit,
     val ownsBack: () -> Boolean,
-    val dismiss: () -> Unit,
+    val needsBackdrop: () -> Boolean,
 )
 
 internal val LocalGlassMenus = staticCompositionLocalOf<SnapshotStateMap<Any, GlassMenuEntry>> {
@@ -46,20 +41,13 @@ internal val LocalGlassMenus = staticCompositionLocalOf<SnapshotStateMap<Any, Gl
 
 @Composable
 internal fun GlassMenuLayer(menus: Map<Any, GlassMenuEntry>) {
-    if (LocalNavigationEventDispatcherOwner.current != null) {
-        // The stock menu handlers register after this fallback and own normal progress.
-        NavigationBackHandler(
-            state = rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = menus.values.any { it.ownsBack() },
-            onBackCompleted = { menus.values.lastOrNull { it.ownsBack() }?.dismiss() },
-        )
-    }
     if (menus.isEmpty()) return
     Box(Modifier.fillMaxSize()) {
         menus.forEach { (id, menu) -> key(id) { menu.content(this) } }
     }
 }
 
+@Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 @Composable
 internal fun GlassMenuHost(
     entries: List<DropdownEntry>,
@@ -71,7 +59,6 @@ internal fun GlassMenuHost(
     maxHeight: Dp? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var panelMounted by remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
     val backdrop = LocalBottomSheetBlurBackdrop.current
     val menus = LocalGlassMenus.current
@@ -92,7 +79,7 @@ internal fun GlassMenuHost(
                 if (topBarIcon) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 setExpanded(!expanded)
             },
-            modifier = modifier.glassTopBarButtonTransition()
+            modifier = modifier
                 .glassPopupAnchor(anchor, cornerRadius = buttonSize / 2, floating = true),
             backdrop = LocalPageSurfaceBackdrop.current.takeUnless { topBarIcon },
         ) {
@@ -109,16 +96,6 @@ internal fun GlassMenuHost(
         )
     }
 
-    // Miuix keeps the panel's modifier mounted through the exit animation.
-    val panelModifier = remember(anchor) {
-        Modifier.composed {
-            DisposableEffect(Unit) {
-                panelMounted = true
-                onDispose { panelMounted = false }
-            }
-            Modifier
-        }
-    }
     val latestMenu by rememberUpdatedState<@Composable BoxScope.() -> Unit> {
         GlassIconDropdownMenu(
             show = expanded,
@@ -133,7 +110,6 @@ internal fun GlassMenuHost(
             },
             entries = entries,
             backdrop = backdrop,
-            modifier = panelModifier,
             collapseOnSelection = collapseOnSelection,
             sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
         )
@@ -141,8 +117,11 @@ internal fun GlassMenuHost(
     DisposableEffect(menus, anchor) {
         menus[anchor] = GlassMenuEntry(
             content = { latestMenu() },
-            ownsBack = { expanded || panelMounted },
-            dismiss = { setExpanded(false) },
+            ownsBack = { expanded },
+            // Keep the root capture stable while the popup hands motion back to the anchor.
+            needsBackdrop = {
+                expanded || anchor.contentHidden || anchor.reboundBounds.isRunning || anchor.reboundCenter.isRunning
+            },
         )
         onDispose { menus.remove(anchor) }
     }

@@ -4,24 +4,18 @@
 package com.melox.player.ui.glass.internal
 
 import android.os.Build
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.melox.player.ui.glass.GlassDefaults
-import com.melox.player.ui.glass.GlassShadow
-import com.melox.player.ui.glass.GlassShape
-import com.melox.player.ui.glass.GlassStroke
-import com.melox.player.ui.glass.GlassStrokeLight
+import top.yukonga.miuix.kmp.material.GlassShape
 import com.melox.player.ui.glass.GlassStyle
 import top.yukonga.miuix.kmp.material.RuntimeShader
+import top.yukonga.miuix.kmp.material.setGlassSilhouetteUniforms
 import top.yukonga.miuix.kmp.material.asBrush
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import kotlin.math.PI
-import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -33,10 +27,6 @@ private const val LIGHT_REF_Y = 0.7f
  */
 private val maskShader: RuntimeShader? by lazy {
     if (isRuntimeShaderSupported()) RuntimeShader(GLASS_MASK_SHADER) else null
-}
-
-private val strokeShader: RuntimeShader? by lazy {
-    if (isRuntimeShaderSupported()) RuntimeShader(GLASS_STROKE_SHADER) else null
 }
 
 private val rimShader: RuntimeShader? by lazy {
@@ -69,7 +59,7 @@ internal fun DrawScope.drawGlassRim(
         .coerceAtLeast(1f)
         .coerceAtMost(size.minDimension * 0.5f)
 
-    shader.setSilhouetteUniforms(shape, layoutDirection, size, this)
+    shader.setGlassSilhouetteUniforms(shape, layoutDirection, size, this)
     shader.setFloatUniform("in_rimEdge", edge, style.edge.pow.coerceAtLeast(0.01f), alpha, 0f)
     shader.setFloatUniform(
         "in_lightDir",
@@ -85,42 +75,6 @@ internal fun DrawScope.drawGlassRim(
 }
 
 /**
- * Draws the bloom stroke over the surface, at full resolution.
- *
- * @param shape Surface shape.
- * @param layoutDirection Resolves the shape's start and end corners.
- * @param stroke The stroke to draw.
- * @param alpha Surface opacity multiplier.
- */
-internal fun DrawScope.drawGlassStroke(
-    shape: GlassShape,
-    layoutDirection: LayoutDirection,
-    stroke: GlassStroke,
-    alpha: Float,
-) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val shader = strokeShader ?: return
-    if (alpha <= 0f || size.width <= 0f || size.height <= 0f) return
-
-    // Preserve the half-pixel stroke-width bias without rounding to an integer.
-    val width = (stroke.width * density + 0.5f)
-        .coerceAtLeast(0.5f)
-        .coerceAtMost(size.minDimension * 0.5f)
-    val bevel = (stroke.bevel * density + 0.5f).coerceAtLeast(0.5f)
-
-    shader.setSilhouetteUniforms(shape, layoutDirection, size, this)
-    shader.setFloatUniform("in_halfViewFloor", floor(size.width * 0.5f), floor(size.height * 0.5f))
-    shader.setFloatUniform("in_strokeBand", width, bevel)
-    val color = stroke.color
-    shader.setFloatUniform("in_strokeColor", color.red, color.green, color.blue, color.alpha)
-    shader.setFloatUniform("in_strokeAlpha", alpha)
-    shader.setLightUniforms("in_light1", "in_light1Color", stroke.primary)
-    shader.setLightUniforms("in_light2", "in_light2Color", stroke.secondary)
-
-    drawRect(brush = shader.asBrush(), blendMode = BlendMode.Plus)
-}
-
-/**
  * Trims the surface to [shape] at full resolution.
  *
  * @param shape The silhouette to cut to.
@@ -130,91 +84,6 @@ internal fun DrawScope.drawGlassMask(shape: GlassShape, layoutDirection: LayoutD
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val shader = maskShader ?: return
     if (size.width <= 0f || size.height <= 0f) return
-    shader.setSilhouetteUniforms(shape, layoutDirection, size, this)
+    shader.setGlassSilhouetteUniforms(shape, layoutDirection, size, this)
     drawRect(brush = shader.asBrush(), blendMode = BlendMode.DstIn)
-}
-
-/** Sets the size, corner radii and smoothing uniforms for the shared distance field. */
-private fun RuntimeShader.setSilhouetteUniforms(
-    shape: GlassShape,
-    layoutDirection: LayoutDirection,
-    size: Size,
-    density: Density,
-) {
-    val halfMin = min(size.width, size.height) * 0.5f
-    val isLtr = layoutDirection == LayoutDirection.Ltr
-    val start = shape.topStart.toPx(size, density)
-    val end = shape.topEnd.toPx(size, density)
-    val bottomEnd = shape.bottomEnd.toPx(size, density)
-    val bottomStart = shape.bottomStart.toPx(size, density)
-
-    setFloatUniform("in_size", size.width, size.height)
-    setFloatUniform(
-        "in_radii",
-        (if (isLtr) start else end).coerceIn(0f, halfMin),
-        (if (isLtr) end else start).coerceIn(0f, halfMin),
-        (if (isLtr) bottomEnd else bottomStart).coerceIn(0f, halfMin),
-        (if (isLtr) bottomStart else bottomEnd).coerceIn(0f, halfMin),
-    )
-    setFloatUniform("in_smoothing", shape.smoothing.coerceIn(0f, 1f))
-}
-
-/** Converts light position to a unit direction and weight. */
-private fun RuntimeShader.setLightUniforms(
-    directionName: String,
-    colorName: String,
-    light: GlassStrokeLight,
-) {
-    val dx = light.x - LIGHT_REF_X
-    val dy = light.y - LIGHT_REF_Y
-    val dz = light.z
-    val length = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-6f)
-    setFloatUniform(directionName, dx / length, dy / length, dz / length, light.color.alpha)
-    setFloatUniform(colorName, light.color.red, light.color.green, light.color.blue, 0f)
-}
-
-private val shadowShader: RuntimeShader? by lazy {
-    if (isRuntimeShaderSupported()) RuntimeShader(GLASS_SHADOW_SHADER) else null
-}
-
-/**
- * Draws a surface shadow beyond the shape bounds.
- *
- * @param shape The silhouette casting the shadow.
- * @param layoutDirection Resolves the shape's start and end corners.
- * @param shadow The shadow to cast.
- * @param alpha Surface opacity multiplier.
- */
-internal fun DrawScope.drawGlassShadow(
-    shape: GlassShape,
-    layoutDirection: LayoutDirection,
-    shadow: GlassShadow,
-    alpha: Float,
-) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val shader = shadowShader ?: return
-    if (alpha <= 0f || size.width <= 0f || size.height <= 0f) return
-
-    val sourceScale = density / GlassDefaults.SourceDensity
-    val reach = (shadow.radius * sourceScale).coerceAtLeast(1f)
-    val offsetX = shadow.offsetX * sourceScale
-    val offsetY = shadow.offsetY * sourceScale
-
-    shader.setSilhouetteUniforms(shape, layoutDirection, size, this)
-    shader.setFloatUniform("in_shadowOffset", offsetX, offsetY)
-    shader.setFloatUniform("in_shadowShape", reach, shadow.dispersion)
-    val color = shadow.color
-    shader.setFloatUniform(
-        "in_shadowColor",
-        color.red,
-        color.green,
-        color.blue,
-        color.alpha * alpha,
-    )
-
-    drawRect(
-        brush = shader.asBrush(),
-        topLeft = Offset(-reach + offsetX, -reach + offsetY),
-        size = Size(size.width + reach * 2f, size.height + reach * 2f),
-    )
 }

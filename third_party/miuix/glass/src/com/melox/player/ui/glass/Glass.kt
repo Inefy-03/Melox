@@ -3,10 +3,12 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.drawEdgeStroke
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -23,8 +25,6 @@ import com.melox.player.ui.glass.internal.GLASS_COLOR_BLEND_SHADER_KEY
 import com.melox.player.ui.glass.internal.colorBlendEffect
 import com.melox.player.ui.glass.internal.drawGlassMask
 import com.melox.player.ui.glass.internal.drawGlassRim
-import com.melox.player.ui.glass.internal.drawGlassShadow
-import com.melox.player.ui.glass.internal.drawGlassStroke
 import com.melox.player.ui.glass.internal.glassEffect
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -55,7 +55,7 @@ fun Modifier.glass(
     tint: Color = Color.Unspecified,
     material: GlassMaterial? = null,
     noiseCoefficient: Float = GlassDefaults.NoiseCoefficient,
-    stroke: GlassStroke? = null,
+    stroke: EdgeStroke? = null,
     contentBlendMode: BlendMode = BlendMode.SrcOver,
     enabled: Boolean = true,
     shading: Boolean = true,
@@ -82,7 +82,7 @@ internal fun Modifier.glassOnActionBar(
     alpha: Float,
     material: GlassMaterial?,
     underlayMaterial: GlassMaterial,
-    stroke: GlassStroke?,
+    stroke: EdgeStroke?,
     enabled: Boolean = true,
 ): Modifier = glassImpl(
     backdrop = backdrop,
@@ -108,7 +108,7 @@ private fun Modifier.glassImpl(
     material: GlassMaterial?,
     underlayMaterial: GlassMaterial?,
     noiseCoefficient: Float,
-    stroke: GlassStroke?,
+    stroke: EdgeStroke?,
     contentBlendMode: BlendMode,
     enabled: Boolean,
     shading: Boolean,
@@ -128,7 +128,7 @@ private data class GlassPipeline(
     private val material: GlassMaterial?,
     private val underlayMaterial: GlassMaterial?,
     private val noiseCoefficient: Float,
-    private val stroke: GlassStroke?,
+    private val stroke: EdgeStroke?,
     private val shading: Boolean,
 ) : BackdropPipeline {
     override val shape: Shape get() = glassShape
@@ -148,36 +148,13 @@ private data class GlassPipeline(
 
     override fun drawFront(scope: DrawScope) {
         with(scope) {
-            if (stroke != null) drawGlassStroke(glassShape, layoutDirection, stroke, alpha)
+            if (stroke != null) drawEdgeStroke(glassShape, stroke, alpha)
             drawGlassMask(glassShape, layoutDirection)
             if (shading) {
                 drawGlassRim(glassShape, layoutDirection, style, if (tint.isSpecified) tint else style.inner.tint, alpha)
             }
         }
     }
-}
-
-/**
- * Draws [shadow] beneath this composable using [shape].
- *
- * @param shape Shadow silhouette. Use the same shape as the corresponding [glass] surface.
- * @param shadow Shadow configuration. Use a value from [GlassShadows], or `null` to disable it.
- * @param alpha Opacity multiplier for the shadow.
- */
-fun Modifier.glassShadow(
-    shape: GlassShape,
-    shadow: GlassShadow? = GlassShadows.Regular,
-    alpha: Float = 1f,
-): Modifier = glassShadow(shape, shadow) { alpha }
-
-internal fun Modifier.glassShadow(
-    shape: GlassShape,
-    shadow: GlassShadow?,
-    alpha: () -> Float,
-): Modifier = if (shadow == null) {
-    this
-} else {
-    this.drawBehind { drawGlassShadow(shape, layoutDirection, shadow, alpha()) }
 }
 
 /** Tints the glass material with a container surface when appropriate. */

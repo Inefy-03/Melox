@@ -29,7 +29,7 @@ object GlassTopAppBarDefaults {
     val ButtonSize: Dp = 44.dp
 
     /** Maximum radius of the progressive background band. */
-    val ProgressiveBlurRadius: Dp = 80.dp
+    val ProgressiveBlurRadius: Dp = top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults.ProgressiveBlurRadius
 
     /** Scroll distance over which the progressive band fades in. */
     val ProgressiveBlurRampDistance: Dp = 48.dp

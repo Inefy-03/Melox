@@ -10,7 +10,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -103,6 +101,9 @@ import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.glassPanel as miuixGlassPanel
+import top.yukonga.miuix.kmp.material.GlassCapsule
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
 import top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi
@@ -260,7 +261,7 @@ fun GlassNavigationBar(
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
     style: GlassStyle = GlassDefaults.Style,
-    shape: GlassShape = GlassShape(CornerSize(50), CornerSize(50), CornerSize(50), CornerSize(50)),
+    shape: GlassShape = rememberSquircleShape(GlassCapsule),
     alpha: Float = 1f,
     visible: Boolean = true,
     stroke: EdgeStroke? = GlassNavigationBarDefaults.stroke(),
@@ -298,13 +299,11 @@ fun GlassNavigationBar(
     val shown by remember { computedStateOf { showScale.value > GlassMotion.NAV_HIDE_SCALE } }
     val interactionEnabled = enabled && visible && shown
     LaunchedEffect(visible) {
-        val motion = GlassMotion.navShowHide<Float>()
-        val scaleSpring = spring(motion.dampingRatio, motion.stiffness, visibilityThreshold = 0.0015f)
         if (visible) {
             if (showScale.value == GlassMotion.NAV_HIDE_SCALE) delay(GlassMotion.NAV_SHOW_DELAY_MS.milliseconds)
-            showScale.animateTo(1f, scaleSpring)
+            showScale.animateTo(1f, GlassMotion.navigationBarScale())
         } else {
-            showScale.animateTo(GlassMotion.NAV_HIDE_SCALE, scaleSpring)
+            showScale.animateTo(GlassMotion.NAV_HIDE_SCALE, GlassMotion.navigationBarScale())
         }
     }
 
@@ -436,6 +435,12 @@ fun GlassNavigationBar(
                     Modifier
                 },
             )
+            .layout { measurable, constraints ->
+                val group = measurable.measure(constraints)
+                layout(group.width, group.height) {
+                    if (shown) group.placeRelative(0, 0)
+                }
+            }
             .graphicsLayer {
                 val show = showScale.value
                 val visibility = ((show - GlassMotion.NAV_HIDE_SCALE) / (1f - GlassMotion.NAV_HIDE_SCALE))
@@ -454,7 +459,7 @@ fun GlassNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = height)
-                .glassPanel(
+                .miuixGlassPanel(
                     backdrop = backdrop,
                     shape = shape,
                     style = style,
@@ -464,9 +469,7 @@ fun GlassNavigationBar(
                     shadow = shadow,
                     shading = false,
                     fallback = if (backdrop == null || !isRuntimeShaderSupported()) {
-                        Modifier
-                            .clip(shape)
-                            .background(MiuixTheme.colorScheme.surfaceContainer)
+                        Modifier.background(MiuixTheme.colorScheme.surfaceContainer)
                     } else {
                         null
                     },
@@ -549,6 +552,12 @@ fun GlassNavigationBar(
                                     dragging.value = false
                                     settleGeneration++
                                 }
+                            }
+                        }
+                    } else if (shown && !visible) {
+                        Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                             }
                         }
                     } else {

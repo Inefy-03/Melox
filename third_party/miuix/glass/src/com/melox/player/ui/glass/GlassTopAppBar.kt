@@ -1,10 +1,16 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:OptIn(top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi::class)
 @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
@@ -14,9 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,26 +68,34 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlurBand
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassMotion as OfficialGlassMotion
 import top.yukonga.miuix.kmp.glass.internal.GlassHeaderContext as OfficialTopAppBarContext
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults as OfficialTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext as LocalOfficialTopAppBarContext
 import top.yukonga.miuix.kmp.material.GlassDefaults as OfficialGlassDefaults
-import top.yukonga.miuix.kmp.material.GlassShape as OfficialGlassShape
-import top.yukonga.miuix.kmp.material.GlassShadow as OfficialGlassShadow
 import top.yukonga.miuix.kmp.material.withUnderlayBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 /** Default values for [GlassTopAppBar] and [GlassIconButton]. */
 object GlassTopAppBarDefaults {
-    /** Compact band height with the RC04 overhang and a stable top inset. */
+    /** Measure the progressive band using the current collapse range. */
     fun progressiveBandHeight(
         foregroundHeight: Int, bottomContentHeight: Int, topInset: Int, overhang: Dp, density: Density,
+        scrollBehavior: ScrollBehavior? = null,
     ): Int = with(density) {
-        val coveredHeight = maxOf(foregroundHeight.toFloat(), topInset + TopAppBarDefaults.CollapsedHeight.toPx() + bottomContentHeight)
+        val limit = scrollBehavior?.state?.heightOffsetLimit
+        val coveredHeight = if (limit != null && limit <= 0f && limit >= -foregroundHeight.toFloat()) {
+            val offset = scrollBehavior.state.heightOffset
+            val boundedOffset = if (offset.isNaN()) 0f else offset.coerceIn(limit, 0f)
+            (foregroundHeight + limit - boundedOffset).coerceAtLeast(
+                TopAppBarDefaults.CollapsedHeight.toPx() + bottomContentHeight,
+            )
+        } else {
+            maxOf(foregroundHeight.toFloat(), topInset + TopAppBarDefaults.CollapsedHeight.toPx() + bottomContentHeight)
+        }
         (coveredHeight + overhang.toPx().coerceAtLeast(0f)).roundToInt()
     }
 
@@ -120,10 +132,10 @@ object GlassTopAppBarDefaults {
 
     /** The small bloom stroke paired with [buttonMaterial]. */
     @Composable
-    fun buttonStroke(): GlassStroke = GlassStrokes.forTheme(
+    fun buttonStroke(): EdgeStroke = GlassEdgeStrokes.forTheme(
         isDark = isDarkTheme(),
-        light = GlassStrokes.SmallLight,
-        dark = GlassStrokes.SmallDark,
+        light = GlassEdgeStrokes.SmallLight,
+        dark = GlassEdgeStrokes.SmallDark,
     )
 
     /** The state overlay painted behind a held action-bar icon. */
@@ -212,7 +224,7 @@ internal data class GlassTopAppBarContext(
     val size: Dp,
     val shape: GlassShape,
     val fill: Color,
-    val stroke: GlassStroke?,
+    val stroke: EdgeStroke?,
     val shadow: GlassShadow?,
     val onButtonBackdropConsumerChange: ((Int) -> Unit)? = null,
 )
@@ -274,7 +286,7 @@ fun GlassTopAppBar(
     buttonSize: Dp = GlassTopAppBarDefaults.ButtonSize,
     buttonShape: GlassShape = GlassShape(buttonSize / 2),
     fill: Color = GlassTopAppBarDefaults.buttonFill(),
-    stroke: GlassStroke? = GlassTopAppBarDefaults.buttonStroke(),
+    stroke: EdgeStroke? = GlassTopAppBarDefaults.buttonStroke(),
     buttonShadow: GlassShadow? = GlassShadows.Regular,
     defaultWindowInsetsPadding: Boolean = true,
     titleAlpha: () -> Float = { 1f },
@@ -358,7 +370,7 @@ fun GlassTopAppBar(
     buttonSize: Dp = GlassTopAppBarDefaults.ButtonSize,
     buttonShape: GlassShape = GlassShape(buttonSize / 2),
     fill: Color = GlassTopAppBarDefaults.buttonFill(),
-    stroke: GlassStroke? = GlassTopAppBarDefaults.buttonStroke(),
+    stroke: EdgeStroke? = GlassTopAppBarDefaults.buttonStroke(),
     buttonShadow: GlassShadow? = GlassShadows.Regular,
     defaultWindowInsetsPadding: Boolean = true,
     titleAlpha: () -> Float = { 1f },
@@ -378,10 +390,10 @@ fun GlassTopAppBar(
     }
     val transition = updateTransition(floating, label = "glassTopBarFloat")
     val maskProgress = transition.animateFloat(
-        transitionSpec = { GlassMotion.topBarMask() },
+        transitionSpec = { OfficialGlassMotion.headerBandFade() },
         label = "glassTopBarMask",
     ) { if (it) 1f else 0f }
-    val useCollapseProgress = expandable && (!compact || expandedContent != null) && scrollBehavior != null
+    val useCollapseProgress = expandable && scrollBehavior != null
     val bandProgress: () -> Float = remember(useCollapseProgress, scrollBehavior, maskProgress) {
         if (useCollapseProgress) {
             { scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f) }
@@ -424,16 +436,22 @@ fun GlassTopAppBar(
         }) { bottomContent() }
     }
     GlassTopAppBarLayout(
+        useCollapseProgress = useCollapseProgress,
+        scrollBehavior = scrollBehavior,
         modifier = modifier,
         progressiveBlur = progressiveBackdrop != null && rawBackdrop != null,
         measurements = measurements,
-        gradientOverhang = if (bandBrush is TopAppBarBandBrush) bandOverhang else 0.dp,
+        gradientOverhang = when {
+            progressiveBackdrop != null -> maxOf(bandOverhang, OfficialTopAppBarDefaults.ProgressiveBlurOverhang)
+            bandBrush is TopAppBarBandBrush -> bandOverhang
+            else -> 0.dp
+        },
     ) {
         if (progressiveBackdrop != null && rawBackdrop != null) {
             val surfaceColor = MiuixTheme.colorScheme.surface
             val startFraction = measurements.progressiveStartFraction
             val gradient = remember(startFraction) {
-                ProgressiveBlur.Top.copy(startFraction = startFraction, curve = 0.6f)
+                if (startFraction == 0f) ProgressiveBlur.Top else ProgressiveBlur.Top.copy(startFraction = startFraction)
             }
             val scrimBrush = remember(surfaceColor) {
                 Brush.verticalGradient(
@@ -462,7 +480,7 @@ fun GlassTopAppBar(
                     .graphicsLayer {
                         this.alpha = bandProgress() * backgroundAlpha().coerceIn(0f, 1f)
                     }
-                    .progressiveTextureBlur(
+                    .progressiveTextureBlurBand(
                         backdrop = rawBackdrop,
                         shape = RectangleShape,
                         gradient = gradient,
@@ -509,7 +527,7 @@ fun GlassTopAppBar(
         val consumerChangeCallback = onButtonBackdropConsumerChange.takeIf { progressiveBackdrop != null }
         val officialContext = remember(
             rawBackdrop, progressiveBackdrop, officialMaterial, officialUnderlay, officialButtonUnderlay,
-            floating, alpha, materialProgress, keepMaterial, buttonSize, fill, officialStroke, buttonShadow,
+            floating, alpha, materialProgress, keepMaterial, buttonSize, buttonShape, fill, officialStroke, buttonShadow,
             consumerChangeCallback,
         ) {
             OfficialTopAppBarContext(
@@ -524,10 +542,10 @@ fun GlassTopAppBar(
                 keepMaterial = keepMaterial,
                 style = OfficialGlassDefaults.Style,
                 size = buttonSize,
-                shape = OfficialGlassShape(buttonSize / 2),
+                shape = buttonShape,
                 fill = fill,
                 stroke = officialStroke,
-                shadow = buttonShadow?.let { OfficialGlassShadow(it.color, it.offsetX, it.offsetY, it.radius, it.dispersion) },
+                shadow = buttonShadow,
                 onButtonBackdropConsumerChange = consumerChangeCallback,
             )
         }
@@ -598,13 +616,15 @@ private class GlassTopAppBarMeasurements {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GlassTopAppBarLayout(
+    useCollapseProgress: Boolean,
+    scrollBehavior: ScrollBehavior?,
     progressiveBlur: Boolean,
     measurements: GlassTopAppBarMeasurements,
     gradientOverhang: Dp,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val topInsets = WindowInsets.systemBars.union(WindowInsets.statusBarsIgnoringVisibility)
+    val topInsets = WindowInsets.systemBars
     Layout(content = content, modifier = modifier) { measurables, constraints ->
         // Measure the foreground first: its bottom slot and the band share this measure pass.
         val foreground = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -616,6 +636,7 @@ private fun GlassTopAppBarLayout(
                 bottomContentHeight = measurements.bottomContentHeight,
                 topInset = topInsets.getTop(this),
                 overhang = gradientOverhang,
+                scrollBehavior = scrollBehavior.takeIf { useCollapseProgress },
                 density = this,
             )
         } else {

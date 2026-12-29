@@ -1,13 +1,13 @@
 package com.melox.player.ui.component
 
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.*
 import androidx.compose.foundation.layout.*
 import top.yukonga.miuix.kmp.basic.*
-import com.melox.player.ui.glass.GlassDropdownPreference
-import com.melox.player.ui.glass.GlassPopupDefaults
-import com.melox.player.ui.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.utils.*
 
 
@@ -37,7 +37,9 @@ internal fun OverlayDropdownPreference(
         startAction = startAction, bottomAction = bottomAction, insideMargin = insideMargin,
         onExpandedChange = onExpandedChange,
         sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
-        items = items, selectedIndex = selectedIndex, onSelectedIndexChange = { onSelectedIndexChange?.invoke(it) },
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { onSelectedIndexChange?.invoke(it) },
     )
 }
 
@@ -59,17 +61,14 @@ internal fun OverlayDropdownPreference(
     collapseOnSelection: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
-    val availableItems = entry.items.filter { it.enabled || it.selected }
     GlassDropdownPreference(
         title = title, modifier = modifier, backdrop = LocalBottomSheetBlurBackdrop.current,
-        enabled = enabled && entry.enabled, showValue = showValue, renderInRootScaffold = true,
+        enabled = enabled, showValue = showValue, renderInRootScaffold = true,
         titleColor = titleColor, summary = summary, summaryColor = summaryColor,
         startAction = startAction, bottomAction = bottomAction, insideMargin = insideMargin,
         onExpandedChange = onExpandedChange,
         sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
-        items = availableItems.map { it.text },
-        selectedIndex = availableItems.indexOfFirst { it.selected },
-        onSelectedIndexChange = { availableItems[it].takeIf { item -> item.enabled }?.onClick?.invoke() },
+        entry = entry,
+        collapseOnSelection = collapseOnSelection,
     )
 }
-

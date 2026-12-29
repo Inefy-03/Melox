@@ -1,7 +1,13 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+
 package top.yukonga.miuix.kmp.upstream.glass
+
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.glass.glassOnActionBar
+import top.yukonga.miuix.kmp.glass.glassShadow
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition

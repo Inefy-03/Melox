@@ -3,13 +3,15 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.glass.glassPanel as miuixGlassPanel
+import top.yukonga.miuix.kmp.glass.glassShadow
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import com.melox.player.ui.glass.internal.drawGlassStroke
 
 /**
  * Applies a glass surface and shadow over [backdrop].
@@ -33,19 +35,19 @@ fun Modifier.glassPanel(
     style: GlassStyle = GlassDefaults.Style,
     alpha: Float = 1f,
     material: GlassMaterial? = null,
-    stroke: GlassStroke? = null,
+    stroke: EdgeStroke? = null,
     shadow: GlassShadow? = GlassShadows.Regular,
     shading: Boolean = true,
-    fallback: Modifier = Modifier.clip(shape),
+    fallback: Modifier = Modifier,
 ): Modifier = if (backdrop == null || !isRuntimeShaderSupported()) {
-    this
-        .graphicsLayer { this.alpha = alpha }
-        .glassShadow(shape, shadow)
-        .then(fallback)
-        .drawWithContent {
-            drawContent()
-            stroke?.let { drawGlassStroke(shape, layoutDirection, it, 1f) }
-        }
+    miuixGlassPanel(
+        backdrop = null,
+        shape = shape,
+        alpha = alpha,
+        stroke = stroke,
+        shadow = shadow,
+        fallback = fallback,
+    )
 } else {
     this
         .glassShadow(shape, shadow, alpha)

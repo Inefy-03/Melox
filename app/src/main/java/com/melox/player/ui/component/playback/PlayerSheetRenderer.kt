@@ -46,11 +46,11 @@ import com.melox.player.model.PlaybackUiState
 import com.melox.player.ui.barProgress
 import kotlinx.coroutines.flow.StateFlow
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.ui.glass.GlassShape
-import com.melox.player.ui.glass.GlassShadows
-import com.melox.player.ui.glass.glassShadow
-import com.melox.player.ui.glass.GlassNavigationBarDefaults
-import com.melox.player.ui.glass.internal.drawGlassStroke
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.glassShadow
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.material.drawEdgeStroke
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.ui.NORMAL_BAR_STROKE_ALPHA
 import com.melox.player.ui.component.animation.InteractiveHighlight
@@ -66,6 +66,7 @@ import com.melox.player.ui.screen.playback.toArtworkBlend
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -310,7 +311,6 @@ internal fun PlayerSheetContentOverlay(
     miniPlayerInteractiveHighlight: InteractiveHighlight,
     collapsedCornerRadius: Dp,
     floatingMiniPlayer: Boolean,
-    isDark: Boolean,
     modifier: Modifier = Modifier,
     immersiveArtwork: Boolean = false,
 ) {
@@ -331,14 +331,13 @@ internal fun PlayerSheetContentOverlay(
     val cornerRadii = playerSheetContainerCornerRadii(transition, collapsedCornerRadius)
     val cornerRadius = cornerRadii.topStart.dp
     val miniChromeAlpha = playerSheetBarAlpha(progress)
-    val glassShape = GlassShape(
-        topStart = cornerRadii.topStart.dp,
-        topEnd = cornerRadii.topEnd.dp,
-        bottomEnd = cornerRadii.bottomEnd.dp,
-        bottomStart = cornerRadii.bottomStart.dp,
-        // The default shader switches from circular to continuous corners as the pill
-        // expands. Keep its outline identical to Compose's circular clipping path.
-        smoothing = 0f,
+    val glassShape = rememberSquircleShape(
+        GlassShape(
+            topStart = cornerRadii.topStart.dp,
+            topEnd = cornerRadii.topEnd.dp,
+            bottomEnd = cornerRadii.bottomEnd.dp,
+            bottomStart = cornerRadii.bottomStart.dp,
+        ),
     )
     val glassStroke = GlassNavigationBarDefaults.stroke()
 
@@ -408,7 +407,6 @@ internal fun PlayerSheetContentOverlay(
                 } else if (floatingMiniPlayer) {
                     Modifier.miuixFloatingBarShadow(
                         cornerRadius = cornerRadius,
-                        isDark = isDark,
                         alpha = miniChromeAlpha,
                     )
                 } else {
@@ -436,8 +434,7 @@ internal fun PlayerSheetContentOverlay(
                 barProgress(
                     playback = playbackState,
                     cornerRadius = cornerRadii.bottomStart.dp,
-                    circular = miniPlayerChrome?.style == BottomBarStyle.GLASS ||
-                        (miniPlayerChrome?.liquidGlassActive == true && miniPlayerChrome.backdrop != null),
+                    circular = miniPlayerChrome?.liquidGlassActive == true && miniPlayerChrome.backdrop != null,
                     alpha = playerSheetMiniContentAlpha(progress),
                 ),
             )
@@ -445,7 +442,7 @@ internal fun PlayerSheetContentOverlay(
                 if (miniPlayerChrome?.style == BottomBarStyle.GLASS) {
                     Modifier.drawWithContent {
                         drawContent()
-                        drawGlassStroke(glassShape, layoutDirection, glassStroke, (1f - progress).coerceIn(0f, 1f))
+                        drawEdgeStroke(glassShape, glassStroke, (1f - progress).coerceIn(0f, 1f))
                     }
                 } else Modifier,
             ),

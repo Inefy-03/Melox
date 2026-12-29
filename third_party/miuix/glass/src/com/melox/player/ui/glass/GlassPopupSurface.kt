@@ -1,10 +1,16 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:Suppress("ktlint:compose:multiple-emitters-check")
+@file:Suppress("ktlint:compose:multiple-emitters-check", "INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassShadow
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.drawEdgeStroke
+import top.yukonga.miuix.kmp.glass.glassShadow
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -58,7 +64,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.Backdrop
-import com.melox.player.ui.glass.internal.drawGlassStroke
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import kotlin.math.roundToInt
 
@@ -92,7 +97,7 @@ data class GlassPopupSizing(
 data class GlassPopupVisuals(
     val style: GlassStyle,
     val alpha: Float,
-    val stroke: GlassStroke?,
+    val stroke: EdgeStroke?,
     val shadow: GlassShadow?,
     val material: GlassMaterial?,
     val containerColor: Color,
@@ -200,6 +205,7 @@ internal fun GlassPopupSurface(
     frame: Density.(end: Size, windowBounds: Rect) -> GlassPopupFrame,
     contentLayer: GraphicsLayerScope.(end: Size, rect: Rect) -> Unit,
     modifier: Modifier = Modifier,
+    shadowAlpha: () -> Float = { visuals.alpha },
     reveal: Modifier = Modifier,
     surface: (@Composable BoxScope.(GlassShape) -> Unit)? = null,
     onMeasured: ((Size) -> Unit)? = null,
@@ -244,10 +250,12 @@ internal fun GlassPopupSurface(
     // animated bounds that re-measure the panel each frame.
     val intrinsics = remember { PopupIntrinsicCache() }
     val contentToken = remember(content) { Any() }
-    val shape = remember(measured) {
-        val corner = MeasuredCorner(measured)
-        GlassShape(corner, corner, corner, corner)
-    }
+    val shape = rememberSquircleShape(
+        remember(measured) {
+            val corner = MeasuredCorner(measured)
+            GlassShape(corner, corner, corner, corner)
+        },
+    )
 
     Layout(
         // Outside the placement modifier so it reports the host origin, not the panel offset.
@@ -268,7 +276,7 @@ internal fun GlassPopupSurface(
                 outsets = shadowOutsets
             }
             .then(reveal)
-            .glassShadow(shape, visuals.shadow, visuals.alpha)
+            .glassShadow(shape, visuals.shadow, shadowAlpha)
             .clip(shape)
             .drawWithContent {
                 drawContent()
@@ -370,7 +378,7 @@ internal fun BoxScope.GlassPopupBackground(
             if (backdrop == null || !isRuntimeShaderSupported()) {
                 Modifier.background(visuals.containerColor).drawWithContent {
                     drawContent()
-                    visuals.stroke?.let { drawGlassStroke(shape, layoutDirection, it, visuals.alpha) }
+                    visuals.stroke?.let { drawEdgeStroke(shape, it, visuals.alpha) }
                 }
             } else if (underlayMaterial != null) {
                 Modifier.glassOnActionBar(

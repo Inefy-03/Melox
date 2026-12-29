@@ -288,8 +288,7 @@ internal fun MiniPlayerHost(
             barProgress(
                 playback = viewModel.playbackState,
                 cornerRadius = chrome.cornerRadius,
-                circular = chrome.style == BottomBarStyle.GLASS ||
-                    (chrome.liquidGlassActive && chrome.backdrop != null),
+                circular = chrome.liquidGlassActive && chrome.backdrop != null,
                 alpha = inPlaceContentAlpha?.invoke() ?: 1f,
             )
         } else Modifier,

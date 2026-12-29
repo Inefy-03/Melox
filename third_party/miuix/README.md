@@ -1,9 +1,10 @@
 # Miuix Android Integration
 
-Melox resolves the official Android artifacts for [Miuix `0.9.5-rc06`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc06)
-from upstream commit `5c732e1181e5d7d1d19b36fcd1c93fdc6cc5014e` through the bundled
-`maven/` repository. It mirrors the nine Android AARs and their
-Gradle and Maven metadata byte for byte from Maven Central. Compose is aligned
+Melox resolves [Miuix `0.9.5-rc07`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc07)
+from upstream commit `fd21be92e00c385788c02f24e6f3eb75209f5a6f`.
+The bundled `maven/` repository mirrors nine Android AARs and their Android
+and multiplatform POMs and Gradle module metadata from Maven Central.
+Compose is aligned
 to `1.13.0` and Kotlin to `2.5.0`.
 The AndroidX UI artifact keeps the [detached-owner fix](../compose-ui/README.md)
 on the matching `1.13.0` version.
@@ -52,7 +53,7 @@ executable and `--offline` when dependencies are already cached.
 
 ## Compatibility
 
-Miuix RC06 requires Android compile SDK 37.2 and Compose 1.13.0.
+Miuix RC07 requires Android compile SDK 37.2 and Compose 1.13.0.
 Melox targets API 37 with minimum API 28. The AndroidX Compose UI AAR carries
 the [detached-owner fix](../compose-ui/README.md) on the matching version.
 `verify_binary_compat.py BASELINE_AAR CANDIDATE_AAR DEPENDENCY_AAR...`
@@ -64,9 +65,8 @@ and mini player use 4 dp blur and a 24 dp lens. The selected capsule applies
 the example's press-scaled lens, depth and chromatic dispersion. Melox compiles
 the selected Glass component sources for its layout and popup adapters.
 
-The bundled Glass top bar unions system bars with the stable status-bar inset
-when measuring its progressive band. Melox's foreground content reserves the
-stable inset, so the background modes include the hidden status-bar region. Navigation icons render
+The Glass top bar measures its progressive band with the RC07 system bar
+insets and bounded collapse offset. Navigation icons render
 at 25 dp within the upstream 28 dp slots. App adapters preserve custom/no-feedback
 icon controls and use the upstream example's 8 dp spacing for grouped Glass controls.
 The progressive band bounds the scroll offset by the current measured collapse
@@ -88,11 +88,17 @@ menu hosts start the morph after PopupLayout's asynchronous mount. GlassIconButt
 adds an enabled argument so the independent navigation search preserves disabled
 input behavior. Search uses the pinned Regular Glass icon path.
 
-Melox adapts the pinned example's GlassSearchOverlay header into GlassSearchHeader:
-its 44 dp capsule, 400 ms search curve, cancel motion and Regular Glass search/close
-vectors are retained. Query callbacks and existing result lists stay page-owned;
-fullscreen mode replaces the ordinary header and bottom chrome. This example code
-is not a public miuix-glass library search API. Original copyright notices remain.
+Melox keeps the RC07 search overlay's hoisted text state, 44 dp capsule and
+400 ms transition. The optional search tabs use the published GlassTabRow.
+Their 35 dp height and 12 dp spacing extend the header independently of the
+20 dp progressive blur radius and 18 dp overhang. The rail keeps Melox's
+ordered destinations, divider and secondary parent selection.
+
+Settings call the RC07 GlassDropdownPreference directly. The root scaffold
+tracks hosted popups for backdrop capture. Icon menus use the stock anchor
+rebound and release Back on dismissal. Glass
+silhouettes use the material module's GlassShape, GlassSilhouetteSdf and
+setGlassSilhouetteUniforms together.
 
 GlassNavigationBarLayout animates trailing-action occupancy with GlassMotion.navShowHide,
 retaining the outgoing slot through scale/fade exit and blocking its input. Capsule

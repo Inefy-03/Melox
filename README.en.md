@@ -91,6 +91,7 @@ Melox is an Android local music player built with Jetpack Compose, Miuix, and An
 ## Download and install
 
 - Download: [Releases](https://github.com/Inefy-03/Melox/releases) | [Telegram](https://t.me/MeloxPlayer)
+- In Settings → About app, tap the logo, name, version, or Update available. Melox connects directly to GitHub for updates. If a request fails, it retries release checks through gh-proxy.com and APK downloads through ghproxy.net. Daily checks are enabled by default and can be disabled in the update menu. Android may ask you to allow Melox to install apps.
 
 ## Credits
 

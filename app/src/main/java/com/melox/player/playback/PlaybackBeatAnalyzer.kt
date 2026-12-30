@@ -1,5 +1,6 @@
 package com.melox.player.playback
 
+import com.melox.player.data.library.isLocalAudioSource
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -235,6 +236,7 @@ internal class TransitionAudioDecoder(private val context: Context) {
                 val extractor = MediaExtractor()
                 var codec: MediaCodec? = null
                 try {
+                    require(source.isLocalAudioSource())
                     extractor.setDataSource(context, source, emptyMap())
                     val trackIndex = (0 until extractor.trackCount).firstOrNull { index ->
                         extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true

@@ -223,6 +223,9 @@ import com.melox.player.ui.screen.settings.ScanMusicScreen
 import com.melox.player.ui.screen.settings.ListeningStatisticsScreen
 import com.melox.player.ui.screen.settings.MusicStatisticsScreen
 import com.melox.player.ui.screen.settings.AboutScreen
+import com.melox.player.ui.screen.settings.UpdateScreen
+import com.melox.player.ui.screen.settings.UpdateReminder
+import com.melox.player.ui.viewmodel.UpdateViewModel
 import com.melox.player.ui.screen.settings.PlaybackBehaviorScreen
 import com.melox.player.ui.screen.settings.AudioOutputScreen
 import com.melox.player.ui.screen.playback.EqualizerScreen
@@ -283,6 +286,7 @@ private data class PlaylistCreateRequest(
 @OptIn(ExperimentalLayoutApi::class)
 internal fun MeloxApp(
     viewModel: MeloxViewModel,
+    updates: UpdateViewModel?,
     appState: State<AppUiState> = viewModel.uiState.collectAsStateWithLifecycle(),
 ) {
     val uiState by appState
@@ -1301,11 +1305,11 @@ internal fun MeloxApp(
                     if (searchQuery != null && !canSearch) return@PlayerPage
                     if (overview) {
                         LibraryOverviewScreen(
+                            loading = uiState.scanStatus == ScanStatus.Scanning && uiState.tracks.isEmpty(),
                             albums = sortedAlbums(),
                             artists = sortedArtists(),
                             folders = if (
                                 preparedFolderPresentation.sourceItems === uiState.folders &&
-                            loading = uiState.scanStatus == ScanStatus.Scanning && uiState.tracks.isEmpty(),
                                 preparedFolderPresentation.sortConfig == folderSortConfig
                             ) {
                                 preparedFolderPresentation.items
@@ -1954,6 +1958,16 @@ internal fun MeloxApp(
         val desiredNavBackStack = if (showEqualizer) {
             baseNavBackStack + AppNavDestination(AppRoute.EQUALIZER, depth = baseNavBackStack.size)
         } else baseNavBackStack
+        val windowStack = rememberNavBackStack<WindowDestination>(WindowDestination.PLAYER_SCAFFOLD)
+        val updateOpen = windowStack.last() == WindowDestination.UPDATE
+        fun openUpdates() {
+            if (updates != null && windowStack.last() != WindowDestination.UPDATE) {
+                windowStack.add(WindowDestination.UPDATE)
+            }
+        }
+        fun closeUpdates() {
+            if (windowStack.last() == WindowDestination.UPDATE) windowStack.removeAt(windowStack.lastIndex)
+        }
         val navBackStack = rememberNavBackStack<AppNavDestination>(
             *desiredNavBackStack.toTypedArray(),
         )
@@ -2144,6 +2158,13 @@ internal fun MeloxApp(
                         .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuNeedsBackdrop }
                         .then(if (opaqueRoot) Modifier.background(MiuixTheme.colorScheme.surface) else Modifier),
                 ) {
+                    if (updates != null) {
+                        UpdateReminder(
+                            updates,
+                            visible = !updateOpen && currentRoute == AppRoute.ROOT && !showEqualizer && !playerMounted,
+                            open = ::openUpdates,
+                        )
+                    }
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {
                         useCurrentBottomSearch && it.owner == searchDestination && it.active.value
@@ -2789,14 +2810,17 @@ internal fun MeloxApp(
                                                             viewModel::setShowNotificationCloseButton,
                                                     )
 
-                                                    AppRoute.ABOUT -> AboutScreen(
-                                                        bottomContentPadding = routeBottomPadding,
-                                                        customBackgroundSelected = settings.customBackgroundEnabled && settings.customBackgroundId != null,
-                                                        onBack = navigateBack,
-                                                        onOpenSponsor = {
-                                                            currentRoute = AppRoute.SPONSOR
-                                                        },
-                                                    )
+                                                    AppRoute.ABOUT -> {
+                                                        val updateState = updates?.state?.collectAsStateWithLifecycle()?.value
+                                                        AboutScreen(
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            customBackgroundSelected = settings.customBackgroundEnabled && settings.customBackgroundId != null,
+                                                            onBack = navigateBack,
+                                                            onOpenSponsor = { currentRoute = AppRoute.SPONSOR },
+                                                            updateAvailable = updateState?.release != null,
+                                                            onOpenUpdates = ::openUpdates,
+                                                        )
+                                                    }
 
                                                     AppRoute.BACKUP -> {
                                                         val backupState by viewModel.backupState.collectAsStateWithLifecycle()
@@ -3174,7 +3198,29 @@ internal fun MeloxApp(
                         }
                     }
                     val retainedScaffoldContent = com.melox.player.ui.navigation.rememberNavigationHostContent(pageScaffoldContent)
-                    retainedScaffoldContent()
+                    // Transition the entire scaffold, including its bars, as the covered entry.
+                    PredictiveNavDisplay(
+                        backStack = windowStack,
+                        // At depth zero the nested host owns Back, including its ordinary dispatcher.
+                        predictiveBackEnabled = !updateOpen || settings.predictiveBackEnabled,
+                        transitionStyle = settings.navigationTransitionStyle,
+                        isDark = isDark,
+                        backdropColor = androidx.compose.ui.graphics.Color.Unspecified,
+                        menuOwnsBack = { updateOpen && menuOwnsBack },
+                        onBack = ::closeUpdates,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        entry<WindowDestination>(
+                            swipeDismiss = if (menuOwnsBack) NavSwipeDirection.None else null,
+                        ) { destination ->
+                            when (destination) {
+                                WindowDestination.PLAYER_SCAFFOLD -> retainedScaffoldContent()
+                                WindowDestination.UPDATE -> CompositionLocalProvider(LocalSecondaryTopBar provides true) {
+                                    updates?.let { UpdateScreen(it, ::closeUpdates) }
+                                }
+                            }
+                        }
+                    }
                     BackHandler(enabled = playerTransition.isMounted && !menuOwnsBack) {
                         if (!menuOwnsBack) closePlayer()
                     }

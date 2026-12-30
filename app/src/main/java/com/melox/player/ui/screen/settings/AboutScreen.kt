@@ -3,15 +3,19 @@ package com.melox.player.ui.screen.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import com.melox.player.ui.component.adjustPadding
@@ -31,9 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +50,9 @@ import com.melox.player.ui.component.effect.AboutEffectBackground
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.PageCard as Card
 import com.melox.player.ui.component.LocalCustomPageBackground
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonDefaults
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
@@ -77,6 +81,8 @@ fun AboutScreen(
     customBackgroundSelected: Boolean,
     onBack: () -> Unit,
     onOpenSponsor: () -> Unit,
+    updateAvailable: Boolean = false,
+    onOpenUpdates: () -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -133,6 +139,8 @@ fun AboutScreen(
                 bottomContentPadding = bottomContentPadding,
                 customBackgroundSelected = customBackgroundSelected,
                 onOpenSponsor = onOpenSponsor,
+                updateAvailable = updateAvailable,
+                onOpenUpdates = onOpenUpdates,
             )
         }
     }
@@ -147,11 +155,11 @@ private fun AboutContent(
     bottomContentPadding: Dp,
     customBackgroundSelected: Boolean,
     onOpenSponsor: () -> Unit,
+    updateAvailable: Boolean,
+    onOpenUpdates: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
-    val density = LocalDensity.current
     val versionName = BuildConfig.VERSION_NAME.ifBlank { "1.0.0" }
-    var headerHeight by remember { mutableStateOf(190.dp) }
     var contentBackdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val customBackgroundVisible = LocalCustomPageBackground.current != null
     val effectBackdrop = if (customBackgroundVisible || customBackgroundSelected) null else {
@@ -160,21 +168,7 @@ private fun AboutContent(
     }
     val contentBackdrop = if (customBackgroundVisible) LocalPageSurfaceBackdrop.current else effectBackdrop
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val logoBlend = remember(isDark) {
-        if (isDark) {
-            listOf(
-                BlendColorEntry(Color(0xE6A1A1A1), BlurBlendMode.ColorDodge),
-                BlendColorEntry(Color(0x4DE6E6E6), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xFF1AF500), BlurBlendMode.Lab),
-            )
-        } else {
-            listOf(
-                BlendColorEntry(Color(0xCC4A4A4A), BlurBlendMode.ColorBurn),
-                BlendColorEntry(Color(0xFF4F4F4F), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
-            )
-        }
-    }
+    val logoBlend = rememberAboutLogoBlend()
     val cardBlend = remember(isDark) {
         if (isDark) {
             listOf(
@@ -196,16 +190,6 @@ private fun AboutContent(
             effectBackdrop?.let { Modifier.onGloballyPositioned { coordinates -> contentBackdropCaptureCoordinates = coordinates }.layerBackdrop(it) } ?: Modifier,
         alpha = { 1f - scrollProgress() },
     ) {
-        AboutHeader(
-            versionName = versionName,
-            contentPadding = padding,
-            scrollProgress = scrollProgress,
-            logoBlend = logoBlend,
-            backdrop = contentBackdrop,
-            onHeightChanged = { height ->
-                headerHeight = with(density) { height.toDp() }
-            },
-        )
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -220,11 +204,46 @@ private fun AboutContent(
             overscrollEffect = null,
         ) {
             item(key = "aboutHeaderSpacer") {
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(headerHeight + 218.dp),
-                )
+                val wallpaperInset = if (customBackgroundSelected || customBackgroundVisible) 12.dp else 0.dp
+                Column(
+                    Modifier.fillMaxWidth()
+                        .padding(top = 92.dp - wallpaperInset)
+                        .offset { IntOffset(0, listState.firstVisibleItemScrollOffset) },
+                ) {
+                    AboutHeader(
+                        versionName = versionName,
+                        scrollProgress = scrollProgress,
+                        logoBlend = logoBlend,
+                        backdrop = contentBackdrop,
+                        onOpenUpdates = onOpenUpdates,
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(126.dp + wallpaperInset).padding(horizontal = 72.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (updateAvailable && scrollProgress() < 0.10f) {
+                            GlassIconButton(
+                                onClick = onOpenUpdates,
+                                backdrop = contentBackdrop,
+                                shape = GlassShape(GlassDialogButtonDefaults.CornerRadius),
+                                size = GlassDialogButtonDefaults.MinHeight,
+                                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().graphicsLayer {
+                                    val progress = scrollProgress()
+                                    val shrink = (progress / 0.05f).coerceIn(0f, 1f)
+                                    scaleX = 1f - 0.12f * shrink
+                                    scaleY = scaleX
+                                    alpha = 1f - ((progress - 0.025f) / 0.075f).coerceIn(0f, 1f)
+                                },
+                            ) {
+                                Text(
+                                    stringResource(R.string.update_available),
+                                    style = MiuixTheme.textStyles.button,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
             }
             item(key = "aboutOptions") {
                 Box {
@@ -298,26 +317,30 @@ private const val TELEGRAM_URL = "https://t.me/MeloxPlayerUpdate"
 @Composable
 private fun AboutHeader(
     versionName: String,
-    contentPadding: PaddingValues,
     scrollProgress: () -> Float,
     logoBlend: List<BlendColorEntry>,
     backdrop: LayerBackdrop?,
-    onHeightChanged: (Int) -> Unit,
+    onOpenUpdates: () -> Unit,
 ) {
+    val label = stringResource(R.string.update_check)
+    val interactionSource = remember { MutableInteractionSource() }
+    fun Modifier.updateLink(until: Float) = if (scrollProgress() < until) {
+        clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClickLabel = label,
+            role = Role.Button,
+            onClick = onOpenUpdates,
+        )
+    } else this
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-                top = contentPadding.calculateTopPadding() + 92.dp,
-                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-            )
-            .onSizeChanged { onHeightChanged(it.height) },
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
                 .requiredSize(112.dp)
+                .updateLink(0.50f)
                 .graphicsLayer {
                     val iconProgress = ((scrollProgress() - 0.35f) / 0.15f).coerceIn(0f, 1f)
                     alpha = 1f - iconProgress
@@ -339,27 +362,23 @@ private fun AboutHeader(
             )
         }
 
-        AppNameTitle(
+        AboutAppName(
+            backdrop = backdrop,
             modifier = Modifier
                 .padding(top = 12.dp, bottom = 5.dp)
+                .updateLink(0.35f)
                 .graphicsLayer {
                     val nameProgress = ((scrollProgress() - 0.20f) / 0.15f).coerceIn(0f, 1f)
                     alpha = 1f - nameProgress
                     scaleX = 1f - nameProgress * 0.05f
                     scaleY = 1f - nameProgress * 0.05f
-                }
-                .aboutHeaderBlur(
-                    backdrop = backdrop,
-                    cornerRadius = 16.dp,
-                    blurRadius = 150f,
-                    logoBlend = logoBlend,
-                ),
+                },
         )
 
         Text(
             text = stringResource(R.string.about_version, versionName),
             modifier = Modifier
-                .fillMaxWidth()
+                .updateLink(0.20f)
                 .graphicsLayer {
                     val versionProgress = ((scrollProgress() - 0.05f) / 0.15f).coerceIn(0f, 1f)
                     alpha = 1f - versionProgress
@@ -371,6 +390,39 @@ private fun AboutHeader(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+@Composable
+private fun rememberAboutLogoBlend(): List<BlendColorEntry> {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    return remember(isDark) {
+        if (isDark) {
+            listOf(
+                BlendColorEntry(Color(0xE6A1A1A1), BlurBlendMode.ColorDodge),
+                BlendColorEntry(Color(0x4DE6E6E6), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xFF1AF500), BlurBlendMode.Lab),
+            )
+        } else {
+            listOf(
+                BlendColorEntry(Color(0xCC4A4A4A), BlurBlendMode.ColorBurn),
+                BlendColorEntry(Color(0xFF4F4F4F), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AboutAppName(backdrop: LayerBackdrop?, modifier: Modifier = Modifier) {
+    AppNameTitle(
+        modifier = modifier.aboutHeaderBlur(
+            backdrop = backdrop,
+            cornerRadius = 16.dp,
+            blurRadius = 150f,
+            logoBlend = rememberAboutLogoBlend(),
+        ),
+        color = MiuixTheme.colorScheme.onSurface,
+    )
 }
 
 private fun Modifier.aboutHeaderBlur(

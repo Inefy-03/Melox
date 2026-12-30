@@ -36,6 +36,7 @@ internal fun <T : Any> readEmbeddedArtwork(
     decode: (() -> InputStream) -> T?,
 ): T? {
     val uri = contentUri.toUri()
+    if (!uri.isLocalAudioSource()) return null
     val resolver = context.contentResolver
     fun openAudio() = resolver.openInputStream(uri) ?: throw IOException("Unable to open audio")
 

@@ -61,6 +61,12 @@ internal enum class AppRoute {
 }
 
 @Serializable
+internal enum class WindowDestination : NavKey {
+    PLAYER_SCAFFOLD,
+    UPDATE,
+}
+
+@Serializable
 internal data class AppNavDestination(
     val route: AppRoute,
     val contentKey: String? = null,

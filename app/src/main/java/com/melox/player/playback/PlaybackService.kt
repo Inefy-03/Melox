@@ -1,5 +1,6 @@
  package com.melox.player.playback
 
+import com.melox.player.data.library.isLocalAudioSource
 import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,6 +26,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -979,8 +982,12 @@ class PlaybackService : MediaLibraryService() {
         }
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        val localSources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this)) { spec ->
+            if (!spec.uri.isLocalAudioSource()) throw java.io.IOException("Only local audio is supported")
+            spec
+        }
         deck = ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this, PlaybackExtractorsFactory()))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(localSources, PlaybackExtractorsFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

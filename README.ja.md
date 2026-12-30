@@ -91,6 +91,7 @@ Melox は、Jetpack Compose、Miuix、AndroidX Media3 を使用した Android �
 ## ダウンロードとインストール
 
 - ダウンロード：[Releases](https://github.com/Inefy-03/Melox/releases) ｜ [Telegram](https://t.me/MeloxPlayer)
+- 「設定 → アプリについて」でアイコン、アプリ名、バージョン、または「新しいバージョンがあります」をタップして更新できます。毎日の自動確認は初期設定でオンです。GitHub への直接接続に失敗した場合、更新確認は gh-proxy.com、ダウンロードは ghproxy.net 経由で再試行します。初回の更新時に、Android から Melox によるアプリのインストール許可を求められる場合があります。
 
 ## 謝辞
 

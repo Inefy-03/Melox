@@ -60,6 +60,14 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class NavigationAndThemeTest {
     @Test
+    fun onlyTasksSavedByTheCurrentInstallationRestoreNavigation() {
+        assertFalse(canRestoreTask(200L, 0L))
+        assertFalse(canRestoreTask(200L, 100L))
+        assertFalse(canRestoreTask(0L, 0L))
+        assertTrue(canRestoreTask(200L, 200L))
+    }
+
+    @Test
     fun navigationStylePageReservesExpandedChromeForTheRenderedStyleAndPlayerSize() {
         assertEquals(138.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.GLASS, false, 54.dp, 24.dp))
         assertEquals(153.dp, expandedNavigationStyleBottomSpace(BottomBarStyle.NORMAL, false, 79.dp, 0.dp))

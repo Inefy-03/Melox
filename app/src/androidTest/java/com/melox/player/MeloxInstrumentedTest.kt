@@ -21,6 +21,7 @@ import com.melox.player.ui.locale.localeContext
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -64,7 +65,7 @@ class MeloxInstrumentedTest {
     }
 
     @Test
-    fun packageIsOfflineAndUsesExpectedApplicationId() {
+    fun packageSupportsUpdatesAndUsesExpectedApplicationId() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packageInfo = context.packageManager.getPackageInfo(
             context.packageName,
@@ -72,11 +73,9 @@ class MeloxInstrumentedTest {
         )
 
         assertEquals("com.melox.player", context.packageName)
-        assertFalse(
-            packageInfo.requestedPermissions
-                .orEmpty()
-                .contains(Manifest.permission.INTERNET),
-        )
+        val permissions = packageInfo.requestedPermissions.orEmpty()
+        assertTrue(Manifest.permission.INTERNET in permissions)
+        assertTrue(Manifest.permission.REQUEST_INSTALL_PACKAGES in permissions)
         assertFalse(
             packageInfo.requestedPermissions
                 .orEmpty()

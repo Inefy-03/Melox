@@ -9,6 +9,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
@@ -75,6 +76,7 @@ fun PredictiveNavDisplay(
     backEnabled: Boolean = true,
     withinPageBackEnabled: Boolean = false,
     menuOwnsBack: () -> Boolean = { false },
+    backdropColor: Color = MiuixTheme.colorScheme.surface,
     content: NavEntryBuilder.() -> Unit,
 ) {
     val hasPreviousEntries = backStack.size > 1
@@ -103,7 +105,7 @@ fun PredictiveNavDisplay(
         } else {
             0.5f
         },
-        backdropColor = MiuixTheme.colorScheme.surface,
+        backdropColor = backdropColor,
     )
     val pageBackEnabled = backEnabled && !menuOwnsBack()
     val pageDispatcherOwner = remember(dispatcherOwner) {

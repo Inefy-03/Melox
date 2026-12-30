@@ -92,6 +92,7 @@ Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Andr
 ## 下载与安装
 
 - 下载地址：[Releases](https://github.com/Inefy-03/Melox/releases) ｜ [Telegram](https://t.me/MeloxPlayer)
+- 在「设置 → 关于应用」点击图标、应用名、版本号或「有新版本」查看更新。每天首次打开应用时自动检查，可在更新页右上角关闭。检查和下载更新优先直连 GitHub，失败时分别尝试 gh-proxy.com 和 ghproxy.net。首次安装更新时，系统可能提示允许 Melox 安装应用。
 
 ## 致谢
 

@@ -84,7 +84,7 @@ fun PlaylistLibraryScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
     val gridState = rememberLazyGridState()
-    var draftPlaylists by remember { mutableStateOf(playlists) }
+    var draftPlaylists by remember(loaded) { mutableStateOf(playlists) }
     var draggedPlaylistId by remember { mutableStateOf<String?>(null) }
     var baselineIds by remember { mutableStateOf<List<String>?>(null) }
     val currentPlaylists by rememberUpdatedState(playlists)

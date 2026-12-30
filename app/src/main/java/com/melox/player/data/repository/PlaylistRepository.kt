@@ -30,8 +30,11 @@ internal class PlaylistRepository(context: Context) {
     )
     private val coverMutex = Mutex()
 
+    // Saving an empty collection deletes the snapshot, including after a backup restore.
+    fun hasSavedPlaylists(): Boolean = atomicFile.baseFile.exists()
+
     suspend fun load(): List<LocalPlaylist> = withContext(Dispatchers.IO) {
-        if (!atomicFile.baseFile.exists()) return@withContext emptyList()
+        if (!hasSavedPlaylists()) return@withContext emptyList()
         if (atomicFile.baseFile.length() > MAX_SNAPSHOT_BYTES) {
             Log.w(TAG, "Ignoring oversized playlist snapshot")
             atomicFile.delete()

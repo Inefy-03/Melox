@@ -54,6 +54,7 @@ import com.melox.player.data.playlist.replacePlaylistTracks
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
+import com.melox.player.model.PlaybackSnapshot
 import com.melox.player.model.SpectrumStyle
 import com.melox.player.model.ProgressInfo
 import com.melox.player.model.DesktopLyricsDisplay
@@ -106,7 +107,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -153,12 +153,14 @@ internal data class BackupUiState(
 internal data class BackupToast(@StringRes val message: Int, val count: Int? = null)
 
 /** Coordinates appearance persistence, runtime-permission state, and local music scans. */
-class MeloxViewModel(application: Application) : AndroidViewModel(application) {
+class MeloxViewModel(
+    application: Application,
+    initialSettings: AppSettings,
+    initialSnapshot: PlaybackSnapshot?,
+    hasSavedPlaylists: Boolean,
+) : AndroidViewModel(application) {
     private val meloxApplication = application as MeloxApplication
     private val settingsRepository = meloxApplication.settingsRepository
-    private val startupSettings = viewModelScope.async(Dispatchers.IO) {
-        settingsRepository.loadSettings()
-    }
     private val musicRepository = MusicRepository(application)
     private val hasInitialAudioPermission = hasAudioPermission()
     private var startupLibrary = if (hasInitialAudioPermission) {
@@ -174,8 +176,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     internal val backupToasts = mutableBackupToasts.receiveAsFlow()
     private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
     private val lyricsRepository = meloxApplication.lyricsRepository
-    private val playbackController = PlaybackController(application)
-    private val initialSettings = runBlocking { startupSettings.await() }
+    private val playbackController = PlaybackController(application, initialSnapshot)
     val customBackground = CustomBackgroundRepository(application)
         .observeImages(
             settingsRepository.settings.onStart { emit(initialSettings) },
@@ -231,9 +232,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         clearCache = musicRepository::clearCachedMusic,
         onFailure = { mutableLibraryCacheSaveFailures.tryEmit(Unit) },
     )
-    private val visibleTracks = visibleTrackLists(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    private val library = groupVisibleTracks(visibleTracks)
+    private val filteredLibrary = visibleTrackLists(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, VisibleTracks(emptyList(), false))
+    private val visibleTracks = filteredLibrary.map { it.tracks }
+    private val library = groupVisibleTracks(filteredLibrary)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryProjection())
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     internal val internalStorageHierarchy: StateFlow<InternalStorageHierarchy> = library
@@ -254,7 +256,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     val queueActionMessages = mutableQueueActionMessages.asSharedFlow()
     private val playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     private val playlistReadableContentUris = MutableStateFlow<Set<String>>(emptySet())
-    private val playlistsLoaded = MutableStateFlow(false)
+    private val playlistsLoaded = MutableStateFlow(!hasSavedPlaylists)
     private val mutablePlaylistSaveFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val playlistSaveFailures = mutablePlaylistSaveFailures.asSharedFlow()
     private val deletedPlaylistCoverIds = mutableSetOf<String>()
@@ -277,19 +279,18 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val lyricsRefreshRevision = MutableStateFlow(0L)
     val playlistState: StateFlow<PlaylistUiState> = combine(
-        playlists,
+        playlists.onStart { playlistsLoaded.first { it } },
         playlistReadableContentUris,
-        playlistsLoaded,
-    ) { playlists, readableContentUris, loaded ->
+    ) { playlists, readableContentUris ->
         PlaylistUiState(
             playlists = playlists,
             readableContentUris = readableContentUris,
-            loaded = loaded,
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
-        initialValue = PlaylistUiState(),
+        initialValue = PlaylistUiState(loaded = playlistsLoaded.value),
     )
     val playbackState: StateFlow<PlaybackUiState> = playbackController.state
     val sleepTimerState = playbackController.sleepTimerState
@@ -397,9 +398,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             albums = library.albums,
             artists = library.artists,
             folders = library.folders,
-            scanStatus = if (scanStatus is ScanStatus.Success) {
-                ScanStatus.Success(library.tracks.size)
-            } else scanStatus,
+            scanStatus = library.displayStatus(scanStatus, allLibraryTracks.value.isNotEmpty()),
             scanGeneration = scanGeneration,
         )
     }.stateIn(
@@ -474,9 +473,11 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playbackController.setAutoExtendSleepTimer(initialSettings.autoExtendSleepTimer)
         playbackController.setPlaybackPauseFade(initialSettings.playbackPauseFade)
         playbackController.setPreviousTrackRestarts(initialSettings.previousTrackRestarts)
-        viewModelScope.launch {
-            playlists.value = playlistRepository.load()
-            playlistsLoaded.value = true
+        if (hasSavedPlaylists) {
+            viewModelScope.launch {
+                playlists.value = playlistRepository.load()
+                playlistsLoaded.value = true
+            }
         }
         viewModelScope.launch {
             val candidateUris = combine(

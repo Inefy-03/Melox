@@ -88,7 +88,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melox.player.model.isDuetForMedia
 import com.melox.player.R
 import com.melox.player.ui.component.*
@@ -109,6 +108,7 @@ import com.melox.player.data.library.internalStorageDirectoryTrail
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import com.melox.player.data.library.FolderSortField
+import com.melox.player.ui.viewmodel.forPresentation
 import com.melox.player.ui.viewmodel.withHiddenFolders
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.normalizeCustomBackgroundDimPercent
@@ -281,8 +281,8 @@ private data class PlaylistCreateRequest(
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun MeloxApp(
-    viewModel: MeloxViewModel = viewModel(),
+internal fun MeloxApp(
+    viewModel: MeloxViewModel,
     appState: State<AppUiState> = viewModel.uiState.collectAsStateWithLifecycle(),
 ) {
     val uiState by appState
@@ -572,8 +572,13 @@ fun MeloxApp(
     var selectedArtistKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderKey by rememberSaveable { mutableStateOf<String?>(null) }
     var internalStoragePath by rememberSaveable { mutableStateOf(INTERNAL_STORAGE_ROOT) }
-    LaunchedEffect(internalStorageHierarchy, internalStoragePath, currentRoute) {
-        if (currentRoute == AppRoute.INTERNAL_STORAGE) {
+    val storageLoading = if (uiState.tracks.isEmpty()) {
+        uiState.scanStatus == ScanStatus.Scanning
+    } else {
+        !internalStorageHierarchy.hadSourceTracks
+    }
+    LaunchedEffect(internalStorageHierarchy, internalStoragePath, currentRoute, storageLoading) {
+        if (currentRoute == AppRoute.INTERNAL_STORAGE && !storageLoading) {
             internalStoragePath = internalStorageHierarchy.closestDirectoryKey(internalStoragePath)
         }
     }
@@ -1300,6 +1305,7 @@ fun MeloxApp(
                             artists = sortedArtists(),
                             folders = if (
                                 preparedFolderPresentation.sourceItems === uiState.folders &&
+                            loading = uiState.scanStatus == ScanStatus.Scanning && uiState.tracks.isEmpty(),
                                 preparedFolderPresentation.sortConfig == folderSortConfig
                             ) {
                                 preparedFolderPresentation.items
@@ -1343,7 +1349,7 @@ fun MeloxApp(
                                             displayedAlbums = albums.displayed,
                                             sectionIndexMap = albumPresentation.sectionIndexMap,
                                             query = albums.query,
-                                            scanStatus = uiState.scanStatus,
+                                            scanStatus = uiState.scanStatus.forPresentation(uiState.albums, albumPresentation.sourceItems),
                                             sortConfig = albumPresentation.sortConfig.copy(
                                                 gridStyle = albumSortConfig.gridStyle,
                                             ),
@@ -1371,7 +1377,7 @@ fun MeloxApp(
                                             displayedArtists = artists.displayed,
                                             sectionIndexMap = artistPresentation.sectionIndexMap,
                                             query = artists.query,
-                                            scanStatus = uiState.scanStatus,
+                                            scanStatus = uiState.scanStatus.forPresentation(uiState.artists, artistPresentation.sourceItems),
                                             sortConfig = artistPresentation.sortConfig,
                                             onArtistClick = { artist ->
                                                 dismissLibrarySearchFocus()
@@ -1388,7 +1394,7 @@ fun MeloxApp(
                                     LIBRARY_FOLDERS_TAB_INDEX -> FolderLibraryScreen(
                                         displayedFolders = folderPresentation.items,
                                         sectionIndexMap = folderPresentation.sectionIndexMap,
-                                        scanStatus = uiState.scanStatus,
+                                        scanStatus = uiState.scanStatus.forPresentation(uiState.folders, preparedFolderPresentation.sourceItems),
                                         sortConfig = folderPresentation.sortConfig,
                                         onFolderClick = { folder ->
                                             dismissLibrarySearchFocus()
@@ -1742,7 +1748,7 @@ fun MeloxApp(
                                 },
                                 queueTracks = songs.queue,
                                 sectionIndexMap = musicPresentation.queueSectionIndexMap,
-                                scanStatus = uiState.scanStatus,
+                                scanStatus = uiState.scanStatus.forPresentation(uiState.tracks, musicPresentation.queueItems),
                                 currentTrackId = currentTrackId,
                                 query = songs.query,
                                 sortConfig = musicPresentation.sortConfig,
@@ -3024,7 +3030,7 @@ fun MeloxApp(
                                                                 bottomContentPadding =
                                                                     routeBottomPadding,
                                                                 childFolders = remember(children) { children.map { it.asFolderGroup() } },
-                                                                scanStatus = uiState.scanStatus,
+                                                                scanStatus = if (storageLoading) ScanStatus.Scanning else uiState.scanStatus,
                                                                 childSongCounts = remember(children) { children.associate { it.key to it.songCount } },
                                                                 breadcrumbItems = breadcrumbs,
                                                                 titleOverride = storageTitle,

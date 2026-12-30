@@ -42,14 +42,16 @@ import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 /** UI-facing controller for the service-owned Media3 session. */
-class PlaybackController(context: Context) {
+class PlaybackController(
+    context: Context,
+    initialSnapshot: PlaybackSnapshot? = MiniPlaybackSnapshotStore(context).loadCommitted(),
+) {
     private val applicationContext = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(applicationContext)
     private val released = AtomicBoolean(false)
     private val playbackModeChangeInFlight = AtomicBoolean(false)
     private val lastTrackSkipTapElapsedRealtimeMs = AtomicLong(Long.MIN_VALUE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val initialSnapshot = MiniPlaybackSnapshotStore(applicationContext).load()
     private val mutableState = MutableStateFlow(
         initialSnapshot.toInitialPlaybackState(),
     )

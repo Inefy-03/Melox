@@ -17,6 +17,9 @@ import com.melox.player.playback.visibleQueueStart
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import java.lang.reflect.Proxy
+import com.melox.player.model.ScanStatus
+import com.melox.player.ui.viewmodel.LibraryProjection
+import com.melox.player.ui.viewmodel.forPresentation
 import com.melox.player.ui.viewmodel.visibleLibraryProjections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -31,6 +34,24 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HiddenTracksTest {
+    @Test
+    fun startupWaitsForGroupingAndSortingButAllHiddenTracksAreReallyEmpty() = runBlocking {
+        val songs = listOf(track(1, "/Music"))
+        val complete = ScanStatus.Success(1)
+        assertEquals(ScanStatus.Scanning, LibraryProjection().displayStatus(complete, hasTracks = true))
+        assertEquals(ScanStatus.Success(0), LibraryProjection().displayStatus(ScanStatus.Success(0), false))
+        val grouped = visibleLibraryProjections(flowOf(songs), flowOf(emptyList())).first()
+        val status = grouped.displayStatus(complete, true)
+        assertEquals(complete, status)
+        for (source in listOf(grouped.tracks, grouped.albums, grouped.artists, grouped.folders)) {
+            assertEquals(ScanStatus.Scanning, status.forPresentation(source, emptyList<Any>()))
+            assertEquals(complete, status.forPresentation(source, source))
+        }
+        val hidden = visibleLibraryProjections(flowOf(songs), flowOf(listOf("/Music"))).first()
+        assertEquals(ScanStatus.Success(0), hidden.displayStatus(complete, true))
+        assertEquals(ScanStatus.PermissionRequired, hidden.displayStatus(ScanStatus.PermissionRequired, true))
+    }
+
     @Test
     fun individualHidingUsesContentUriAndCombinesWithFolders() {
         val tracks = listOf(track(1, "/Music"), track(2, "/Other"), track(3, "/Other"))

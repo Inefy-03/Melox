@@ -30,6 +30,7 @@ import com.melox.player.data.library.sortFolders
 import com.melox.player.data.library.sortMusicTracks
 import com.melox.player.data.library.visibleMusicTracks
 import com.melox.player.model.MusicTrack
+import com.melox.player.model.ScanStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -99,14 +100,29 @@ internal data class LibraryProjection(
     val albums: List<AlbumGroup> = emptyList(),
     val artists: List<ArtistGroup> = emptyList(),
     val folders: List<FolderGroup> = emptyList(),
-)
+    val hadSourceTracks: Boolean = tracks.isNotEmpty(),
+) {
+    fun displayStatus(status: ScanStatus, hasTracks: Boolean): ScanStatus = when {
+        status == ScanStatus.PermissionRequired -> status
+        hasTracks && !hadSourceTracks -> ScanStatus.Scanning
+        status is ScanStatus.Success -> ScanStatus.Success(tracks.size)
+        else -> status
+    }
+}
+
+// A query may legitimately match nothing. Check the unfiltered presentation source.
+internal fun ScanStatus.forPresentation(source: List<*>, prepared: List<*>): ScanStatus =
+    if (this != ScanStatus.PermissionRequired && source.isNotEmpty() && prepared.isEmpty()) ScanStatus.Scanning else this
+
+// An empty filtered list can mean that every track was hidden, even on the first emission.
+internal data class VisibleTracks(val tracks: List<MusicTrack>, val hadSourceTracks: Boolean)
 
 internal fun visibleTrackLists(
     tracks: Flow<List<MusicTrack>>,
     hiddenPaths: Flow<List<String>>,
     hiddenTrackUris: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
-): Flow<List<MusicTrack>> = combine(tracks, hiddenPaths, hiddenTrackUris) { allTracks, paths, uris ->
-    visibleMusicTracks(allTracks, paths, uris)
+): Flow<VisibleTracks> = combine(tracks, hiddenPaths, hiddenTrackUris) { allTracks, paths, uris ->
+    VisibleTracks(visibleMusicTracks(allTracks, paths, uris), allTracks.isNotEmpty())
 }.flowOn(Dispatchers.Default)
 
 internal fun visibleLibraryProjections(
@@ -116,7 +132,7 @@ internal fun visibleLibraryProjections(
 ): Flow<LibraryProjection> = groupVisibleTracks(visibleTrackLists(tracks, hiddenPaths, hiddenTrackUris))
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-internal fun groupVisibleTracks(tracks: Flow<List<MusicTrack>>): Flow<LibraryProjection> = tracks.mapLatest { visibleTracks ->
+internal fun groupVisibleTracks(tracks: Flow<VisibleTracks>): Flow<LibraryProjection> = tracks.mapLatest { (visibleTracks, hadSourceTracks) ->
     withContext(Dispatchers.Default) {
         val albums = buildAlbumGroups(visibleTracks)
         currentCoroutineContext().ensureActive()
@@ -124,7 +140,7 @@ internal fun groupVisibleTracks(tracks: Flow<List<MusicTrack>>): Flow<LibraryPro
         currentCoroutineContext().ensureActive()
         val folders = buildFolderGroups(visibleTracks)
         currentCoroutineContext().ensureActive()
-        LibraryProjection(visibleTracks, albums, artists, folders)
+        LibraryProjection(visibleTracks, albums, artists, folders, hadSourceTracks)
     }
 }
 

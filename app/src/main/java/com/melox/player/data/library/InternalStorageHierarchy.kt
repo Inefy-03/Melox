@@ -23,7 +23,10 @@ internal data class MusicDirectory(
     )
 }
 
-internal data class InternalStorageHierarchy(val directories: Map<String, MusicDirectory>) {
+internal data class InternalStorageHierarchy(
+    val directories: Map<String, MusicDirectory>,
+    val hadSourceTracks: Boolean,
+) {
     fun closestDirectoryKey(key: String): String = internalStorageDirectoryTrail(key)
         .lastOrNull { it in directories } ?: INTERNAL_STORAGE_ROOT
 
@@ -85,7 +88,7 @@ internal fun buildInternalStorageHierarchy(tracks: List<MusicTrack>): InternalSt
             ),
             songCount = directory.songCount,
         )
-    })
+    }, hadSourceTracks = tracks.isNotEmpty())
 }
 
 private fun internalStorageFolderPath(track: MusicTrack): String? {

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,10 +41,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.melox.player.data.playback.MiniPlaybackSnapshotStore
 import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.MeloxApp
@@ -57,7 +61,10 @@ import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.isInDarkTheme
 import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.viewmodel.MeloxViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -71,7 +78,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Hosts the single Compose hierarchy for the player. */
 class MainActivity : AppCompatActivity() {
-    private val viewModel: MeloxViewModel by viewModels()
+    private var viewModel by mutableStateOf<MeloxViewModel?>(null)
+    private var pendingAudio: Intent? = null
     private var started = false
     private var playbackPageVisible = false
 
@@ -79,7 +87,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         started = true
         publishPlaybackUiVisibility()
-        viewModel.backupIfDue()
+        viewModel?.backupIfDue()
     }
 
     override fun onStop() {
@@ -105,9 +113,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val appViewModel = viewModel
         val welcomePreferences = getSharedPreferences("welcome", MODE_PRIVATE)
         setContent {
+            val appViewModel = viewModel ?: return@setContent
             var showWelcome by remember { mutableStateOf(!welcomePreferences.getBoolean("completed", false)) }
             val startupFrame = if (showWelcome) rememberGraphicsLayer() else null
             val appState = appViewModel.uiState.collectAsStateWithLifecycle()
@@ -176,16 +184,31 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        appViewModel.applyStartupPlayback(allowAutoPlay = intent.externalAudioUri() == null)
-        if (savedInstanceState == null) {
-            playAudioFrom(intent)
+        if (savedInstanceState == null) pendingAudio = intent
+        lifecycleScope.launch {
+            // Seed the first pager and playback state without blocking the main looper.
+            val app = application as MeloxApplication
+            val factory = withContext(Dispatchers.IO) {
+                val settings = app.settingsRepository.loadSettings()
+                val snapshot = MiniPlaybackSnapshotStore(app).loadCommitted()
+                val hasSavedPlaylists = app.playlistRepository.hasSavedPlaylists()
+                viewModelFactory {
+                    initializer { MeloxViewModel(app, settings, snapshot, hasSavedPlaylists) }
+                }
+            }
+            val model = ViewModelProvider(this@MainActivity, factory)[MeloxViewModel::class.java]
+            viewModel = model
+            model.applyStartupPlayback(allowAutoPlay = intent.externalAudioUri() == null)
+            pendingAudio?.let { playAudioFrom(it) }
+            pendingAudio = null
+            if (started) model.backupIfDue()
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        playAudioFrom(intent)
+        if (viewModel == null) pendingAudio = intent else playAudioFrom(intent)
     }
 
     private fun playAudioFrom(intent: Intent) {
@@ -201,7 +224,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
-            viewModel.playExternalAudio(uri)
+            viewModel?.playExternalAudio(uri)
         }
     }
 }

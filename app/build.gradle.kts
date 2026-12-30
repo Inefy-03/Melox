@@ -42,7 +42,7 @@ val releaseSigningValues = listOf(
 val releaseSigningConfigured = localPropertiesFile.isFile &&
     releaseKeystoreFile?.isFile == true &&
     releaseSigningValues.all { (_, value) -> !value.isNullOrBlank() }
-val appVersionName = "2.2.0-" + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+val appVersionName = "2.3.0-" + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
     .format(DateTimeFormatter.ofPattern("yyMMddHHmm"))
 val releaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
     taskName.equals("assemble", ignoreCase = true) ||
@@ -93,7 +93,7 @@ android {
         applicationId = "com.melox.player"
         minSdk = 28
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         versionName = appVersionName
 
         ndk {
@@ -115,6 +115,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

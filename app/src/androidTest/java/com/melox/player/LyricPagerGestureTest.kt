@@ -416,7 +416,7 @@ class LyricPagerGestureTest {
         }
         for (window in windows) {
             val root = window.root
-            if (root?.packageName?.toString() == "com.melox.player") return root
+            if (root?.packageName?.toString() == instrumentation.targetContext.packageName) return root
         }
         return null
     }

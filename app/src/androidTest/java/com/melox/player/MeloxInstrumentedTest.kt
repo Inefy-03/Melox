@@ -72,7 +72,7 @@ class MeloxInstrumentedTest {
             android.content.pm.PackageManager.GET_PERMISSIONS,
         )
 
-        assertEquals("com.melox.player", context.packageName)
+        assertEquals(BuildConfig.APPLICATION_ID, context.packageName)
         val permissions = packageInfo.requestedPermissions.orEmpty()
         assertTrue(Manifest.permission.INTERNET in permissions)
         assertTrue(Manifest.permission.REQUEST_INSTALL_PACKAGES in permissions)

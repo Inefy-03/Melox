@@ -343,6 +343,7 @@ class FixedWallpaperRenderingTest {
     @Test
     @SdkSuppress(minSdkVersion = 33)
     fun wallpaperSearchUsesTheDimmedImageAndOfficialRestingFillBeforeResultsScroll() {
+        val expanded = mutableStateOf(false)
         val blurEnabled = mutableStateOf(false)
         val source = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
             eraseColor(AndroidColor.RED)
@@ -355,6 +356,7 @@ class FixedWallpaperRenderingTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
                     view = ComposeView(activity).apply {
+                        setBackgroundColor(AndroidColor.GREEN)
                         setContent {
                             MeloxTheme(AppSettings(blurEnabled = blurEnabled.value)) {
                                 fillColor = MiuixTheme.colorScheme.surfaceContainerHigh.toArgb()
@@ -372,7 +374,7 @@ class FixedWallpaperRenderingTest {
                                                     color = backdrop.miuixBarColor(),
                                                     bottomContent = {
                                                         LibrarySearchBar(
-                                                            visible = true,
+                                                            visible = expanded.value,
                                                             focused = false,
                                                             queryState = rememberTextFieldState(),
                                                             label = "",
@@ -392,12 +394,25 @@ class FixedWallpaperRenderingTest {
                     }
                     activity.setContentView(view)
                 }
+                repeat(4) { copyFrame(scenario, view).recycle() }
+                fun transitionTo(open: Boolean) {
+                    scenario.onActivity { expanded.value = open }
+                    repeat(16) {
+                        val frame = copyFrame(scenario, view)
+                        try {
+                            val pixel = frame.getPixel(frame.width / 2, frame.height / 2)
+                            assertEquals("Wallpaper during search open=$open frame=$it", 191f, AndroidColor.red(pixel).toFloat(), 3f)
+                            assertEquals("Parent visible during search open=$open frame=$it", 0f, AndroidColor.green(pixel).toFloat(), 2f)
+                        } finally {
+                            frame.recycle()
+                        }
+                    }
+                }
                 for (blur in listOf(false, true)) {
                     scenario.onActivity {
                         blurEnabled.value = blur
                     }
-                    // Let the actual search entrance and backdrop captures finish.
-                    repeat(16) { copyFrame(scenario, view).recycle() }
+                    transitionTo(true)
                     scenario.onActivity { activity ->
                         val inset = ViewCompat.getRootWindowInsets(view)?.getInsets(
                             WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
@@ -418,6 +433,7 @@ class FixedWallpaperRenderingTest {
                     } finally {
                         frame.recycle()
                     }
+                    transitionTo(false)
                 }
             }
         } finally {

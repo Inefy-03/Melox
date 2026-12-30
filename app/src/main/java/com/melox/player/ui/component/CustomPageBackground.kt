@@ -299,7 +299,6 @@ internal fun PageScaffold(
         CompositionLocalProvider(LocalPageSurfaceBackdrop provides surfaceBackdrop, LocalGlassSearchPage provides searchPage, LocalTopBarScrollContent provides scrollContent) {
             Scaffold(
                 modifier = Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = searchAlpha.value }
                     .then(if (searchExpanded || searchPage.transitionActive) Modifier.clearAndSetSemantics { } else Modifier),
                 // PageWallpaper fills the body, including insets, before the top bar samples it.
                 containerColor = if (surfaceColor.alpha == 1f) Color.Unspecified else surfaceColor,
@@ -311,7 +310,8 @@ internal fun PageScaffold(
                         LocalAlphabetIndexTopBarHeight provides indexTopBarHeight,
                     ) {
                         Box(
-                            if (originalRailPadding != null) Modifier.padding(originalRailPadding) else Modifier,
+                            Modifier.graphicsLayer { alpha = searchAlpha.value }
+                                .then(if (originalRailPadding != null) Modifier.padding(originalRailPadding) else Modifier),
                         ) {
                             topBar()
                         }
@@ -344,7 +344,10 @@ internal fun PageScaffold(
                     PageWallpaper(image, dimAlpha, fixedWallpaper,
                         Modifier.matchParentSize().then(surfaceBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier))
                     CompositionLocalProvider(LocalPageAlphabetIndexPadding provides indexPadding) {
-                        key(layoutKey) { content(pagePadding) }
+                        // Keep the wallpaper opaque while the page and search overlay fade at different speeds.
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = searchAlpha.value }) {
+                            key(layoutKey) { content(pagePadding) }
+                        }
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package com.melox.player.ui.screen.library
 
 import com.melox.player.ui.component.filledMusic1
+import com.melox.player.ui.component.library.UnindexedScrollBar
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
@@ -10,6 +11,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 
 import com.melox.player.ui.component.LocalGlassSearchQuery
+import com.melox.player.ui.component.library.shouldShowLibraryEmptyState
 import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.MusicLocationAction
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
@@ -116,8 +118,8 @@ fun MusicListScreen(
     emptyContent: (@Composable (Modifier) -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
 ) {
-    val showingSearchResults = LocalGlassSearchQuery.current != null
-    val selectionAllowed = !showingSearchResults
+    val searchDraft = LocalGlassSearchQuery.current
+    val selectionAllowed = searchDraft == null
     val selectingTracks = selectionAllowed && selectionMode
     val density = LocalDensity.current
     val locateActionSize = ButtonDefaults.MinHeight
@@ -206,13 +208,14 @@ fun MusicListScreen(
             overscrollEffect = null,
         ) {
             leadingContent()
-            if (displayedTracks.isEmpty() && leadingItemCount == 0 && !showingSearchResults) {
+            if (displayedTracks.isEmpty() && leadingItemCount == 0 && shouldShowLibraryEmptyState(searchDraft, query)) {
                 item(key = "empty_music", contentType = "empty") {
                     val emptyModifier = Modifier.fillParentMaxSize()
                     if (emptyContent != null) {
                         emptyContent(emptyModifier)
                     } else {
                         EmptyMusicState(
+                            icon = if (afterTrack != null) MiuixIcons.Symbol.VoiceMessageFill.toImageVector() else filledMusic1,
                             scanStatus = scanStatus,
                             query = query,
                             modifier = emptyModifier,
@@ -309,6 +312,13 @@ fun MusicListScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
             )
+        } else if (searchDraft != null && displayedTracks.isNotEmpty()) {
+            UnindexedScrollBar(
+                state = listState,
+                contentPadding = contentPadding,
+                scrollBehavior = scrollBehavior,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         } else if (showScrollBarWhenUnindexed && displayedTracks.isNotEmpty()) {
             VerticalScrollBar(
                 adapter = rememberScrollBarAdapter(listState),
@@ -378,6 +388,7 @@ internal fun resolveMusicPlaybackSelection(
 
 @Composable
 private fun EmptyMusicState(
+    icon: ImageVector,
     scanStatus: ScanStatus,
     modifier: Modifier = Modifier,
     query: String = "",
@@ -394,9 +405,9 @@ private fun EmptyMusicState(
             MusicLibraryPlaceholder.Error,
             MusicLibraryPlaceholder.Empty,
             -> MusicLibraryEmptyMessage(
-                icon = filledMusic1,
+                icon = icon,
                 text = when {
-                    query.isNotBlank() -> stringResource(R.string.music_no_search_results)
+                    query.isNotBlank() -> stringResource(R.string.no_search_results)
                     scanStatus is ScanStatus.Error -> stringResource(R.string.music_scan_failed)
                     else -> stringResource(R.string.music_empty_after_scan)
                 },
@@ -410,7 +421,6 @@ internal fun MusicLibraryEmptyState(
     scanStatus: ScanStatus,
     query: String,
     emptyMessageRes: Int,
-    noSearchResultsRes: Int,
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
@@ -428,7 +438,7 @@ internal fun MusicLibraryEmptyState(
             -> MusicLibraryEmptyMessage(
                 icon = icon,
                 text = stringResource(
-                    if (query.isBlank()) emptyMessageRes else noSearchResultsRes,
+                    if (query.isBlank()) emptyMessageRes else R.string.no_search_results,
                 ),
             )
         }

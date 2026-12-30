@@ -102,7 +102,7 @@
     <string name="search_hint">Recherche</string>
     <string name="search_cancel">Annuler la recherche</string>
     <string name="search_clear">Effacer la recherche</string>
-    <string name="music_no_search_results">Aucune chanson correspondante</string>
+    <string name="no_search_results">Aucun résultat correspondant</string>
     <string name="music_add_to_queue">Ajouter à la file d\'attente</string>
     <string name="music_play_next_confirmation">Ajouté comme titre suivant</string>
     <string name="music_add_to_queue_confirmation">Ajouté à la file d\'attente</string>
@@ -150,7 +150,6 @@
     <string name="album_sort_year">Année</string>
     <string name="album_search_hint">Rechercher des albums</string>
     <string name="album_empty">Aucun album trouvé</string>
-    <string name="album_no_search_results">Aucun album correspondant</string>
     <string name="album_unknown">Album inconnu</string>
     <string name="album_artist_unknown">Artiste inconnu de l\'album</string>
     <plurals name="album_song_count">
@@ -174,7 +173,6 @@
     <string name="artist_sort_album_count">Nombre d\'albums</string>
     <string name="artist_search_hint">Rechercher des artistes</string>
     <string name="artist_empty">Aucun artiste trouvé</string>
-    <string name="artist_no_search_results">Aucun artiste correspondant</string>
     <string name="artist_unknown">Artiste inconnu</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d album</item>
@@ -192,7 +190,6 @@
     <string name="folder_sort_song_count">Nombre de chansons</string>
     <string name="folder_search_hint">Rechercher des dossiers</string>
     <string name="folder_empty">Aucun dossier de musique trouvé</string>
-    <string name="folder_no_search_results">Aucun dossier correspondant</string>
     <string name="folder_unknown">Dossier inconnu</string>
     <string name="folder_block_title">Masquer le dossier</string>
     <string name="folder_block_message">Masquer toutes les chansons du dossier %1$s ?</string>

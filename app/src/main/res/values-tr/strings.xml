@@ -102,7 +102,7 @@
     <string name="search_hint">Arama</string>
     <string name="search_cancel">Aramayı iptal et</string>
     <string name="search_clear">Aramayı temizle</string>
-    <string name="music_no_search_results">Eşleşen şarkı yok</string>
+    <string name="no_search_results">Eşleşen sonuç yok</string>
     <string name="music_add_to_queue">Sıraya ekle</string>
     <string name="music_play_next_confirmation">Sonraki şarkı olarak eklendi</string>
     <string name="music_add_to_queue_confirmation">Sıraya eklendi</string>
@@ -150,7 +150,6 @@
     <string name="album_sort_year">Yıl</string>
     <string name="album_search_hint">Albümleri ara</string>
     <string name="album_empty">Hiç albüm bulunamadı</string>
-    <string name="album_no_search_results">Eşleşen albüm yok</string>
     <string name="album_unknown">Bilinmeyen albüm</string>
     <string name="album_artist_unknown">Bilinmeyen albüm sanatçısı</string>
     <plurals name="album_song_count">
@@ -174,7 +173,6 @@
     <string name="artist_sort_album_count">Albüm sayısı</string>
     <string name="artist_search_hint">Sanatçı ara</string>
     <string name="artist_empty">Hiç sanatçı bulunamadı</string>
-    <string name="artist_no_search_results">Eşleşen sanatçı yok</string>
     <string name="artist_unknown">Bilinmeyen sanatçı</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d albüm</item>
@@ -192,7 +190,6 @@
     <string name="folder_sort_song_count">Şarkı sayısı</string>
     <string name="folder_search_hint">Klasörleri ara</string>
     <string name="folder_empty">Hiç müzik klasörü bulunamadı</string>
-    <string name="folder_no_search_results">Eşleşen klasör yok</string>
     <string name="folder_unknown">Bilinmeyen klasör</string>
     <string name="folder_block_title">Klasörü gizle</string>
     <string name="folder_block_message">%1$s klasöründeki tüm şarkılar gizlensin mi?</string>

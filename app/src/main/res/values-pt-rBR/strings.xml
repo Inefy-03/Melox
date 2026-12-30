@@ -102,7 +102,7 @@
     <string name="search_hint">Pesquisar</string>
     <string name="search_cancel">Cancelar pesquisa</string>
     <string name="search_clear">Limpar pesquisa</string>
-    <string name="music_no_search_results">Não há músicas correspondentes</string>
+    <string name="no_search_results">Nenhum resultado correspondente</string>
     <string name="music_add_to_queue">Adicionar à fila</string>
     <string name="music_play_next_confirmation">Adicionada para reprodução a seguir</string>
     <string name="music_add_to_queue_confirmation">Adicionado à fila</string>
@@ -150,7 +150,6 @@
     <string name="album_sort_year">Ano</string>
     <string name="album_search_hint">Pesquisar álbuns</string>
     <string name="album_empty">Nenhum álbum encontrado</string>
-    <string name="album_no_search_results">Não há álbuns correspondentes</string>
     <string name="album_unknown">Álbum desconhecido</string>
     <string name="album_artist_unknown">Artista do álbum desconhecido</string>
     <plurals name="album_song_count">
@@ -174,7 +173,6 @@
     <string name="artist_sort_album_count">Contagem de álbuns</string>
     <string name="artist_search_hint">Pesquisar artistas</string>
     <string name="artist_empty">Nenhum artista encontrado</string>
-    <string name="artist_no_search_results">Nenhum artista correspondente</string>
     <string name="artist_unknown">Artista desconhecido</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d álbum</item>
@@ -192,7 +190,6 @@
     <string name="folder_sort_song_count">Contagem de músicas</string>
     <string name="folder_search_hint">Pesquisar pastas</string>
     <string name="folder_empty">Nenhuma pasta de música encontrada</string>
-    <string name="folder_no_search_results">Não há pastas correspondentes</string>
     <string name="folder_unknown">Pasta desconhecida</string>
     <string name="folder_block_title">Ocultar pasta</string>
     <string name="folder_block_message">Ocultar todas as músicas na pasta %1$s?</string>

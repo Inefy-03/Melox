@@ -4,6 +4,7 @@ import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
+import com.melox.player.ui.component.library.shouldShowLibraryEmptyState
 
 import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
@@ -71,7 +72,7 @@ fun ArtistLibraryScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        val showingSearchResults = LocalGlassSearchQuery.current != null
+        val searchDraft = LocalGlassSearchQuery.current
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,7 +86,7 @@ fun ArtistLibraryScreen(
             ),
             overscrollEffect = null,
         ) {
-            if (displayedArtists.isEmpty() && !showingSearchResults) {
+            if (displayedArtists.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)) {
                 item(key = "empty_artist", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),
@@ -95,7 +96,6 @@ fun ArtistLibraryScreen(
                             scanStatus = scanStatus,
                             query = query,
                             emptyMessageRes = R.string.artist_empty,
-                            noSearchResultsRes = R.string.artist_no_search_results,
                             icon = MiuixIcons.Symbol.ContactsFill.toImageVector(),
                         )
                     }
@@ -137,7 +137,7 @@ fun ArtistLibraryScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd),
             )
-        } else if (showIndex && displayedArtists.isNotEmpty() && query.isBlank()) {
+        } else if ((showIndex || searchDraft != null) && displayedArtists.isNotEmpty()) {
             UnindexedScrollBar(
                 state = listState,
                 contentPadding = contentPadding,

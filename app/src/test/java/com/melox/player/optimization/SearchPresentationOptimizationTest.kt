@@ -5,6 +5,7 @@ import com.melox.player.data.library.MusicSortField
 import com.melox.player.data.library.searchMatch
 import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.library.prepareLibrarySearch
+import com.melox.player.ui.component.library.shouldShowLibraryEmptyState
 import com.melox.player.ui.viewmodel.MusicPresentationRequest
 import com.melox.player.ui.viewmodel.MusicPresentationState
 import com.melox.player.ui.viewmodel.musicPresentations
@@ -19,6 +20,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SearchPresentationOptimizationTest {
+    @Test
+    fun emptyResultsWaitForTheCurrentNonblankSearch() {
+        assertTrue(shouldShowLibraryEmptyState(null, ""))
+        assertFalse(shouldShowLibraryEmptyState("  ", ""))
+        assertFalse(shouldShowLibraryEmptyState("song", ""))
+        assertFalse(shouldShowLibraryEmptyState("song", "old"))
+        assertTrue(shouldShowLibraryEmptyState("song", "song"))
+        assertTrue(shouldShowLibraryEmptyState(" lyric ", "lyric"))
+    }
+
     @Test
     fun searchPublishesRankedRowsWithTheCorrectSourceOrderForPlayback() = runBlocking {
         val titles = listOf("faraway", "unrelated", "a far", "far", "a far")

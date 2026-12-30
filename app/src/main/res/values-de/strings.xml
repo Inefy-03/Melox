@@ -102,7 +102,7 @@
     <string name="search_hint">Suchen</string>
     <string name="search_cancel">Suche abbrechen</string>
     <string name="search_clear">Suche löschen</string>
-    <string name="music_no_search_results">Keine passenden Lieder</string>
+    <string name="no_search_results">Keine passenden Ergebnisse</string>
     <string name="music_add_to_queue">Zur Warteschlange hinzufügen</string>
     <string name="music_play_next_confirmation">Als nächster Titel hinzugefügt</string>
     <string name="music_add_to_queue_confirmation">Zur Warteschlange hinzugefügt</string>
@@ -150,7 +150,6 @@
     <string name="album_sort_year">Jahr</string>
     <string name="album_search_hint">Alben durchsuchen</string>
     <string name="album_empty">Keine Alben gefunden</string>
-    <string name="album_no_search_results">Keine passenden Alben</string>
     <string name="album_unknown">Unbekanntes Album</string>
     <string name="album_artist_unknown">Unbekannter Albumkünstler</string>
     <plurals name="album_song_count">
@@ -174,7 +173,6 @@
     <string name="artist_sort_album_count">Albenanzahl</string>
     <string name="artist_search_hint">Künstler suchen</string>
     <string name="artist_empty">Keine Künstler gefunden</string>
-    <string name="artist_no_search_results">Keine passenden Künstler</string>
     <string name="artist_unknown">Unbekannter Künstler</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d Album</item>
@@ -192,7 +190,6 @@
     <string name="folder_sort_song_count">Liedanzahl</string>
     <string name="folder_search_hint">Ordner durchsuchen</string>
     <string name="folder_empty">Keine Musikordner gefunden</string>
-    <string name="folder_no_search_results">Keine passenden Ordner</string>
     <string name="folder_unknown">Unbekannter Ordner</string>
     <string name="folder_block_title">Ordner ausblenden</string>
     <string name="folder_block_message">Alle Songs im Ordner %1$s ausblenden?</string>

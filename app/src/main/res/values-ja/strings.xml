@@ -102,7 +102,7 @@
     <string name="search_hint">検索</string>
     <string name="search_cancel">検索をキャンセル</string>
     <string name="search_clear">検索語を消去</string>
-    <string name="music_no_search_results">一致する曲が見つかりません</string>
+    <string name="no_search_results">一致する結果がありません</string>
     <string name="music_add_to_queue">キューに追加</string>
     <string name="music_play_next_confirmation">次に再生する曲として追加しました</string>
     <string name="music_add_to_queue_confirmation">キューに追加しました</string>
@@ -151,7 +151,6 @@
     <string name="album_sort_year">年</string>
     <string name="album_search_hint">アルバムを検索</string>
     <string name="album_empty">アルバムが見つかりません</string>
-    <string name="album_no_search_results">一致するアルバムが見つかりません</string>
     <string name="album_unknown">アルバム不明</string>
     <string name="album_artist_unknown">アルバムアーティスト不明</string>
     <plurals name="album_song_count">
@@ -173,7 +172,6 @@
     <string name="artist_sort_album_count">アルバム数</string>
     <string name="artist_search_hint">アーティストを検索</string>
     <string name="artist_empty">アーティストが見つかりません</string>
-    <string name="artist_no_search_results">一致するアーティストが見つかりません</string>
     <string name="artist_unknown">アーティスト不明</string>
     <plurals name="artist_album_count">
         <item quantity="other">%1$d 枚</item>
@@ -190,7 +188,6 @@
     <string name="folder_sort_song_count">曲数</string>
     <string name="folder_search_hint">フォルダを検索</string>
     <string name="folder_empty">曲の入ったフォルダが見つかりません</string>
-    <string name="folder_no_search_results">一致するフォルダが見つかりません</string>
     <string name="folder_unknown">フォルダ不明</string>
     <string name="folder_block_title">フォルダを非表示</string>
     <string name="folder_block_message">フォルダ「%1$s」内の曲をすべて非表示にしますか？</string>

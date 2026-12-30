@@ -107,7 +107,7 @@
     <string name="search_hint">Search</string>
     <string name="search_cancel">Cancel search</string>
     <string name="search_clear">Clear search</string>
-    <string name="music_no_search_results">No matching songs</string>
+    <string name="no_search_results">No matching results</string>
     <string name="music_add_to_queue">Add to queue</string>
     <string name="music_play_next_confirmation">Added to play next</string>
     <string name="music_add_to_queue_confirmation">Added to queue</string>
@@ -156,7 +156,6 @@
     <string name="album_sort_year">Year</string>
     <string name="album_search_hint">Search albums</string>
     <string name="album_empty">No albums found</string>
-    <string name="album_no_search_results">No matching albums</string>
     <string name="album_unknown">Unknown album</string>
     <string name="album_artist_unknown">Unknown album artist</string>
     <plurals name="album_song_count">
@@ -181,7 +180,6 @@
     <string name="artist_sort_album_count">Album count</string>
     <string name="artist_search_hint">Search artists</string>
     <string name="artist_empty">No artists found</string>
-    <string name="artist_no_search_results">No matching artists</string>
     <string name="artist_unknown">Unknown artist</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d album</item>
@@ -200,7 +198,6 @@
     <string name="folder_sort_song_count">Song count</string>
     <string name="folder_search_hint">Search folders</string>
     <string name="folder_empty">No music folders found</string>
-    <string name="folder_no_search_results">No matching folders</string>
     <string name="folder_unknown">Unknown folder</string>
     <string name="folder_block_title">Hide folder</string>
     <string name="folder_block_message">Hide all songs in folder %1$s?</string>

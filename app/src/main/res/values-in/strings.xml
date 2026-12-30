@@ -100,7 +100,7 @@
     <string name="search_hint">Cari</string>
     <string name="search_cancel">Batalkan pencarian</string>
     <string name="search_clear">Hapus pencarian</string>
-    <string name="music_no_search_results">Tidak ada lagu yang cocok</string>
+    <string name="no_search_results">Tidak ada hasil yang cocok</string>
     <string name="music_add_to_queue">Tambahkan ke antrean</string>
     <string name="music_play_next_confirmation">Ditambahkan sebagai lagu berikutnya</string>
     <string name="music_add_to_queue_confirmation">Ditambahkan ke antrean</string>
@@ -148,7 +148,6 @@
     <string name="album_sort_year">Tahun</string>
     <string name="album_search_hint">Cari album</string>
     <string name="album_empty">Tidak ada album yang ditemukan</string>
-    <string name="album_no_search_results">Tidak ada album yang cocok</string>
     <string name="album_unknown">Album tidak dikenal</string>
     <string name="album_artist_unknown">Artis album tidak dikenal</string>
     <plurals name="album_song_count">
@@ -169,7 +168,6 @@
     <string name="artist_sort_album_count">Jumlah album</string>
     <string name="artist_search_hint">Cari artis</string>
     <string name="artist_empty">Tidak ada artis yang ditemukan</string>
-    <string name="artist_no_search_results">Tidak ada artis yang cocok</string>
     <string name="artist_unknown">Artis tak dikenal</string>
     <plurals name="artist_album_count">
         <item quantity="other">%1$d album</item>
@@ -185,7 +183,6 @@
     <string name="folder_sort_song_count">Jumlah lagu</string>
     <string name="folder_search_hint">Cari folder</string>
     <string name="folder_empty">Folder musik tidak ditemukan</string>
-    <string name="folder_no_search_results">Tidak ada folder yang cocok</string>
     <string name="folder_unknown">Folder tidak dikenal</string>
     <string name="folder_block_title">Sembunyikan folder</string>
     <string name="folder_block_message">Sembunyikan semua lagu di folder %1$s?</string>

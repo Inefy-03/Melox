@@ -102,7 +102,7 @@
     <string name="search_hint">Buscar</string>
     <string name="search_cancel">Cancelar búsqueda</string>
     <string name="search_clear">Borrar búsqueda</string>
-    <string name="music_no_search_results">No hay canciones que coincidan</string>
+    <string name="no_search_results">No hay resultados coincidentes</string>
     <string name="music_add_to_queue">Agregar a la cola</string>
     <string name="music_play_next_confirmation">Añadida como siguiente canción</string>
     <string name="music_add_to_queue_confirmation">Agregado a la cola</string>
@@ -150,7 +150,6 @@
     <string name="album_sort_year">Año</string>
     <string name="album_search_hint">Buscar álbumes</string>
     <string name="album_empty">No se encontraron álbumes</string>
-    <string name="album_no_search_results">No hay álbumes coincidentes</string>
     <string name="album_unknown">Álbum desconocido</string>
     <string name="album_artist_unknown">Artista del álbum desconocido</string>
     <plurals name="album_song_count">
@@ -174,7 +173,6 @@
     <string name="artist_sort_album_count">Recuento de álbumes</string>
     <string name="artist_search_hint">Buscar artistas</string>
     <string name="artist_empty">No se encontraron artistas</string>
-    <string name="artist_no_search_results">No hay artistas coincidentes</string>
     <string name="artist_unknown">Artista desconocido</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d álbum</item>
@@ -192,7 +190,6 @@
     <string name="folder_sort_song_count">Recuento de canciones</string>
     <string name="folder_search_hint">Buscar carpetas</string>
     <string name="folder_empty">No se encontraron carpetas de música</string>
-    <string name="folder_no_search_results">No hay carpetas coincidentes</string>
     <string name="folder_unknown">Carpeta desconocida</string>
     <string name="folder_block_title">Ocultar carpeta</string>
     <string name="folder_block_message">¿Ocultar todas las canciones en la carpeta %1$s?</string>

@@ -105,7 +105,7 @@
     <string name="search_hint">Tìm kiếm</string>
     <string name="search_cancel">Hủy tìm kiếm</string>
     <string name="search_clear">Xóa nội dung tìm kiếm</string>
-    <string name="music_no_search_results">Không tìm thấy bài hát phù hợp</string>
+    <string name="no_search_results">Không tìm thấy kết quả phù hợp</string>
     <string name="music_add_to_queue">Thêm vào hàng đợi</string>
     <string name="music_play_next_confirmation">Đã thêm để phát tiếp theo</string>
     <string name="music_add_to_queue_confirmation">Đã thêm vào hàng đợi</string>
@@ -154,7 +154,6 @@
     <string name="album_sort_year">Năm</string>
     <string name="album_search_hint">Tìm album</string>
     <string name="album_empty">Không tìm thấy album</string>
-    <string name="album_no_search_results">Không tìm thấy album phù hợp</string>
     <string name="album_unknown">Album không xác định</string>
     <string name="album_artist_unknown">Nghệ sĩ của album không xác định</string>
     <plurals name="album_song_count">
@@ -179,7 +178,6 @@
     <string name="artist_sort_album_count">Số album</string>
     <string name="artist_search_hint">Tìm nghệ sĩ</string>
     <string name="artist_empty">Không tìm thấy nghệ sĩ</string>
-    <string name="artist_no_search_results">Không tìm thấy nghệ sĩ phù hợp</string>
     <string name="artist_unknown">Nghệ sĩ không xác định</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d album</item>
@@ -198,7 +196,6 @@
     <string name="folder_sort_song_count">Số bài hát</string>
     <string name="folder_search_hint">Tìm thư mục</string>
     <string name="folder_empty">Không tìm thấy thư mục nhạc</string>
-    <string name="folder_no_search_results">Không tìm thấy thư mục phù hợp</string>
     <string name="folder_unknown">Thư mục không xác định</string>
     <string name="folder_block_title">Ẩn thư mục</string>
     <string name="folder_block_message">Ẩn tất cả bài hát trong thư mục %1$s?</string>

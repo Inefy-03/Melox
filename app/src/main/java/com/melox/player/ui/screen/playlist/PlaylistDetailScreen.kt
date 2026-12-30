@@ -72,6 +72,7 @@ import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.TopAppBar
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.LocalGlassSearchQuery
+import com.melox.player.ui.component.library.shouldShowLibraryEmptyState
 import com.melox.player.ui.component.LocalPageAlphabetIndexPadding
 import com.melox.player.ui.component.library.rememberSearchTopBarScrollBehavior
 import com.melox.player.ui.component.library.AlphabetSections
@@ -500,7 +501,7 @@ fun PlaylistDetailScreen(
                 ),
                 overscrollEffect = null,
             ) {
-                if (resultTracks.isEmpty() && selectionAllowed) {
+                if (resultTracks.isEmpty() && shouldShowLibraryEmptyState(searchQuery, songs.query)) {
                     item(key = "empty_playlist_detail") {
                         Box(
                             modifier = Modifier.fillParentMaxSize(),
@@ -508,7 +509,9 @@ fun PlaylistDetailScreen(
                         ) {
                             PlaylistEmptyMessage(
                                 icon = filledMusic1,
-                                text = stringResource(R.string.playlist_detail_empty),
+                                text = stringResource(
+                                    if (selectionAllowed) R.string.playlist_detail_empty else R.string.no_search_results,
+                                ),
                             )
                         }
                     }
@@ -602,7 +605,7 @@ fun PlaylistDetailScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd),
                 )
-            } else if (selectionAllowed && displayedTracks.isNotEmpty()) {
+            } else if (resultTracks.isNotEmpty()) {
                 UnindexedScrollBar(
                     state = contentListState,
                     contentPadding = padding,

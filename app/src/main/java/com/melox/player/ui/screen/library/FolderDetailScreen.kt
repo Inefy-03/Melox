@@ -348,9 +348,8 @@ fun FolderDetailScreen(
                         { emptyModifier ->
                             MusicLibraryEmptyState(
                                 scanStatus = scanStatus,
-                                query = searchQuery.orEmpty(),
+                                query = songs.query,
                                 emptyMessageRes = R.string.folder_empty,
-                                noSearchResultsRes = R.string.folder_no_search_results,
                                 icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
                                 modifier = emptyModifier,
                             )

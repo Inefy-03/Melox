@@ -106,7 +106,7 @@
     <string name="search_hint">Поиск</string>
     <string name="search_cancel">Отменить поиск</string>
     <string name="search_clear">Очистить поиск</string>
-    <string name="music_no_search_results">Нет подходящих песен.</string>
+    <string name="no_search_results">Совпадений не найдено</string>
     <string name="music_add_to_queue">Добавить в очередь</string>
     <string name="music_play_next_confirmation">Добавлено для следующего воспроизведения</string>
     <string name="music_add_to_queue_confirmation">Добавлено в очередь</string>
@@ -154,7 +154,6 @@
     <string name="album_sort_year">Год</string>
     <string name="album_search_hint">Поиск альбомов</string>
     <string name="album_empty">Альбомы не найдены</string>
-    <string name="album_no_search_results">Нет подходящих альбомов</string>
     <string name="album_unknown">Неизвестный альбом</string>
     <string name="album_artist_unknown">Неизвестный исполнитель альбома</string>
     <plurals name="album_song_count">
@@ -184,7 +183,6 @@
     <string name="artist_sort_album_count">Количество альбомов</string>
     <string name="artist_search_hint">Поиск исполнителей</string>
     <string name="artist_empty">Исполнители не найдены</string>
-    <string name="artist_no_search_results">Нет подходящих исполнителей</string>
     <string name="artist_unknown">Неизвестный исполнитель</string>
     <plurals name="artist_album_count">
         <item quantity="one">%1$d альбом</item>
@@ -206,7 +204,6 @@
     <string name="folder_sort_song_count">Количество песен</string>
     <string name="folder_search_hint">Поиск папок</string>
     <string name="folder_empty">Папки с музыкой не найдены</string>
-    <string name="folder_no_search_results">Нет подходящих папок</string>
     <string name="folder_unknown">Неизвестная папка</string>
     <string name="folder_block_title">Скрыть папку</string>
     <string name="folder_block_message">Скрыть все песни в папке %1$s?</string>

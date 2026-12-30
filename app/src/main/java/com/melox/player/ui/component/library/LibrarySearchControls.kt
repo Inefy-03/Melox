@@ -36,6 +36,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
+internal fun shouldShowLibraryEmptyState(draft: String?, resultQuery: String): Boolean =
+    draft == null || (resultQuery.isNotBlank() && draft.trim() == resultQuery.trim())
+
 internal class LibrarySearchResult<T>(
     val query: String,
     val displayed: List<T>,

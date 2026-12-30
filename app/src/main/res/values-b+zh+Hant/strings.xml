@@ -102,7 +102,7 @@
     <string name="search_hint">搜尋</string>
     <string name="search_cancel">取消搜尋</string>
     <string name="search_clear">清空搜尋</string>
-    <string name="music_no_search_results">沒有符合條件的歌曲</string>
+    <string name="no_search_results">沒有符合的結果</string>
     <string name="music_add_to_queue">新增到佇列</string>
     <string name="music_play_next_confirmation">已新增為下一首</string>
     <string name="music_add_to_queue_confirmation">已新增到佇列</string>
@@ -151,7 +151,6 @@
     <string name="album_sort_year">年份</string>
     <string name="album_search_hint">搜尋專輯</string>
     <string name="album_empty">找不到專輯</string>
-    <string name="album_no_search_results">沒有符合條件的專輯</string>
     <string name="album_unknown">未知專輯</string>
     <string name="album_artist_unknown">未知專輯藝術家</string>
     <plurals name="album_song_count">
@@ -173,7 +172,6 @@
     <string name="artist_sort_album_count">專輯數</string>
     <string name="artist_search_hint">搜尋藝術家</string>
     <string name="artist_empty">找不到藝術家</string>
-    <string name="artist_no_search_results">沒有符合條件的藝術家</string>
     <string name="artist_unknown">未知藝術家</string>
     <plurals name="artist_album_count">
         <item quantity="other">%1$d 張專輯</item>
@@ -190,7 +188,6 @@
     <string name="folder_sort_song_count">歌曲數</string>
     <string name="folder_search_hint">搜尋資料夾</string>
     <string name="folder_empty">找不到音樂資料夾</string>
-    <string name="folder_no_search_results">沒有符合條件的資料夾</string>
     <string name="folder_unknown">未知資料夾</string>
     <string name="folder_block_title">隱藏資料夾</string>
     <string name="folder_block_message">是否要隱藏資料夾 %1$s 的所有歌曲</string>

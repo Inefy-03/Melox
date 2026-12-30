@@ -102,7 +102,7 @@
     <string name="search_hint">搜索</string>
     <string name="search_cancel">取消搜索</string>
     <string name="search_clear">清空搜索</string>
-    <string name="music_no_search_results">没有匹配的歌曲</string>
+    <string name="no_search_results">无匹配结果</string>
     <string name="music_add_to_queue">添加到队列</string>
     <string name="music_play_next_confirmation">已添加为下一首</string>
     <string name="music_add_to_queue_confirmation">已添加到队列</string>
@@ -151,7 +151,6 @@
     <string name="album_sort_year">年份</string>
     <string name="album_search_hint">搜索专辑</string>
     <string name="album_empty">未发现专辑</string>
-    <string name="album_no_search_results">没有匹配的专辑</string>
     <string name="album_unknown">未知专辑</string>
     <string name="album_artist_unknown">未知专辑艺术家</string>
     <plurals name="album_song_count">
@@ -173,7 +172,6 @@
     <string name="artist_sort_album_count">专辑数</string>
     <string name="artist_search_hint">搜索艺术家</string>
     <string name="artist_empty">未发现艺术家</string>
-    <string name="artist_no_search_results">没有匹配的艺术家</string>
     <string name="artist_unknown">未知艺术家</string>
     <plurals name="artist_album_count">
         <item quantity="other">%1$d 张专辑</item>
@@ -190,7 +188,6 @@
     <string name="folder_sort_song_count">歌曲数</string>
     <string name="folder_search_hint">搜索文件夹</string>
     <string name="folder_empty">未发现音乐文件夹</string>
-    <string name="folder_no_search_results">没有匹配的文件夹</string>
     <string name="folder_unknown">未知文件夹</string>
     <string name="folder_block_title">隐藏文件夹</string>
     <string name="folder_block_message">是否要隐藏文件夹 %1$s 的所有歌曲</string>

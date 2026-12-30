@@ -1242,7 +1242,11 @@ internal fun FullPlayerScreen(
                                 },
                                 lyricsToggleContent = { showLyrics, enabled, onToggle ->
                                     PlayerIconButton(
-                                        icon = if (showLyrics) MiuixIcons.Symbol.NotesFill.toImageVector() else MiuixIcons.Symbol.Notes.toImageVector(),
+                                        icon = if (showLyrics) {
+                                            MiuixIcons.Symbol.VoiceMessageFill.toImageVector()
+                                        } else {
+                                            MiuixIcons.Symbol.VoiceMessage.toImageVector()
+                                        },
                                         description = stringResource(
                                             if (showLyrics) R.string.player_show_controls
                                             else R.string.player_show_lyrics,

@@ -5,6 +5,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LocalGlassSearchQuery
+import com.melox.player.ui.component.library.shouldShowLibraryEmptyState
 
 import com.melox.player.ui.adaptiveWindowSize
 import androidx.compose.runtime.getValue
@@ -104,7 +105,7 @@ fun AlbumLibraryScreen(
             end = { it + AlbumGridHorizontalPadding },
             bottom = { it + 12.dp },
         )
-        val showingSearchResults = LocalGlassSearchQuery.current != null
+        val searchDraft = LocalGlassSearchQuery.current
         LazyVerticalGrid(
             columns = GridCells.Fixed(
                 albumGridColumns(sortConfig.gridStyle, maxWidth, contentPadding),
@@ -120,7 +121,7 @@ fun AlbumLibraryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             overscrollEffect = null,
         ) {
-            if (displayedAlbums.isEmpty() && !showingSearchResults) {
+            if (displayedAlbums.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)) {
                 item(
                     key = "empty_album",
                     span = { GridItemSpan(maxLineSpan) },
@@ -142,7 +143,6 @@ fun AlbumLibraryScreen(
                             scanStatus = scanStatus,
                             query = query,
                             emptyMessageRes = R.string.album_empty,
-                            noSearchResultsRes = R.string.album_no_search_results,
                             icon = MiuixIcons.Symbol.Album.toImageVector(),
                         )
                     }
@@ -180,7 +180,7 @@ fun AlbumLibraryScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd),
             )
-        } else if (showIndex && displayedAlbums.isNotEmpty() && query.isBlank()) {
+        } else if ((showIndex || searchDraft != null) && displayedAlbums.isNotEmpty()) {
             UnindexedScrollBar(
                 state = gridState,
                 contentPadding = gridContentPadding,

@@ -138,7 +138,6 @@ fun FolderLibraryScreen(
                             scanStatus = scanStatus,
                             query = "",
                             emptyMessageRes = R.string.folder_empty,
-                            noSearchResultsRes = R.string.folder_no_search_results,
                             icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
                         )
                     }

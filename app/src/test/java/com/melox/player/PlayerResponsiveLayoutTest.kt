@@ -85,13 +85,13 @@ class PlayerResponsiveLayoutTest {
     }
 
     @Test
-    fun spectrumOnlyAvoidsArtworkInCompactLandscape() {
+    fun spectrumOnlyAvoidsImmersiveArtworkInCompactLandscape() {
         val compact = PlayerLayout.COMPACT_LANDSCAPE
-        assertEquals(378f, spectrumStartInset(compact, 840f, 0f, 0f), 0f)
-        assertEquals(380f, spectrumStartInset(compact, 840f, 20f, 0f), 0f)
-        assertEquals(400f, spectrumStartInset(compact, 840f, 20f, 400f), 0f)
+        assertEquals(0f, spectrumStartInset(compact, 840f, false), 0f)
+        assertEquals(403.2f, spectrumStartInset(compact, 840f, true), .001f)
+        assertEquals(480f, spectrumStartInset(compact, 1000f, true), .001f)
         for (layout in listOf(PlayerLayout.PORTRAIT, PlayerLayout.WIDE_TWO_PANE)) {
-            assertEquals(0f, spectrumStartInset(layout, 840f, 20f, 400f), 0f)
+            assertEquals(0f, spectrumStartInset(layout, 840f, true), 0f)
         }
     }
 

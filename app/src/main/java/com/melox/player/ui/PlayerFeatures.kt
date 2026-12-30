@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.inset
 import com.melox.player.ui.screen.playback.PlayerLayout
 import com.melox.player.ui.screen.playback.playerLayout
-import com.melox.player.ui.screen.playback.COMPACT_LANDSCAPE_ARTWORK_WEIGHT
 import kotlin.math.roundToInt
 import com.melox.player.ui.component.Icon
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -190,13 +189,8 @@ internal fun waveSlope(before: Float, after: Float): Float =
 internal fun spectrumStartInset(
     layout: PlayerLayout,
     width: Float,
-    safeSide: Float,
-    artworkEnd: Float,
-): Float {
-    if (layout != PlayerLayout.COMPACT_LANDSCAPE) return 0f
-    val paneEnd = safeSide + ((width - 2 * safeSide).coerceAtLeast(0f) * COMPACT_LANDSCAPE_ARTWORK_WEIGHT).roundToInt()
-    return maxOf(paneEnd, artworkEnd).coerceIn(0f, width)
-}
+    immersiveArtwork: Boolean,
+): Float = if (layout == PlayerLayout.COMPACT_LANDSCAPE && immersiveArtwork) width * .48f else 0f
 
 // Linear interpolation keeps every sample between its neighbors and preserves both endpoints.
 internal class SpectrumMapping(sourceCount: Int, count: Int) {
@@ -257,7 +251,7 @@ internal fun spectrumModifier(
     safeStart: Dp,
     safeEnd: Dp,
     verticalInsets: Dp,
-    artwork: Rect,
+    immersiveArtwork: Boolean,
 ): Modifier {
     val style = LocalPlayerFeatures.current.spectrumStyle
     if (!active || style == SpectrumStyle.OFF) return Modifier
@@ -306,12 +300,7 @@ internal fun spectrumModifier(
         val path = Path()
         val layout = playerLayout(size.width.toDp() - safeStart - safeEnd, size.height.toDp() - verticalInsets)
         val rtl = layoutDirection == LayoutDirection.Rtl
-        val artworkEnd = when {
-            artwork.isEmpty -> 0f
-            rtl -> size.width - artwork.left
-            else -> artwork.right
-        }
-        val start = spectrumStartInset(layout, size.width, maxOf(safeStart, safeEnd).toPx(), artworkEnd)
+        val start = spectrumStartInset(layout, size.width, immersiveArtwork)
         val available = size.width - start
         val wave = style == SpectrumStyle.WAVE
         val count = if (wave) spectrumWaveCount(available.toDp()) else spectrumBarCount(available.toDp())
@@ -319,13 +308,7 @@ internal fun spectrumModifier(
         val spacing = available / count
         val width = spacing * .68f
         val maxHeight = 44.dp.toPx()
-        val tint = color.copy(alpha = .36f)
-        val fade = minOf(20.dp.toPx(), available)
-        val brush = when {
-            start == 0f || fade <= 0f -> SolidColor(tint)
-            rtl -> Brush.horizontalGradient(listOf(tint, Color.Transparent), available - fade, available)
-            else -> Brush.horizontalGradient(listOf(Color.Transparent, tint), 0f, fade)
-        }
+        val brush = SolidColor(color.copy(alpha = .36f))
         onDrawWithContent {
             drawContent()
             if (motion.frame == 0 || available <= 0f) return@onDrawWithContent

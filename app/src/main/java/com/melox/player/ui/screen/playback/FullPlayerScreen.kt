@@ -840,9 +840,7 @@ internal fun FullPlayerScreen(
                             safeStart = playerSafeStart,
                             safeEnd = playerSafeEnd,
                             verticalInsets = playerSafeTop + playerSafeBottom,
-                            artwork = if (immersiveArtwork && immersiveLayout == PlayerLayout.COMPACT_LANDSCAPE) {
-                                currentFrame
-                            } else Rect.Zero,
+                            immersiveArtwork = immersiveArtwork,
                         ),
                     ),
             ) {

@@ -79,7 +79,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Background
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Lock
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.layout.DialogDefaults
@@ -509,7 +509,7 @@ private fun DesktopLyricsControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DesktopLyricsCornerButton(
-            icon = MiuixIcons.Symbol.Close1.toImageVector(),
+            icon = MiuixIcons.Symbol.Close.toImageVector(),
             description = R.string.lyrics_desktop_close,
             onClick = onDisableLyrics,
         )

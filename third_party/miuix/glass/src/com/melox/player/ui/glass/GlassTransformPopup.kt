@@ -3,6 +3,8 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.GlassShadow
 import androidx.compose.animation.core.animateFloat
@@ -12,8 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -281,16 +281,8 @@ fun BoxScope.GlassTransformPopup(
         animationSpec = GlassMotion.secondaryPopupMask(stacked),
         label = "glassTransformMask",
     )
-    var hasBeenShown by remember { mutableStateOf(false) }
-    val dismissFinished by rememberUpdatedState(onDismissFinished)
-    LaunchedEffect(show, transition.currentState, transition.isRunning) {
-        if (show) hasBeenShown = true
-        else if (hasBeenShown && !transition.currentState && !transition.isRunning) {
-            hasBeenShown = false
-            dismissFinished?.invoke()
-        }
-    }
     val active = show || transition.currentState || transition.isRunning
+    PopupDismissEffect(show, active, onDismissFinished)
     val backProgress = rememberGlassPopupBackProgress(
         show = show,
         active = active,

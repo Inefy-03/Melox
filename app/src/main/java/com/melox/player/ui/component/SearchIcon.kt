@@ -13,4 +13,4 @@ internal val glassSearchIcon: ImageVector
     get() = MiuixIcons.Symbol.Search.toImageVector()
 
 internal val glassCloseIcon: ImageVector
-    get() = MiuixIcons.Symbol.Close1.toImageVector()
+    get() = MiuixIcons.Symbol.Close.toImageVector()

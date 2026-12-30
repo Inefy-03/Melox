@@ -1,7 +1,7 @@
 # Miuix Android Integration
 
-Melox resolves [Miuix `0.9.5-rc07`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc07)
-from upstream commit `fd21be92e00c385788c02f24e6f3eb75209f5a6f`.
+Melox resolves [Miuix `0.9.5-rc08`](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc08)
+from upstream commit `14a5fe7c8f897f65f3041bc3348b19a1b7fc89cd`.
 The bundled `maven/` repository mirrors nine Android AARs and their Android
 and multiplatform POMs and Gradle module metadata from Maven Central.
 Compose is aligned
@@ -53,7 +53,7 @@ executable and `--offline` when dependencies are already cached.
 
 ## Compatibility
 
-Miuix RC07 requires Android compile SDK 37.2 and Compose 1.13.0.
+Miuix RC08 requires Android compile SDK 37.2 and Compose 1.13.0.
 Melox targets API 37 with minimum API 28. The AndroidX Compose UI AAR carries
 the [detached-owner fix](../compose-ui/README.md) on the matching version.
 `verify_binary_compat.py BASELINE_AAR CANDIDATE_AAR DEPENDENCY_AAR...`
@@ -94,7 +94,7 @@ Their 35 dp height and 12 dp spacing extend the header independently of the
 20 dp progressive blur radius and 18 dp overhang. The rail keeps Melox's
 ordered destinations, divider and secondary parent selection.
 
-Settings call the RC07 GlassDropdownPreference directly. The root scaffold
+Settings call the RC08 GlassDropdownPreference directly. The root scaffold
 tracks hosted popups for backdrop capture. Icon menus use the stock anchor
 rebound and release Back on dismissal. Glass
 silhouettes use the material module's GlassShape, GlassSilhouetteSdf and

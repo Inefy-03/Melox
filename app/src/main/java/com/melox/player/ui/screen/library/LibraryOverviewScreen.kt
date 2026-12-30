@@ -150,7 +150,7 @@ internal fun LibraryOverviewScreen(
 @Composable
 private fun LibraryPreviewEmptyCard(section: Int, modifier: Modifier = Modifier) {
     val title = listOf(R.string.album_empty, R.string.artist_empty, R.string.folder_empty)[section]
-    val icon = listOf(MiuixIcons.Symbol.Album2.toImageVector(), MiuixIcons.Symbol.AccountsSync.toImageVector(), MiuixIcons.Symbol.FolderFill.toImageVector())[section]
+    val icon = listOf(MiuixIcons.Symbol.Album.toImageVector(), MiuixIcons.Symbol.ContactsFill.toImageVector(), MiuixIcons.Symbol.FolderFill.toImageVector())[section]
     PageCard(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = LibraryPreviewBottomPadding), cornerRadius = 20.dp) {
         HomeEmptyCardContent(icon, stringResource(title), stringResource(R.string.library_preview_empty_description))
         HomeEmptyActionRow(

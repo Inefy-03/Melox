@@ -6,6 +6,11 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.upstream.glass.dynamicGlassMaterial
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.EdgeStroke
@@ -74,7 +79,6 @@ import top.yukonga.miuix.kmp.glass.GlassMotion as OfficialGlassMotion
 import top.yukonga.miuix.kmp.glass.internal.GlassHeaderContext as OfficialTopAppBarContext
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults as OfficialTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext as LocalOfficialTopAppBarContext
-import top.yukonga.miuix.kmp.material.GlassDefaults as OfficialGlassDefaults
 import top.yukonga.miuix.kmp.material.withUnderlayBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
@@ -540,7 +544,7 @@ fun GlassTopAppBar(
                 alpha = alpha,
                 materialProgress = materialProgress,
                 keepMaterial = keepMaterial,
-                style = OfficialGlassDefaults.Style,
+                style = GlassDefaults.Style,
                 size = buttonSize,
                 shape = buttonShape,
                 fill = fill,

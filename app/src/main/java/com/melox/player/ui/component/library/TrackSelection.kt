@@ -41,7 +41,7 @@ fun SelectionNavigationIconAnimatedContent(
         if (selectionActive) {
             IconButton(onClick = onCloseSelection) {
                 Icon(
-                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                    imageVector = MiuixIcons.Symbol.Close.toImageVector(),
                     contentDescription = stringResource(R.string.close),
                     modifier = Modifier.topBarIconSize(),
                 )

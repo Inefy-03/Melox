@@ -287,7 +287,7 @@ fun TrackActionsOverlay(
                     onGoToAlbum?.let { goToAlbum ->
                         selectedTrack.album?.let { albumName ->
                             TrackAction(
-                                icon = MiuixIcons.Symbol.Album2.toImageVector(),
+                                icon = MiuixIcons.Symbol.Album.toImageVector(),
                                 text = stringResource(
                                     R.string.music_album_label,
                                     albumName,
@@ -309,7 +309,7 @@ fun TrackActionsOverlay(
                             selectedArtistGroups.isNotEmpty()
                         }?.let { artistName ->
                             TrackAction(
-                                icon = MiuixIcons.Symbol.AccountsSync.toImageVector(),
+                                icon = MiuixIcons.Symbol.ContactsFill.toImageVector(),
                                 text = stringResource(
                                     R.string.music_artist_label,
                                     artistName,
@@ -703,7 +703,7 @@ private fun TrackAction(
 private fun BottomSheetCloseButton(onClick: () -> Unit) {
     BottomSheetHeaderButton(onClick = onClick, progressiveHeader = true) {
         MiuixIcon(
-            imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+            imageVector = MiuixIcons.Symbol.Close.toImageVector(),
             modifier = Modifier.size(28.dp),
             contentDescription = stringResource(R.string.close),
             tint = MiuixTheme.colorScheme.onSurface,

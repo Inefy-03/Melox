@@ -47,7 +47,7 @@ internal enum class OutputKind(val fallback: Int, val icon: VariableSymbol) {
     GLASSES(R.string.output_glasses, MiuixIcons.Symbol.Glasses),
     GAME_CONSOLE(R.string.output_console, MiuixIcons.Symbol.GameConsole),
     HEARING_AID(R.string.output_hearing_aid, MiuixIcons.Symbol.HearingAid),
-    OTHER(R.string.output_other, MiuixIcons.Symbol.XiaoaiMemory),
+    OTHER(R.string.output_other, MiuixIcons.Symbol.XiaoAiMemory),
 }
 
 internal data class PlaybackDevice(val kind: OutputKind, val name: String? = null)

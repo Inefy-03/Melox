@@ -92,7 +92,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -387,7 +387,7 @@ class NavigationBarInteractionTest {
                             GlassPortraitPlayerScaffold(
                                 selectedTab = 0,
                                 onTabSelected = { navigationSelections.incrementAndGet() },
-                                navigationItems = listOf(NavigationItem("Home", MiuixIcons.Symbol.HomeScreen.toImageVector())),
+                                navigationItems = listOf(NavigationItem("Home", MiuixIcons.Symbol.HomeFill.toImageVector())),
                                 blurEnabled = false,
                                 effectsSupported = false,
                                 isDark = false,
@@ -888,7 +888,7 @@ class NavigationBarInteractionTest {
                                         }
                                     if (selectOnRelease) {
                                         OfficialGlassNavigationBar(
-                                            items = List(3) { OfficialGlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "Tab $it") },
+                                            items = List(3) { OfficialGlassNavigationItem(MiuixIcons.Symbol.HomeFill.toImageVector(), "Tab $it") },
                                             selectedIndex = fixture.selected.intValue,
                                             onSelect = {
                                                 fixture.selections += it
@@ -903,7 +903,7 @@ class NavigationBarInteractionTest {
                                         )
                                     } else {
                                         GlassNavigationBar(
-                                            items = List(3) { GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "Tab $it") },
+                                            items = List(3) { GlassNavigationItem(MiuixIcons.Symbol.HomeFill.toImageVector(), "Tab $it") },
                                             selectedIndex = fixture.selected.intValue,
                                             onSelect = {
                                                 fixture.selections += it

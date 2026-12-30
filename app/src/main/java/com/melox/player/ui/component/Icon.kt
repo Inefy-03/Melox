@@ -21,13 +21,13 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
-import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Music
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 internal val filledMusic1: ImageVector by lazy {
-    val original = MiuixIcons.Symbol.Music1.toImageVector()
+    val original = MiuixIcons.Symbol.Music.toImageVector()
     val originalPath = original.root[0] as VectorPath
     val outerContour = originalPath.pathData.takeWhile { it != PathNode.Close } + PathNode.Close
     ImageVector.Builder(

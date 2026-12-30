@@ -1,10 +1,11 @@
 // Copyright 2025, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Miuix 0.9.4 NumberPicker to expose the visible value at timer start.
+// Adapted from Miuix 0.9.5-rc08 NumberPicker to expose the visible value at timer start.
 
 package com.melox.player.ui.screen.playback
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.Orientation
@@ -50,6 +51,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal const val TimerVisibleItems = 3
+
 @Stable
 internal class TimerNumberPickerState(initialValue: Int, val range: IntRange) {
     var position by mutableFloatStateOf(initialValue.coerceIn(range).toFloat())
@@ -68,31 +71,44 @@ internal class TimerNumberPickerState(initialValue: Int, val range: IntRange) {
         return range.first + ((index - range.first) % count + count) % count
     }
 
-    fun beginDrag() {
+    var selectedValue by mutableIntStateOf(value)
+        private set
+
+    private fun select(target: Int, onValueChange: (Int) -> Unit) {
+        if (selectedValue == target) return
+        selectedValue = target
+        onValueChange(target)
+    }
+
+    fun beginDrag(onValueChange: (Int) -> Unit = {}) {
         if (inputLocked) return
         motion?.cancel()
         isScrolling = true
+        select(value, onValueChange)
     }
 
     fun dragBy(delta: Float, itemHeight: Int) {
         if (!inputLocked && itemHeight > 0) position -= delta / itemHeight
     }
 
-    fun fling(scope: CoroutineScope, velocity: Float, onSettled: (Int) -> Unit) {
+    fun fling(scope: CoroutineScope, velocity: Float, onValueChange: (Int) -> Unit) {
         if (inputLocked) return
         motion?.cancel()
+        val start = position
+        val decay = exponentialDecay<Float>(frictionMultiplier = 2f)
+        val target = decay.calculateTargetValue(start, velocity).roundToInt()
+        select(valueAt(target), onValueChange)
         motion = scope.launch {
-            val animation = Animatable(position)
-            animation.animateDecay(velocity, exponentialDecay(frictionMultiplier = 2f)) {
+            val animation = Animatable(start)
+            animation.animateDecay(velocity, decay) {
                 position = value
             }
             animation.animateTo(
-                animation.value.roundToInt().toFloat(),
+                target.toFloat(),
                 spring(dampingRatio = 1f, stiffness = 400f),
             ) { position = value }
             position = value.toFloat()
             isScrolling = false
-            onSettled(value)
         }
     }
 
@@ -103,7 +119,8 @@ internal class TimerNumberPickerState(initialValue: Int, val range: IntRange) {
         isScrolling = false
         val target = position.roundToInt().toFloat()
         startTargetPosition = target
-        return valueAt(target.toInt())
+        selectedValue = valueAt(target.toInt())
+        return selectedValue
     }
 
     suspend fun alignForStart(): Int {
@@ -149,18 +166,19 @@ internal fun TimerNumberPicker(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(NumberPickerDefaults.ItemHeight * 3)
+            .height(NumberPickerDefaults.ItemHeight * TimerVisibleItems)
             .clipToBounds()
             .semantics {
                 contentDescription = "${state.value.toString().padStart(2, '0')}, " +
                     "${state.range.first} - ${state.range.last}"
             }
-            .onSizeChanged { itemHeightPx = it.height / 3 }
+            .onSizeChanged { itemHeightPx = it.height / TimerVisibleItems }
             .draggable(
                 orientation = Orientation.Vertical,
                 state = draggableState,
                 enabled = enabled && !state.inputLocked,
-                onDragStarted = { state.beginDrag() },
+                startDragImmediately = state.isScrolling,
+                onDragStarted = { state.beginDrag(currentOnValueChange) },
                 onDragStopped = { velocity ->
                     if (currentEnabled && itemHeightPx > 0) {
                         state.fling(scope, -velocity / itemHeightPx) { currentOnValueChange(it) }

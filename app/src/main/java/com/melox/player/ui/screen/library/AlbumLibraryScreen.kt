@@ -143,7 +143,7 @@ fun AlbumLibraryScreen(
                             query = query,
                             emptyMessageRes = R.string.album_empty,
                             noSearchResultsRes = R.string.album_no_search_results,
-                            icon = MiuixIcons.Symbol.Album2.toImageVector(),
+                            icon = MiuixIcons.Symbol.Album.toImageVector(),
                         )
                     }
                 }

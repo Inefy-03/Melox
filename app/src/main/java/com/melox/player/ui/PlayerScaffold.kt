@@ -5,8 +5,8 @@ import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.FolderFill
-import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
-import top.yukonga.miuix.kmp.icon.symbol.Album2
+import top.yukonga.miuix.kmp.icon.symbol.ContactsFill
+import top.yukonga.miuix.kmp.icon.symbol.Album
 import top.yukonga.miuix.kmp.icon.symbol.Item
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import androidx.compose.runtime.getValue
@@ -183,13 +183,13 @@ internal fun rootNavigationItems(tabs: List<BottomBarTab>): List<NavigationItem>
     val label = stringResource(tab.navigationLabelRes)
     val icon = remember(tab) {
         when (tab) {
-            BottomBarTab.HOME -> MiuixIcons.Symbol.HomeScreen.toImageVector()
+            BottomBarTab.HOME -> MiuixIcons.Symbol.HomeFill.toImageVector()
             BottomBarTab.SONGS -> filledMusic1
-            BottomBarTab.LIBRARY -> MiuixIcons.Symbol.Album1.toImageVector()
-            BottomBarTab.SETTINGS -> MiuixIcons.Symbol.AppSettings.toImageVector()
+            BottomBarTab.LIBRARY -> MiuixIcons.Symbol.SmartAlbum.toImageVector()
+            BottomBarTab.SETTINGS -> MiuixIcons.Symbol.SettingsFill.toImageVector()
             BottomBarTab.PLAYLISTS -> MiuixIcons.Symbol.Item.toImageVector()
-            BottomBarTab.ALBUMS -> MiuixIcons.Symbol.Album2.toImageVector()
-            BottomBarTab.ARTISTS -> MiuixIcons.Symbol.AccountsSync.toImageVector()
+            BottomBarTab.ALBUMS -> MiuixIcons.Symbol.Album.toImageVector()
+            BottomBarTab.ARTISTS -> MiuixIcons.Symbol.ContactsFill.toImageVector()
             BottomBarTab.FOLDERS -> MiuixIcons.Symbol.FolderFill.toImageVector()
         }
     }

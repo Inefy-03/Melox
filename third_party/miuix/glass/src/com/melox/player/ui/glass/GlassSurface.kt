@@ -3,13 +3,13 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -47,7 +47,7 @@ fun glassSurface(
         stroke = visuals.stroke,
         shadow = visuals.shadow,
         shading = false,
-        fallback = Modifier.clip(providedShape).background(visuals.containerColor),
+        fallback = Modifier.background(visuals.containerColor),
     )
 }
 

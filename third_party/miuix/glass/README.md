@@ -1,5 +1,13 @@
 # Miuix Glass source integration
 
+## RC08 runtime integration
+
+Both Glass adapter packages use the published Material types and Glass rendering
+pipeline, including optimized color blending and the three-layer limit per
+generic pass. Navigation uses the RC08 badge bounds and bar fallback. Local
+popups share a dismissal effect that records a committed opening and waits
+for the corresponding exit animation before notifying the host.
+
 ## RC04 runtime integration (2026-12-03)
 
 Melox compiles its retained Glass adapters against the published Miuix RC04

@@ -8,9 +8,9 @@ import com.melox.player.widget.WidgetSkipIconDp
 import com.melox.player.widget.WidgetCompactToggleIconDp
 import com.melox.player.widget.WidgetToggleIconDp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.NextFill
+import top.yukonga.miuix.kmp.icon.symbol.SkipNextFill
 import top.yukonga.miuix.kmp.icon.symbol.PauseFill
-import top.yukonga.miuix.kmp.icon.symbol.PreviousFill
+import top.yukonga.miuix.kmp.icon.symbol.SkipPreviousFill
 import com.melox.player.widget.barCoverGeometry
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -303,13 +303,13 @@ private fun XiaomiCompactPreviewBody(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                PreviewControl(MiuixIcons.Symbol.PreviousFill, iconTint, WidgetSkipIconDp.dp)
+                PreviewControl(MiuixIcons.Symbol.SkipPreviousFill, iconTint, WidgetSkipIconDp.dp)
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetToggleIconDp.dp)
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp)
+                PreviewControl(MiuixIcons.Symbol.SkipNextFill, iconTint, WidgetSkipIconDp.dp)
             }
         }
     }
@@ -366,13 +366,13 @@ private fun XiaomiWidePreviewBody(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewControl(MiuixIcons.Symbol.PreviousFill, iconTint, WidgetSkipIconDp.dp)
+                        PreviewControl(MiuixIcons.Symbol.SkipPreviousFill, iconTint, WidgetSkipIconDp.dp)
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetToggleIconDp.dp)
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp)
+                        PreviewControl(MiuixIcons.Symbol.SkipNextFill, iconTint, WidgetSkipIconDp.dp)
                     }
                 }
             }
@@ -455,7 +455,7 @@ private fun XiaomiBarCoverPreviewBody(
                 PreviewControl(MiuixIcons.Symbol.PauseFill, iconTint, WidgetSkipIconDp.dp, Modifier.offset(x = offsets.first.dp))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                PreviewControl(MiuixIcons.Symbol.NextFill, iconTint, WidgetSkipIconDp.dp, Modifier.offset(x = offsets.second.dp))
+                PreviewControl(MiuixIcons.Symbol.SkipNextFill, iconTint, WidgetSkipIconDp.dp, Modifier.offset(x = offsets.second.dp))
             }
         }
     }
@@ -514,13 +514,13 @@ private fun ClassicXiaomiWidePreview(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewControl(MiuixIcons.Symbol.PreviousFill, foreground, WidgetSkipIconDp.dp)
+                        PreviewControl(MiuixIcons.Symbol.SkipPreviousFill, foreground, WidgetSkipIconDp.dp)
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         PreviewControl(MiuixIcons.Symbol.PauseFill, foreground, WidgetToggleIconDp.dp)
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        PreviewControl(MiuixIcons.Symbol.NextFill, foreground, WidgetSkipIconDp.dp)
+                        PreviewControl(MiuixIcons.Symbol.SkipNextFill, foreground, WidgetSkipIconDp.dp)
                     }
                 }
             }

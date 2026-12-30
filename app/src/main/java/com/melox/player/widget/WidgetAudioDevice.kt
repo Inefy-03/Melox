@@ -16,10 +16,10 @@ import com.melox.player.R
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.melox.player.playback.OutputKind
-import top.yukonga.miuix.kmp.icon.symbol.PreviousFill
+import top.yukonga.miuix.kmp.icon.symbol.SkipPreviousFill
 import top.yukonga.miuix.kmp.icon.symbol.PlayFill
 import top.yukonga.miuix.kmp.icon.symbol.PauseFill
-import top.yukonga.miuix.kmp.icon.symbol.NextFill
+import top.yukonga.miuix.kmp.icon.symbol.SkipNextFill
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -84,8 +84,8 @@ internal fun RemoteViews.bindPlaybackIcons(context: Context, playing: Boolean) {
         else -> WidgetToggleIconDp
     })
     if (compact || barTitle) return
-    if (!bar) bind(R.id.widget_previous, MiuixIcons.Symbol.PreviousFill, WidgetSkipIconDp)
-    bind(R.id.widget_next, MiuixIcons.Symbol.NextFill, WidgetSkipIconDp)
+    if (!bar) bind(R.id.widget_previous, MiuixIcons.Symbol.SkipPreviousFill, WidgetSkipIconDp)
+    bind(R.id.widget_next, MiuixIcons.Symbol.SkipNextFill, WidgetSkipIconDp)
 }
 
 internal object WidgetIcons {
@@ -102,7 +102,7 @@ internal object WidgetIcons {
 
     val pauseBounds by lazy { horizontalBounds(MiuixIcons.Symbol.PauseFill) }
     val playBounds by lazy { horizontalBounds(MiuixIcons.Symbol.PlayFill) }
-    val nextBounds by lazy { horizontalBounds(MiuixIcons.Symbol.NextFill) }
+    val nextBounds by lazy { horizontalBounds(MiuixIcons.Symbol.SkipNextFill) }
 
 
     private const val TAG = "PlaybackWidget"

@@ -1157,7 +1157,7 @@ internal fun MeloxApp(
                     layoutKey = split,
                     actions = {
                         if (!overview) {
-                            val sortIcon = if (split) MiuixIcons.Symbol.Sort1.toImageVector()
+                            val sortIcon = if (split) MiuixIcons.Symbol.Sort.toImageVector()
                             else MiuixIcons.Symbol.Tune.toImageVector()
                             val searchLabel = when (section) {
                                 LIBRARY_ARTISTS_TAB_INDEX -> stringResource(R.string.artist_search_hint)

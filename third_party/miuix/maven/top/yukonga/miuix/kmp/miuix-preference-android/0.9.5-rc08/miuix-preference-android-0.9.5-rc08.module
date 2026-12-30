@@ -1,0 +1,137 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../miuix-preference/0.9.5-rc08/miuix-preference-0.9.5-rc08.module",
+    "group": "top.yukonga.miuix.kmp",
+    "module": "miuix-preference",
+    "version": "0.9.5-rc08",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-ui",
+          "version": {
+            "requires": "0.9.5-rc08"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-preference.aar",
+          "url": "miuix-preference-android-0.9.5-rc08.aar",
+          "size": 278765,
+          "sha512": "db3dc60ac78d00a6b97e5a30d26bcbf7068d97da5c5743e055d5a2adaaed86727bd69a86988ea2de7edf22d524b083f5a2e6cb22d3c0b6af0313115088918a1a",
+          "sha256": "1dec4b6d3fd8d41197453e774a4b2c776b14c44ddc7afcdf3ff6f47a96681586",
+          "sha1": "dddc72223b76118603f5c82e3b72b17c5d805062",
+          "md5": "a9a7e4ba47c927dede4d64b6c2f89052"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-ui",
+          "version": {
+            "requires": "0.9.5-rc08"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.13.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "top.yukonga.miuix.kmp",
+          "module": "miuix-icons-symbol",
+          "version": {
+            "requires": "0.9.5-rc08"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "miuix-preference.aar",
+          "url": "miuix-preference-android-0.9.5-rc08.aar",
+          "size": 278765,
+          "sha512": "db3dc60ac78d00a6b97e5a30d26bcbf7068d97da5c5743e055d5a2adaaed86727bd69a86988ea2de7edf22d524b083f5a2e6cb22d3c0b6af0313115088918a1a",
+          "sha256": "1dec4b6d3fd8d41197453e774a4b2c776b14c44ddc7afcdf3ff6f47a96681586",
+          "sha1": "dddc72223b76118603f5c82e3b72b17c5d805062",
+          "md5": "a9a7e4ba47c927dede4d64b6c2f89052"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "miuix-preference-android-0.9.5-rc08-sources.jar",
+          "url": "miuix-preference-android-0.9.5-rc08-sources.jar",
+          "size": 39974,
+          "sha512": "4554f36583c51a19afa9bd8eb1646aaa0cae0274978077586bcca1871dba298cb0cf2cbf655e33af10f189e61ca95e91a689f010b7d20f9403545678e90c8116",
+          "sha256": "a3dbf340f95fe95cc1b5dada3449088dd482e70e386e48c37ae38fc087550cdf",
+          "sha1": "7ea091a1e42b0325a5cea9a102a2c6889d860350",
+          "md5": "dc6e007bb994795a1971f4063944bf4d"
+        }
+      ]
+    }
+  ]
+}

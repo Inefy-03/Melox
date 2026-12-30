@@ -176,7 +176,7 @@ private fun BlockedFolderRow(path: String, displayPath: String, onRemove: () -> 
         }
         IconButton(onClick = onRemove, glassEnabled = false) {
             Icon(
-                imageVector = MiuixIcons.Symbol.Remove2.toImageVector(),
+                imageVector = MiuixIcons.Symbol.RemoveCircle.toImageVector(),
                 contentDescription = stringResource(R.string.scan_remove_blocked_folder_title),
             )
         }

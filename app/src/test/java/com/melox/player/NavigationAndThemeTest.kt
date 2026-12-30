@@ -54,7 +54,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Music
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
@@ -166,7 +166,7 @@ class NavigationAndThemeTest {
 
     @Test
     fun filledMusicIconPreservesTheSymbolOuterContourAndFillsBothNotes() {
-        val original = MiuixIcons.Symbol.Music1.toImageVector().root[0] as VectorPath
+        val original = MiuixIcons.Symbol.Music.toImageVector().root[0] as VectorPath
         val filled = filledMusic1.root[0] as VectorPath
         assertEquals(3, original.pathData.count { it == PathNode.Close })
         assertEquals(1, filled.pathData.count { it == PathNode.Close })

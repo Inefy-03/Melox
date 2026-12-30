@@ -3,6 +3,11 @@
 
 package com.melox.player.ui.glass
 
+import top.yukonga.miuix.kmp.upstream.glass.dynamicGlassMaterial
+import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.EdgeStroke
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -222,6 +228,7 @@ fun BoxScope.GlassPopup(
             visuals = visuals,
             cornerRadius = cornerRadius,
             contentPadding = contentPadding,
+            onDismissFinished = onDismissFinished,
             content = content,
         )
         return
@@ -241,15 +248,7 @@ fun BoxScope.GlassPopup(
         animationSpec = GlassMotion.popupMorphBlur(),
         label = "glassPopupBlur",
     )
-    var hasBeenShown by remember { mutableStateOf(false) }
-    val dismissFinished by rememberUpdatedState(onDismissFinished)
-    LaunchedEffect(show, fade, progress.value) {
-        if (show) hasBeenShown = true
-        else if (hasBeenShown && fade <= 0.001f && progress.value <= 0.001f) {
-            hasBeenShown = false
-            dismissFinished?.invoke()
-        }
-    }
+    PopupDismissEffect(show, fade > 0.001f || progress.value > 0.001f, onDismissFinished)
     val active by remember(show, progress) {
         derivedStateOf { progress.value > 0.001f || show }
     }
@@ -438,6 +437,21 @@ fun GlassPopupItem(
                     .graphicsLayer { rotationZ = arrowRotation() },
                 tint = summaryColor,
             )
+        }
+    }
+}
+
+@Composable
+internal fun PopupDismissEffect(show: Boolean, active: Boolean, onDismissFinished: (() -> Unit)?) {
+    val onFinished by rememberUpdatedState(onDismissFinished)
+    var hasOpened by remember { mutableStateOf(false) }
+    SideEffect {
+        if (show) hasOpened = true
+    }
+    LaunchedEffect(show, active) {
+        if (!show && hasOpened && !active) {
+            hasOpened = false
+            onFinished?.invoke()
         }
     }
 }

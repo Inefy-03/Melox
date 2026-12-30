@@ -58,7 +58,7 @@ class PlaybackOptionsTest {
             OutputKind.WIRED to "Earphones",
             OutputKind.HDMI to "WiredHdmi",
             OutputKind.EXTERNAL_PHONE to "PhoneBackupRestore",
-            OutputKind.OTHER to "XiaoaiMemory",
+            OutputKind.OTHER to "XiaoAiMemory",
         )) {
             assertEquals(symbol, kind.icon.name)
             assertEquals(symbol, kind.widgetSymbol?.name)
@@ -481,20 +481,27 @@ class PlaybackOptionsTest {
         },
     ) {
         val picker = TimerNumberPickerState(10, 0..59)
-        var staleCommit = false
+        val changes = mutableListOf<Int>()
         picker.beginDrag()
         picker.dragBy(-75f, 45)
-        picker.fling(this, 12f) { staleCommit = true }
+        picker.fling(this, 12f) { changes += it }
+        assertEquals(listOf(13), changes)
+        assertEquals(12, picker.value)
+        picker.beginDrag { changes += it }
+        assertEquals(listOf(13, 12), changes)
+        picker.fling(this, 12f) { changes += it }
+        assertEquals(listOf(13, 12, 13), changes)
         repeat(5) { yield() }
         val positionBeforeCapture = picker.position
         val targetPosition = positionBeforeCapture.roundToInt().toFloat()
         val captured = picker.captureForStart()
-        picker.fling(this, 50f) { staleCommit = true }
+        picker.fling(this, 50f) { changes += it }
         assertEquals(captured, picker.value)
         assertEquals(positionBeforeCapture, picker.position, 0f)
         assertEquals(captured, picker.alignForStart())
         assertEquals(targetPosition, picker.position, 0f)
-        assertEquals(false, staleCommit)
+        assertEquals(listOf(13, 12, 13), changes)
+        assertEquals(captured, picker.selectedValue)
         assertEquals(false, picker.isScrolling)
     }
 

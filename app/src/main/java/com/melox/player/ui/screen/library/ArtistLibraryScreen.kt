@@ -96,7 +96,7 @@ fun ArtistLibraryScreen(
                             query = query,
                             emptyMessageRes = R.string.artist_empty,
                             noSearchResultsRes = R.string.artist_no_search_results,
-                            icon = MiuixIcons.Symbol.AccountsSync.toImageVector(),
+                            icon = MiuixIcons.Symbol.ContactsFill.toImageVector(),
                         )
                     }
                 }

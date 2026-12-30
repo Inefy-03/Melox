@@ -11,13 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -25,7 +19,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.blur.Backdrop
 
 /**
@@ -89,17 +82,7 @@ fun BoxScope.GlassSecondaryPopup(
             }
         }
     }
-    val onFinished by rememberUpdatedState(onDismissFinished)
-    var hasOpened by remember { mutableStateOf(false) }
-    LaunchedEffect(show) {
-        if (show) {
-            hasOpened = true
-        } else if (hasOpened) {
-            snapshotFlow { state.isIdle }.first { it }
-            hasOpened = false
-            onFinished?.invoke()
-        }
-    }
+    PopupDismissEffect(show, active, onDismissFinished)
     if (!active) return
     val direction = LocalLayoutDirection.current
     val source = materialAnchor?.surface

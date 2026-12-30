@@ -1,17 +1,21 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(InternalGraphicsResourceApi::class)
+@file:OptIn(InternalGraphicsResourceApi::class, InternalNavigationBarApi::class)
+
+@file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package top.yukonga.miuix.kmp.upstream.glass
 
+import top.yukonga.miuix.kmp.basic.badgeBounds
+import top.yukonga.miuix.kmp.internal.InternalNavigationBarApi
+import top.yukonga.miuix.kmp.glass.glassBarFallback
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -468,11 +472,7 @@ fun GlassNavigationBar(
                     stroke = stroke,
                     shadow = shadow,
                     shading = false,
-                    fallback = if (backdrop == null || !isRuntimeShaderSupported()) {
-                        Modifier.background(MiuixTheme.colorScheme.surfaceContainer)
-                    } else {
-                        null
-                    },
+                    fallback = glassBarFallback(backdrop),
                 )
                 .onSizeChanged { barWidthState.intValue = it.width }
                 .then(
@@ -674,6 +674,7 @@ private fun androidx.compose.foundation.layout.RowScope.GlassNavigationBarItemCo
         modifier = Modifier
             .weight(1f)
             .heightIn(min = height)
+            .then(if (item.badge != null) Modifier.badgeBounds() else Modifier)
             .graphicsLayer { this.alpha = pressAlpha.value }
             .padding(
                 horizontal = GlassNavigationBarDefaults.IndicatorOverhang,

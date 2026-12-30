@@ -163,8 +163,8 @@ internal fun SleepTimerSheet(
             secondPicker.unlock()
         }
     }
-    val pickerDuration = {
-        hourPicker.value * 3600 + minutePicker.value * 60 + secondPicker.value
+    val onPickerChange: (Int) -> Unit = {
+        onTimerSecondsChange(hourPicker.selectedValue * 3600 + minutePicker.selectedValue * 60 + secondPicker.selectedValue)
     }
     var lastActiveTimerSeconds by remember(show) {
         mutableIntStateOf(timerState.remainingSeconds)
@@ -182,13 +182,13 @@ internal fun SleepTimerSheet(
             lastActiveTimerWasExtended = timerState.extending
         }
     }
-    val selectedTimerSeconds = pickerDuration()
+    val selectedTimerSeconds = hourPicker.value * 3600 + minutePicker.value * 60 + secondPicker.value
     val timerCollapseProgress by animateFloatAsState(
         targetValue = if (timerState.active) 1f else 0f,
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "timerCollapse",
     )
-    val expandedTimerHeight = NumberPickerDefaults.ItemHeight * 3 + 24.dp
+    val expandedTimerHeight = NumberPickerDefaults.ItemHeight * TimerVisibleItems + 24.dp
     val collapsedTimerHeight = 64.dp
     val timerCardHeight = expandedTimerHeight +
         (collapsedTimerHeight - expandedTimerHeight) * timerCollapseProgress
@@ -233,21 +233,21 @@ internal fun SleepTimerSheet(
                     ) {
                         TimerNumberPicker(
                             state = hourPicker,
-                            onValueChange = { onTimerSecondsChange(pickerDuration()) },
+                            onValueChange = onPickerChange,
                             modifier = Modifier.weight(1f),
                             enabled = !timerState.active,
                         )
                         TimerSeparator()
                         TimerNumberPicker(
                             state = minutePicker,
-                            onValueChange = { onTimerSecondsChange(pickerDuration()) },
+                            onValueChange = onPickerChange,
                             modifier = Modifier.weight(1f),
                             enabled = !timerState.active,
                         )
                         TimerSeparator()
                         TimerNumberPicker(
                             state = secondPicker,
-                            onValueChange = { onTimerSecondsChange(pickerDuration()) },
+                            onValueChange = onPickerChange,
                             modifier = Modifier.weight(1f),
                             enabled = !timerState.active,
                         )

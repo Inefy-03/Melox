@@ -2,6 +2,8 @@ package com.melox.player
 
 import android.media.AudioDeviceInfo
 import com.melox.player.playback.OutputKind
+import com.melox.player.playback.PlaybackDevice
+import com.melox.player.playback.resolvePlaybackDevice
 import com.melox.player.playback.refineBluetooth
 import com.melox.player.widget.widgetSymbol
 import com.melox.player.ui.builtInOutputKind
@@ -29,6 +31,7 @@ import com.melox.player.ui.screen.playback.formatTimerDuration
 import com.melox.player.ui.screen.playback.formatTimerExtension
 import com.melox.player.ui.screen.playback.TimerNumberPickerState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +76,93 @@ class PlaybackOptionsTest {
         assertEquals(OutputKind.HEADPHONES, refineBluetooth(OutputKind.HEADPHONES, "Soundcore"))
         assertEquals(OutputKind.BAND, refineBluetooth(OutputKind.WATCH, "Smart Band 9"))
         assertEquals(OutputKind.BLUETOOTH, refineBluetooth(OutputKind.BLUETOOTH, "Scarlet"))
+    }
+
+    @Test
+    fun switchingHeadphonesFollowsTheAudioTrackWhileSystemRoutesCatchUp() {
+        val old = PlaybackDevice(OutputKind.BLUETOOTH, "AirPods Pro")
+        val current = PlaybackDevice(OutputKind.BLUETOOTH, "WF-1000XM5")
+        val devices = listOf(
+            resolvePlaybackDevice(old, null, old, old),
+            resolvePlaybackDevice(current, null, old, old),
+            resolvePlaybackDevice(current, null, current, old),
+        )
+        val first = PlaybackDevice(OutputKind.HEADPHONES, old.name)
+        val second = PlaybackDevice(OutputKind.HEADPHONES, current.name)
+        assertEquals(listOf(first, second, second), devices)
+    }
+
+    @Test
+    fun bluetoothOutputUsesRouteNamesWithoutAnAudioTrackAndIgnoresStaleCategories() {
+        val route = PlaybackDevice(OutputKind.BLUETOOTH, "AirPods Pro")
+        val headphones = PlaybackDevice(OutputKind.HEADPHONES, route.name)
+        assertEquals(headphones, resolvePlaybackDevice(null, null, route, route.copy(name = "Previous")))
+        assertEquals(headphones, resolvePlaybackDevice(null, null, null, route))
+        val speaker = PlaybackDevice(OutputKind.SPEAKER, "Kitchen")
+        assertEquals(headphones, resolvePlaybackDevice(route, null, speaker, null))
+        assertEquals(speaker, resolvePlaybackDevice(route.copy(name = speaker.name), null, speaker, null))
+    }
+
+    @Test
+    fun playingAndPausedSwitchesIgnoreStaleRoutesForEveryExternalOutput() {
+        for (kind in OutputKind.entries - setOf(OutputKind.PHONE, OutputKind.FOLD, OutputKind.PAD)) {
+            val old = PlaybackDevice(kind, "First", portId = 1)
+            val next = PlaybackDevice(kind, "Second", portId = 2)
+            val connected = listOf(old, next)
+            assertEquals(next, resolvePlaybackDevice(next, old, old, old, connected))
+            assertEquals(next, resolvePlaybackDevice(null, next, old, old, connected))
+            val unnamed = next.copy(name = null)
+            assertEquals(unnamed, resolvePlaybackDevice(unnamed, null, old, old, listOf(old, unnamed)))
+            assertEquals(unnamed, resolvePlaybackDevice(null, unnamed, old, old, listOf(old, unnamed)))
+        }
+    }
+
+    @Test
+    fun identicalLabelsKeepPortIdentityAndReusedPortsCannotInheritNames() {
+        val first = PlaybackDevice(OutputKind.USB, "DAC", portId = 5, address = "port-a")
+        val second = first.copy(portId = 6)
+        val reused = first.copy(address = "port-b")
+        val states = listOf(first, second, reused).map { resolvePlaybackDevice(null, it, first, null) }
+        assertEquals(3, states.distinct().size)
+        val unnamed = reused.copy(name = null)
+        assertEquals(unnamed, resolvePlaybackDevice(null, unnamed, first, null, listOf(first)))
+        assertEquals(reused, resolvePlaybackDevice(null, unnamed, first, null, listOf(first, reused)))
+        val cast = PlaybackDevice(OutputKind.CAST, "Living room", routeId = "receiver-a")
+        assertNotEquals(cast, resolvePlaybackDevice(null, null, cast.copy(routeId = "receiver-b"), null))
+    }
+
+    @Test
+    fun pausedOutputCanReturnToLocalPlaybackWhileAnExternalDeviceIsStillConnected() {
+        val headset = PlaybackDevice(OutputKind.HEADPHONES, "Buds", portId = 3)
+        val phone = PlaybackDevice(OutputKind.PHONE)
+        assertEquals(phone, resolvePlaybackDevice(null, phone, headset, headset, listOf(headset)))
+        assertEquals(phone, resolvePlaybackDevice(null, null, phone, headset, listOf(headset)))
+        assertEquals(phone, resolvePlaybackDevice(null, null, null, null, listOf(headset)))
+        val usb = PlaybackDevice(OutputKind.USB, "DAC", portId = 4)
+        assertEquals(usb, resolvePlaybackDevice(null, null, null, null, listOf(headset, usb)))
+    }
+
+    @Test
+    fun olderAndroidUsesSelectedRoutesAndDoesNotGuessBetweenTwoConnectedDacs() {
+        val first = PlaybackDevice(OutputKind.USB, "First", portId = 1)
+        val next = PlaybackDevice(OutputKind.USB, "Next", portId = 2)
+        val untyped = PlaybackDevice(OutputKind.OTHER, "Next", routeId = "local")
+        assertEquals(next, resolvePlaybackDevice(null, null, untyped, null, listOf(first, next)))
+        assertEquals(next, resolvePlaybackDevice(null, null, null, null, listOf(next)))
+        assertEquals(PlaybackDevice(OutputKind.USB), resolvePlaybackDevice(null, null, null, null, listOf(first, next)))
+        assertEquals(PlaybackDevice(OutputKind.PHONE), resolvePlaybackDevice(null, null, null, null))
+    }
+
+    @Test
+    fun pausedBluetoothSwitchKeepsTheNewDeviceCategoryAndIdentity() {
+        val old = PlaybackDevice(OutputKind.HEADPHONES, "Buds", portId = 3)
+        val next = PlaybackDevice(OutputKind.SPEAKER, "Soundbar", portId = 4)
+        val expected = next.copy(kind = OutputKind.SOUNDBAR)
+        val legacy = PlaybackDevice(OutputKind.BLUETOOTH, next.name)
+        assertEquals(expected, resolvePlaybackDevice(null, next, old, old))
+        assertEquals(expected, resolvePlaybackDevice(null, null, null, legacy, listOf(old, next)))
+        val watch = PlaybackDevice(OutputKind.WATCH, "Smart Band 9", portId = 5)
+        assertEquals(watch.copy(kind = OutputKind.BAND), resolvePlaybackDevice(watch, null, null, null))
     }
 
     @Test

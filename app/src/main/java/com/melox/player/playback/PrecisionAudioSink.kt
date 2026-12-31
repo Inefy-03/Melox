@@ -3,6 +3,7 @@ package com.melox.player.playback
 import android.content.Context
 import android.media.AudioTrack
 import java.lang.ref.WeakReference
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.nio.ByteBuffer
 import android.os.Handler
@@ -22,6 +23,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 internal object PlaybackOutput {
     val current = MutableStateFlow<WeakReference<AudioTrack>?>(null)
+    val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 }
 
 @UnstableApi
@@ -117,6 +119,16 @@ internal class PrecisionRenderersFactory(
                     }
                 }
                 return position
+            }
+
+            override fun play() {
+                super.play()
+                if (isActiveDeck()) PlaybackOutput.refreshes.tryEmit(Unit)
+            }
+
+            override fun pause() {
+                super.pause()
+                if (isActiveDeck()) PlaybackOutput.refreshes.tryEmit(Unit)
             }
 
             override fun flush() {

@@ -50,6 +50,7 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.melox.player.data.library.isLocalAudioSource
+import com.melox.player.playback.PlaybackOutput
 import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.LocalAdaptiveWindowSize
 import com.melox.player.ui.LocalTaskScrollPositions
@@ -112,6 +113,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         app.updateHandoff?.takeIf { it.session === models.session }?.discard(app)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The system output picker can change a paused route without reconnecting any device.
+        if (hasFocus) PlaybackOutput.refreshes.tryEmit(Unit)
     }
 
     override fun onPause() {

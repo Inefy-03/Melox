@@ -583,7 +583,7 @@
     <string name="lyrics_artwork_text_size">미니 가사 사이즈</string>
     <string name="lyrics_notification">알림 가사</string>
     <string name="lyrics_lsposed">LSPosed 가사</string>
-    <string name="lyrics_lsposed_summary">SuperLyric과 Lyricon에 가사를 제공합니다\nHyperLyric과 Capsulyric은 호환 소스를 통해 가사를 읽을 수 있습니다</string>
+    <string name="lyrics_lsposed_summary">SuperLyric, SuperLyricX과 Lyricon에 가사를 제공합니다\nHyperLyric과 Capsulyric은 호환 소스를 통해 가사를 읽을 수 있습니다</string>
     <string name="lyrics_desktop_display">오버레이 표시</string>
     <string name="lyrics_desktop_display_always">항상</string>
     <string name="lyrics_desktop_hide_on_player">재생 화면에서 숨기기</string>

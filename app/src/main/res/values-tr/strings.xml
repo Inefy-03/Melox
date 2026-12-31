@@ -597,7 +597,7 @@
     <string name="lyrics_artwork_text_size">Mini şarkı sözü boyutu</string>
     <string name="lyrics_notification">Bildirim şarkı sözleri</string>
     <string name="lyrics_lsposed">LSPosed şarkı sözleri</string>
-    <string name="lyrics_lsposed_summary">SuperLyric ve Lyricon için şarkı sözleri sağlar\nHyperLyric ve Capsulyric bunları uyumlu kaynaklar aracılığıyla okuyabilir</string>
+    <string name="lyrics_lsposed_summary">SuperLyric, SuperLyricX ve Lyricon için şarkı sözleri sağlar\nHyperLyric ve Capsulyric bunları uyumlu kaynaklar aracılığıyla okuyabilir</string>
     <string name="lyrics_desktop_display">Yer paylaşımlı ekran</string>
     <string name="lyrics_desktop_display_always">Her zaman</string>
     <string name="lyrics_desktop_hide_on_player">Oynatma ekranında gizle</string>

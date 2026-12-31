@@ -597,7 +597,7 @@
     <string name="lyrics_artwork_text_size">Taille des mini paroles</string>
     <string name="lyrics_notification">Paroles de notification</string>
     <string name="lyrics_lsposed">LSPosed paroles</string>
-    <string name="lyrics_lsposed_summary">Fournit les paroles à SuperLyric et Lyricon\nHyperLyric et Capsulyric peuvent les lire via des sources compatibles</string>
+    <string name="lyrics_lsposed_summary">Fournit les paroles à SuperLyric, SuperLyricX et Lyricon\nHyperLyric et Capsulyric peuvent les lire via des sources compatibles</string>
     <string name="lyrics_desktop_display">Affichage superposé</string>
     <string name="lyrics_desktop_display_always">Toujours</string>
     <string name="lyrics_desktop_hide_on_player">Masquer sur l\'écran de lecture</string>

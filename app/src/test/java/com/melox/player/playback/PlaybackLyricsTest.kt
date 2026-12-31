@@ -84,6 +84,13 @@ class PlaybackLyricsTest {
     }
 
     @Test
+    fun superLyricXReceivesTheSecondVoiceOfADuet() {
+        val document = lyrics.copy(lines = listOf(line.copy(agent = "v1"), line.copy(agent = "v2")))
+        val song = requireNotNull(lsposedLyricSong(track, document, enabled, "en", 10_000))
+        assertEquals(listOf(false, true), song.toSuperLyric().lines.map { it.isDuet })
+    }
+
+    @Test
     fun lineLyricsStayLineTimedAndRespectHiddenCaptions() {
         val document = lyrics.copy(lines = listOf(line.copy(text = "Line timed", hasWordTiming = false)))
         val settings = enabled.copy(showLyricsTranslation = false, showLyricsRomanization = false)

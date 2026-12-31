@@ -597,7 +597,7 @@
     <string name="lyrics_artwork_text_size">Mini tamanho da letra</string>
     <string name="lyrics_notification">Letras de notificação</string>
     <string name="lyrics_lsposed">Letra LSPosed</string>
-    <string name="lyrics_lsposed_summary">Fornece letras para SuperLyric e Lyricon\nHyperLyric e Capsulyric podem lê-las por meio de fontes compatíveis</string>
+    <string name="lyrics_lsposed_summary">Fornece letras para SuperLyric, SuperLyricX e Lyricon\nHyperLyric e Capsulyric podem lê-las por meio de fontes compatíveis</string>
     <string name="lyrics_desktop_display">Exibição de sobreposição</string>
     <string name="lyrics_desktop_display_always">Sempre</string>
     <string name="lyrics_desktop_hide_on_player">Ocultar na tela de reprodução</string>

@@ -121,8 +121,10 @@ internal class LsposedLyrics(context: Context) {
                                 result = publisher.publish(lyric)
                             }
                             retrySuperLyricOnPlay = result.canRetry()
-                            if (result == Publisher.PublishResult.OK) superLyricPublished = true
-                            else Log.d(TAG, "SuperLyric publish result: $result")
+                            when (result) {
+                                Publisher.PublishResult.OK, Publisher.PublishResult.UNCONFIRMED -> superLyricPublished = true
+                                else -> Log.d(TAG, "SuperLyric publish result: $result")
+                            }
                         }
                     }
                 }
@@ -226,10 +228,10 @@ internal data class LsposedLyricSong(
     private val title get() = track.title.ifBlank { "Melox" }
 
     fun toSuperLyric(): Lyric {
-        val lines = lines { _, text, begin, end, words, translation, romanization ->
+        val lines = lines { index, text, begin, end, words, translation, romanization ->
             Line(
                 text, begin, end, words?.map { Word(it.publishedText(), it.startTimeMs, it.endTimeMs) },
-                translation, romanization,
+                translation, romanization, isDuet = document.lineAlignment(index) == LyricAlignment.END,
             )
         }
         return Lyric(id, title, track.artist.orEmpty(), track.album.orEmpty(), duration, lines)

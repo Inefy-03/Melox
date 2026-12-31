@@ -18,7 +18,7 @@ media3Exoplayer = "1.12.0-rc01-melox"
 miuix = "0.9.5-rc08"
 okhttp = "5.5.1"
 reorderable = "3.1.0"
-superlyric = "4.0"
+superlyric = "5.0"
 tinypinyin = "2.0.3"
 
 [libraries]
@@ -46,7 +46,7 @@ miuix-symbols = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-an
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
-superlyric = { module = "com.github.HChenX:SuperLyricApi", version.ref = "superlyric" }
+superlyric = { module = "com.github.HChenX.SuperLyricApi:SuperLyricApi", version.ref = "superlyric" }
 tinypinyin = { group = "com.github.promeg", name = "tinypinyin", version.ref = "tinypinyin" }
 
 [plugins]

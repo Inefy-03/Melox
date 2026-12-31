@@ -625,7 +625,7 @@
     <string name="lyrics_artwork_text_size">Мини-размер текста</string>
     <string name="lyrics_notification">Текст уведомлений</string>
     <string name="lyrics_lsposed">LSPosed тексты песен</string>
-    <string name="lyrics_lsposed_summary">Предоставляет тексты песен для SuperLyric и Lyricon\nHyperLyric и Capsulyric могут читать их из совместимых источников</string>
+    <string name="lyrics_lsposed_summary">Предоставляет тексты песен для SuperLyric, SuperLyricX и Lyricon\nHyperLyric и Capsulyric могут читать их из совместимых источников</string>
     <string name="lyrics_desktop_display">Наложение дисплея</string>
     <string name="lyrics_desktop_display_always">Всегда</string>
     <string name="lyrics_desktop_hide_on_player">Скрыть на экране воспроизведения</string>

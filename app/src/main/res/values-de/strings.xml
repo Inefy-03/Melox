@@ -597,7 +597,7 @@
     <string name="lyrics_artwork_text_size">Mini-Liedtextgröße</string>
     <string name="lyrics_notification">Benachrichtigungstext</string>
     <string name="lyrics_lsposed">LSPosed Liedtext</string>
-    <string name="lyrics_lsposed_summary">Stellt Liedtexte für SuperLyric und Lyricon bereit\nHyperLyric und Capsulyric können sie über kompatible Quellen lesen</string>
+    <string name="lyrics_lsposed_summary">Stellt Liedtexte für SuperLyric, SuperLyricX und Lyricon bereit\nHyperLyric und Capsulyric können sie über kompatible Quellen lesen</string>
     <string name="lyrics_desktop_display">Overlay-Anzeige</string>
     <string name="lyrics_desktop_display_always">Immer</string>
     <string name="lyrics_desktop_hide_on_player">Auf dem Wiedergabebildschirm ausblenden</string>

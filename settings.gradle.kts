@@ -51,7 +51,7 @@ dependencyResolutionManagement {
         }
         exclusiveContent {
             forRepository { maven { url = uri("https://jitpack.io") } }
-            filter { includeModule("com.github.HChenX", "SuperLyricApi") }
+            filter { includeGroup("com.github.HChenX.SuperLyricApi") }
         }
     }
 }

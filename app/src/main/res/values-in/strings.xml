@@ -583,7 +583,7 @@
     <string name="lyrics_artwork_text_size">Ukuran lirik mini</string>
     <string name="lyrics_notification">Lirik pemberitahuan</string>
     <string name="lyrics_lsposed">Lirik LSPosed</string>
-    <string name="lyrics_lsposed_summary">Menyediakan lirik untuk SuperLyric dan Lyricon\nHyperLyric dan Capsulyric dapat membacanya melalui sumber yang kompatibel</string>
+    <string name="lyrics_lsposed_summary">Menyediakan lirik untuk SuperLyric, SuperLyricX dan Lyricon\nHyperLyric dan Capsulyric dapat membacanya melalui sumber yang kompatibel</string>
     <string name="lyrics_desktop_display">Tampilan hamparan</string>
     <string name="lyrics_desktop_display_always">Selalu</string>
     <string name="lyrics_desktop_hide_on_player">Sembunyikan di layar pemutaran</string>

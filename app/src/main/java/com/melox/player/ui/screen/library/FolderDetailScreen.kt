@@ -347,7 +347,6 @@ fun FolderDetailScreen(
                     emptyContent = if (breadcrumbItems.isNotEmpty()) {
                         { emptyModifier ->
                             MusicLibraryEmptyState(
-                                scanStatus = scanStatus,
                                 query = songs.query,
                                 emptyMessageRes = R.string.folder_empty,
                                 icon = MiuixIcons.Symbol.FolderFill.toImageVector(),

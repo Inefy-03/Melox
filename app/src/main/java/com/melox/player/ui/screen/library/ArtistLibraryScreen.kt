@@ -73,6 +73,8 @@ fun ArtistLibraryScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         val searchDraft = LocalGlassSearchQuery.current
+        val showPlaceholder = displayedArtists.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)
+        val loading = showPlaceholder && scanStatus == ScanStatus.Scanning
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -86,14 +88,13 @@ fun ArtistLibraryScreen(
             ),
             overscrollEffect = null,
         ) {
-            if (displayedArtists.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)) {
+            if (showPlaceholder && !loading) {
                 item(key = "empty_artist", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
                         MusicLibraryEmptyState(
-                            scanStatus = scanStatus,
                             query = query,
                             emptyMessageRes = R.string.artist_empty,
                             icon = MiuixIcons.Symbol.ContactsFill.toImageVector(),
@@ -115,6 +116,7 @@ fun ArtistLibraryScreen(
             }
         }
 
+        if (loading) LibraryLoadingIndicator()
         val showAlphabetIndex =
             showIndex &&
             displayedArtists.isNotEmpty() &&

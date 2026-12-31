@@ -106,6 +106,8 @@ fun AlbumLibraryScreen(
             bottom = { it + 12.dp },
         )
         val searchDraft = LocalGlassSearchQuery.current
+        val showPlaceholder = displayedAlbums.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)
+        val loading = showPlaceholder && scanStatus == ScanStatus.Scanning
         LazyVerticalGrid(
             columns = GridCells.Fixed(
                 albumGridColumns(sortConfig.gridStyle, maxWidth, contentPadding),
@@ -121,7 +123,7 @@ fun AlbumLibraryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             overscrollEffect = null,
         ) {
-            if (displayedAlbums.isEmpty() && shouldShowLibraryEmptyState(searchDraft, query)) {
+            if (showPlaceholder && !loading) {
                 item(
                     key = "empty_album",
                     span = { GridItemSpan(maxLineSpan) },
@@ -140,7 +142,6 @@ fun AlbumLibraryScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         MusicLibraryEmptyState(
-                            scanStatus = scanStatus,
                             query = query,
                             emptyMessageRes = R.string.album_empty,
                             icon = MiuixIcons.Symbol.Album.toImageVector(),
@@ -162,6 +163,7 @@ fun AlbumLibraryScreen(
             }
         }
 
+        if (loading) LibraryLoadingIndicator()
         val showAlphabetIndex = showIndex && displayedAlbums.isNotEmpty() && supportsIndex && query.isBlank()
         if (showAlphabetIndex) {
             AlphabetSideBar(

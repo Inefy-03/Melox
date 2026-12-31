@@ -97,6 +97,8 @@ fun FolderLibraryScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        val showPlaceholder = displayedFolders.isEmpty()
+        val loading = showPlaceholder && scanStatus == ScanStatus.Scanning
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -128,14 +130,13 @@ fun FolderLibraryScreen(
                     )
                 }
             }
-            if (displayedFolders.isEmpty()) {
+            if (showPlaceholder && !loading) {
                 item(key = "empty_folder", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
                         MusicLibraryEmptyState(
-                            scanStatus = scanStatus,
                             query = "",
                             emptyMessageRes = R.string.folder_empty,
                             icon = MiuixIcons.Symbol.FolderFill.toImageVector(),
@@ -157,6 +158,7 @@ fun FolderLibraryScreen(
             }
         }
 
+        if (loading) LibraryLoadingIndicator()
         val showAlphabetIndex =
             showIndex &&
             displayedFolders.isNotEmpty() &&

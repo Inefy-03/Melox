@@ -17,6 +17,7 @@ import com.melox.player.ui.component.library.MusicLocationAction
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -187,6 +188,9 @@ fun MusicListScreen(
     val locationBackdrop = if (locateActionVisible || locationContentComposed) {
         rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
     } else null
+    val showPlaceholder = displayedTracks.isEmpty() && leadingItemCount == 0 &&
+        shouldShowLibraryEmptyState(searchDraft, query)
+    val loading = showPlaceholder && scanStatus == ScanStatus.Scanning
     val listContent: @Composable () -> Unit = {
         LazyColumn(
             modifier = Modifier
@@ -208,15 +212,15 @@ fun MusicListScreen(
             overscrollEffect = null,
         ) {
             leadingContent()
-            if (displayedTracks.isEmpty() && leadingItemCount == 0 && shouldShowLibraryEmptyState(searchDraft, query)) {
+            if (showPlaceholder && !loading) {
                 item(key = "empty_music", contentType = "empty") {
                     val emptyModifier = Modifier.fillParentMaxSize()
                     if (emptyContent != null) {
                         emptyContent(emptyModifier)
                     } else {
-                        EmptyMusicState(
+                        MusicLibraryEmptyState(
                             icon = if (afterTrack != null) MiuixIcons.Symbol.VoiceMessageFill.toImageVector() else filledMusic1,
-                            scanStatus = scanStatus,
+                            emptyMessageRes = if (scanStatus is ScanStatus.Error) R.string.music_scan_failed else R.string.music_empty_after_scan,
                             query = query,
                             modifier = emptyModifier,
                         )
@@ -295,6 +299,7 @@ fun MusicListScreen(
             listContent()
         }
 
+        if (loading) LibraryLoadingIndicator()
         if (showAlphabetIndex) {
             AlphabetSideBar(
                 contentPadding = LocalPageAlphabetIndexPadding.current,
@@ -386,62 +391,27 @@ internal fun resolveMusicPlaybackSelection(
     return playbackIndex.takeIf { it >= 0 }?.let { playbackTracks to it }
 }
 
+// Anchor to the page, independent of list padding, scroll position and header items.
 @Composable
-private fun EmptyMusicState(
-    icon: ImageVector,
-    scanStatus: ScanStatus,
-    modifier: Modifier = Modifier,
-    query: String = "",
-) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        when (scanStatus.toMusicLibraryPlaceholder()) {
-            MusicLibraryPlaceholder.Loading -> InfiniteProgressIndicator(
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-
-            MusicLibraryPlaceholder.Error,
-            MusicLibraryPlaceholder.Empty,
-            -> MusicLibraryEmptyMessage(
-                icon = icon,
-                text = when {
-                    query.isNotBlank() -> stringResource(R.string.no_search_results)
-                    scanStatus is ScanStatus.Error -> stringResource(R.string.music_scan_failed)
-                    else -> stringResource(R.string.music_empty_after_scan)
-                },
-            )
-        }
-    }
+internal fun BoxScope.LibraryLoadingIndicator(modifier: Modifier = Modifier) {
+    InfiniteProgressIndicator(
+        modifier = modifier.align(Alignment.Center),
+        color = MiuixTheme.colorScheme.onSurface,
+    )
 }
 
 @Composable
 internal fun MusicLibraryEmptyState(
-    scanStatus: ScanStatus,
     query: String,
     emptyMessageRes: Int,
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        when (scanStatus.toMusicLibraryPlaceholder()) {
-            MusicLibraryPlaceholder.Loading -> InfiniteProgressIndicator(
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-
-            MusicLibraryPlaceholder.Error,
-            MusicLibraryPlaceholder.Empty,
-            -> MusicLibraryEmptyMessage(
-                icon = icon,
-                text = stringResource(
-                    if (query.isBlank()) emptyMessageRes else R.string.no_search_results,
-                ),
-            )
-        }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        MusicLibraryEmptyMessage(
+            icon = icon,
+            text = stringResource(if (query.isBlank()) emptyMessageRes else R.string.no_search_results),
+        )
     }
 }
 

@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.melox.player.ui.screen.home.HomeEmptyActionRow
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -84,14 +83,7 @@ internal fun LibraryOverviewScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             overscrollEffect = null,
         ) {
-            if (loading) {
-                item(key = "library_loading") {
-                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        InfiniteProgressIndicator(color = MiuixTheme.colorScheme.onSurface)
-                    }
-                }
-                return@LazyColumn
-            }
+            if (loading) return@LazyColumn
             item(key = "albums_title", contentType = "section_title") {
                 HomeSectionTitle(R.string.navigation_albums, onClick = { onOpenSection(0) }, endPadding = 28.dp)
             }
@@ -144,6 +136,7 @@ internal fun LibraryOverviewScreen(
                 }
             }
         }
+        if (loading) LibraryLoadingIndicator()
     }
 }
 

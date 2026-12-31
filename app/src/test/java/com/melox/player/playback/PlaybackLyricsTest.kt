@@ -84,6 +84,23 @@ class PlaybackLyricsTest {
     }
 
     @Test
+    fun externalWordTracksKeepInstantaneousPunctuationWithoutAddingTime() {
+        val words = listOf(
+            LyricWord(2_000, 2_400, "First", false),
+            LyricWord(2_400, 2_400, ",", true),
+            LyricWord(2_400, 3_000, "line", false),
+            LyricWord(3_000, 3_000, "!", false),
+        )
+        val document = lyrics.copy(lines = listOf(line.copy(words = words)))
+        val song = requireNotNull(lsposedLyricSong(track, document, enabled, "en", 10_000))
+        val expected = listOf("First, ", "line!")
+        assertEquals(expected, song.toSuperLyric().lines.single().words.orEmpty().map { it.text })
+        val rich = song.toLyricon().lyrics.orEmpty().single().words.orEmpty()
+        assertEquals(expected, rich.map { it.text })
+        assertEquals(2_400L, rich.last().begin)
+    }
+
+    @Test
     fun superLyricXReceivesTheSecondVoiceOfADuet() {
         val document = lyrics.copy(lines = listOf(line.copy(agent = "v1"), line.copy(agent = "v2")))
         val song = requireNotNull(lsposedLyricSong(track, document, enabled, "en", 10_000))

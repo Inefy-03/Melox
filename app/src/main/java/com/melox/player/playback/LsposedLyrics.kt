@@ -256,13 +256,37 @@ internal data class LsposedLyricSong(
         convert: (Int, String, Long, Long, List<LyricWord>?, String?, String?) -> T,
     ): List<T> = document.lines.mapIndexedNotNull { index, line ->
         if (!line.isPublishable()) return@mapIndexedNotNull null
-        val words = line.words.takeIf { line.hasWordTiming }
-            ?.filter { it.endTimeMs > it.startTimeMs }?.sortedBy { it.startTimeMs }
+        val words = if (line.hasWordTiming) line.publishedWords() else null
         convert(
             index, line.displayText, line.startTimeMs, line.endTimeMs, words,
             translationLanguage?.let { line.translationFor(it, languageTag) },
             line.romanization.takeIf { showRomanization },
         )
+    }
+
+    // External players need positive intervals. Keep instantaneous separators in the text.
+    private fun LyricLine.publishedWords(): List<LyricWord>? {
+        val result = mutableListOf<LyricWord>()
+        val separators = StringBuilder()
+        fun flushSeparators() {
+            if (separators.isEmpty() || result.isEmpty()) return
+            val previous = result.last()
+            result[result.lastIndex] = previous.copy(
+                text = previous.publishedText() + separators, hasTrailingSpace = false,
+            )
+            separators.clear()
+        }
+        for (word in words.sortedBy { it.startTimeMs }) {
+            if (word.endTimeMs == word.startTimeMs) {
+                separators.append(word.publishedText())
+            } else if (word.endTimeMs > word.startTimeMs) {
+                flushSeparators()
+                result += if (separators.isEmpty()) word else word.copy(text = separators.toString() + word.text)
+                separators.clear()
+            }
+        }
+        flushSeparators()
+        return result.ifEmpty { null }
     }
 
     private fun LyricWord.publishedText(): String = if (hasTrailingSpace) "$text " else text

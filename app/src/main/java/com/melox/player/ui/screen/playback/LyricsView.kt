@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -464,6 +465,7 @@ internal fun rememberSmoothLyricTimeProvider(
     lineMode: LyricAnimationMode? = null,
     advance: Boolean = false,
     documentHasTimedWords: Boolean = false,
+    showTranslation: Boolean = false,
     playbackSample: (() -> PlaybackUiState)? = null,
 ): () -> Long {
     val latestPositionMs by rememberUpdatedState(positionMs)
@@ -516,7 +518,7 @@ internal fun rememberSmoothLyricTimeProvider(
             )
         }
     }
-    LaunchedEffect(document, isPlaying, active, miniFrameDemand, lineMode, advance, playbackSpeed,
+    LaunchedEffect(document, isPlaying, active, miniFrameDemand, lineMode, advance, playbackSpeed, showTranslation,
         playbackIteration, positionDiscontinuityRevision, seekRequestKey) {
         if (!isPlaying || !active) return@LaunchedEffect
         var previousFrameTimeNanos = 0L
@@ -554,7 +556,7 @@ internal fun rememberSmoothLyricTimeProvider(
                 val position = smoothPositionMs.doubleValue.roundToLong()
                 if (position >= boundary) {
                     boundary = document.nextPlaybackBoundary(position, advance)
-                    deadline = document.lyricFrameDeadline(position, lineMode, advance, documentHasTimedWords)
+                    deadline = document.lyricFrameDeadline(position, lineMode, advance, documentHasTimedWords, showTranslation)
                 }
                 if (deadline != 0L && latestSeekRequestKey == 0 && latestPositionUpdateElapsedRealtimeMs() > 0L) {
                     if (deadline == Long.MAX_VALUE) return@LaunchedEffect
@@ -611,7 +613,7 @@ private class LyricPageLayout(
 ) {
     val phonetics by lazy { document.lines.map(::lyricPhonetics) }
     val hasAnnotations by lazy { phonetics.any { it.hasAnnotations } }
-    val hasTimedWords by lazy { document.lines.any { it.words.isNotEmpty() } }
+    val hasTimedWords by lazy { document.lines.any { it.hasWordTiming } }
     val cache = PreparedLyricLineCache(
         inlineLyricReadingStyle(romanization, normal.fontSize.value / LYRIC_PRIMARY_FONT_SIZE_SP),
         document.language ?: language,
@@ -724,7 +726,7 @@ internal fun rememberPlayerLyricLayout(
                 for (index in intArrayOf(anchor, anchor + 1, anchor - 1, anchor + 2)) {
                     if (!isActive) break
                     val line = page.document.lines.getOrNull(index) ?: continue
-                    val words = mode.usesWordAnimation(line.words.isNotEmpty(), page.hasTimedWords)
+                    val words = mode.usesWordAnimation(line.hasWordTiming, page.hasTimedWords)
                     if (!words && !(inline && page.phonetics[index].hasAnnotations)) continue
                     page.cache.prepare(line, textWidth, measurer, page.normal, latestColor, density, direction,
                         words, page.phonetics[index], includeInlinePhonetics = inline, warmup = coroutineContext)
@@ -800,6 +802,7 @@ internal fun LyricsView(
         lineMode = lyricAnimationMode,
         advance = lyricAdvanceEnabled,
         documentHasTimedWords = documentHasTimedWords,
+        showTranslation = showLyricsTranslation,
         positionDiscontinuityRevision = positionDiscontinuityRevision,
         seekRequestKey = seekRequestKey,
         playbackSample = playbackSample,
@@ -1333,7 +1336,7 @@ internal fun LyricsView(
                 for (index in indices) {
                     if (!isActive) break
                     val line = document.lines.getOrNull(index) ?: continue
-                    val wordEffects = lyricAnimationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
+                    val wordEffects = lyricAnimationMode.usesWordAnimation(line.hasWordTiming, documentHasTimedWords)
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
                     if (!wordEffects && !(prepareInlinePhonetics && hasPhonetics)) continue
                     lineCache.prepare(line, textWidthPx,
@@ -1450,14 +1453,19 @@ internal fun LyricsView(
                     }
                     val endAligned = lineAlignment == LyricAlignment.END
                     val usesWordProgress = lyricAnimationMode.usesWordAnimation(
-                        lineHasTimedWords = line.words.isNotEmpty(),
+                        lineHasTimedWords = line.hasWordTiming,
                         documentHasTimedWords = documentHasTimedWords,
                     )
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
                     val translation = remember(line, lyricsTranslationLanguage, appLanguageTag) {
                         line.translationFor(lyricsTranslationLanguage, appLanguageTag)
                     }
-                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) {
+                    val translationTracks = remember(line, translation, lyricAnimationMode, showLyricsTranslation) {
+                        if (showLyricsTranslation && lyricAnimationMode != LyricAnimationMode.NEVER)
+                            line.timedTranslations(translation) else emptyList()
+                    }
+                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics ||
+                        translationTracks.isNotEmpty()) {
                         val tintable = remember(line) { line.canTintLyricRaster() }
                         val ink = if (emphasisColor.alpha == 1f && tintable) Color.Unspecified else emphasisColor
                         remember(lineCache, line, textWidthPx, usesWordProgress, prepareInlinePhonetics, ink) {
@@ -1563,6 +1571,7 @@ internal fun LyricsView(
                                     line = line,
                                     translation = translation,
                                     prepared = prepared,
+                                    translationTracks = translationTracks,
                                     usesWordProgress = usesWordProgress,
                                     primaryTextAlpha = primaryTextAlpha,
                                     usePlaybackProgress =
@@ -1939,8 +1948,16 @@ private fun AuxiliaryLyricText(
     motion: LyricTranslationMotion,
     lyricFontScale: Float,
     modifier: Modifier = Modifier,
+    tracks: List<LyricAuxiliaryText> = emptyList(),
+    currentTime: () -> Long = { 0L },
 ) {
+    val latestTime = rememberUpdatedState(currentTime)
     var textLayout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val timed = remember(textLayout, tracks) {
+        textLayout?.takeIf { tracks.isNotEmpty() }?.let {
+            PreparedPhonetic(it, Offset.Zero, tracks, IntRange.EMPTY) { 1f }
+        }
+    }
     Box(modifier = modifier.fillMaxWidth()) {
         Text(
             text = text,
@@ -1962,6 +1979,9 @@ private fun AuxiliaryLyricText(
                 .animatedPlayerTextAlignment(textLayout, alignmentProgress,
                     endAligned = lineAlignment == LyricAlignment.END)
                 .graphicsLayer { alpha = motion.opacity.value }
+                .then(if (timed == null) Modifier else Modifier.drawWithContent {
+                    drawTimedCaption(timed, color, latestTime.value(), size.width, Offset.Zero)
+                })
                 .then(if (motion.opacity.value == 0f) Modifier.clearAndSetSemantics { }
                     else Modifier.semantics { this.text = AnnotatedString(text) }),
         )
@@ -2028,7 +2048,7 @@ internal fun CompactTimedLyricLine(
     val singleLine = remember(line) { compactLyricSingleLine(line) }
     val tintable = remember(singleLine) { singleLine.canTintLyricRaster() }
     val ink = if (color.alpha == 1f && tintable) Color.Unspecified else color
-    val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
+    val usesWordProgress = animationMode.usesWordAnimation(line.hasWordTiming, documentHasTimedWords)
     val wordEffects = artworkFocusAlpha != null && usesWordProgress
     val prepared = remember(cache, singleLine, style, ink, wordEffects) {
         cache.prepare(singleLine, Float.MAX_VALUE, measurer, style, color, density, direction,
@@ -2162,6 +2182,7 @@ internal fun DesktopSyncedLyricLine(
     line: LyricLine,
     translation: String?,
     animateWords: Boolean,
+    translationTracks: List<LyricAuxiliaryText>,
     typography: LyricTypography,
     color: Color,
     currentTime: () -> Long,
@@ -2188,7 +2209,8 @@ internal fun DesktopSyncedLyricLine(
             prepared = prepared,
             usesWordProgress = animateWords,
             primaryTextAlpha = fullyVisible,
-            usePlaybackProgress = animateWords,
+            usePlaybackProgress = animateWords || translationTracks.isNotEmpty(),
+            translationTracks = translationTracks,
             translationAlpha = color.alpha,
             activeAlpha = fullyVisible,
             currentTimeProvider = currentTime,
@@ -2211,6 +2233,7 @@ private fun TimedLyricLine(
     line: LyricLine,
     translation: String?,
     prepared: PreparedLyricLine,
+    translationTracks: List<LyricAuxiliaryText>,
     usesWordProgress: Boolean,
     primaryTextAlpha: State<Float>,
     usePlaybackProgress: Boolean,
@@ -2399,6 +2422,8 @@ private fun TimedLyricLine(
         translation?.let { translation ->
             AuxiliaryLyricText(
                 text = translation,
+                tracks = if (usePlaybackProgress) translationTracks else emptyList(),
+                currentTime = currentTimeProvider,
                 style = translationTextStyle,
                 color = emphasisColor.copy(alpha = translationAlpha),
                 alignmentProgress = alignmentProgress,
@@ -2473,42 +2498,52 @@ private fun DrawScope.drawLyricPhonetics(
         if (time == null) {
             drawText(caption.layout, color, topLeft = position)
         } else {
-            // Authored timing controls the mask independently of the original glyph lift.
-            var unstarted = true
-            var completed = true
-            val rowProgress = caption.rowProgress
-            for (index in caption.revealRows.indices) {
-                val revealRow = caption.revealRows[index]
-                val progress = revealRow.progressAt(time)
-                rowProgress[index] = progress
-                unstarted = unstarted && progress <= 0f
-                completed = completed && progress >= 1f
+            drawTimedCaption(caption, color, time, viewportWidth, position)
+        }
+    }
+}
+
+private fun DrawScope.drawTimedCaption(
+    caption: PreparedPhonetic,
+    color: Color,
+    time: Long,
+    viewportWidth: Float,
+    position: Offset,
+) {
+    // Authored timing controls the mask independently of the original glyph lift.
+    var unstarted = true
+    var completed = true
+    val rowProgress = caption.rowProgress
+    for (index in caption.revealRows.indices) {
+        val revealRow = caption.revealRows[index]
+        val progress = revealRow.progressAt(time)
+        rowProgress[index] = progress
+        unstarted = unstarted && progress <= 0f
+        completed = completed && progress >= 1f
+    }
+    if (unstarted || completed) {
+        drawText(caption.layout, if (completed) color
+            else color.copy(alpha = color.alpha * LYRIC_INACTIVE_TEXT_ALPHA), topLeft = position)
+        return
+    }
+    val path = caption.revealPath
+    path.reset()
+    for (index in caption.revealRows.indices) {
+        val revealRow = caption.revealRows[index]
+        val progress = rowProgress[index]
+        if (progress >= 1f) {
+            // Completed tracks retain horizontal ink overhang while other tracks sing.
+            path.addRect(Rect(-viewportWidth, revealRow.top, viewportWidth * 2f, revealRow.bottom))
+        } else {
+            forEachLyricRevealClipRect(revealRow.pieces, progress, revealRow.top, revealRow.bottom) {
+                path.addRect(it)
             }
-            if (unstarted || completed) {
-                drawText(caption.layout, if (completed) color
-                    else color.copy(alpha = color.alpha * LYRIC_INACTIVE_TEXT_ALPHA), topLeft = position)
-                continue
-            }
-            val path = caption.revealPath
-            path.reset()
-            for (index in caption.revealRows.indices) {
-                val revealRow = caption.revealRows[index]
-                val progress = rowProgress[index]
-                if (progress >= 1f) {
-                    // Completed tracks retain horizontal ink overhang while other tracks sing.
-                    path.addRect(Rect(-viewportWidth, revealRow.top, viewportWidth * 2f, revealRow.bottom))
-                } else {
-                    forEachLyricRevealClipRect(revealRow.pieces, progress, revealRow.top, revealRow.bottom) {
-                        path.addRect(it)
-                    }
-                }
-            }
-            translate(position.x, position.y) {
-                clipPath(path) { drawText(caption.layout, color) }
-                clipPath(path, ClipOp.Difference) {
-                    drawText(caption.layout, color.copy(alpha = color.alpha * LYRIC_INACTIVE_TEXT_ALPHA))
-                }
-            }
+        }
+    }
+    translate(position.x, position.y) {
+        clipPath(path) { drawText(caption.layout, color) }
+        clipPath(path, ClipOp.Difference) {
+            drawText(caption.layout, color.copy(alpha = color.alpha * LYRIC_INACTIVE_TEXT_ALPHA))
         }
     }
 }
@@ -3046,7 +3081,7 @@ private class PreparedLyricLineCache(
         val sourceGraphemes = animationSources.map { lyricGraphemeRanges(it.content) }
         val sourceEffects = animationSources.mapIndexed { index, source ->
             lyricWordEffects(source.content, source.endTimeMs - source.startTimeMs,
-                line.words.isNotEmpty() && wordEffects, sourceGraphemes[index])
+                line.hasWordTiming && wordEffects, sourceGraphemes[index])
         }
         val effectScale = with(density) { lyricEffectGeometryScale(style.fontSize.toPx()) }
         var remainingBytes = 4L * 1024 * 1024

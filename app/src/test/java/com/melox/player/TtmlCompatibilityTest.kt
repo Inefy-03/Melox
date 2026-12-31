@@ -36,6 +36,9 @@ class TtmlCompatibilityTest {
         assertEquals(2f, clock.distanceAt(4100), 0f)
         assertTrue(line.timedTranslations("plain").isEmpty())
         assertEquals(2, line.timedTranslations(line.translationFor(LyricsTranslationLanguage.ALL, "en")).size)
+        assertEquals(0L, doc.lyricFrameDeadline(2000, LyricAnimationMode.CURRENT_LINE, false, false, true))
+        assertEquals(5000L, doc.lyricFrameDeadline(2000, LyricAnimationMode.CURRENT_LINE, false, false, false))
+        assertEquals(5000L, doc.lyricFrameDeadline(2000, LyricAnimationMode.NEVER, false, false, true))
     }
 
     @Test

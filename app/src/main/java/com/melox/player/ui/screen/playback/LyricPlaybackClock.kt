@@ -15,12 +15,16 @@ internal fun LyricsDocument.lyricFrameDeadline(
     mode: LyricAnimationMode,
     advance: Boolean,
     hasTimedWords: Boolean,
+    showTranslation: Boolean = true,
 ): Long {
     if (interludeAt(positionMs) != null) return 0L
     if (mode != LyricAnimationMode.NEVER) {
         val active = playbackFrame(positionMs, advance).activeLineIndices
         for (index in active.indices) {
-            if (mode.usesWordAnimation(lines[active[index]].words.isNotEmpty(), hasTimedWords)) return 0L
+            val line = lines[active[index]]
+            if (mode.usesWordAnimation(line.hasWordTiming, hasTimedWords) ||
+                showTranslation && line.translations.any { it.words.isNotEmpty() }
+            ) return 0L
         }
     }
     return nextPlaybackBoundary(positionMs, advance)

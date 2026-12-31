@@ -38,6 +38,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.melox.player.model.AppSettings
+import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricLine
 import com.melox.player.ui.screen.playback.DesktopSyncedLyricLine
 import com.melox.player.ui.screen.playback.LYRIC_PRIMARY_FONT_SIZE_SP
@@ -50,6 +51,7 @@ internal data class DesktopLyricContent(
     val line: LyricLine?,
     val translation: String?,
     val animateWords: Boolean,
+    val translationTracks: List<LyricAuxiliaryText>,
 )
 
 internal class DesktopLyricView(
@@ -104,15 +106,16 @@ internal class DesktopLyricView(
                 val line = shown?.line
                 if (line != null && sample != null) {
                     val time = remember(sample, line) { mutableLongStateOf(sample.positionMs) }
-                    LaunchedEffect(sample, line, shown.animateWords) {
-                        if (sample.playing && shown.animateWords) {
+                    val animate = shown.animateWords || shown.translationTracks.isNotEmpty()
+                    LaunchedEffect(sample, line, animate) {
+                        if (sample.playing && animate) {
                             while (time.longValue < line.endTimeMs) {
                                 time.longValue = withFrameNanos { sample.player.currentPosition }
                             }
                         }
                     }
                     DesktopSyncedLyricLine(
-                        line, shown.translation, shown.animateWords, typography, textColor, { time.longValue },
+                        line, shown.translation, shown.animateWords, shown.translationTracks, typography, textColor, { time.longValue },
                     )
                 } else if (shown != null) {
                     Text(

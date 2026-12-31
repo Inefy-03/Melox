@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import com.melox.player.R
 import com.melox.player.data.repository.SettingsRepository
 import com.melox.player.model.AppSettings
+import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricsDocument
 import com.melox.player.ui.component.playback.DesktopLyricsEditor
 import com.melox.player.ui.component.playback.DesktopLyricsEditorPlayback
@@ -159,9 +160,12 @@ internal class DesktopLyrics(
             lyric.translationFor(settings.lyricsTranslationLanguage, language)
         } else null
         val animateWords = lyric != null && settings.lyricAnimationMode.usesWordAnimation(lyric.hasWordTiming, hasTimedLyrics)
+        val tracks = if (settings.lyricAnimationMode == LyricAnimationMode.NEVER) emptyList()
+            else lyric?.timedTranslations(translation).orEmpty()
         val view = window ?: showWindow() ?: return
         view.show(
-            DesktopLyricContent(title, lyric?.forDesktopLyrics(settings.autoDesktopLyricsReading), translation, animateWords),
+            DesktopLyricContent(title, lyric?.forDesktopLyrics(settings.autoDesktopLyricsReading), translation,
+                animateWords, tracks),
             active,
         )
         animateWindowVisibility(true)

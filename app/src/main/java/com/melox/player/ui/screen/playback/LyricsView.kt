@@ -2189,7 +2189,7 @@ internal fun DesktopSyncedLyricLine(
             usesWordProgress = animateWords,
             primaryTextAlpha = fullyVisible,
             usePlaybackProgress = animateWords,
-            translationAlpha = lyricTranslationAlpha(1f),
+            translationAlpha = color.alpha,
             activeAlpha = fullyVisible,
             currentTimeProvider = currentTime,
             onLivePositionDrawn = null,

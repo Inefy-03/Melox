@@ -2573,10 +2573,7 @@ internal fun MeloxApp(
                                                             listState = rememberLazyListState(),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
-                                                            onLyricsSourcePriorityChange =
-                                                                viewModel::setLyricsSourcePriority,
-                                                            onLyricsFormatPriorityChange =
-                                                                viewModel::setLyricsFormatPriority,
+                                                            onLyricsOrderChange = viewModel::setLyricsOrder,
                                                             onShowMiniPlayerLyricsChange =
                                                                 viewModel::setShowMiniPlayerLyrics,
                                                             onShowArtworkLyricsChange =

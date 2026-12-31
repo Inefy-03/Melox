@@ -40,7 +40,7 @@ internal class LyricSearchIndex(context: Context, private val lyrics: LyricsRepo
     }
 
     private fun stamp(track: MusicTrack, settings: AppSettings) =
-        "${track.dateModifiedEpochSeconds}:${track.fileSizeBytes}:${settings.lyricsSourcePriority}:${settings.lyricsFormatPriority}"
+        "v2:${track.dateModifiedEpochSeconds}:${track.fileSizeBytes}:${settings.lyricsOrder}"
 
     fun invalidate(uri: String) {
         writableDatabase.delete("lyrics", "uri=?", arrayOf(uri))
@@ -63,8 +63,7 @@ internal class LyricSearchIndex(context: Context, private val lyrics: LyricsRepo
             val records = batch.mapNotNull { track ->
                 currentCoroutineContext().ensureActive()
                 val request = LyricsRequest(track.id.toString(), track.contentUri, track.fileName,
-                    track.folderPath, track.durationMs, sourcePriority = settings.lyricsSourcePriority,
-                    formatPriority = settings.lyricsFormatPriority)
+                    track.folderPath, track.durationMs, order = settings.lyricsOrder)
                 val lines = try {
                     lyrics.load(request)?.lines.orEmpty()
                 } catch (cancel: CancellationException) {

@@ -9,9 +9,9 @@ import android.provider.MediaStore
 import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
-import com.melox.player.model.LyricsFormatPriority
+import com.melox.player.model.LyricAuxiliaryText
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.LyricsSource
-import com.melox.player.model.LyricsSourcePriority
 import com.kyant.taglib.TagLib
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -33,9 +33,7 @@ data class LyricsRequest(
     val folderPath: String?,
     val durationMs: Long,
     val refreshRevision: Long = 0L,
-    val sourcePriority: LyricsSourcePriority = LyricsSourcePriority.EMBEDDED,
-    val formatPriority: LyricsFormatPriority =
-        LyricsFormatPriority.LRC,
+    val order: LyricsOrder = LyricsOrder(),
 )
 
 /** Reads timestamped lyrics from local audio metadata and sidecars. */
@@ -94,29 +92,28 @@ class LyricsRepository(context: Context) {
     }
 
     private fun readDocument(request: LyricsRequest): LyricsDocument? {
-        var readFailure: Exception? = null
-        val failedSources = mutableSetOf<LyricsSource>()
-        lyricsSourceOrder(request.sourcePriority).forEach { source ->
-            try {
-                val document = when (source) {
-                    LyricsSource.EMBEDDED -> readEmbedded(request)
-                    LyricsSource.SIDECAR -> readSidecar(request)
-                }
-                if (document != null) {
-                    val namedCantonese = request.fileName?.let {
-                        it.contains("粤语") || it.contains("粵語") || it.contains("Cantonese", ignoreCase = true)
-                    } == true
-                    return if (namedCantonese && document.language == null) document.copy(language = "yue") else document
-                }
+        val candidates = exactLyricsSidecarCandidates(request.fileName, request.order)
+        val indexedUris by lazy {
+            querySidecarUris(request, candidates.flatMap { (name, _) ->
+                listOf(name) + translationSidecarCandidates(name)
+            }.distinct())
+        }
+        val document = readOrderedLyrics(candidates, request.durationMs, request.order, { readEmbedded(request) }) { name ->
+            var directFailure: Exception? = null
+            val direct = try {
+                readDirectSidecar(request.folderPath, name)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
-                readFailure = exception
-                failedSources += source
+                directFailure = exception
+                null
             }
-        }
-        readFailure?.let { throw LyricsReadException(failedSources, it) }
-        return null
+            direct ?: indexedUris[name]?.let(::readText) ?: directFailure?.let { throw it }
+        } ?: return null
+        val namedCantonese = request.fileName?.let {
+            it.contains("粤语") || it.contains("粵語") || it.contains("Cantonese", ignoreCase = true)
+        } == true
+        return if (namedCantonese && document.language == null) document.copy(language = "yue") else document
     }
 
     private fun readEmbedded(request: LyricsRequest): LyricsDocument? {
@@ -125,46 +122,13 @@ class LyricsRepository(context: Context) {
             candidates = embeddedLyricsCandidates(properties),
             durationMs = request.durationMs,
             translations = embeddedLyricsCandidates(properties, translation = true),
-            formatPriority = request.formatPriority,
+            order = request.order,
+            readings = embeddedReadingCandidates(properties),
         ) ?: return null
         val language = properties["LANGUAGE"]?.firstOrNull()?.trim()?.lowercase()
         return if (document.language == null && language in setOf("yue", "ja", "jpn", "cantonese", "粤语", "粵語")) {
             document.copy(language = language)
         } else document
-    }
-
-    private fun readSidecar(request: LyricsRequest): LyricsDocument? {
-        val candidates = exactLyricsSidecarCandidates(
-            audioFileName = request.fileName,
-            formatPriority = request.formatPriority,
-        )
-        if (candidates.isEmpty()) return null
-        val candidateNames = candidates.flatMap { (name, _) ->
-            listOf(name) + translationSidecarCandidates(name)
-        }.distinct()
-        val indexedUris by lazy { querySidecarUris(request, candidateNames) }
-        var readFailure: Exception? = null
-        val document = readFirstSidecar(candidates, request.durationMs, request.formatPriority) { name ->
-            val directText = try {
-                readDirectSidecar(request.folderPath, name)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (exception: Exception) {
-                readFailure = exception
-                null
-            }
-            directText ?: try {
-                indexedUris[name]?.let(::readText)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (exception: Exception) {
-                readFailure = exception
-                null
-            }
-        }
-        if (document != null) return document
-        readFailure?.let { throw it }
-        return null
     }
 
     private fun querySidecarUris(request: LyricsRequest, candidateNames: List<String>): Map<String, Uri> {
@@ -237,7 +201,9 @@ class LyricsRepository(context: Context) {
             if (total > MAX_SIDECAR_BYTES) return null
             output.write(buffer, 0, read)
         }
-        return decodeText(output.toByteArray()).takeIf(String::isNotBlank)
+        val bytes = output.toByteArray()
+        if (bytes.startsWith("krc1".toByteArray())) return null
+        return decodeText(bytes).takeIf(String::isNotBlank)
     }
 
     private fun decodeText(bytes: ByteArray): String {
@@ -302,13 +268,21 @@ internal class LyricsReadException(
 private const val MAX_EMBEDDED_CHARS = 2 * 1024 * 1024
 private val LYRICS_KEYS = setOf(
     "LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "USLT", "SYLT", "LYRIC",
-    "LYRICSENG", "ITXT", "ITEXT", "LYRICIST", "TTML", "©LYR",
+    "LYRICSENG", "ITXT", "ITEXT", "LRC", "YRC", "KRC", "QRC", "LYS", "TTML", "©LYR",
 )
 
 private fun String.normalizedLyricsKey(): String = uppercase(Locale.ROOT)
     .substringAfterLast(':')
     .replace(" ", "")
     .replace("_", "")
+
+private fun String.isReadingTag() = contains("ROMAN") || contains("ROMAJI") ||
+    contains("TRANSLITERAT") || contains("PINYIN") || contains("PRONUNCIATION") || this == "ROLYRIC"
+
+internal fun embeddedReadingCandidates(properties: Map<String, Array<String>>): List<String> =
+    properties.asSequence().filter { it.key.normalizedLyricsKey().isReadingTag() }
+        .flatMap { it.value.asSequence() }.filter { it.isNotBlank() && '�' !in it }
+        .map { it.take(MAX_EMBEDDED_CHARS) }.distinct().toList()
 
 internal fun embeddedLyricsCandidates(
     properties: Map<String, Array<String>>,
@@ -317,8 +291,9 @@ internal fun embeddedLyricsCandidates(
     properties.entries.asSequence()
         .filter { (key, _) ->
             val normalized = key.normalizedLyricsKey()
-            (normalized in LYRICS_KEYS || normalized.contains("LYRIC")) &&
-                normalized.contains("TRANSLAT") == translation
+            !normalized.isReadingTag() && !normalized.contains("LYRICIST") &&
+                (normalized in LYRICS_KEYS || normalized.contains("LYRIC") || normalized == "TRANSLATION") &&
+                (normalized.contains("TRANSLAT") || normalized == "TLYRIC") == translation
         }
         .sortedWith(compareBy<Map.Entry<String, Array<String>>> { (key, _) ->
             val normalized = key.normalizedLyricsKey()
@@ -340,48 +315,39 @@ internal fun parseEmbeddedLyrics(
     candidates: List<String>,
     durationMs: Long,
     translations: List<String> = emptyList(),
-    formatPriority: LyricsFormatPriority = LyricsFormatPriority.LRC,
+    order: LyricsOrder = LyricsOrder(),
+    readings: List<String> = emptyList(),
 ): LyricsDocument? =
-    preferredLyricsDocument(formatPriority, candidates.asSequence().mapNotNull { text ->
+    preferredLyricsDocument(order, candidates.asSequence().mapNotNull { text ->
         LyricsParser.parse(text, LyricsSource.EMBEDDED, durationMs = durationMs)
-    })?.withLrcTranslation(translations.asSequence(), durationMs)
+    })?.withAuxiliaryLyrics(translations.asSequence(), durationMs)
+        ?.withAuxiliaryLyrics(readings.asSequence(), durationMs, reading = true)
 
 /** Inspect parsed content rather than trusting a tag name or file extension. */
 private fun preferredLyricsDocument(
-    priority: LyricsFormatPriority,
+    order: LyricsOrder,
     documents: Sequence<LyricsDocument>,
 ): LyricsDocument? {
     var fallback: LyricsDocument? = null
     for (document in documents) {
-        if (document.format == priority.format) return document
-        if (fallback == null) fallback = document
+        val rank = order.formats.indexOf(document.format)
+        if (rank == 0) return document
+        if (fallback == null || rank < order.formats.indexOf(fallback.format)) fallback = document
     }
     return fallback
 }
 
 internal fun exactLyricsSidecarCandidates(
     audioFileName: String?,
-    formatPriority: LyricsFormatPriority = LyricsFormatPriority.LRC,
+    order: LyricsOrder = LyricsOrder(),
 ): List<Pair<String, LyricsFormat>> {
     val fileName = audioFileName ?: return emptyList()
     if (fileName.any { it == '/' || it == '\\' }) return emptyList()
     val stem = fileName.substringBeforeLast('.', fileName).takeIf(String::isNotBlank)
         ?: return emptyList()
-    return when (formatPriority) {
-        LyricsFormatPriority.LRC -> listOf(
-            "$stem.lrc" to LyricsFormat.LRC,
-            "$stem.ttml" to LyricsFormat.TTML,
-        )
-        LyricsFormatPriority.TTML -> listOf(
-            "$stem.ttml" to LyricsFormat.TTML,
-            "$stem.lrc" to LyricsFormat.LRC,
-        )
+    return order.formats.map { format ->
+        "$stem.${format.name.lowercase(Locale.ROOT)}" to format
     }
-}
-
-internal fun lyricsSourceOrder(priority: LyricsSourcePriority): List<LyricsSource> = when (priority) {
-    LyricsSourcePriority.EMBEDDED -> listOf(LyricsSource.EMBEDDED, LyricsSource.SIDECAR)
-    LyricsSourcePriority.SIDECAR -> listOf(LyricsSource.SIDECAR, LyricsSource.EMBEDDED)
 }
 
 private fun translationSidecarCandidates(fileName: String): List<String> {
@@ -389,34 +355,55 @@ private fun translationSidecarCandidates(fileName: String): List<String> {
     return listOf("${stem}_trans.lrc", "$stem.trans.lrc", "$stem.zh.lrc")
 }
 
-/** Select by actual format before reading the chosen document's optional LRC translation. */
-internal fun readFirstSidecar(
+/** Read lazily in display order. A mislabeled file competes at its parsed format's rank. */
+internal fun readOrderedLyrics(
     candidates: List<Pair<String, LyricsFormat>>,
     durationMs: Long,
-    formatPriority: LyricsFormatPriority = if (candidates.firstOrNull()?.second == LyricsFormat.TTML)
-        LyricsFormatPriority.TTML else LyricsFormatPriority.LRC,
+    order: LyricsOrder = LyricsOrder(),
+    embedded: () -> LyricsDocument? = { null },
     read: (String) -> String?,
 ): LyricsDocument? {
-    var readFailure: Exception? = null
+    var failure: Exception? = null
+    val failedSources = mutableSetOf<LyricsSource>()
+    fun attempt(source: LyricsSource, load: () -> LyricsDocument?): LyricsDocument? = try {
+        load()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (exception: Exception) {
+        failure = exception
+        failedSources += source
+        null
+    }
+
+    var selected: LyricsDocument? = null
     var selectedName: String? = null
-    val document = preferredLyricsDocument(formatPriority, candidates.asSequence().mapNotNull { (name, _) ->
-        try {
-            read(name)?.let { text ->
-                LyricsParser.parse(text, LyricsSource.SIDECAR, durationMs = durationMs)
-                    ?.also { if (selectedName == null || it.format == formatPriority.format) selectedName = name }
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (exception: Exception) {
-            readFailure = exception
-            null
+    var best = Int.MAX_VALUE
+    for (rank in 0..order.formats.size) {
+        if (rank == order.embeddedIndex) {
+            attempt(LyricsSource.EMBEDDED, embedded)?.let { return it }
         }
-    })
-    if (document == null) {
-        readFailure?.let { throw it }
+        val format = order.formats.getOrNull(rank) ?: break
+        val name = candidates.firstOrNull { it.second == format }?.first
+        if (name != null) {
+            val parsed = attempt(LyricsSource.SIDECAR) {
+                read(name)?.let { LyricsParser.parse(it, LyricsSource.SIDECAR, durationMs = durationMs) }
+            }
+            if (parsed != null) {
+                val actual = order.formats.indexOf(parsed.format)
+                if (actual < best) {
+                    selectedName = name
+                    selected = parsed
+                    best = actual
+                }
+            }
+        }
+        if (best <= rank) break
+    }
+    val document = selected ?: run {
+        failure?.let { throw LyricsReadException(failedSources, it) }
         return null
     }
-    val translations = if (document.format == LyricsFormat.LRC) {
+    val translations = if (document.format != LyricsFormat.TTML) {
         translationSidecarCandidates(requireNotNull(selectedName)).asSequence().mapNotNull { translationName ->
             try {
                 read(translationName)
@@ -427,27 +414,32 @@ internal fun readFirstSidecar(
             }
         }
     } else emptySequence()
-    return document.withLrcTranslation(translations, durationMs)
+    return document.withAuxiliaryLyrics(translations, durationMs)
 }
 
-private fun LyricsDocument.withLrcTranslation(texts: Sequence<String>, durationMs: Long): LyricsDocument {
-    if (format != LyricsFormat.LRC || lines.none { it.displayText.isNotBlank() && it.translation.isNullOrBlank() }) {
-        return this
-    }
+private fun LyricsDocument.withAuxiliaryLyrics(
+    texts: Sequence<String>,
+    durationMs: Long,
+    reading: Boolean = false,
+): LyricsDocument {
+    if (lines.none { if (reading) it.romanizations.isEmpty() else it.translation.isNullOrBlank() }) return this
     for (text in texts) {
-        val translation = LyricsParser.parse(text, source, LyricsFormat.LRC, durationMs)
-            ?.takeIf { it.format == LyricsFormat.LRC } ?: continue
-        val byTime = translation.lines.associate { it.startTimeMs to it.displayText.trim() }
-        val translatedLines = lines.map { line ->
-            val value = byTime[line.startTimeMs]
-                ?.takeIf { it.isNotBlank() && it != line.displayText.trim() }
-            if (line.displayText.isNotBlank() && line.translation.isNullOrBlank() && value != null) {
-                line.copy(translation = value)
-            } else {
-                line
+        val track = LyricsParser.parse(text, source, durationMs = durationMs) ?: continue
+        val byTime = track.lines.associateBy { it.startTimeMs }
+        val merged = lines.map { line ->
+            val caption = byTime[line.startTimeMs] ?: return@map line
+            val value = caption.displayText.trim()
+            if (line.displayText.isBlank() || value.isBlank() || value == line.displayText.trim()) return@map line
+            val auxiliary = LyricAuxiliaryText(value, caption.language,
+                if (caption.hasWordTiming) caption.words else emptyList())
+            when {
+                reading && line.romanizations.isEmpty() -> line.copy(romanizations = listOf(auxiliary))
+                !reading && line.translation.isNullOrBlank() -> line.copy(translation = value,
+                    translations = if (caption.hasWordTiming) listOf(auxiliary) else line.translations)
+                else -> line
             }
         }
-        if (translatedLines != lines) return copy(lines = translatedLines)
+        if (merged != lines) return copy(lines = merged)
     }
     return this
 }

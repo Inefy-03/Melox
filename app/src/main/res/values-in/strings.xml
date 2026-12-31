@@ -518,10 +518,9 @@
     <string name="lyrics_center_duet_unavailable">Lirik duet menggunakan perataan kiri dan kanan</string>
     <string name="lyrics_hide_controls">Sembunyikan kontrol di halaman lirik</string>
     <string name="lyrics_hide_controls_summary">Setelah menyembunyikan kontrol, ketuk dua kali area judul untuk memutar/menjeda, geser untuk mengganti lagu, atau tekan lama untuk membuka dialog ini</string>
-    <string name="lyrics_source_priority">Prioritas sumber lirik</string>
     <string name="lyrics_source_embedded">Tertanam</string>
-    <string name="lyrics_source_external">Eksternal</string>
-    <string name="lyrics_format_priority">Prioritas format lirik</string>
+    <string name="lyrics_priority_other">Lainnya</string>
+    <string name="lyrics_priority_confirm">Konfirmasi</string>
     <string name="settings_lyrics_entry_title">Lirik</string>
     <string name="settings_content_title">Isi</string>
     <string name="settings_widgets_title">Widget</string>

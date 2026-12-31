@@ -532,10 +532,9 @@
     <string name="lyrics_center_duet_unavailable">Bei Duetttexten wird die Links- und Rechtsausrichtung verwendet</string>
     <string name="lyrics_hide_controls">Bedienelemente auf der Liedtextseite ausblenden</string>
     <string name="lyrics_hide_controls_summary">Tippen Sie nach dem Ausblenden der Steuerelemente zweimal auf den Titelbereich, um ihn abzuspielen/anzuhalten, wischen Sie, um den Titel zu ändern, oder drücken Sie lange, um diesen Dialog zu öffnen</string>
-    <string name="lyrics_source_priority">Liedtext-Quellenpriorität</string>
     <string name="lyrics_source_embedded">Eingebettet</string>
-    <string name="lyrics_source_external">Extern</string>
-    <string name="lyrics_format_priority">Liedtextformatpriorität</string>
+    <string name="lyrics_priority_other">Andere</string>
+    <string name="lyrics_priority_confirm">Bestätigen</string>
     <string name="settings_lyrics_entry_title">Liedtext</string>
     <string name="settings_content_title">Inhalt</string>
     <string name="settings_widgets_title">Widgets</string>

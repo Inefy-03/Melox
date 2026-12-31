@@ -687,9 +687,7 @@ class PlaybackService : MediaLibraryService() {
                 playbackLyricsSettings = settings
                 desktopLyrics.updateSettings(settings)
                 updatePlaybackLyrics()
-                if (settings.lyricsSourcePriority != previous.lyricsSourcePriority ||
-                    settings.lyricsFormatPriority != previous.lyricsFormatPriority
-                ) {
+                if (settings.lyricsOrder != previous.lyricsOrder) {
                     updateSessionLyrics()
                 }
             }
@@ -1081,8 +1079,7 @@ class PlaybackService : MediaLibraryService() {
                 folderPath = null,
                 durationMs = it.durationMs.takeIf { duration -> duration > 0 }
                     ?: player.duration.coerceAtLeast(0L),
-                sourcePriority = settings.lyricsSourcePriority,
-                formatPriority = settings.lyricsFormatPriority,
+                order = settings.lyricsOrder,
             )
         }
         val previous = sessionLyricsRequest

@@ -7,6 +7,8 @@ import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricAlignment
+import com.melox.player.model.LyricAnimationMode
+import com.melox.player.ui.screen.playback.lyricFrameDeadline
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricsUiState
@@ -20,6 +22,73 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TtmlCompatibilityTest {
+    @Test
+    fun translationRunsOnItsOwnClockOnlyWhenShown() {
+        val doc = document("""<p begin="1" end="5">Lead<span ttm:role="x-translation" xml:lang="zh"><span begin="1.5">甲</span><span begin="2.5" end="4">乙</span></span><span ttm:role="x-translation" xml:lang="en">plain</span></p>""")
+        val line = doc.lines.single()
+        assertFalse(line.hasWordTiming)
+        val translation = line.timedTranslations(line.translationFor(LyricsTranslationLanguage.CHINESE, "zh")).single()
+        assertEquals("甲乙", translation.text)
+        val clock = LyricParagraphClock(lyricPhoneticTimings(translation) { it.toFloat() })
+        assertEquals(0f, clock.distanceAt(1200), 0f)
+        assertEquals(0.5f, clock.distanceAt(2000), 0f)
+        assertEquals(1.5f, clock.distanceAt(3250), 0f)
+        assertEquals(2f, clock.distanceAt(4100), 0f)
+        assertTrue(line.timedTranslations("plain").isEmpty())
+        assertEquals(2, line.timedTranslations(line.translationFor(LyricsTranslationLanguage.ALL, "en")).size)
+    }
+
+    @Test
+    fun mixedLinesInferOnlyMissingEndsAndKeepAlternativeReadingRolesSeparate() {
+        for (role in listOf("x-romanization", "x-transliteration")) {
+            val doc = document("""<p begin="1" end="4"><span begin="1">A</span><span begin="2" end="3.5">B</span><span begin="3">C</span><span ttm:role="$role">abc</span></p>
+                <p begin="5" end="8"><span begin="5" end="8">An entire sentence</span></p>""")
+            val main = doc.lines.first()
+            assertEquals("ABC", main.displayText)
+            assertEquals("abc", main.romanization)
+            assertEquals(listOf(2000L, 3500L, 4000L), main.words.map { it.endTimeMs })
+            assertTrue(main.hasWordTiming)
+            assertFalse(doc.lines.last().hasWordTiming)
+        }
+    }
+
+    @Test
+    fun instantaneousSeparatorsDoNotBlockTheNextWordOrReverseSeek() {
+        val line = LyricsParser.parse("""
+            <tt xmlns="http://www.w3.org/ns/ttml"><body><div>
+              <p begin="18.04s" end="23.77s"><span begin="18.04s" end="20.26s">A</span><span begin="20.26s" end="20.26s">, </span><span begin="20.26s" end="20.59s">B</span><span begin="20.59s" end="23.77s">C</span></p>
+            </div></body></tt>
+        """.trimIndent(), LyricsSource.EMBEDDED)!!.lines.single()
+        assertEquals("A, BC", line.displayText)
+        val clock = LyricParagraphClock(lyricPhoneticTimings(
+            LyricAuxiliaryText(line.displayText, words = line.words),
+        ) { it.toFloat() })
+        assertEquals(3.5f, clock.distanceAt(20_425), 0.001f)
+        assertEquals(4.5f, clock.distanceAt(22_180), 0.001f)
+        assertEquals(3.5f, clock.distanceAt(20_425), 0.001f)
+    }
+
+    @Test
+    fun fullLineWrappersDoNotInventSyllableTimingForReadings() {
+        val doc = LyricsParser.parse("""
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal">
+              <head><metadata><transliterations><transliteration>
+                <text for="L4" begin="22.610s" end="32.359s">a sa</text>
+              </transliteration></transliterations></metadata></head>
+              <body><div>
+                <p begin="22.610s" end="32.359s" itunes:key="L4"><span begin="22.610s" end="32.359s">あさ</span></p>
+                <p begin="32.369s" end="42.820s"><span begin="32.369s" end="42.820s">あした</span></p>
+              </div></body>
+            </tt>
+        """.trimIndent(), LyricsSource.EMBEDDED)!!
+        assertFalse(doc.lines.any { it.hasWordTiming })
+        assertEquals(1f, doc.lines.first().revealProgress(22_611, false), 0f)
+        assertEquals(0.5f, doc.lines.first().revealProgress(27_485, true), 0.001f)
+        assertEquals("a sa", lyricPhonetics(doc.lines.first()).standaloneRomanization)
+        assertEquals(listOf(0), doc.playbackFrame(32_358, advance = true).activeLineIndices)
+        assertEquals(listOf(1), doc.playbackFrame(32_369, advance = true).activeLineIndices)
+    }
+
     @Test
     fun pronunciationRetainsItsOwnGapsEndpointsAndRowTimesAcrossFocusAndReverseSeeks() {
         val original = LyricWord(0, 4_000, "今日", false)

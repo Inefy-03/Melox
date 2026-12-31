@@ -15,13 +15,11 @@ import com.melox.player.data.repository.customFolderScopeMatches
 import com.melox.player.data.repository.exactLyricsSidecarCandidates
 import com.melox.player.data.repository.folderMatchesPrefix
 import com.melox.player.data.repository.isSupportedAudioDocument
-import com.melox.player.data.repository.lyricsSourceOrder
 import com.melox.player.data.repository.stableDocumentTrackId
 import com.melox.player.data.repository.stableMediaStoreTrackId
 import com.melox.player.model.LyricsFormat
-import com.melox.player.model.LyricsFormatPriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.LyricsSource
-import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.ScanStatus
 import com.melox.player.ui.screen.library.shouldKeepMusicPullRefreshing
 import com.melox.player.ui.viewmodel.shouldEmitScanCompletion
@@ -319,6 +317,10 @@ class MusicScanLogicTest {
             listOf(
                 "Song Name.lrc" to LyricsFormat.LRC,
                 "Song Name.ttml" to LyricsFormat.TTML,
+                "Song Name.yrc" to LyricsFormat.YRC,
+                "Song Name.krc" to LyricsFormat.KRC,
+                "Song Name.qrc" to LyricsFormat.QRC,
+                "Song Name.lys" to LyricsFormat.LYS,
             ),
             exactLyricsSidecarCandidates("Song Name.flac"),
         )
@@ -326,10 +328,14 @@ class MusicScanLogicTest {
             listOf(
                 "Song Name.ttml" to LyricsFormat.TTML,
                 "Song Name.lrc" to LyricsFormat.LRC,
+                "Song Name.yrc" to LyricsFormat.YRC,
+                "Song Name.krc" to LyricsFormat.KRC,
+                "Song Name.qrc" to LyricsFormat.QRC,
+                "Song Name.lys" to LyricsFormat.LYS,
             ),
             exactLyricsSidecarCandidates(
                 audioFileName = "Song Name.flac",
-                formatPriority = LyricsFormatPriority.TTML,
+                order = LyricsOrder.restore(null, format = "TTML"),
             ),
         )
         assertFalse(
@@ -341,14 +347,15 @@ class MusicScanLogicTest {
     }
 
     @Test
-    fun lyricSourcePriorityKeepsTheOtherSourceAsFallback() {
-        assertEquals(
-            listOf(LyricsSource.EMBEDDED, LyricsSource.SIDECAR),
-            lyricsSourceOrder(LyricsSourcePriority.EMBEDDED),
-        )
-        assertEquals(
-            listOf(LyricsSource.SIDECAR, LyricsSource.EMBEDDED),
-            lyricsSourceOrder(LyricsSourcePriority.SIDECAR),
-        )
+    fun lyricOrderMigratesAndRestoresCompleteStableRanks() {
+        val migrated = LyricsOrder.restore(null, "SIDECAR", "KRC")
+        assertEquals(6, migrated.embeddedIndex)
+        assertEquals(LyricsFormat.KRC, migrated.formats.first())
+        val moved = migrated.move(3, 1)
+        assertEquals(4, moved.embeddedIndex)
+        assertEquals(6, migrated.embeddedIndex)
+        assertEquals(moved, LyricsOrder.restore(moved.items.joinToString(",") { it.name }, "SIDECAR", "KRC"))
+        assertEquals(LyricsOrder(), LyricsOrder.restore("bogus,EMBEDDED,EMBEDDED"))
+        assertEquals(0, LyricsOrder.restore(null, "EMBEDDED", "TTML").embeddedIndex)
     }
 }

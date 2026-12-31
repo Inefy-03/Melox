@@ -532,10 +532,9 @@
     <string name="lyrics_center_duet_unavailable">Las letras del dueto usan alineación izquierda y derecha</string>
     <string name="lyrics_hide_controls">Ocultar controles en la página de letras</string>
     <string name="lyrics_hide_controls_summary">Después de ocultar los controles, toque dos veces el área del título para reproducir/pausar, deslice el dedo para cambiar de canción o mantenga presionado para abrir este cuadro de diálogo</string>
-    <string name="lyrics_source_priority">Prioridad de fuente de letras</string>
     <string name="lyrics_source_embedded">Integrado</string>
-    <string name="lyrics_source_external">Externo</string>
-    <string name="lyrics_format_priority">Prioridad de formato de letra</string>
+    <string name="lyrics_priority_other">Otros</string>
+    <string name="lyrics_priority_confirm">Confirmar</string>
     <string name="settings_lyrics_entry_title">Letra</string>
     <string name="settings_content_title">Contenido</string>
     <string name="settings_widgets_title">Aparatos</string>

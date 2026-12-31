@@ -8,9 +8,8 @@ import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
-import com.melox.player.model.LyricsFormatPriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.LyricsSource
-import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.LyricsUiState
 import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.playback.activePlaybackLyric
@@ -466,10 +465,9 @@ class LyricsUiLogicTest {
             fileName = "Song.flac",
             folderPath = "/Music/Album",
             durationMs = 10_000L,
-            sourcePriority = LyricsSourcePriority.EMBEDDED,
-            formatPriority = LyricsFormatPriority.TTML,
+            order = LyricsOrder.restore(null, "EMBEDDED", "TTML"),
         )
-        val sidecarFirst = embeddedFirst.copy(sourcePriority = LyricsSourcePriority.SIDECAR)
+        val sidecarFirst = embeddedFirst.copy(order = LyricsOrder.restore(null, "SIDECAR", "TTML"))
         val embeddedLyrics = LyricsDocument(
             lines = emptyList(),
             format = LyricsFormat.LRC,
@@ -503,7 +501,7 @@ class LyricsUiLogicTest {
             shouldPublishLyricsResolution(
                 previousRequest = sidecarFirst,
                 request = sidecarFirst.copy(
-                    formatPriority = LyricsFormatPriority.LRC,
+                    order = LyricsOrder.restore(null, "SIDECAR", "LRC"),
                 ),
                 previousDocument = ttmlSidecarLyrics,
                 document = lrcSidecarLyrics,

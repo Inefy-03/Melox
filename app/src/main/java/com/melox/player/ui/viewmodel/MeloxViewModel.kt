@@ -65,8 +65,7 @@ import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.LocalPlaylist
-import com.melox.player.model.LyricsFormatPriority
-import com.melox.player.model.LyricsSourcePriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.PlaybackMode
 import com.melox.player.model.QueueInsertion
@@ -349,8 +348,7 @@ class MeloxViewModel(
             folderPath = track?.folderPath,
             durationMs = target.second,
             refreshRevision = refreshRevision,
-            sourcePriority = loadedSettings.value.lyricsSourcePriority,
-            formatPriority = loadedSettings.value.lyricsFormatPriority,
+            order = loadedSettings.value.lyricsOrder,
         )
     }
         .distinctUntilChanged()
@@ -449,7 +447,7 @@ class MeloxViewModel(
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val priorities = loadedSettings.map { loaded ->
-                loaded.value.let { it.lyricsSourcePriority to it.lyricsFormatPriority }
+                loaded.value.lyricsOrder
             }.distinctUntilChanged()
             combine(visibleTracks, priorities, scanStatus, editedLyrics) { tracks, _, status, edit ->
                 if ((status is ScanStatus.Success || status is ScanStatus.Idle) && tracks.isNotEmpty()) tracks to edit else null
@@ -739,10 +737,8 @@ class MeloxViewModel(
         }
     }
 
-    fun setLyricsSourcePriority(priority: LyricsSourcePriority) {
-        viewModelScope.launch {
-            settingsRepository.setLyricsSourcePriority(priority)
-        }
+    fun setLyricsOrder(order: LyricsOrder) {
+        viewModelScope.launch { settingsRepository.setLyricsOrder(order) }
     }
 
     suspend fun setCustomBackground(uri: Uri): Boolean = settingsRepository.setCustomBackground(uri)
@@ -806,12 +802,6 @@ class MeloxViewModel(
     fun setShowSaltAudioAnalyzer(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setShowSaltAudioAnalyzer(enabled)
-        }
-    }
-
-    fun setLyricsFormatPriority(priority: LyricsFormatPriority) {
-        viewModelScope.launch {
-            settingsRepository.setLyricsFormatPriority(priority)
         }
     }
 

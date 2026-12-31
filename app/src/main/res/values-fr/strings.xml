@@ -532,10 +532,9 @@
     <string name="lyrics_center_duet_unavailable">Les paroles du duo utilisent un alignement gauche et droit</string>
     <string name="lyrics_hide_controls">Masquer les commandes sur la page des paroles</string>
     <string name="lyrics_hide_controls_summary">Après avoir masqué les commandes, appuyez deux fois sur la zone de titre pour lire/mettre en pause, faites glisser votre doigt pour changer de chanson ou appuyez longuement pour ouvrir cette boîte de dialogue.</string>
-    <string name="lyrics_source_priority">Priorité de la source des paroles</string>
     <string name="lyrics_source_embedded">Intégré</string>
-    <string name="lyrics_source_external">Externe</string>
-    <string name="lyrics_format_priority">Priorité au format des paroles</string>
+    <string name="lyrics_priority_other">Autres</string>
+    <string name="lyrics_priority_confirm">Confirmer</string>
     <string name="settings_lyrics_entry_title">Paroles</string>
     <string name="settings_content_title">Contenu</string>
     <string name="settings_widgets_title">Widgets</string>

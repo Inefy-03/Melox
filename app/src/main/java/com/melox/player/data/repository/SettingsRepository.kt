@@ -74,8 +74,7 @@ import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackColorStyle
-import com.melox.player.model.LyricsFormatPriority
-import com.melox.player.model.LyricsSourcePriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.normalizePlaybackSpeed
@@ -332,16 +331,9 @@ class SettingsRepository(context: Context) {
             showLunaBeatEditor = preferences[Keys.ShowLunaBeatEditor] ?: true,
             showSaltAudioEditor = preferences[Keys.ShowSaltAudioEditor] ?: true,
             showSaltAudioAnalyzer = preferences[Keys.ShowSaltAudioAnalyzer] ?: true,
-            lyricsSourcePriority = preferences[Keys.LyricsSourcePriority]
-                ?.let { storedValue ->
-                    enumValueOrDefault(storedValue, LyricsSourcePriority.EMBEDDED)
-                }
-                ?: LyricsSourcePriority.EMBEDDED,
-            lyricsFormatPriority = preferences[Keys.LyricsFormatPriority]
-                ?.let { storedValue ->
-                    enumValueOrDefault(storedValue, LyricsFormatPriority.LRC)
-                }
-                ?: LyricsFormatPriority.LRC,
+            lyricsOrder = LyricsOrder.restore(
+                preferences[Keys.LyricsOrder], preferences[Keys.LyricsSourcePriority], preferences[Keys.LyricsFormatPriority],
+            ),
             bottomBarOrder = bottomBarOrder,
             bottomBarItemCount = bottomBarItemCount,
             settingsEntryPage = preferences[Keys.SettingsEntryPage]
@@ -918,10 +910,8 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.ShowLyricsRomanization] = enabled }
     }
 
-    suspend fun setLyricsSourcePriority(priority: LyricsSourcePriority) {
-        dataStore.edit { preferences ->
-            preferences[Keys.LyricsSourcePriority] = priority.name
-        }
+    suspend fun setLyricsOrder(order: LyricsOrder) {
+        dataStore.edit { it[Keys.LyricsOrder] = order.items.joinToString(",") { item -> item.name } }
     }
 
     suspend fun setShowMusicTagEditor(enabled: Boolean) {
@@ -942,12 +932,6 @@ class SettingsRepository(context: Context) {
 
     suspend fun setShowSaltAudioAnalyzer(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowSaltAudioAnalyzer] = enabled }
-    }
-
-    suspend fun setLyricsFormatPriority(priority: LyricsFormatPriority) {
-        dataStore.edit { preferences ->
-            preferences[Keys.LyricsFormatPriority] = priority.name
-        }
     }
 
     suspend fun setBottomBarOrder(order: List<BottomBarTab>) {
@@ -1293,8 +1277,9 @@ class SettingsRepository(context: Context) {
         val ShowLunaBeatEditor = booleanPreferencesKey("show_luna_beat_editor")
         val ShowSaltAudioEditor = booleanPreferencesKey("show_salt_audio_editor")
         val ShowSaltAudioAnalyzer = booleanPreferencesKey("show_salt_audio_analyzer")
+        val LyricsOrder = stringPreferencesKey("lyrics_order")
         val LyricsSourcePriority = stringPreferencesKey("lyrics_source_priority")
-        // Keep the existing key so saved external-format preferences apply to both sources.
+        // Keep the legacy format as the tie-breaker within Other.
         val LyricsFormatPriority = stringPreferencesKey("lyrics_sidecar_format_priority")
         val NavigationBarStyle = stringPreferencesKey("navigation_bar_style")
         val BottomBarStyle = stringPreferencesKey("bottom_bar_style")

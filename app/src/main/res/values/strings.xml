@@ -559,10 +559,9 @@
     <string name="lyrics_center_duet_unavailable">Duet lyrics use left and right alignment</string>
     <string name="lyrics_hide_controls">Hide controls on lyrics page</string>
     <string name="lyrics_hide_controls_summary">After hiding controls, double-tap the title area to play/pause, swipe to change song, or long-press to open this dialog</string>
-    <string name="lyrics_source_priority">Lyrics source priority</string>
-    <string name="lyrics_source_embedded">Embedded</string>
-    <string name="lyrics_source_external">External</string>
-    <string name="lyrics_format_priority">Lyrics format priority</string>
+    <string name="lyrics_source_embedded">Embedded lyrics</string>
+    <string name="lyrics_priority_other">Other</string>
+    <string name="lyrics_priority_confirm">Confirm</string>
     <string name="settings_lyrics_entry_title">Lyrics</string>
     <string name="settings_content_title">Content</string>
     <string name="settings_widgets_title">Widgets</string>

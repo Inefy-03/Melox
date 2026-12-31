@@ -8,13 +8,14 @@ import com.melox.player.data.playlist.PlaylistSaveQueue
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.LyricsReadException
 import com.melox.player.data.repository.hasReusableDocumentProperties
-import com.melox.player.data.repository.readFirstSidecar
+import com.melox.player.data.repository.readOrderedLyrics
 import com.melox.player.data.repository.readScanSource
 import com.melox.player.data.repository.stableDocumentTrackId
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.MusicTrack
@@ -248,7 +249,7 @@ class SharedFeatureOptimizationTest {
     @Test
     fun preferredSidecarStopsBeforeReadingTheFallback() {
         val reads = mutableListOf<String>()
-        val document = readFirstSidecar(listOf("song.lrc" to LyricsFormat.LRC,
+        val document = readOrderedLyrics(listOf("song.lrc" to LyricsFormat.LRC,
             "song.ttml" to LyricsFormat.TTML), 10_000L) {
             reads += it
             "[00:01.00]Lyrics"
@@ -261,8 +262,8 @@ class SharedFeatureOptimizationTest {
     fun missingOrInvalidPreferredSidecarStillReadsTheFallbackInOrder() {
         for (first in listOf(null, "")) {
             val reads = mutableListOf<String>()
-            val document = readFirstSidecar(listOf("song.ttml" to LyricsFormat.TTML,
-                "song.lrc" to LyricsFormat.LRC), 10_000L) {
+            val document = readOrderedLyrics(listOf("song.ttml" to LyricsFormat.TTML,
+                "song.lrc" to LyricsFormat.LRC), 10_000L, LyricsOrder.restore(null, format = "TTML")) {
                 reads += it
                 if (it.endsWith("ttml")) first else "[00:01.00]Fallback"
             }

@@ -83,10 +83,10 @@ internal class LyricMatches(
 internal fun rememberLyricMatches(index: LyricSearchIndex, tracks: List<MusicTrack>, query: String, settings: AppSettings): LyricMatches {
     val keyword = query.trim()
     val empty = remember(tracks) { LyricMatches(LibrarySearchResult("", emptyList(), tracks), emptyMap()) }
-    var result by remember(tracks, settings.lyricsSourcePriority, settings.lyricsFormatPriority) {
+    var result by remember(tracks, settings.lyricsOrder) {
         mutableStateOf(empty)
     }
-    LaunchedEffect(keyword, tracks, settings.lyricsSourcePriority, settings.lyricsFormatPriority) {
+    LaunchedEffect(keyword, tracks, settings.lyricsOrder) {
         if (keyword.isEmpty()) {
             result = empty
             return@LaunchedEffect

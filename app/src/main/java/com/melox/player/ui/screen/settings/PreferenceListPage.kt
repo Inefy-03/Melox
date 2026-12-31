@@ -32,6 +32,7 @@ internal fun PreferenceListPage(
     listState: LazyListState,
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
+    overlay: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     PageScaffold(
@@ -69,6 +70,7 @@ internal fun PreferenceListPage(
                 overscrollEffect = null,
                 content = content,
             )
+            overlay()
         }
     }
 }

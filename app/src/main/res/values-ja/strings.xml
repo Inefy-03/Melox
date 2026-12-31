@@ -526,10 +526,9 @@
     <string name="lyrics_center_duet_unavailable">デュエットの歌詞は左右に分けて表示されます</string>
     <string name="lyrics_hide_controls">歌詞画面で操作ボタンを隠す</string>
     <string name="lyrics_hide_controls_summary">曲名をダブルタップすると再生・一時停止、スワイプすると曲の切り替え、長押しするとこの設定を開けます</string>
-    <string name="lyrics_source_priority">優先する歌詞の取得元</string>
     <string name="lyrics_source_embedded">曲ファイル内の歌詞</string>
-    <string name="lyrics_source_external">外部の歌詞ファイル</string>
-    <string name="lyrics_format_priority">優先する歌詞形式</string>
+    <string name="lyrics_priority_other">その他</string>
+    <string name="lyrics_priority_confirm">確認</string>
     <string name="settings_lyrics_entry_title">歌詞</string>
     <string name="settings_content_title">コンテンツ</string>
     <string name="settings_widgets_title">ウィジェット</string>

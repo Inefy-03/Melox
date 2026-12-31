@@ -18,8 +18,7 @@ import com.melox.player.model.settingsEntryCandidates
 import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.parseBottomBarOrder
 import com.melox.player.model.DynamicColorSource
-import com.melox.player.model.LyricsFormatPriority
-import com.melox.player.model.LyricsSourcePriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.PlaybackBackgroundStyle
@@ -440,11 +439,7 @@ class NavigationAndThemeTest {
         assertEquals(com.melox.player.model.LyricsTranslationLanguage.AUTO, settings.lyricsTranslationLanguage)
         assertTrue(settings.showMiniPlayerLyrics)
         assertFalse(settings.showArtworkLyrics)
-        assertEquals(LyricsSourcePriority.EMBEDDED, settings.lyricsSourcePriority)
-        assertEquals(
-            LyricsFormatPriority.LRC,
-            settings.lyricsFormatPriority,
-        )
+        assertEquals(LyricsOrder(), settings.lyricsOrder)
         assertEquals(true, settings.blurEnabled)
         assertEquals(true, settings.predictiveBackEnabled)
         assertEquals(NavigationTransitionStyle.MIUIX, settings.navigationTransitionStyle)

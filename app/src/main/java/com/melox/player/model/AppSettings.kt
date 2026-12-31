@@ -144,16 +144,50 @@ enum class NavigationTransitionStyle {
     AOSP,
 }
 
-/** Selects whether embedded or sidecar lyrics are attempted first. */
-enum class LyricsSourcePriority {
-    EMBEDDED,
-    SIDECAR,
-}
+enum class LyricsPriority { EMBEDDED, LRC, TTML, OTHER }
 
-/** Selects the preferred parsed lyric format within each source. */
-enum class LyricsFormatPriority(val format: LyricsFormat) {
-    LRC(LyricsFormat.LRC),
-    TTML(LyricsFormat.TTML),
+data class LyricsOrder(
+    val items: List<LyricsPriority> = LyricsPriority.entries,
+    val otherFirst: LyricsFormat = LyricsFormat.YRC,
+) {
+    val otherFormats = LyricsFormat.entries.filterNot { it == LyricsFormat.LRC || it == LyricsFormat.TTML }
+        .sortedBy { it != otherFirst }
+
+    private fun formatsFor(item: LyricsPriority): List<LyricsFormat> = when (item) {
+        LyricsPriority.EMBEDDED -> emptyList()
+        LyricsPriority.LRC -> listOf(LyricsFormat.LRC)
+        LyricsPriority.TTML -> listOf(LyricsFormat.TTML)
+        LyricsPriority.OTHER -> otherFormats
+    }
+
+    val formats = items.flatMap(::formatsFor)
+    val embeddedIndex = items.takeWhile { it != LyricsPriority.EMBEDDED }.sumOf { formatsFor(it).size }
+
+    fun move(from: Int, to: Int): LyricsOrder {
+        if (from !in items.indices || to !in items.indices || from == to) return this
+        return copy(items = items.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    companion object {
+        fun restore(saved: String?, source: String? = null, format: String? = null): LyricsOrder {
+            val other = LyricsFormat.entries.firstOrNull {
+                it.name == format && it != LyricsFormat.LRC && it != LyricsFormat.TTML
+            }
+            val stored = saved.orEmpty().split(',').mapNotNull { name ->
+                LyricsPriority.entries.firstOrNull { it.name == name }
+            }
+            val order = if (stored.isNotEmpty()) (stored + LyricsPriority.entries).distinct() else {
+                val first = when {
+                    other != null -> LyricsPriority.OTHER
+                    format == "TTML" -> LyricsPriority.TTML
+                    else -> LyricsPriority.LRC
+                }
+                val files = LyricsPriority.entries.filterNot { it == LyricsPriority.EMBEDDED }.sortedBy { it != first }
+                if (source == "SIDECAR") files + LyricsPriority.EMBEDDED else listOf(LyricsPriority.EMBEDDED) + files
+            }
+            return LyricsOrder(order, other ?: LyricsFormat.YRC)
+        }
+    }
 }
 
 enum class JapaneseReadingStyle {
@@ -364,9 +398,7 @@ data class AppSettings(
     val showLunaBeatEditor: Boolean = true,
     val showSaltAudioEditor: Boolean = true,
     val showSaltAudioAnalyzer: Boolean = true,
-    val lyricsSourcePriority: LyricsSourcePriority = LyricsSourcePriority.EMBEDDED,
-    val lyricsFormatPriority: LyricsFormatPriority =
-        LyricsFormatPriority.LRC,
+    val lyricsOrder: LyricsOrder = LyricsOrder(),
     val blurEnabled: Boolean = true,
     val navigationStyleOptions: Map<BottomBarStyle, NavigationStyleOptions> = emptyMap(),
     val bottomBarOrder: List<BottomBarTab> = BottomBarTab.entries,

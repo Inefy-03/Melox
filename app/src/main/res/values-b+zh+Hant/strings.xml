@@ -526,10 +526,9 @@
     <string name="lyrics_center_duet_unavailable">對唱歌詞使用左右對齊</string>
     <string name="lyrics_hide_controls">歌詞頁隱藏控制</string>
     <string name="lyrics_hide_controls_summary">隱藏控制後，可雙擊標題區播放/暫停，滑動切歌，長按叫出此彈窗</string>
-    <string name="lyrics_source_priority">歌詞來源優先順序</string>
-    <string name="lyrics_source_embedded">內嵌</string>
-    <string name="lyrics_source_external">外接</string>
-    <string name="lyrics_format_priority">歌詞格式優先順序</string>
+    <string name="lyrics_source_embedded">內嵌歌詞</string>
+    <string name="lyrics_priority_other">其他</string>
+    <string name="lyrics_priority_confirm">確定</string>
     <string name="settings_lyrics_entry_title">歌詞</string>
     <string name="settings_content_title">內容</string>
     <string name="settings_widgets_title">小工具</string>

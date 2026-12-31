@@ -71,7 +71,9 @@ internal class LyricReadings(private val open: (String) -> InputStream) {
             ) return@map line
             if (text.isBlank() || text.length > 2048 || line.readings.isNotEmpty()) return@map line
             if (preferSourcePronunciation &&
-                (line.words.any { it.ruby.isNotEmpty() } || line.romanizations.any { it.words.isNotEmpty() })
+                (line.words.any { it.ruby.isNotEmpty() } || line.romanizations.any {
+                    it.words.isNotEmpty() || (japaneseStyle == JapaneseReadingStyle.ROMAJI && it.text.isNotBlank())
+                })
             ) return@map line
             val supplied = line.romanizations.singleOrNull()
             val language = (supplied?.language?.takeIf { it.startsWith("yue") || it.startsWith("ja") }

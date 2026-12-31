@@ -532,10 +532,9 @@
     <string name="lyrics_center_duet_unavailable">Düet şarkı sözleri sol ve sağ hizalamayı kullanır</string>
     <string name="lyrics_hide_controls">Şarkı sözleri sayfasındaki kontrolleri gizle</string>
     <string name="lyrics_hide_controls_summary">Kontrolleri gizledikten sonra, oynatmak/duraklatmak için başlık alanına iki kez dokunun, şarkıyı değiştirmek için kaydırın veya bu iletişim kutusunu açmak için uzun basın</string>
-    <string name="lyrics_source_priority">Şarkı sözü kaynak önceliği</string>
     <string name="lyrics_source_embedded">Gömülü</string>
-    <string name="lyrics_source_external">Harici</string>
-    <string name="lyrics_format_priority">Şarkı sözü formatı önceliği</string>
+    <string name="lyrics_priority_other">Diğer</string>
+    <string name="lyrics_priority_confirm">Onayla</string>
     <string name="settings_lyrics_entry_title">Şarkı sözleri</string>
     <string name="settings_content_title">İçerik</string>
     <string name="settings_widgets_title">Widget\'lar</string>

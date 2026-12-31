@@ -33,8 +33,7 @@ import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.model.ArtworkLyricTextSizeRange
 import com.melox.player.model.DesktopLyricsDisplay
-import com.melox.player.model.LyricsFormatPriority
-import com.melox.player.model.LyricsSourcePriority
+import com.melox.player.model.LyricsOrder
 import com.melox.player.ui.component.PageCard as Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -51,8 +50,7 @@ internal fun LyricsSettingsScreen(
     listState: LazyListState,
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
-    onLyricsSourcePriorityChange: (LyricsSourcePriority) -> Unit,
-    onLyricsFormatPriorityChange: (LyricsFormatPriority) -> Unit,
+    onLyricsOrderChange: (LyricsOrder) -> Unit,
     onOpenLyricsInterface: () -> Unit,
     onShowMiniPlayerLyricsChange: (Boolean) -> Unit,
     onShowArtworkLyricsChange: (Boolean) -> Unit,
@@ -65,12 +63,10 @@ internal fun LyricsSettingsScreen(
     onHideDesktopLyricsWithoutLyricsChange: (Boolean) -> Unit,
     onDesktopLyricsLockedChange: (Boolean) -> Unit,
 ) {
-    var sourcePriority by remember(settings.lyricsSourcePriority) {
-        mutableStateOf(settings.lyricsSourcePriority)
-    }
-    var formatPriority by remember(settings.lyricsFormatPriority) {
-        mutableStateOf(settings.lyricsFormatPriority)
-    }
+    var savedOrder by remember(settings.lyricsOrder) { mutableStateOf(settings.lyricsOrder) }
+    var draft by remember { mutableStateOf(savedOrder) }
+    var sorting by remember { mutableStateOf(false) }
+    val labels = lyricsPriorityLabels()
     var showMiniPlayerLyrics by remember(settings.showMiniPlayerLyrics) {
         mutableStateOf(settings.showMiniPlayerLyrics)
     }
@@ -96,56 +92,33 @@ internal fun LyricsSettingsScreen(
         listState = listState,
         scrollBehavior = scrollBehavior,
         onBack = onBack,
+        overlay = {
+            LyricsPrioritySheet(
+                show = sorting,
+                draft = draft,
+                labels = labels,
+                onMove = { from, to ->
+                    if (sorting) draft = draft.move(draft.items.indexOf(from), draft.items.indexOf(to))
+                },
+                onClose = { sorting = false },
+                onConfirm = {
+                    sorting = false
+                    if (draft != savedOrder) {
+                        savedOrder = draft
+                        onLyricsOrderChange(draft)
+                    }
+                },
+            )
+        },
     ) {
-        item(key = "lyrics_priorities_title") {
-            SmallTitle(text = stringResource(R.string.lyrics_priority_section))
-        }
         item(key = "lyrics_priorities") {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            ) {
-                OverlayDropdownPreference(
-                    items = listOf(
-                        stringResource(R.string.lyrics_source_embedded),
-                        stringResource(R.string.lyrics_source_external),
-                    ),
-                    selectedIndex = when (sourcePriority) {
-                        LyricsSourcePriority.EMBEDDED -> 0
-                        LyricsSourcePriority.SIDECAR -> 1
-                    },
-                    title = stringResource(R.string.lyrics_source_priority),
-                    onSelectedIndexChange = { index ->
-                        val priority = if (index == 0) {
-                            LyricsSourcePriority.EMBEDDED
-                        } else {
-                            LyricsSourcePriority.SIDECAR
-                        }
-                        if (priority != sourcePriority) {
-                            sourcePriority = priority
-                            onLyricsSourcePriorityChange(priority)
-                        }
-                    },
-                )
-                OverlayDropdownPreference(
-                    items = listOf(
-                        stringResource(R.string.lyrics_format_lrc),
-                        stringResource(R.string.lyrics_format_ttml),
-                    ),
-                    selectedIndex = when (formatPriority) {
-                        LyricsFormatPriority.LRC -> 0
-                        LyricsFormatPriority.TTML -> 1
-                    },
-                    title = stringResource(R.string.lyrics_format_priority),
-                    onSelectedIndexChange = { index ->
-                        val priority = if (index == 0) {
-                            LyricsFormatPriority.LRC
-                        } else {
-                            LyricsFormatPriority.TTML
-                        }
-                        if (priority != formatPriority) {
-                            formatPriority = priority
-                            onLyricsFormatPriorityChange(priority)
-                        }
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                ArrowPreference(
+                    title = stringResource(R.string.lyrics_priority_section),
+                    summary = savedOrder.items.joinToString(" > ") { labels.getValue(it) },
+                    onClick = {
+                        draft = savedOrder
+                        sorting = true
                     },
                 )
             }

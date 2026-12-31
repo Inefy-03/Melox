@@ -541,10 +541,9 @@
     <string name="lyrics_center_duet_unavailable">Lời song ca được căn trái và phải</string>
     <string name="lyrics_hide_controls">Ẩn nút điều khiển trên trang lời bài hát</string>
     <string name="lyrics_hide_controls_summary">Sau khi ẩn nút điều khiển, chạm hai lần vào vùng tên bài hát để phát/tạm dừng, vuốt để chuyển bài hoặc nhấn giữ để mở hộp thoại này</string>
-    <string name="lyrics_source_priority">Ưu tiên nguồn lời bài hát</string>
     <string name="lyrics_source_embedded">Nhúng trong tệp nhạc</string>
-    <string name="lyrics_source_external">Tệp lời bên ngoài</string>
-    <string name="lyrics_format_priority">Ưu tiên định dạng lời bài hát</string>
+    <string name="lyrics_priority_other">Khác</string>
+    <string name="lyrics_priority_confirm">Xác nhận</string>
     <string name="settings_lyrics_entry_title">Lời bài hát</string>
     <string name="settings_content_title">Nội dung</string>
     <string name="settings_widgets_title">Tiện ích</string>

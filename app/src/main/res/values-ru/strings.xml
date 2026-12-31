@@ -560,10 +560,9 @@
     <string name="lyrics_center_duet_unavailable">В текстах дуэта используется выравнивание по левому и правому краю.</string>
     <string name="lyrics_hide_controls">Скрыть элементы управления на странице текста песни</string>
     <string name="lyrics_hide_controls_summary">После скрытия элементов управления дважды коснитесь области заголовка, чтобы воспроизвести/приостановить воспроизведение, проведите пальцем по экрану, чтобы сменить песню, или нажмите и удерживайте, чтобы открыть это диалоговое окно.</string>
-    <string name="lyrics_source_priority">Приоритет источника текста</string>
     <string name="lyrics_source_embedded">Встроенный</string>
-    <string name="lyrics_source_external">Внешний</string>
-    <string name="lyrics_format_priority">Приоритет формата текста</string>
+    <string name="lyrics_priority_other">Другие</string>
+    <string name="lyrics_priority_confirm">Подтвердить</string>
     <string name="settings_lyrics_entry_title">Тексты песен</string>
     <string name="settings_content_title">Содержание</string>
     <string name="settings_widgets_title">Виджеты</string>

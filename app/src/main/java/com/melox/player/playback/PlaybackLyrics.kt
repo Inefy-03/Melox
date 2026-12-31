@@ -97,8 +97,7 @@ internal class PlaybackLyrics(
                     fileName = null,
                     folderPath = null,
                     durationMs = item.durationMs.takeIf { it > 0 } ?: player.duration.coerceAtLeast(0L),
-                    sourcePriority = settings.lyricsSourcePriority,
-                    formatPriority = settings.lyricsFormatPriority,
+                    order = settings.lyricsOrder,
                 )
             }
         } else null

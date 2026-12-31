@@ -96,7 +96,9 @@ class LyricsParserTest {
             return line.readings.joinToString(" ") { it.text }
         }
         val source = LyricsParser.parse("[00:01.00]君の名は\n[00:01.00]so ra no na wa", LyricsSource.SIDECAR)!!
-        val line = engine.annotate(source).lines.single()
+        assertEquals(source, engine.annotate(source))
+        assertTrue(loaded.isEmpty())
+        val line = engine.annotate(source, preferSourcePronunciation = false).lines.single()
         assertEquals(listOf("kimi", "no", "na", "wa"), lyricPhonetics(line).words)
         assertNull(lyricPhonetics(line).standaloneRomanization)
         assertEquals("so ra no na wa", lyricPhonetics(source.lines.single()).standaloneRomanization)
@@ -110,14 +112,16 @@ class LyricsParserTest {
         assertEquals("koohii", read("コーヒー").replace(" ", ""))
         assertEquals(listOf("ja.dat"), loaded)
         val yue = LyricsParser.parse("[00:01.00]我愛你\n[00:01.00]ngo5 oi3 nei2", LyricsSource.SIDECAR)!!
-        assertEquals(listOf("ngo5", "oi3", "nei5"), engine.annotate(yue).lines.single().readings.map { it.text })
+        assertEquals("ngo5 oi3 nei2", engine.annotate(yue).lines.single().romanization)
+        assertEquals(listOf("ngo5", "oi3", "nei5"), engine.annotate(yue, preferSourcePronunciation = false)
+            .lines.single().readings.map { it.text })
         val plain = LyricsParser.parse(
             "[00:01]我愛你\n[00:01]ngo oi nei\n[00:02]今日\n[00:02]gam jat", LyricsSource.SIDECAR,
         )!!
         val tagged = plain.copy(lines = plain.lines.map {
             it.copy(romanizations = listOf(com.melox.player.model.LyricAuxiliaryText(it.translation!!)))
         })
-        assertEquals("ngo5", engine.annotate(tagged).lines.first().readings.first().text)
+        assertEquals("ngo5", engine.annotate(tagged, preferSourcePronunciation = false).lines.first().readings.first().text)
         assertEquals("ngo5 zan1 hai6 oi3 nei5", read("我真係愛你", "[lang:yue]"))
         assertEquals("ngan4 hong4 haang4 lou6", read("銀行行路", "[language:yue]"))
         assertEquals("jam1 ngok6 faai3 lok6", read("音乐快乐", "[lang:yue]"))

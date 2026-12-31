@@ -33,6 +33,8 @@ class MeloxApplication : Application() {
     internal val playbackDevice by lazy {
         playbackDevices(this).stateIn(MainScope(), SharingStarted.Eagerly, selectedDevice(this))
     }
+    internal var updateHandoff: UpdateHandoff? = null
+    internal var visibleHost: Any? = null
     internal val playbackUiVisibility = MutableStateFlow(PlaybackUiVisibility.BACKGROUND)
     internal val settingsRepository by lazy { SettingsRepository(this) }
     internal val backupRepository by lazy { BackupRepository(this, playlistRepository, settingsRepository) { listeningStatistics } }

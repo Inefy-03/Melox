@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -43,6 +42,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskGridState
+import com.melox.player.ui.rememberTaskListState
+import com.melox.player.ui.rememberTaskPagerState
 import com.melox.player.data.library.AlbumGroup
 import com.melox.player.data.library.AlbumDiscSection
 import com.melox.player.data.library.AlbumGridStyle
@@ -154,7 +156,7 @@ fun AlbumDetailScreen(
     var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pagerState = rememberTaskPagerState("album.page.${album.key}", 2)
     val trackSections = remember(album.tracks) { buildAlbumDiscSections(album.tracks) }
     val orderedTracks by remember(trackSections) {
         lazy(LazyThreadSafetyMode.NONE) { trackSections.flatMap(AlbumDiscSection::tracks) }
@@ -272,6 +274,7 @@ fun AlbumDetailScreen(
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
                     LazyColumn(
+                        state = rememberTaskListState("album.tracks.${album.key}"),
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -342,6 +345,7 @@ fun AlbumDetailScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = rememberTaskListState("album.artists.${album.key}"),
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -452,7 +456,7 @@ fun ArtistDetailScreen(
     val albums by remember(artist.tracks) {
         lazy(LazyThreadSafetyMode.NONE) { buildAlbumGroups(artist.tracks) }
     }
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pagerState = rememberTaskPagerState("artist.page.${artist.key}", 2)
     var selectedTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var selectedTrackUris by remember(artist.key) {
         mutableStateOf<Set<String>>(emptySet())
@@ -563,6 +567,7 @@ fun ArtistDetailScreen(
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
                     LazyColumn(
+                        state = rememberTaskListState("artist.tracks.${artist.key}"),
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -606,6 +611,7 @@ fun ArtistDetailScreen(
                 } else {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         LazyVerticalGrid(
+                            state = rememberTaskGridState("artist.albums.${artist.key}"),
                             columns = GridCells.Fixed(albumGridColumns(albumGridStyle, maxWidth, padding)),
                             modifier = Modifier
                                 .fillMaxSize()

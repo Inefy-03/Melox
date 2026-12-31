@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.MeloxApplication
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskListState
+import com.melox.player.ui.rememberTaskPagerState
 import com.melox.player.data.playback.ListenedSong
 import com.melox.player.data.playback.ListeningAmount
 import com.melox.player.data.playback.ListeningPeriod
@@ -187,10 +187,10 @@ internal fun ListeningStatisticsScreen(
     }
     val metric = if (showDuration) ListeningMetric.DURATION else ListeningMetric.COUNT
     val ranges = ListeningRange.entries
-    val pagerState = rememberPagerState { ranges.size }
+    val pagerState = rememberTaskPagerState("listening.page", ranges.size)
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
-    val listStates = ranges.map { rememberLazyListState() }
+    val listStates = ranges.map { rememberTaskListState("listening.$it") }
     val periodOffsets = ranges.map { range ->
         key(range) { rememberSaveable { mutableIntStateOf(0) } }
     }

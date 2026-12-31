@@ -1,6 +1,21 @@
 package com.melox.player
 
 import android.Manifest
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.melox.player.ui.LocalTaskScrollPositions
+import com.melox.player.ui.TaskScrollPositions
+import com.melox.player.ui.component.playback.rememberPlayerSheetTransitionState
+import com.melox.player.ui.rememberTaskListState
+import com.melox.player.ui.rememberTaskGridState
+import com.melox.player.ui.rememberTaskPagerState
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -10,6 +25,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import com.melox.player.model.AppSettings
+import com.melox.player.ui.screen.settings.bottomBarDragTarget
+import com.melox.player.ui.screen.settings.bottomBarPreviewOrder
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.defaultHomePageChoices
@@ -23,6 +40,9 @@ import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
+import com.melox.player.ui.AppRoute
+import com.melox.player.ui.TaskNavigation
+import com.melox.player.ui.ScrollPosition
 import com.melox.player.ui.component.library.shouldClearSearchFocusAfterImeDismissed
 import com.melox.player.ui.component.filledMusic1
 import com.melox.player.ui.floatingBottomBarAvailableWidth
@@ -58,6 +78,111 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class NavigationAndThemeTest {
+    private class TestActivity : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+        val owner = ViewModelProvider(this, viewModelFactory { initializer { MainSessionOwner() } })[
+            MainSessionOwner::class.java
+        ]
+    }
+
+    private class TestConnection : ViewModel() {
+        var releases = 0
+        override fun onCleared() { releases++ }
+    }
+
+    @Test
+    fun replacementKeepsTheOriginalConnectionUntilTheLastActivityIsGone() {
+        for (destroyFirst in listOf(true, false)) {
+            val first = TestActivity()
+            assertTrue(first.owner.attach(null))
+            val session = first.owner.session
+            fun connection(owner: MainSessionOwner) = ViewModelProvider(
+                owner.session, viewModelFactory { initializer { TestConnection() } },
+            )[TestConnection::class.java]
+            val original = connection(first.owner)
+            session.retain()
+            if (destroyFirst) first.viewModelStore.clear()
+            val next = TestActivity()
+            assertTrue(next.owner.attach(session))
+            if (!destroyFirst) first.viewModelStore.clear()
+            assertFalse(next.owner.attach(null))
+            assertTrue(original === connection(next.owner))
+            assertEquals(0, original.releases)
+            next.viewModelStore.clear()
+            assertEquals(1, original.releases)
+        }
+    }
+
+    @Test
+    fun onlyFreshUpdateLauncherTaskReplacementCanTakeOverTheVisiblePage() {
+        fun matches(
+            first: Long = 10, installed: Long = 100, created: Long = 1_100,
+            elapsed: Long = 2_000, launcher: Boolean = true, flags: Int = 0x10008000,
+        ) = isUpdateReplacement(first, installed, created, elapsed, launcher, flags)
+        assertTrue(matches())
+        assertTrue(matches(elapsed = 3_500))
+        assertFalse(matches(first = 100))
+        assertFalse(matches(created = 99))
+        assertFalse(matches(created = 90_100))
+        assertFalse(matches(elapsed = 15_000))
+        assertFalse(matches(elapsed = -1))
+        assertFalse(matches(launcher = false))
+        assertFalse(matches(flags = 0x10200000)) // Ordinary launcher with RESET_TASK_IF_NEEDED.
+        assertFalse(matches(flags = 0x10000000))
+        assertFalse(matches(flags = 0x00008000))
+    }
+
+    @Test
+    fun updateRestoresByTabIdentityAndPreservesDefaultForNormalLaunch() {
+        val tabs = listOf(BottomBarTab.LIBRARY, BottomBarTab.SETTINGS, BottomBarTab.SONGS)
+        val saved = TaskNavigation(tab = "SETTINGS", route = AppRoute.LYRICS_INTERFACE,
+            libraryPage = 2, playerOpen = true, artworkPage = false,
+            positions = mapOf("songs" to ScrollPosition(17, 23)))
+        val restored = TaskNavigation.decode(saved.encode())!!
+        assertEquals(saved, restored)
+        assertEquals(BottomBarTab.SETTINGS, restored.initialTab(tabs, BottomBarTab.SONGS))
+        assertEquals(BottomBarTab.SONGS, restored.initialTab(tabs.filterNot { it == BottomBarTab.SETTINGS }, BottomBarTab.SONGS))
+        assertEquals(BottomBarTab.SONGS, TaskNavigation().initialTab(tabs, BottomBarTab.SONGS))
+        assertEquals(null, TaskNavigation.decode("invalid"))
+        assertEquals(AppRoute.ROOT, TaskNavigation.decode("""{"route":"OBSOLETE"}""")!!.route)
+    }
+
+    @Test
+    fun updateReopensLyricsAndPositionsOnTheFirstCompositionOnly() = runBlocking {
+        val saved = mapOf(
+            "songs" to ScrollPosition(17, 23),
+            "albums" to ScrollPosition(8, 11),
+            "artist.page" to ScrollPosition(1, 0),
+        )
+        val positions = TaskScrollPositions(saved)
+        repeat(2) { pass ->
+            withArtworkComposition(content = {
+                CompositionLocalProvider(LocalTaskScrollPositions provides positions, LocalDensity provides Density(2f)) {
+                    rememberTaskListState("songs")
+                    rememberTaskGridState("albums")
+                    rememberTaskPagerState("artist.page", 2)
+                    val player = rememberPlayerSheetTransitionState(initiallyOpen = true, artworkPage = false)
+                    assertTrue(player.targetOpen)
+                    assertFalse(player.fullPlayerArtworkPageSelected)
+                }
+            }) {
+                frame(0)
+                assertEquals(if (pass == 0) saved else saved.mapValues { ScrollPosition(0, 0) }, positions.snapshot())
+            }
+        }
+    }
+
+    @Test
+    fun updateKeepsDetailParentsButDiscardsIncompleteDestinations() {
+        val detail = TaskNavigation(tab = "LIBRARY", route = AppRoute.ALBUM_DETAIL,
+            album = "album", artist = "artist", albumParent = AppRoute.ARTIST_DETAIL,
+            parentArtist = "artist", libraryParent = AppRoute.PLAYLIST_DETAIL, playlist = "playlist")
+        assertEquals(detail, TaskNavigation.decode(detail.encode()))
+        assertEquals(AppRoute.ROOT, TaskNavigation.decode(detail.copy(album = null).encode())!!.route)
+        assertEquals(AppRoute.ROOT, TaskNavigation.decode(detail.copy(playlist = null).encode())!!.libraryParent)
+        assertEquals(AppRoute.ROOT, TaskNavigation.decode(TaskNavigation(route = AppRoute.PLAYLIST_DETAIL).encode())!!.route)
+    }
+
     @Test
     fun onlyTasksSavedByTheCurrentInstallationRestoreNavigation() {
         assertFalse(canRestoreTask(200L, 0L))
@@ -112,6 +237,24 @@ class NavigationAndThemeTest {
         assertEquals(2, navigationStylePreviewColumnCount(landscape = true, availableWidth = 905.dp))
         assertEquals(3, navigationStylePreviewColumnCount(landscape = true, availableWidth = 906.dp))
         assertEquals(3, navigationStylePreviewColumnCount(landscape = true, availableWidth = 1200.dp))
+    }
+
+    @Test
+    fun bottomBarDragSwapsVisibleTabsOnCrossingAndRestoresThemOnReturn() {
+        val tabs = BottomBarTab.entries.take(5)
+        val heights = intArrayOf(56, 56, 80, 60, 56)
+        fun visible(from: Int, distance: Float) = bottomBarPreviewOrder(
+            tabs, from, bottomBarDragTarget(heights, from, distance),
+        ).take(3).toSet()
+
+        val original = tabs.take(3).toSet()
+        assertEquals(original, visible(1, 109f))
+        assertEquals(setOf(tabs[0], tabs[2], tabs[3]), visible(1, 111f))
+        assertEquals(original, visible(1, 0f))
+        assertEquals(original, visible(4, -99f))
+        assertEquals(setOf(tabs[0], tabs[1], tabs[4]), visible(4, -101f))
+        assertEquals(original, visible(4, -40f))
+        assertEquals(BottomBarTab.entries.take(5), tabs)
     }
 
     @Test

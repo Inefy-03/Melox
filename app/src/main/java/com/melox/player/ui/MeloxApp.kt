@@ -287,6 +287,7 @@ private data class PlaylistCreateRequest(
 internal fun MeloxApp(
     viewModel: MeloxViewModel,
     updates: UpdateViewModel?,
+    navigation: TaskNavigation? = null,
     appState: State<AppUiState> = viewModel.uiState.collectAsStateWithLifecycle(),
 ) {
     val uiState by appState
@@ -430,7 +431,9 @@ internal fun MeloxApp(
     val settingsEntryVisible = settingsEntryPage != null && visibleTabs.none {
         it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS
     }
-    var lastRootTab by rememberSaveable { mutableStateOf(settings.defaultHomePage) }
+    var lastRootTab by rememberSaveable {
+        mutableStateOf(navigation?.initialTab(visibleTabs, settings.defaultHomePage) ?: settings.defaultHomePage)
+    }
     val pagerState = key(rootPagerKey) {
         rememberPagerState(
             initialPage = visibleTabs.indexOf(lastRootTab).takeIf { it >= 0 }
@@ -448,7 +451,10 @@ internal fun MeloxApp(
     }
     var firstVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
     var lastVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
-    val libraryPagerState = rememberPagerState(pageCount = { LIBRARY_TAB_COUNT })
+    val libraryPagerState = rememberPagerState(
+        initialPage = navigation?.libraryPage?.takeIf { it in 0 until LIBRARY_TAB_COUNT } ?: 0,
+        pageCount = { LIBRARY_TAB_COUNT },
+    )
     val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
     val navigationPresentationPage = if (playerPagerState.isNavigating) playerPagerState.selectedPage else pagerState.currentPage
@@ -493,7 +499,10 @@ internal fun MeloxApp(
     }
     var folderSortDescending by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
-    val playerTransition = rememberPlayerSheetTransitionState()
+    val playerTransition = rememberPlayerSheetTransitionState(
+        initiallyOpen = navigation?.playerOpen == true && hasCurrentItem,
+        artworkPage = navigation?.artworkPage ?: true,
+    )
     val playerMounted by remember(playerTransition) {
         derivedStateOf(structuralEqualityPolicy()) { playerTransition.isMounted }
     }
@@ -550,8 +559,8 @@ internal fun MeloxApp(
     }
     val frameRecordingGeneration = playerTransition.currentFrameRecordingGeneration
     var miniPlayerChrome by remember { mutableStateOf<MiniPlayerChrome?>(null) }
-    var currentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
-    var settingsOpenedFromShortcut by rememberSaveable { mutableStateOf(false) }
+    var currentRoute by rememberSaveable { mutableStateOf(navigation?.route ?: AppRoute.ROOT) }
+    var settingsOpenedFromShortcut by rememberSaveable { mutableStateOf(navigation?.shortcut ?: false) }
     fun openSettingsFromShortcut() {
         settingsOpenedFromShortcut = true
         currentRoute = AppRoute.SETTINGS_HOME
@@ -559,23 +568,27 @@ internal fun MeloxApp(
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.ROOT) settingsOpenedFromShortcut = false
     }
-    var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
-    var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
+    val initialOverlay = remember { mutableStateOf(navigation) }
+    var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(initialOverlay.value?.equalizer == true) }
+    var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) {
+        mutableStateOf(initialOverlay.value?.returnToPlayer == true)
+    }
+    SideEffect { initialOverlay.value = null }
     LaunchedEffect(showEqualizer) {
         if (showEqualizer) viewModel.beginEqualizerEdit() else viewModel.finishEqualizerEdit()
     }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
     }
-    var standaloneLibraryParent by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
+    var standaloneLibraryParent by rememberSaveable { mutableStateOf(navigation?.libraryParent ?: AppRoute.ROOT) }
     var sidebarEntryRoute by rememberSaveable { mutableStateOf<AppRoute?>(null) }
     val bottomSearchActions = remember { mutableStateMapOf<Any, BottomSearchAction>() }
     var detailSelectionActive by remember { mutableStateOf(false) }
     var detailSelectionExitRequest by remember { mutableIntStateOf(0) }
-    var selectedAlbumKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedArtistKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedFolderKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var internalStoragePath by rememberSaveable { mutableStateOf(INTERNAL_STORAGE_ROOT) }
+    var selectedAlbumKey by rememberSaveable { mutableStateOf(navigation?.album) }
+    var selectedArtistKey by rememberSaveable { mutableStateOf(navigation?.artist) }
+    var selectedFolderKey by rememberSaveable { mutableStateOf(navigation?.folder) }
+    var internalStoragePath by rememberSaveable { mutableStateOf(navigation?.directory ?: INTERNAL_STORAGE_ROOT) }
     val storageLoading = if (uiState.tracks.isEmpty()) {
         uiState.scanStatus == ScanStatus.Scanning
     } else {
@@ -586,15 +599,51 @@ internal fun MeloxApp(
             internalStoragePath = internalStorageHierarchy.closestDirectoryKey(internalStoragePath)
         }
     }
-    var selectedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
-    var playlistParentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
+    var selectedPlaylistId by rememberSaveable { mutableStateOf(navigation?.playlist) }
+    var playlistParentRoute by rememberSaveable { mutableStateOf(navigation?.playlistParent ?: AppRoute.ROOT) }
     var playlistPickerTracks by remember { mutableStateOf<List<MusicTrack>?>(null) }
     var playlistPickerOnAdded by remember { mutableStateOf<(() -> Unit)?>(null) }
     var playlistCreateRequest by remember { mutableStateOf<PlaylistCreateRequest?>(null) }
-    var albumParentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
-    var albumParentArtistKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var artistParentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
-    var artistParentAlbumKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var albumParentRoute by rememberSaveable { mutableStateOf(navigation?.albumParent ?: AppRoute.ROOT) }
+    var albumParentArtistKey by rememberSaveable { mutableStateOf(navigation?.parentArtist) }
+    var artistParentRoute by rememberSaveable { mutableStateOf(navigation?.artistParent ?: AppRoute.ROOT) }
+    var artistParentAlbumKey by rememberSaveable { mutableStateOf(navigation?.parentAlbum) }
+    val taskPositions = LocalTaskScrollPositions.current
+    SideEffect {
+        (activity as? MainActivity)?.captureNavigation = {
+            TaskNavigation(
+                tab = visibleTabs.getOrNull(playerPagerState.selectedPage)?.name ?: lastRootTab.name,
+                route = currentRoute,
+                shortcut = settingsOpenedFromShortcut,
+                libraryPage = libraryPagerSelection.selectedPage,
+                libraryParent = standaloneLibraryParent,
+                album = selectedAlbumKey,
+                artist = selectedArtistKey,
+                folder = selectedFolderKey,
+                directory = internalStoragePath,
+                playlist = selectedPlaylistId,
+                playlistParent = playlistParentRoute,
+                albumParent = albumParentRoute,
+                parentArtist = albumParentArtistKey,
+                artistParent = artistParentRoute,
+                parentAlbum = artistParentAlbumKey,
+                equalizer = showEqualizer,
+                returnToPlayer = returnToPlayerFromEqualizer,
+                playerOpen = playerTransition.targetOpen,
+                artworkPage = playerTransition.fullPlayerArtworkPageSelected,
+                positions = taskPositions?.snapshot().orEmpty(),
+            )
+        }
+    }
+    // Playlist data is asynchronous. A missing playlist must not leave a blank destination.
+    if (navigation?.playlist != null && playlistState.loaded) {
+        LaunchedEffect(navigation.playlist) {
+            if (selectedPlaylistId == navigation.playlist && playlistState.playlists.none { it.id == selectedPlaylistId }) {
+                if (currentRoute == AppRoute.PLAYLIST_DETAIL) currentRoute = playlistParentRoute
+                if (standaloneLibraryParent == AppRoute.PLAYLIST_DETAIL) standaloneLibraryParent = playlistParentRoute
+            }
+        }
+    }
     var libraryPreferencesHydrated by remember { mutableStateOf(false) }
     val musicSortConfig = MusicSortConfig(
         field = MusicSortField.entries.getOrElse(musicSortFieldOrdinal) {
@@ -906,8 +955,8 @@ internal fun MeloxApp(
             onDispose {}
         }
         val rootScope = rememberCoroutineScope()
-        val homeListState = rememberLazyListState()
-        val songsListState = rememberLazyListState()
+        val homeListState = rememberTaskListState("home")
+        val songsListState = rememberTaskListState("songs")
         // Start the first cover requests before lazy rows mount. Visible rows share these loads.
         LaunchedEffect(viewModel) {
             if (currentRoute != AppRoute.ROOT || !settings.showSongListArtwork ||
@@ -928,7 +977,7 @@ internal fun MeloxApp(
         }
         val songsSearchListState = rememberLazyListState()
         val lyricSearchListState = rememberLazyListState()
-        val themeSettingsListState = rememberLazyListState()
+        val themeSettingsListState = rememberTaskListState("theme")
         var renderedBottomBarStyle by remember {
             mutableStateOf(settings.bottomBarStyle)
         }
@@ -1110,15 +1159,16 @@ internal fun MeloxApp(
                     rememberSearchTopBarScrollBehavior(canSearch && librarySearchVisible)
                 }
                 // Keep state across category changes. Switching view modes disposes the outgoing lists.
-                val previewListState = if (overview) rememberLazyListState() else null
+                val scrollKey = if (onBack == null) rootTab.name else "secondary.$rootTab"
+                val previewListState = if (overview) rememberTaskListState("$scrollKey.overview") else null
                 val hasAlbums = split || section == LIBRARY_ALBUMS_TAB_INDEX
                 val hasArtists = split || section == LIBRARY_ARTISTS_TAB_INDEX
-                val pageAlbumsGridState = if (hasAlbums) rememberLazyGridState() else null
+                val pageAlbumsGridState = if (hasAlbums) rememberTaskGridState("$scrollKey.albums") else null
                 val pageAlbumsSearchGridState = if (hasAlbums) rememberLazyGridState() else null
-                val pageArtistsListState = if (hasArtists) rememberLazyListState() else null
+                val pageArtistsListState = if (hasArtists) rememberTaskListState("$scrollKey.artists") else null
                 val pageArtistsSearchListState = if (hasArtists) rememberLazyListState() else null
                 val pageFoldersListState = if (split || section == LIBRARY_FOLDERS_TAB_INDEX) {
-                    rememberLazyListState()
+                    rememberTaskListState("$scrollKey.folders")
                 } else null
                 var pendingAlbumGridReset by remember(split) { mutableStateOf<AlbumGridStyle?>(null) }
                 LaunchedEffect(pageAlbumsGridState, pendingAlbumGridReset, albumSortConfig.gridStyle, libraryPageActive) {
@@ -2448,7 +2498,7 @@ internal fun MeloxApp(
                                                             NavigationStyleSettingsScreen(
                                                                 settings = settings,
                                                                 bottomContentPadding = bottomPadding,
-                                                                listState = rememberLazyListState(),
+                                                                listState = rememberTaskListState(route.route.name),
                                                                 scrollBehavior = MiuixScrollBehavior(),
                                                                 liquidGlassSupported = liquidGlassSupported,
                                                                 isDark = isDark,
@@ -2465,7 +2515,7 @@ internal fun MeloxApp(
                                                             settings = settings,
                                                             currentItem = artworkItem,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onPlaybackBackgroundStyleChange =
@@ -2541,7 +2591,7 @@ internal fun MeloxApp(
                                                         MainBackgroundScreen(
                                                             settings = settings,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onImageChange = viewModel::setCustomBackground,
@@ -2570,7 +2620,7 @@ internal fun MeloxApp(
                                                             settings = settings,
                                                             bottomContentPadding =
                                                                 routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onLyricsOrderChange = viewModel::setLyricsOrder,
@@ -2597,7 +2647,7 @@ internal fun MeloxApp(
                                                         ContentSettingsScreen(
                                                             settings = settings,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onBottomBarOrderChange = viewModel::setBottomBarOrder,
@@ -2619,7 +2669,7 @@ internal fun MeloxApp(
                                                         settings = settings,
                                                         artworkItem = artworkItem,
                                                         bottomContentPadding = routeBottomPadding,
-                                                        listState = rememberLazyListState(),
+                                                        listState = rememberTaskListState(route.route.name),
                                                         scrollBehavior = MiuixScrollBehavior(),
                                                         onBack = navigateBack,
                                                     )
@@ -2631,7 +2681,7 @@ internal fun MeloxApp(
                                                             centerLyricsEnabled = !currentLyrics.isDuetForMedia(compactPlayback.currentItem?.mediaId),
                                                             bottomContentPadding =
                                                                 routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onLeftAlignPlayerTitleChange =
@@ -2762,7 +2812,7 @@ internal fun MeloxApp(
                                                         AudioOutputScreen(
                                                             settings = settings,
                                                             bottomContentPadding = routeBottomPadding,
-                                                            listState = rememberLazyListState(),
+                                                            listState = rememberTaskListState(route.route.name),
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             playbackSpeed = compactPlayback.playbackSpeed,
@@ -2794,7 +2844,7 @@ internal fun MeloxApp(
                                                     AppRoute.PLAYBACK_BEHAVIOR -> PlaybackBehaviorScreen(
                                                         settings = settings,
                                                         bottomContentPadding = routeBottomPadding,
-                                                        listState = rememberLazyListState(),
+                                                        listState = rememberTaskListState(route.route.name),
                                                         scrollBehavior = MiuixScrollBehavior(),
                                                         onBack = navigateBack,
                                                         onAutoPlayOnStartChange = viewModel::setAutoPlayOnStart,

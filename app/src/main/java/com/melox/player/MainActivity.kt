@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -43,19 +44,18 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.melox.player.data.library.isLocalAudioSource
-import com.melox.player.data.playback.MiniPlaybackSnapshotStore
 import com.melox.player.playback.PlaybackUiVisibility
 import com.melox.player.ui.LocalAdaptiveWindowSize
+import com.melox.player.ui.LocalTaskScrollPositions
 import com.melox.player.ui.MeloxApp
+import com.melox.player.ui.TaskNavigation
+import com.melox.player.ui.TaskScrollPositions
 import com.melox.player.ui.WelcomeScreen
 import com.melox.player.ui.locale.foregroundLanguage
 import com.melox.player.ui.locale.localeContext
@@ -64,11 +64,8 @@ import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.isInDarkTheme
 import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.viewmodel.MeloxViewModel
-import com.melox.player.ui.viewmodel.UpdateViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
@@ -81,6 +78,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private const val SAVED_NAVIGATION = "com.melox.player.navigation.v1"
 private const val SAVED_INSTALL_TIME = "com.melox.player.installTime"
 
 internal fun canRestoreTask(installTime: Long, savedInstallTime: Long): Boolean =
@@ -90,7 +88,12 @@ internal fun canRestoreTask(installTime: Long, savedInstallTime: Long): Boolean 
 class MainActivity : AppCompatActivity() {
     private var viewModel by mutableStateOf<MeloxViewModel?>(null)
     private var pendingAudio: Intent? = null
-    private val updates: UpdateViewModel by viewModels()
+    private val app get() = application as MeloxApplication
+    private val hostToken = Any()
+    private val models by viewModels<MainSessionOwner>()
+    private val updates by lazy { models.session.updates(app) }
+    private var offerHandoff = false
+    internal var captureNavigation: (() -> TaskNavigation)? = null
     private var updatesReady by mutableStateOf(false)
     private var started = false
     private var playbackPageVisible = false
@@ -100,16 +103,35 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         started = true
+        app.visibleHost = hostToken
         publishPlaybackUiVisibility()
         viewModel?.backupIfDue()
         if (updatesReady) updates.check(automatic = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.updateHandoff?.takeIf { it.session === models.session }?.discard(app)
+    }
+
+    override fun onPause() {
+        // CLEAR_TASK can finish the old instance without ever calling onSaveInstanceState.
+        if (offerHandoff && app.visibleHost === hostToken && intent.isLauncher() &&
+            inUpdateWindow(installTime, System.currentTimeMillis())
+        ) {
+            UpdateHandoff(models.session, captureNavigation?.invoke(), installTime).offer(app)
+        }
+        super.onPause()
     }
 
     override fun onStop() {
         started = false
         publishPlaybackUiVisibility()
         super.onStop()
-        foregroundLanguage?.let { setAppLanguage(this, it) }
+        if (app.visibleHost === hostToken) {
+            app.visibleHost = null
+            foregroundLanguage?.let { setAppLanguage(this, it) }
+        }
     }
 
     internal fun setPlaybackPageVisible(visible: Boolean) {
@@ -118,7 +140,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun publishPlaybackUiVisibility() {
-        (application as MeloxApplication).playbackUiVisibility.value = when {
+        // A replaced instance may stop after its successor has already started.
+        if (app.visibleHost !== hostToken) return
+        app.playbackUiVisibility.value = when {
             !started -> PlaybackUiVisibility.BACKGROUND
             playbackPageVisible -> PlaybackUiVisibility.PLAYER
             else -> PlaybackUiVisibility.APP
@@ -128,11 +152,32 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // A replacement APK can reuse the version code with a different R8 mapping.
         // Only the installation that saved the task can safely deserialize its UI state.
-        installTime = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
-        restoreTaskState = savedInstanceState != null && runCatching {
-            canRestoreTask(installTime, savedInstanceState.getLong(SAVED_INSTALL_TIME))
-        }.getOrDefault(false)
+        val installation = packageManager.getPackageInfo(packageName, 0)
+        installTime = installation.lastUpdateTime
+        val savedInstallTime = runCatching { savedInstanceState?.getLong(SAVED_INSTALL_TIME) }.getOrNull()
+        restoreTaskState = savedInstallTime != null && canRestoreTask(installTime, savedInstallTime)
         super.onCreate(savedInstanceState.takeIf { restoreTaskState })
+
+        val now = System.currentTimeMillis()
+        val pending = app.updateHandoff
+        val incoming = pending?.takeIf {
+            !restoreTaskState && it.installed == installTime && isUpdateReplacement(
+                installation.firstInstallTime, installTime, now, SystemClock.elapsedRealtime() - it.pausedAt,
+                launcher = intent.isLauncher(), flags = intent.flags,
+            )
+        }
+        val attached = models.attach(incoming?.session)
+        if (incoming != null && attached) incoming.take(app) else pending?.discard(app)
+        offerHandoff = incoming == null && installTime > installation.firstInstallTime && inUpdateWindow(installTime, now)
+        val navigation = when {
+            incoming != null -> incoming.navigation
+            savedInstallTime != null && savedInstallTime > 0L &&
+                savedInstallTime in installation.firstInstallTime until installTime && intent.isLauncher() -> {
+                val encoded = runCatching { savedInstanceState?.getString(SAVED_NAVIGATION) }.getOrNull()
+                TaskNavigation.decode(encoded)
+            }
+            else -> null
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val welcomePreferences = getSharedPreferences("welcome", MODE_PRIVATE)
         setContent {
@@ -173,6 +218,7 @@ class MainActivity : AppCompatActivity() {
                     LocalConfiguration provides uiConfiguration,
                     LocalLayoutDirection provides direction,
                     LocalAdaptiveWindowSize provides size,
+                    LocalTaskScrollPositions provides remember { TaskScrollPositions(navigation?.positions.orEmpty()) },
                     LocalDensity provides interfaceDensity,
                 ) {
                     // Capture the configured starting tab in its final activity-root coordinates.
@@ -205,6 +251,7 @@ class MainActivity : AppCompatActivity() {
                             MeloxApp(
                                 viewModel = appViewModel,
                                 appState = appState,
+                                navigation = navigation,
                                 updates = if (updatesReady) updates else null,
                             )
                         }
@@ -220,28 +267,26 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) pendingAudio = intent
         lifecycleScope.launch {
-            // Seed the first pager and playback state without blocking the main looper.
-            val app = application as MeloxApplication
-            val factory = withContext(Dispatchers.IO) {
-                val settings = app.settingsRepository.loadSettings()
-                val snapshot = MiniPlaybackSnapshotStore(app).loadCommitted()
-                val hasSavedPlaylists = app.playlistRepository.hasSavedPlaylists()
-                viewModelFactory {
-                    initializer { MeloxViewModel(app, settings, snapshot, hasSavedPlaylists) }
-                }
-            }
-            val model = ViewModelProvider(this@MainActivity, factory)[MeloxViewModel::class.java]
+            val model = models.session.model(app)
             viewModel = model
-            model.applyStartupPlayback(allowAutoPlay = intent.externalAudioUri() == null)
+            models.session.applyStartupPlayback(model, allowAutoPlay = intent.externalAudioUri() == null)
             pendingAudio?.let { playAudioFrom(it) }
             pendingAudio = null
             if (started) model.backupIfDue()
         }
     }
 
+    override fun onDestroy() {
+        captureNavigation = null
+        super.onDestroy()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLong(SAVED_INSTALL_TIME, installTime)
+        captureNavigation?.invoke()?.encode()?.takeIf { it.length <= TaskNavigation.MAX_LENGTH }?.let {
+            outState.putString(SAVED_NAVIGATION, it)
+        }
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -271,6 +316,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
+private fun Intent.isLauncher() = action == Intent.ACTION_MAIN && hasCategory(Intent.CATEGORY_LAUNCHER)
 
 private fun Intent.externalAudioUri(): Uri? = when (action) {
     Intent.ACTION_VIEW -> data

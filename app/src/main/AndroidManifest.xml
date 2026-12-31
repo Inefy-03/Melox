@@ -61,7 +61,7 @@
         <meta-data android:name="miuiWidgetVersion" android:value="1" />
         <activity
             android:name=".MainActivity"
-            android:configChanges="fontScale|locale|layoutDirection|orientation|screenSize|uiMode"
+            android:configChanges="fontScale|locale|layoutDirection|orientation|screenSize|uiMode|density|screenLayout|smallestScreenSize|fontWeightAdjustment|keyboard|keyboardHidden|navigation|colorMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

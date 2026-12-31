@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskListState
 import com.melox.player.data.playlist.PlaylistFileFormat
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.musicSectionKey
@@ -163,7 +164,7 @@ fun PlaylistDetailScreen(
     var searchVisible by rememberSaveable(playlist.id) { mutableStateOf(false) }
     var searchFocused by remember(playlist.id) { mutableStateOf(false) }
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
-    val listState = rememberLazyListState()
+    val listState = rememberTaskListState("playlist.${playlist.id}")
     val density = LocalDensity.current
     val resolvedTracks = remember(playlist.entries, libraryTracks, readableContentUris) {
         resolvePlaylistTracks(playlist, libraryTracks, readableContentUris)

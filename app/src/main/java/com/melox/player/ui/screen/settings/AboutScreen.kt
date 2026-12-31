@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.BuildConfig
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskListState
 import com.melox.player.ui.component.AppNameTitle
 import com.melox.player.ui.component.TopBarBackdrop
 import com.melox.player.ui.component.effect.AboutEffectBackground
@@ -85,7 +85,7 @@ fun AboutScreen(
     onOpenUpdates: () -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
+    val listState = rememberTaskListState("about")
     val scrollProgress by remember {
         derivedStateOf {
             when {

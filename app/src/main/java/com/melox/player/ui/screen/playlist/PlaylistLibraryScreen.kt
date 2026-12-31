@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import com.melox.player.ui.component.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskGridState
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
 import com.melox.player.ui.component.OverlayIconDropdownMenu
@@ -83,7 +83,7 @@ fun PlaylistLibraryScreen(
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
-    val gridState = rememberLazyGridState()
+    val gridState = rememberTaskGridState("playlists")
     var draftPlaylists by remember(loaded) { mutableStateOf(playlists) }
     var draggedPlaylistId by remember { mutableStateOf<String?>(null) }
     var baselineIds by remember { mutableStateOf<List<String>?>(null) }

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskListState
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.defaultHomePageChoices
 import com.melox.player.ui.rootNavigationItems
@@ -57,6 +58,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     LazyColumn(
+        state = rememberTaskListState("settings"),
         modifier = modifier
             .fillMaxSize()
             .scrollEndHaptic()

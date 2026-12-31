@@ -6,6 +6,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import com.melox.player.ui.component.adjustPadding
 import androidx.activity.compose.BackHandler
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.ui.theme.referenceMusicHighlightColors
 import com.melox.player.R
+import com.melox.player.ui.rememberTaskListState
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.FolderGroup
 import com.melox.player.data.library.SongSearchFields
@@ -135,7 +137,9 @@ fun FolderDetailScreen(
     }
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
     val directoryStateHolder = rememberSaveableStateHolder()
-    val breadcrumbListState = remember(folder.key) { LazyListState() }
+    val breadcrumbListState = key(folder.key) {
+        rememberTaskListState("directory.${folder.key}")
+    }
     val showSongActions = breadcrumbItems.isEmpty() || folder.tracks.isNotEmpty()
     val sortedTracks = remember(folder.tracks, sortConfig) { sortMusicTracks(folder.tracks, sortConfig) }
     val sectionIndexMap = remember(sortedTracks, sortConfig.field) {
@@ -380,7 +384,7 @@ fun FolderDetailScreen(
                 listContent(rememberLazyListState())
             } else {
                 directoryStateHolder.SaveableStateProvider(folder.key) {
-                    listContent(if (breadcrumbItems.isNotEmpty()) breadcrumbListState else rememberLazyListState())
+                    listContent(if (breadcrumbItems.isNotEmpty()) breadcrumbListState else rememberTaskListState("folder.${folder.key}"))
                 }
             }
         }

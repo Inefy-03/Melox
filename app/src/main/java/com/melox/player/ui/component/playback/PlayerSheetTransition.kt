@@ -672,9 +672,16 @@ internal class PlayerSheetTransitionState(initialProgress: Float = 0f) {
 }
 
 @Composable
-internal fun rememberPlayerSheetTransitionState(): PlayerSheetTransitionState {
+internal fun rememberPlayerSheetTransitionState(
+    initiallyOpen: Boolean = false,
+    artworkPage: Boolean = true,
+): PlayerSheetTransitionState {
     val density = LocalDensity.current.density
-    val state = rememberSaveable(saver = PlayerSheetTransitionState.Saver) { PlayerSheetTransitionState() }
+    val state = rememberSaveable(saver = PlayerSheetTransitionState.Saver) {
+        PlayerSheetTransitionState(if (initiallyOpen) 1f else 0f).apply {
+            updateFullPlayerArtworkPageSelected(artworkPage)
+        }
+    }
     SideEffect { state.gestureDensity = density }
     return state
 }

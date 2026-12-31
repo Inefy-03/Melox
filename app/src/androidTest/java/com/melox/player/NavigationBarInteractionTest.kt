@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -83,6 +84,7 @@ import com.melox.player.ui.component.playback.FLOATING_MINI_PLAYER_BOTTOM_PADDIN
 import com.melox.player.ui.component.playback.PlayerSheetTransitionState
 import com.melox.player.ui.component.playback.rememberPlayerSheetVerticalDragModifier
 import com.melox.player.ui.navigation.PredictiveNavDisplay
+import com.melox.player.ui.screen.settings.BottomBarOrder
 import com.melox.player.ui.screen.settings.NavigationStyleSettingsScreen
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -104,6 +106,64 @@ import kotlinx.coroutines.runBlocking
 @RunWith(AndroidJUnit4::class)
 class NavigationBarInteractionTest {
     private data class MenuRoute(val detail: Boolean) : NavKey
+
+    @Test
+    fun bottomBarReordersImmediatelyFromHandleAndOnlyAfterLongPressFromBody() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val original = listOf(BottomBarTab.HOME, BottomBarTab.SONGS)
+        val order = mutableStateOf(original)
+        val commits = java.util.concurrent.LinkedBlockingQueue<List<BottomBarTab>>()
+        val ready = CountDownLatch(1)
+        lateinit var view: ComposeView
+        var bounds = Rect.Zero
+        var handleInset = 0f
+        fun drag(x: Float, hold: Boolean) {
+            val down = SystemClock.uptimeMillis()
+            fun send(action: Int, fraction: Float) = instrumentation.runOnMainSync {
+                val y = bounds.top + bounds.height * fraction
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+            send(MotionEvent.ACTION_DOWN, 0.25f)
+            if (hold) SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 100L)
+            send(MotionEvent.ACTION_MOVE, 0.45f)
+            send(MotionEvent.ACTION_MOVE, 0.8f)
+            instrumentation.waitForIdleSync()
+            assertTrue(commits.isEmpty())
+            send(MotionEvent.ACTION_UP, 0.8f)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MiuixTheme {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                handleInset = with(LocalDensity.current) { 28.dp.toPx() }
+                                Box(Modifier.fillMaxWidth().wrapContentHeight().onGloballyPositioned {
+                                    bounds = it.boundsInRoot()
+                                    ready.countDown()
+                                }) {
+                                    BottomBarOrder(order.value, 1) {
+                                        order.value = it
+                                        commits.add(it)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            drag(bounds.center.x, hold = false)
+            assertEquals(null, commits.poll(500, TimeUnit.MILLISECONDS))
+            drag(bounds.right - handleInset, hold = false)
+            assertEquals(original.reversed(), commits.poll(5, TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            drag(bounds.center.x, hold = true)
+            assertEquals(original, commits.poll(5, TimeUnit.SECONDS))
+        }
+    }
 
     @Test
     fun navigationStylePreviewsRenderAcrossOrientationsAndBlurSettings() {

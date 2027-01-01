@@ -881,10 +881,10 @@ class PlaybackService : MediaLibraryService() {
                 val previous = command == WidgetPlaybackCommand.PREVIOUS
                 if (previous && shouldRestartPreviousTrack(playbackLyricsSettings.previousTrackRestarts, player.currentPosition)) {
                     player.seekTo(0L)
-                    return
+                } else {
+                    val index = player.adjacentMediaItemIndex(if (previous) -1 else 1) ?: return
+                    player.seekToDefaultPosition(index)
                 }
-                val index = player.adjacentMediaItemIndex(if (previous) -1 else 1) ?: return
-                player.seekToDefaultPosition(index)
                 playFromWidget(player)
             }
         }
@@ -1294,6 +1294,8 @@ class PlaybackService : MediaLibraryService() {
             player.repeatMode = activeSnapshot.playbackMode.toPlayerRepeatMode()
             player.prepare()
             if (shouldPlay) player.play() else player.pause()
+            // Validation reconciles against the live index, so widget skips need not wait for every URI.
+            widgetQueueReady.complete(Unit)
             withContext(Dispatchers.IO) {
                 miniSnapshotStore.save(activeSnapshot)
             }

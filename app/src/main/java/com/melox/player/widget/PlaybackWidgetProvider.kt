@@ -127,11 +127,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             }
         }
         if (command.skipsTrack && !acceptTrackSkip(lastSkipTap, SystemClock.elapsedRealtime())) return
-        try {
-            WidgetPlaybackCommand.start(context, command)
-        } catch (failure: RuntimeException) {
-            Log.w(TAG, "Could not start playback for a widget action", failure)
-        }
+        runAsync { WidgetPlaybackCommand.start(context, command) }
     }
 
     private fun runAsync(block: suspend () -> Unit) {

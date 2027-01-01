@@ -10,12 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.melox.player.model.LyricLine
-import org.json.JSONObject
 
-private const val MAX_LRC_CHARS = 32_000
 private const val METADATA_KEY_LYRIC = "android.media.metadata.LYRIC"
-private val lineBreaks = Regex("[\\r\\n]+")
 
 internal fun MediaMetadata.withNotificationLyric(text: NotificationLyricText): MediaMetadata = buildUpon()
     // SuperLyric validates the published song against the session's track metadata.
@@ -29,29 +25,11 @@ internal fun MediaMetadata.withNotificationLyric(text: NotificationLyricText): M
     .setSubtitle(text.translation ?: subtitle ?: artist)
     .build()
 
-internal fun sessionLineLrc(lines: List<LyricLine>): String? {
-    val lrc = StringBuilder()
-    for (line in lines) {
-        if (line.isBackground) continue
-        val text = line.displayText.trim()
-        if (text.isEmpty()) continue
-        val timeMs = line.startTimeMs.coerceAtLeast(0L)
-        val minutes = (timeMs / 60_000).toString().padStart(2, '0')
-        val seconds = (timeMs / 1_000 % 60).toString().padStart(2, '0')
-        val milliseconds = (timeMs % 1_000).toString().padStart(3, '0')
-        val timestamp = "[$minutes:$seconds.$milliseconds]"
-        // The framework session sends copies of the LRC alongside artwork over Binder.
-        if (text.length > MAX_LRC_CHARS - lrc.length - timestamp.length - 1) break
-        lrc.append(timestamp).append(lineBreaks.replace(text, " ")).append('\n')
-    }
-    return lrc.takeIf { it.isNotEmpty() }?.toString()
-}
-
 @OptIn(UnstableApi::class)
 internal class PlaybackSessionPlayer(
     player: Player,
     private val packageName: String,
-    private val publishColorOsMetadata: Boolean,
+    val publishColorOsMetadata: Boolean,
     private val previousTrackRestarts: () -> Boolean,
 ) :
     ForwardingSimpleBasePlayer(player) {
@@ -81,11 +59,11 @@ internal class PlaybackSessionPlayer(
         return true
     }
 
-    fun publishSessionLyrics(item: MediaItem?, lineLrc: String?) {
+    fun publishSessionLyrics(item: MediaItem?, payload: SessionLyrics?) {
         val previous = lyrics
         if (item == null && previous == null) return
-        if (previous != null && item != null && previous.matches(item) && previous.lineLrc == lineLrc) return
-        lyrics = item?.let { TrackLyrics(it.mediaId, it.localConfiguration?.uri, lineLrc) }
+        if (previous != null && item != null && previous.matches(item) && previous.payload == payload) return
+        lyrics = item?.let { TrackLyrics(it.mediaId, it.localConfiguration?.uri, payload) }
 
         if (publishColorOsMetadata) {
             // Media3 ignores changes inside extras. Preserve the ColorOS extras refresh.
@@ -119,7 +97,7 @@ internal class PlaybackSessionPlayer(
     private class TrackLyrics(
         private val mediaId: String,
         private val uri: Uri?,
-        val lineLrc: String?,
+        val payload: SessionLyrics?,
     ) {
         private var baseMetadata: MediaMetadata? = null
         private lateinit var lyricsMetadata: MediaMetadata
@@ -128,21 +106,19 @@ internal class PlaybackSessionPlayer(
             mediaId == item.mediaId && uri == item.localConfiguration?.uri
 
         fun metadata(base: MediaMetadata, packageName: String, publishColorOsMetadata: Boolean): MediaMetadata {
+            val lineLrc = payload?.lineLrc
             if (lineLrc == null && !publishColorOsMetadata) return base
             if (baseMetadata === base) return lyricsMetadata
             val extras = (base.extras?.let(::Bundle) ?: Bundle()).apply {
                 if (lineLrc != null) putString(METADATA_KEY_LYRIC, lineLrc)
                 if (publishColorOsMetadata) {
-                    val info = JSONObject().apply {
-                        put("songName", base.title?.toString().orEmpty())
-                        put("artist", base.artist?.toString().orEmpty())
-                        put("songId", mediaId)
-                        put("lyricType", 0)
-                        if (lineLrc != null) put("lyric", lineLrc)
-                        put("noLyric", lineLrc == null)
-                        put("provider", packageName)
-                    }
-                    putString("lyricInfo", info.toString())
+                    val info = payload.colorOsLyricInfo(
+                        title = base.title?.toString().orEmpty(),
+                        artist = base.artist?.toString().orEmpty(),
+                        id = mediaId,
+                        provider = packageName,
+                    )
+                    putString("lyricInfo", info)
                     putString("oplus.media.config", "1")
                     putString("ucar.media.metadata.LYRICS_WHOLE", lineLrc.orEmpty())
                     putLong("ucar.media.metadata.LYRICS_STATUS", if (lineLrc == null) 102L else 101L)

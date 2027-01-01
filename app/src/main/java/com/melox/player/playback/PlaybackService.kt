@@ -155,11 +155,7 @@ class PlaybackService : MediaLibraryService() {
             repository = lyricsRepository,
             readings = (application as MeloxApplication).lyricReadings,
             onDesktopLyrics = desktopLyrics::updateLyrics,
-            appLanguageTag = {
-                currentAppLanguage(this).languageTag.ifEmpty {
-                    resources.configuration.locales[0].toLanguageTag()
-                }
-            },
+            appLanguageTag = ::lyricsLanguageTag,
             onNotificationLyric = { item, line ->
                 if (sessionPlayer.publishNotificationLyric(item, line) && mediaSession != null) {
                     triggerNotificationUpdate()
@@ -688,8 +684,10 @@ class PlaybackService : MediaLibraryService() {
                 playbackLyricsSettings = settings
                 desktopLyrics.updateSettings(settings)
                 updatePlaybackLyrics()
-                if (settings.lyricsOrder != previous.lyricsOrder) {
-                    updateSessionLyrics()
+                val translationChanged = sessionPlayer.publishColorOsMetadata &&
+                    settings.lyricsTranslationLanguage != previous.lyricsTranslationLanguage
+                if (settings.lyricsOrder != previous.lyricsOrder || translationChanged) {
+                    updateSessionLyrics(force = translationChanged)
                 }
             }
         }
@@ -1066,7 +1064,11 @@ class PlaybackService : MediaLibraryService() {
         playbackLyrics.update(activePlayer, playbackLyricsSettings, desktopLyrics.canShowOverlay(), refreshContentUri)
     }
 
-    private fun updateSessionLyrics(refreshContentUri: String? = null) {
+    private fun lyricsLanguageTag() = currentAppLanguage(this).languageTag.ifEmpty {
+        resources.configuration.locales[0].toLanguageTag()
+    }
+
+    private fun updateSessionLyrics(refreshContentUri: String? = null, force: Boolean = false) {
         val settings = playbackLyricsSettings
         val player = activePlayer ?: return
         val item = player.currentMediaItem
@@ -1084,16 +1086,20 @@ class PlaybackService : MediaLibraryService() {
             )
         }
         val previous = sessionLyricsRequest
-        if (refreshContentUri == null && request == previous) return
+        if (!force && refreshContentUri == null && request == previous) return
         sessionLyricsRequest = request
         sessionLyricsJob?.cancel()
         if (request?.mediaId != previous?.mediaId || request?.contentUri != previous?.contentUri) {
             sessionPlayer.publishSessionLyrics(null, null)
         }
         sessionLyricsJob = if (request == null) null else serviceScope.launch {
-            val lineLrc = try {
+            val colorOs = sessionPlayer.publishColorOsMetadata
+            val languageTag = if (colorOs) lyricsLanguageTag() else ""
+            val payload = try {
                 withContext(Dispatchers.IO) {
-                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.lines?.let(::sessionLineLrc)
+                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.sessionLyrics(
+                        colorOs, settings.lyricsTranslationLanguage, languageTag,
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -1101,7 +1107,7 @@ class PlaybackService : MediaLibraryService() {
                 Log.w("PlaybackService", "Unable to load media session lyrics", exception)
                 return@launch
             }
-            sessionPlayer.publishSessionLyrics(item, lineLrc)
+            sessionPlayer.publishSessionLyrics(item, payload)
         }
     }
 

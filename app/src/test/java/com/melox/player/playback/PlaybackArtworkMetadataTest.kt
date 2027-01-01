@@ -6,6 +6,7 @@ import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.AppSettings
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricLine
+import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsTranslationLanguage
@@ -23,7 +24,9 @@ class PlaybackArtworkMetadataTest {
         val first = LyricLine("first", 370, 1000, "First line\ncontinued", emptyList(), null)
         val second = LyricLine("second", 63_225, 64_000, "Second line", emptyList(), null)
 
-        assertEquals("[00:00.370]First line continued\n[01:03.225]Second line\n", sessionLineLrc(listOf(first, second)))
+        val document = LyricsDocument(listOf(first, second), LyricsFormat.LRC, LyricsSource.EMBEDDED)
+        assertEquals("[00:00.370]First line continued\n[01:03.225]Second line\n",
+            document.sessionLyrics(colorOs = false)?.lineLrc)
     }
 
     @Test
@@ -38,7 +41,7 @@ class PlaybackArtworkMetadataTest {
             preferredFormat = LyricsFormat.TTML,
         ))
 
-        assertEquals("[00:01.250]Hello world\n", sessionLineLrc(document.lines))
+        assertEquals("[00:01.250]Hello world\n", document.sessionLyrics(colorOs = true)?.lineLrc)
     }
 
     @Test

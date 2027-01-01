@@ -201,6 +201,8 @@ data class LyricsDocument(
     val agents: List<LyricAgent> = emptyList(),
     val songwriters: List<String> = emptyList(),
     val language: String? = null,
+    // The original document preserves nested backing vocals and singer assignments.
+    val sourceTtml: String? = null,
 ) {
     private val agentTypes = agents.associate { it.id to it.type }
     private val singingAgents = lines.asSequence().filterNot { it.isBackground }

@@ -81,6 +81,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
@@ -1562,9 +1563,21 @@ class PlaybackService : MediaLibraryService() {
     private fun closeApplication() {
         if (isClosing) return
         isClosing = true
-        PlaybackWidgetProvider.publishPaused(this)
+        activePlayer?.pause()
+        finishApplication()
+    }
+
+    private fun finishApplication() {
+        val lyricsCleanup = lsposedLyrics.release()
         flushListening()
-        Process.killProcess(Process.myPid())
+        // Service destruction can cancel serviceScope while the final IPC calls are in flight.
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            withTimeoutOrNull(2_000L) {
+                PlaybackWidgetProvider.publishPausedAndAwait(this@PlaybackService)
+                lyricsCleanup.join()
+            }
+            Process.killProcess(Process.myPid())
+        }
     }
 
     private fun requestPlaybackIntent(player: Player, play: Boolean) {
@@ -1595,8 +1608,7 @@ class PlaybackService : MediaLibraryService() {
             if (player.shouldPersistCurrentSnapshot()) persistSnapshotBlocking(player)
             PlaybackWidgetProvider.publish(this, player)
         }
-        flushListening()
-        Process.killProcess(Process.myPid())
+        finishApplication()
     }
 
     private fun refreshMediaButtonPreferences(mode: PlaybackMode) {

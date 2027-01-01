@@ -18,9 +18,14 @@ private const val METADATA_KEY_LYRIC = "android.media.metadata.LYRIC"
 private val lineBreaks = Regex("[\\r\\n]+")
 
 internal fun MediaMetadata.withNotificationLyric(text: NotificationLyricText): MediaMetadata = buildUpon()
-    .setTitle(text.primary)
+    // SuperLyric validates the published song against the session's track metadata.
+    .apply {
+        if (!text.preserveTrackMetadata) {
+            setTitle(text.primary)
+            setArtist(text.translation ?: artist)
+        }
+    }
     .setDisplayTitle(text.primary)
-    .setArtist(text.translation ?: artist)
     .setSubtitle(text.translation ?: subtitle ?: artist)
     .build()
 
@@ -104,8 +109,6 @@ internal class PlaybackSessionPlayer(
         val lyric = notificationLyric?.takeIf {
             it.mediaId == item.mediaId && it.uri == item.localConfiguration?.uri
         }
-        // Some system media panels read TITLE while others prefer DISPLAY_TITLE.
-        // The timeline still carries each track's original title for the in-app queue and player.
         val displayedMetadata = lyric?.let { metadata.withNotificationLyric(it.text) } ?: metadata
         if (displayedMetadata === base) return state
         return state.buildUpon().setPlaylist(state.timeline, state.currentTracks, displayedMetadata).build()

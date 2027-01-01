@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.melox.player.playback.LyriconClock
 import com.melox.player.playback.PlaybackSessionPlayer
 import com.melox.player.playback.resumeAfterSystemTrackSkip
 import java.util.UUID
@@ -95,6 +96,30 @@ class SystemTrackSkipIntegrationTest {
                 fixture.onMain { assertEquals(0L, fixture.player.currentPosition) }
             } finally { fixture.close() }
         }
+    }
+
+    @Test
+    fun lyriconClockUsesTheNewPositionWhilePausedAndResumesFromIt() {
+        val fixture = Fixture(positionMs = 1_500L)
+        try {
+            fixture.onMain {
+                val player = fixture.player
+                player.play()
+                assertEquals(PlaybackState.STATE_PLAYING, LyriconClock(player).toPlaybackState().state)
+                player.pause()
+                player.seekTo(6_500L)
+                val paused = LyriconClock(player).toPlaybackState()
+                assertEquals(PlaybackState.STATE_PAUSED, paused.state)
+                assertEquals(6_500L, paused.position)
+                assertEquals(0f, paused.playbackSpeed, 0f)
+                player.play()
+                val resumed = LyriconClock(player).toPlaybackState()
+                assertEquals(PlaybackState.STATE_PLAYING, resumed.state)
+                assertTrue(resumed.position >= 6_500L)
+                assertEquals(1f, resumed.playbackSpeed, 0f)
+                assertTrue(resumed.lastPositionUpdateTime >= paused.lastPositionUpdateTime)
+            }
+        } finally { fixture.close() }
     }
 
     @Test
@@ -189,7 +214,10 @@ class SystemTrackSkipIntegrationTest {
         override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
             actions += "seek:$mediaItemIndex"
             current = current.buildUpon().setCurrentMediaItemIndex(mediaItemIndex)
-                .setContentPositionMs(0L).setPlaybackState(Player.STATE_BUFFERING).build()
+                .setContentPositionMs(positionMs.coerceAtLeast(0L))
+                .setPlaybackState(if (seekCommand == Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) {
+                    Player.STATE_READY
+                } else Player.STATE_BUFFERING).build()
             return Futures.immediateVoidFuture()
         }
 

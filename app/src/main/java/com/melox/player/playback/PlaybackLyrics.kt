@@ -54,7 +54,11 @@ internal fun LyricLine.forDesktopLyrics(showReadings: Boolean): LyricLine = copy
     words = if (words.any { it.ruby.isNotEmpty() }) words.map { it.copy(ruby = emptyList()) } else words,
 )
 
-internal data class NotificationLyricText(val primary: String, val translation: String?)
+internal data class NotificationLyricText(
+    val primary: String,
+    val translation: String?,
+    val preserveTrackMetadata: Boolean = false,
+)
 
 private val notificationLineBreaks = Regex("[\\r\\n]+")
 
@@ -62,7 +66,10 @@ internal fun LyricLine.forNotification(settings: AppSettings, appLanguageTag: St
     val translation = if (settings.showLyricsTranslation) {
         translationFor(settings.lyricsTranslationLanguage, appLanguageTag)?.trim()?.replace(notificationLineBreaks, " ")
     } else null
-    return NotificationLyricText(displayText.trim().replace(notificationLineBreaks, " "), translation)
+    return NotificationLyricText(
+        displayText.trim().replace(notificationLineBreaks, " "), translation,
+        preserveTrackMetadata = settings.lsposedLyricsEnabled,
+    )
 }
 
 /** Shares the service-side lyric document and schedules updates at lyric boundaries. */
@@ -81,6 +88,7 @@ internal class PlaybackLyrics(
     private var request: LyricsRequest? = null
     private var document: LyricsDocument? = null
     private var annotatedDocument: LyricsDocument? = null
+    private var loading = false
     private var loadJob: Job? = null
     private var annotationJob: Job? = null
     private var boundaryJob: Job? = null
@@ -108,6 +116,7 @@ internal class PlaybackLyrics(
             }
             request = target
             loadJob?.cancel()
+            loading = target != null
             loadJob = target?.let {
                 scope.launch {
                     val loaded = try {
@@ -116,8 +125,9 @@ internal class PlaybackLyrics(
                         throw cancellation
                     } catch (exception: Exception) {
                         Log.w("PlaybackLyrics", "Unable to load playback lyrics", exception)
-                        return@launch
+                        null
                     }
+                    loading = false
                     setDocument(loaded?.takeIf(LyricsDocument::hasReadablePlaybackLyrics))
                     annotateForDesktop()
                     updateDisplay()
@@ -158,7 +168,7 @@ internal class PlaybackLyrics(
         boundaryJob?.cancel()
         val active = player
         val current = document
-        lsposedLyrics.update(active, current, settings, appLanguageTag)
+        lsposedLyrics.update(active, current, loading, settings, appLanguageTag)
         render(active, current)
         boundaryJob = if (active?.isPlaying == true && current != null) scope.launch {
             while (isActive && active.isPlaying) {

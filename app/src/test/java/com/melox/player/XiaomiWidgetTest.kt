@@ -12,14 +12,35 @@ import com.melox.player.widget.XiaomiDynamicCompactPlaybackWidgetProvider
 import com.melox.player.widget.XiaomiDynamicWidePlaybackWidgetProvider
 import com.melox.player.widget.XiaomiWidePlaybackWidgetProvider
 import com.melox.player.widget.XiaomiWidgetAppearance
+import com.melox.player.widget.awaitWidgetRenders
 import com.melox.player.widget.resolveXiaomiWidgetDark
 import com.melox.player.widget.widgetPalette
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XiaomiWidgetTest {
+    @Test
+    fun shutdownWaitsForTheReplacementWidgetWhenArtworkArrivesDuringRendering() = runBlocking {
+        val initial = Job()
+        val replacement = Job()
+        val renders = mutableMapOf<Int, Job>(1 to initial)
+        val shutdown = launch(start = CoroutineStart.UNDISPATCHED) { awaitWidgetRenders(renders) }
+        renders[1] = replacement
+        initial.cancel()
+        yield()
+        assertFalse(shutdown.isCompleted)
+        renders.clear()
+        replacement.complete()
+        shutdown.join()
+    }
+
     @Test
     fun combinedWidgetImagesFitTheDisplayBudget() {
         for ((width, height) in listOf(360 to 640, 720 to 1280, 1080 to 2400, 2560 to 1600)) {

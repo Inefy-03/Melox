@@ -64,6 +64,11 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal suspend fun awaitWidgetRenders(renders: Map<Int, Job>) {
+    // A cover or appearance update can replace a render while it is being awaited.
+    while (renders.values.any { !it.isCompleted }) renders.values.toList().joinAll()
+}
+
 @OptIn(UnstableApi::class)
 open class PlaybackWidgetProvider : AppWidgetProvider() {
     internal open val variant = PlaybackWidgetVariant.ANDROID_WIDE
@@ -242,6 +247,11 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             liveState?.let { publish(context, it.copy(playing = false)) }
         }
 
+        internal suspend fun publishPausedAndAwait(context: Context) {
+            publishPaused(context)
+            awaitWidgetRenders(pendingRenders)
+        }
+
         private fun publish(context: Context, state: WidgetState) {
             if (state == liveState) return
             liveState = state
@@ -298,7 +308,7 @@ open class PlaybackWidgetProvider : AppWidgetProvider() {
             state: WidgetState,
             previewCover: Bitmap? = null,
         ): List<Job> {
-            if (ids.isEmpty() || liveArtwork.loading) return emptyList()
+            if (ids.isEmpty() || (liveArtwork.loading && state.playing)) return emptyList()
             val launch = PendingIntent.getActivity(
                 context,
                 0,

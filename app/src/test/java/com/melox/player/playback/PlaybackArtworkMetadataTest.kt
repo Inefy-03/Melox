@@ -69,6 +69,12 @@ class PlaybackArtworkMetadataTest {
         assertEquals("译文", translated.artist)
         assertEquals("译文", translated.subtitle)
 
+        val shared = song.withNotificationLyric(line.forNotification(settings.copy(lsposedLyricsEnabled = true), "en"))
+        assertEquals("Song", shared.title)
+        assertEquals("Artist", shared.artist)
+        assertEquals("Current line", shared.displayTitle)
+        assertEquals("译文", shared.subtitle)
+
         val originalArtist = song.withNotificationLyric(
             line.forNotification(settings.copy(showLyricsTranslation = false, showDesktopLyricsTranslation = true), "en"),
         )

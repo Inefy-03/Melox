@@ -404,7 +404,7 @@ internal fun PlayerSheetContentOverlay(
             .then(
                 if (miniPlayerChrome?.style == BottomBarStyle.GLASS) {
                     Modifier.glassShadow(glassShape, GlassShadows.Float, miniChromeAlpha)
-                } else if (floatingMiniPlayer) {
+                } else if (floatingMiniPlayer && miniChromeAlpha > 0f) {
                     Modifier.miuixFloatingBarShadow(
                         cornerRadius = cornerRadius,
                         alpha = miniChromeAlpha,

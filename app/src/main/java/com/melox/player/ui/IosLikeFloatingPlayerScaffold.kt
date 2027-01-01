@@ -69,7 +69,7 @@ internal fun IosLikeFloatingPlayerScaffold(
     showNavigation: Boolean,
     navigationHideMotion: NavSettleSpec.Tween?,
     playerNavigationOffset: () -> Float,
-    miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
+    miniPlayer: @Composable (MiniPlayerChrome, Modifier) -> Unit,
     bottomSearchAction: BottomSearchAction? = null,
     showBottomSearch: Boolean = bottomSearchAction != null,
     searchExpanded: Boolean = false,
@@ -170,6 +170,7 @@ internal fun IosLikeFloatingPlayerScaffold(
                                 floatingHighlight = floatingHighlight,
                                 smallPlayerBar = smallPlayerBar && bottomBarStyle.supportsSmallPlayerBar,
                             ),
+                            Modifier,
                         )
                     }
                     AnimatedVisibility(

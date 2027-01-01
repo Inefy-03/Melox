@@ -47,7 +47,7 @@ internal fun LandscapeFloatingPlayerScaffold(
     blurEnabled: Boolean,
     liquidGlassSupported: Boolean,
     isDark: Boolean,
-    miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
+    miniPlayer: @Composable (MiniPlayerChrome, Modifier) -> Unit,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = rememberBlurBackdrop()
@@ -71,7 +71,7 @@ internal fun LandscapeFloatingPlayerScaffold(
                                 blurActive = blurEnabled && liquidGlassSupported,
                                 liquidGlassActive = blurEnabled && liquidGlassSupported,
                                 isDark = isDark,
-                            ))
+                            ), Modifier)
                         }
                     }
                 },

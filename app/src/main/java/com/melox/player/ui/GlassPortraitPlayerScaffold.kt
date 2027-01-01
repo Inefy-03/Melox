@@ -60,7 +60,7 @@ internal fun GlassPortraitPlayerScaffold(
     isDark: Boolean,
     showNavigation: Boolean,
     playerNavigationOffset: () -> Float,
-    miniPlayer: @Composable (MiniPlayerChrome) -> Unit,
+    miniPlayer: @Composable (MiniPlayerChrome, Modifier) -> Unit,
     bottomSearchAction: BottomSearchAction?,
     showBottomSearch: Boolean,
     content: @Composable (PaddingValues) -> Unit,
@@ -118,6 +118,7 @@ internal fun GlassPortraitPlayerScaffold(
                         isDark = isDark,
                         glassBackdrop = backdrop,
                     ),
+                    Modifier,
                 )
                 FloatingBottomBarVisibility(
                     visible = showNavigation,

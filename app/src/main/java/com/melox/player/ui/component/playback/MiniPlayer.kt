@@ -249,7 +249,14 @@ internal fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isNormal) NORMAL_MINI_PLAYER_OUTER_PADDING else 0.dp)
-            .padding(bottom = if (isNormal) NORMAL_MINI_PLAYER_OUTER_PADDING else FLOATING_MINI_PLAYER_BOTTOM_PADDING)
+            .padding(
+                bottom = when {
+                    isNormal -> NORMAL_MINI_PLAYER_OUTER_PADDING
+                    // 横屏底栏：卡片贴容器底边，与导航胶囊 / 搜索钮共用同一条视觉底边。
+                    chrome.cardBottomAligned -> 0.dp
+                    else -> FLOATING_MINI_PLAYER_BOTTOM_PADDING
+                },
+            )
             .height(playerHeight)
             .onGloballyPositioned { coordinates ->
                 playerBounds = coordinates.boundsInRoot()

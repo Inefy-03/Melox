@@ -42,6 +42,66 @@ class SessionLyricsTest {
         colorOsLyricInfo("Test", "Singer", "42", "com.melox.player"),
     ).jsonObject
 
+    private val solo = LyricsDocument(
+        listOf(
+            LyricLine("main", 1_000, 2_400, null, listOf(LyricWord(1_000, 2_400, "A", false)), null),
+            LyricLine("main", 3_000, 4_000, null, listOf(
+                LyricWord(3_000, 3_500, "B", false), LyricWord(3_500, 4_000, "C", false),
+            ), "乙"),
+            LyricLine("main", 8_000, 9_000, null, listOf(LyricWord(8_000, 9_000, "D", false)), null),
+        ),
+        LyricsFormat.YRC, LyricsSource.EMBEDDED,
+    )
+
+    @Test
+    fun advancesOnlyColorOsRowTagsAndKeepsWordsOnTheAudioTimeline() {
+        val original = "[00:01.000]A\n[00:03.000]BC\n[00:08.000]D\n"
+        val normal = solo.sessionLyrics(true)!!
+        assertEquals(original, normal.info()["lyric"]!!.jsonPrimitive.content)
+        assertEquals("[00:03.000]乙\n", normal.translationLyric)
+        assertEquals(SessionLyrics(original), solo.sessionLyrics(false, advance = true))
+
+        val advanced = solo.sessionLyrics(true, advance = true)!!
+        assertEquals(original, advanced.lineLrc)
+        val info = advanced.info()
+        assertEquals("[00:01.000]A\n[00:02.400]BC\n[00:06.000]D\n", info["lyric"]!!.jsonPrimitive.content)
+        assertEquals(
+            "[00:01.000]<00:01.000>A<00:02.400>\n" +
+                "[00:02.400]<00:03.000>B<00:03.500>C<00:04.000>\n" +
+                "[00:06.000]<00:08.000>D<00:09.000>\n",
+            info["rawLyric"]!!.jsonPrimitive.content,
+        )
+        assertEquals("[00:02.400]乙\n", info["translationLyric"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun leavesExistingLeadInsPlainRowsAndTtmlVocalsAlone() {
+        val mixed = solo.copy(lines = listOf(
+            solo.lines.first(),
+            solo.lines[1].copy(startTimeMs = 2_800),
+            LyricLine("main", 8_000, 9_000, "D", emptyList(), null),
+        ))
+        val backing = parse(duet.replace("ttm:agent=\"v2\"", "ttm:agent=\"v1\""))
+        assertFalse(backing.isDuet)
+        assertTrue(backing.lines.any { it.isBackground })
+        for (document in listOf(mixed, parse(duet), backing, parse("[00:01.000]A\n[00:03.000]B"))) {
+            assertEquals(document.sessionLyrics(true), document.sessionLyrics(true, advance = true))
+        }
+    }
+
+    @Test
+    fun restoresOriginalRowAndTranslationTimesWhenWordsExceedBudget() {
+        val dense = solo.lines.last().copy(
+            endTimeMs = 22_000,
+            words = List(14_000) { LyricWord(8_000L + it, 8_001L + it, "x", false) },
+        )
+        val document = solo.copy(lines = solo.lines.take(2) + dense)
+        val payload = document.sessionLyrics(true, advance = true)!!
+        assertNull(payload.rawLyric)
+        assertEquals(payload.lineLrc, payload.info()["lyric"]!!.jsonPrimitive.content)
+        assertEquals("[00:03.000]乙\n", payload.translationLyric)
+    }
+
     @Test
     fun publishesOriginalDuetAndNestedVocalsAlongsideAbsoluteWordTimes() {
         val document = parse(duet)

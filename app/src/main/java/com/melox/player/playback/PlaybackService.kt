@@ -684,10 +684,11 @@ class PlaybackService : MediaLibraryService() {
                 playbackLyricsSettings = settings
                 desktopLyrics.updateSettings(settings)
                 updatePlaybackLyrics()
-                val translationChanged = sessionPlayer.publishColorOsMetadata &&
-                    settings.lyricsTranslationLanguage != previous.lyricsTranslationLanguage
-                if (settings.lyricsOrder != previous.lyricsOrder || translationChanged) {
-                    updateSessionLyrics(force = translationChanged)
+                val colorOsLyricsChanged = sessionPlayer.publishColorOsMetadata &&
+                    (settings.lyricsTranslationLanguage != previous.lyricsTranslationLanguage ||
+                        settings.lyricAdvanceEnabled != previous.lyricAdvanceEnabled)
+                if (settings.lyricsOrder != previous.lyricsOrder || colorOsLyricsChanged) {
+                    updateSessionLyrics(force = colorOsLyricsChanged)
                 }
             }
         }
@@ -1099,6 +1100,7 @@ class PlaybackService : MediaLibraryService() {
                 withContext(Dispatchers.IO) {
                     lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.sessionLyrics(
                         colorOs, settings.lyricsTranslationLanguage, languageTag,
+                        advance = settings.lyricAdvanceEnabled,
                     )
                 }
             } catch (cancellation: CancellationException) {

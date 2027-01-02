@@ -18,6 +18,7 @@ internal data class SessionLyrics(
     val rawLyric: String? = null,
     val translationLyric: String? = null,
     val ttml: String? = null,
+    val colorOsLineLrc: String = lineLrc,
 )
 
 internal fun SessionLyrics?.colorOsLyricInfo(title: String, artist: String, id: String, provider: String) =
@@ -27,7 +28,7 @@ internal fun SessionLyrics?.colorOsLyricInfo(title: String, artist: String, id: 
         put("songId", id)
         put("lyricType", 0)
         this@colorOsLyricInfo?.let {
-            put("lyric", it.lineLrc)
+            put("lyric", it.colorOsLineLrc)
             it.rawLyric?.let { raw -> put("rawLyric", raw) }
             it.translationLyric?.let { translation -> put("translationLyric", translation) }
             it.ttml?.let { xml -> put("ttml", xml) }
@@ -77,13 +78,19 @@ internal fun LyricsDocument.sessionLyrics(
     colorOs: Boolean,
     language: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
     appLanguageTag: String = "",
+    advance: Boolean = false,
 ): SessionLyrics? {
+    // Bridge matches TTML vocals to the original row timestamps.
+    val overlay = sourceTtml?.takeIf { colorOs && (isDuet || lines.any(LyricLine::isBackground)) }
+    val advanceRows = colorOs && advance && !isDuet && overlay == null
     val plain = StringBuilder()
+    var display: StringBuilder? = null
     val raw = StringBuilder()
     val translations = StringBuilder()
     var hasWords = false
+    var previousTimed = false
     var complete = true
-    for (line in lines) {
+    for ((index, line) in lines.withIndex()) {
         // Bridge attaches x-bg to its parent via TTML. Publishing it here would duplicate it.
         if (line.isBackground) continue
         val text = line.displayText.singleLine()
@@ -93,17 +100,27 @@ internal fun LyricsDocument.sessionLyrics(
             complete = false
             break
         }
+        val enhanced = if (colorOs && raw.length <= MAX_EXTRA_CHARS) line.enhancedText() else null
+        // A gap before the first word is already a lead-in. Keep all word tags absolute.
+        val displayTime = if (advanceRows && previousTimed && enhanced != null &&
+            line.words.first().startTimeMs == line.startTimeMs
+        ) displayStartTimeMs(index, advance = true) else line.startTimeMs
+        val displayTag = if (displayTime < line.startTimeMs) {
+            if (display == null) display = StringBuilder(plain)
+            "[${timestamp(displayTime)}]"
+        } else tag
         plain.append(tag).append(text).append('\n')
+        display?.append(displayTag)?.append(text)?.append('\n')
         if (!colorOs) continue
+        previousTimed = enhanced != null
         if (raw.length <= MAX_EXTRA_CHARS) {
-            val enhanced = line.enhancedText()
             if (enhanced != null) hasWords = true
-            raw.append(tag).append(enhanced ?: text).append('\n')
+            raw.append(displayTag).append(enhanced ?: text).append('\n')
         }
         if (translations.length <= MAX_LRC_CHARS) {
             val translated = line.translationFor(language, appLanguageTag)?.singleLine()
             if (!translated.isNullOrBlank() && translated != text) {
-                translations.append(tag).append(translated).append('\n')
+                translations.append(displayTag).append(translated).append('\n')
             }
         }
     }
@@ -119,8 +136,10 @@ internal fun LyricsDocument.sessionLyrics(
         return value
     }
     val words = if (hasWords) include(raw.toString()) else null
+    // Without the word track, an early row would also start highlighting early.
+    if (words == null && display != null) return sessionLyrics(colorOs, language, appLanguageTag, advance = false)
     val translated = if (translations.length <= MAX_LRC_CHARS) include(translations.toString()) else null
-    val xml = sourceTtml?.takeIf { isDuet || lines.any(LyricLine::isBackground) }
-        ?.replace(xmlIndentation, "><")?.let(::include)
-    return SessionLyrics(plain.toString(), words, translated, xml)
+    val xml = overlay?.replace(xmlIndentation, "><")?.let(::include)
+    val lineLrc = plain.toString()
+    return SessionLyrics(lineLrc, words, translated, xml, display?.toString() ?: lineLrc)
 }

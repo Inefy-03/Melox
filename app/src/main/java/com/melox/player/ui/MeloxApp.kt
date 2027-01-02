@@ -3279,7 +3279,7 @@ internal fun MeloxApp(
                             miniPlayerAcceptsInput = playerTransition.miniPlayerAcceptsInput,
                             windowHeight = windowSize.height,
                         ).takeUnless { fullPlayerRecordingActive } ?: 0f
-                        val contentArtworkColor = if (adaptiveFlow && !playerBackgroundDark &&
+                        val contentArtworkColor = if (adaptiveFlow &&
                             settings.dynamicColorEnabled && settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK
                         ) {
                             val source = playbackArtworkResource?.takeIf { it.artworkDark != null }?.artwork

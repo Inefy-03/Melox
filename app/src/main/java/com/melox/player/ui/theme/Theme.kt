@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
+import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.effectiveThemeMode
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -111,6 +112,18 @@ internal fun Colors.withMonetBackground(pureBlack: Boolean, mode: ColorSchemeMod
         copy(background = Color.Black, surface = Color.Black)
     } else this
 
+/** A null result requests a dynamic foreground. */
+internal fun fixedPlaybackContentColor(
+    backgroundDark: Boolean,
+    hasItem: Boolean,
+    dynamicColorEnabled: Boolean,
+    dynamicColorSupported: Boolean,
+): Color? = when {
+    hasItem && dynamicColorEnabled && dynamicColorSupported -> null
+    backgroundDark -> Color.White
+    else -> Color(0xFF282828)
+}
+
 @Composable
 internal fun rememberPlaybackContentColor(
     settings: AppSettings,
@@ -120,8 +133,9 @@ internal fun rememberPlaybackContentColor(
     dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     animateArtworkChanges: Boolean = true,
 ): Color {
-    if (backgroundDark) return Color.White
-    if (!hasItem || !settings.dynamicColorEnabled || !dynamicColorSupported) return Color(0xFF282828)
+    val allowMonet = !backgroundDark || settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW
+    fixedPlaybackContentColor(backgroundDark, hasItem, settings.dynamicColorEnabled && allowMonet, dynamicColorSupported)
+        ?.let { return it }
 
     val keyColor = resolveDynamicColorSeed(
         dynamicColorEnabled = true,
@@ -129,24 +143,26 @@ internal fun rememberPlaybackContentColor(
         playbackArtworkColor = playbackArtworkColor,
         desktopColor = LocalDesktopCmfSeed.current,
     )
-    val controller = remember(keyColor, settings.dynamicColorPaletteStyle, settings.dynamicColorSpec) {
+    val mode = if (backgroundDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+    val controller = remember(mode, keyColor, settings.dynamicColorPaletteStyle, settings.dynamicColorSpec) {
         ThemeController(
-            colorSchemeMode = ColorSchemeMode.MonetLight,
+            colorSchemeMode = mode,
             keyColor = keyColor,
             paletteStyle = settings.dynamicColorPaletteStyle,
             colorSpec = settings.dynamicColorSpec,
         )
     }
     val target = ThemePaletteTarget(
-        colorSchemeMode = ColorSchemeMode.MonetLight,
+        colorSchemeMode = mode,
         keyColor = keyColor,
-        isDark = false,
+        isDark = backgroundDark,
         animateArtworkChanges = animateArtworkChanges &&
             settings.dynamicColorSource == DynamicColorSource.PLAYBACK_ARTWORK,
         paletteStyle = settings.dynamicColorPaletteStyle,
         colorSpec = settings.dynamicColorSpec,
     )
-    return rememberAnimatedThemeColors(controller.currentColors(), target).primary
+    val colors = rememberAnimatedThemeColors(controller.currentColors(), target)
+    return if (backgroundDark) colors.onPrimaryContainer else colors.primary
 }
 
 @Composable
@@ -306,15 +322,20 @@ private fun rememberDesktopCmfSeed(enabled: Boolean): Color? {
         paletteSetting = readPaletteSetting()
         onDispose { if (registered) resolver.unregisterContentObserver(observer) }
     }
-    return remember(context, configuration, paletteSetting) {
-        val seed = paletteSetting?.let { setting ->
-            runCatching {
-                val hex = JSONObject(setting).getString("android.theme.customization.system_palette")
-                Color(AndroidColor.parseColor("#${hex.removePrefix("#")}"))
-            }.getOrNull()
-        }
-        seed ?: runCatching { Color(context.getColor(android.R.color.system_accent1_500)) }.getOrNull()
+    return remember(context, configuration, paletteSetting) { context.desktopCmfSeed(paletteSetting) }
+}
+
+internal fun android.content.Context.desktopCmfSeed(
+    paletteSetting: String? = runCatching { Settings.Secure.getString(contentResolver, SYSTEM_PALETTE_SETTING) }.getOrNull(),
+): Color? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val seed = paletteSetting?.let { setting ->
+        runCatching {
+            val hex = JSONObject(setting).getString("android.theme.customization.system_palette")
+            Color(AndroidColor.parseColor("#${hex.removePrefix("#")}"))
+        }.getOrNull()
     }
+    return seed ?: runCatching { Color(getColor(android.R.color.system_accent1_500)) }.getOrNull()
 }
 
 /** A null seed delegates to the Miuix platform palette. */

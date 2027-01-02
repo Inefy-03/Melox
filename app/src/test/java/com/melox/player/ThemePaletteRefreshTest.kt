@@ -11,6 +11,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
 import com.melox.player.model.AppSettings
 import com.melox.player.model.DynamicColorSource
+import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.normalizeInterfaceScalePercent
 import com.melox.player.ui.theme.rememberPlaybackContentColor
@@ -167,7 +168,7 @@ class ThemePaletteRefreshTest {
     }
 
     @Test
-    fun lightPlayerUsesItsOwnDynamicPaletteAndRetainsForegroundFallbacks() = runBlocking {
+    fun playerMatchesDynamicForegroundToBackgroundAndRetainsFallbacks() = runBlocking {
         val clock = BroadcastFrameClock()
         val recomposer = Recomposer(coroutineContext + clock)
         val runner = launch(clock) { recomposer.runRecomposeAndApplyChanges() }
@@ -263,9 +264,21 @@ class ThemePaletteRefreshTest {
             supported.value = true
             dark.value = true
             frame(848)
+            fun darkForeground() = settings.value.artworkPalette().containerColors(seed.value, dark = true).foreground
+            assertEquals(darkForeground(), rendered)
+            assertNotEquals(Color.White, rendered)
+            seed.value = Color.Green
+            frame(850)
+            frame(1550)
+            assertEquals(darkForeground(), rendered)
+            settings.value = settings.value.copy(playbackBackgroundStyle = PlaybackBackgroundStyle.BLURRED_ARTWORK)
+            frame(1560)
             assertEquals(Color.White, rendered)
+            settings.value = settings.value.copy(playbackBackgroundStyle = PlaybackBackgroundStyle.DYNAMIC_FLOW)
+            frame(1570)
+            assertEquals(darkForeground(), rendered)
             settings.value = settings.value.copy(dynamicColorEnabled = false)
-            frame(864)
+            frame(1580)
             assertEquals(Color.White, rendered)
         } finally {
             composition.dispose()

@@ -15,6 +15,8 @@ internal data class ArtworkPalette(
     val style: ThemePaletteStyle = ThemePaletteStyle.Cmf,
     val spec: ThemeColorSpec = ThemeColorSpec.Spec2021,
 ) {
+    fun lightPrimary(seed: Color): Color = colorsFromSeed(seed, spec, style, false).primary
+
     fun containerColors(seed: Color, dark: Boolean): ArtworkContainerColors {
         // RemoteViews needs the same Miuix seed mapping outside a composition.
         val colors = colorsFromSeed(seed, spec, style, dark)

@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.LocaleManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,9 +18,14 @@ import com.melox.player.model.CoverShape
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.NavigationStyleOptions
 import com.melox.player.model.NavigationTransitionStyle
+import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.ThemeMode
 import com.melox.player.ui.locale.AppLanguage
 import com.melox.player.ui.locale.localeContext
+import com.melox.player.ui.component.library.extractArtworkColor
+import com.melox.player.widget.XiaomiWidgetAppearance
+import com.melox.player.widget.playbackPalette
+import com.melox.player.widget.resolveXiaomiWidgetDark
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +35,20 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MeloxInstrumentedTest {
+    @Test
+    fun blurredWidgetUsesClassicDarkPaletteEvenWithLightArtwork() {
+        val appearance = XiaomiWidgetAppearance(backgroundStyle = PlaybackBackgroundStyle.BLURRED_ARTWORK)
+        val cover = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.YELLOW) }
+        try {
+            val seed = requireNotNull(cover.extractArtworkColor())
+            val dark = resolveXiaomiWidgetDark(appearance, cover, hasTrack = true, systemDark = false)
+            val colors = appearance.playbackPalette(dark, seed, hasItem = true) { null }
+            assertEquals(appearance.palette.containerColors(seed, dark = true).foreground.toArgb(), colors.title)
+        } finally {
+            cover.recycle()
+        }
+    }
+
     @Test
     fun changingLanguageResolvesNewStringsWithoutChangingWindowConfiguration() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

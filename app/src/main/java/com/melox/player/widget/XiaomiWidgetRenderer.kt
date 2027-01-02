@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
  * - 状态与封面来自 [PlaybackWidgetProvider] 的实时 / 落盘快照，控制按钮发往
  *   [PlaybackWidgetProvider] 既有广播动作（TOGGLE / PREVIOUS / NEXT）。
  */
-internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, private val buttonTint: Int? = null) {
+internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, private val palette: WidgetPalette) {
     private data class BackgroundKey(
         val source: Bitmap?, val generation: Int, val width: Int, val height: Int,
         val dark: Boolean, val style: PlaybackBackgroundStyle, val density: Int, val pixels: Int,
@@ -124,7 +124,6 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_COMPACT.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             setTextViewText(R.id.widget_title, widgetTitleText(context, state))
@@ -164,8 +163,8 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
             bindWidgetControl(context, R.id.widget_previous, PlaybackWidgetProvider.ACTION_PREVIOUS, state.hasTrack)
             bindWidgetControl(context, R.id.widget_play_pause, PlaybackWidgetProvider.ACTION_TOGGLE, state.hasTrack)
             bindWidgetControl(context, R.id.widget_next, PlaybackWidgetProvider.ACTION_NEXT, state.hasTrack)
-            setTextColor(R.id.widget_title, palette.iconTint)
-            setTextColor(R.id.widget_artist, palette.iconTint)
+            setTextColor(R.id.widget_title, palette.title)
+            setTextColor(R.id.widget_artist, palette.state)
             for (id in intArrayOf(R.id.widget_previous, R.id.widget_play_pause, R.id.widget_next)) {
                 setInt(id, "setColorFilter", palette.iconTint)
             }
@@ -186,7 +185,6 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_WIDE.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             val density = context.resources.displayMetrics.density
@@ -209,8 +207,8 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
             )
             val bottom = (4f + ((height - 32f) * .2f - WidgetToggleIconDp / 2f).coerceAtLeast(0f))
             setViewPadding(R.id.widget_text_column, (12f * density).roundToInt(), (4f * density).roundToInt(), 0, (bottom * density).roundToInt())
-            setTextColor(R.id.widget_title, palette.iconTint)
-            setTextColor(R.id.widget_state_label, palette.iconTint)
+            setTextColor(R.id.widget_title, palette.title)
+            setTextColor(R.id.widget_state_label, palette.state)
             bindPlaybackIcons(context, state.playing)
             setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_pause_desc))
             for (id in intArrayOf(R.id.widget_previous, R.id.widget_play_pause, R.id.widget_next)) {
@@ -238,15 +236,14 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             setTextViewText(R.id.widget_title, widgetTitleText(context, state))
             setTextViewText(R.id.widget_artist, widgetArtistText(context, state))
             setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextViewTextSize(R.id.widget_artist, TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(R.id.widget_title, palette.iconTint)
-            setTextColor(R.id.widget_artist, palette.iconTint)
+            setTextColor(R.id.widget_title, palette.title)
+            setTextColor(R.id.widget_artist, palette.state)
             setOnClickPendingIntent(R.id.widget_background, launch)
             setOnClickPendingIntent(R.id.widget_title, launch)
             setOnClickPendingIntent(R.id.widget_artist, launch)
@@ -268,7 +265,6 @@ internal class XiaomiWidgetRenderer(private val budget: WidgetImageBudget, priva
         width: Float,
         height: Float,
     ): RemoteViews {
-        val palette = widgetPalette(dark).let { it.copy(iconTint = buttonTint ?: it.iconTint) }
         return RemoteViews(context.packageName, PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_COVER.layout).apply {
             applyXiaomiBackground(context, artwork, width, height, dark, backgroundStyle)
             val res = context.resources

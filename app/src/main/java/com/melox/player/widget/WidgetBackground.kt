@@ -10,6 +10,14 @@ import android.graphics.Paint
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Color as ComposeColor
+import com.melox.player.model.DynamicColorSource
+import com.melox.player.ui.theme.ArtworkPalette
+import com.melox.player.ui.theme.artworkPalette
+import com.melox.player.ui.theme.fixedPlaybackContentColor
+import com.melox.player.ui.theme.resolveDynamicColorSeed
 import com.melox.player.model.AppSettings
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.PlaybackColorStyle
@@ -33,41 +41,59 @@ internal data class WidgetPalette(
     val iconTint: Int,
 )
 
-internal fun widgetPalette(dark: Boolean): WidgetPalette = if (dark) {
-    WidgetPalette(
-        isDark = true,
-        title = 0xFFFFFFFF.toInt(),
-        state = 0xD9FFFFFF.toInt(),
-        iconTint = 0xFFFFFFFF.toInt(),
-    )
-} else {
-    WidgetPalette(
-        isDark = false,
-        title = 0xFF1A1A1A.toInt(),
-        state = 0xB31A1A1A.toInt(),
-        iconTint = 0xFF1A1A1A.toInt(),
-    )
-}
-
 /** 影响小米小组件背景与深浅的播放界面设置（观察变化后通知桌面重绘）。 */
 internal data class XiaomiWidgetAppearance(
     val backgroundStyle: PlaybackBackgroundStyle = PlaybackBackgroundStyle.DYNAMIC_FLOW,
     val dynamicFlowStyle: PlaybackColorStyle = PlaybackColorStyle.ADAPTIVE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicSource: DynamicColorSource? = null,
+    val palette: ArtworkPalette = ArtworkPalette(),
 ) {
     companion object {
         fun from(settings: AppSettings): XiaomiWidgetAppearance = XiaomiWidgetAppearance(
             backgroundStyle = settings.playbackBackgroundStyle,
             dynamicFlowStyle = settings.dynamicFlowStyle,
             themeMode = settings.themeMode,
+            dynamicSource = settings.dynamicColorSource.takeIf { settings.dynamicColorEnabled },
+            palette = settings.artworkPalette(),
         )
     }
 }
 
-/**
- * 小米小组件深浅模式：与播放界面 [com.melox.player.ui.MeloxApp] 的 playerBackgroundDark 同一套判定——
- * 背景档位（模糊封面 / 动态流光）、流光深浅档（跟随系统 / 浅色 / 深色 / 跟随封面）与应用主题模式。
- */
+internal fun XiaomiWidgetAppearance.playbackPalette(
+    dark: Boolean,
+    seed: ComposeColor?,
+    hasItem: Boolean,
+    dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    desktopSeed: () -> ComposeColor?,
+): WidgetPalette {
+    if (dark) {
+        val darkSeed = if (hasItem && dynamicColorSupported && dynamicSource == DynamicColorSource.DESKTOP) {
+            desktopSeed() ?: seed
+        } else seed
+        val tint = darkSeed?.let { palette.containerColors(it, dark = true).foreground.toArgb() }
+        return WidgetPalette(
+            isDark = true,
+            title = tint ?: 0xFFF5F5F5.toInt(),
+            state = tint ?: 0xFFB8B8B8.toInt(),
+            iconTint = tint ?: 0xFFF5F5F5.toInt(),
+        )
+    }
+    val foreground = fixedPlaybackContentColor(
+        dark, hasItem, dynamicSource != null, dynamicColorSupported,
+    ) ?: run {
+        val key = resolveDynamicColorSeed(true, checkNotNull(dynamicSource), seed) ?: desktopSeed()
+        key?.let(palette::lightPrimary) ?: ComposeColor(0xFF282828)
+    }
+    val softControls = dynamicSource == null
+    return WidgetPalette(
+        isDark = dark,
+        title = foreground.toArgb(),
+        state = foreground.copy(alpha = 0.6f).toArgb(),
+        iconTint = if (softControls) foreground.copy(alpha = 0.9f).toArgb() else foreground.toArgb(),
+    )
+}
+
 internal fun resolveXiaomiWidgetDark(
     appearance: XiaomiWidgetAppearance,
     cover: Bitmap?,

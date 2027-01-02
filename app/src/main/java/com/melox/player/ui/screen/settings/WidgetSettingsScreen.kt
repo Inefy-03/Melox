@@ -113,7 +113,7 @@ internal fun WidgetSettingsScreen(
     val previewArtist = artworkItem?.artist?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.music_unknown_artist)
 
-    val preview = rememberWidgetPreviewFrame(cover.bitmap, cover.isLoading, previewTitle, previewArtist, settings)
+    val preview = rememberWidgetPreviewFrame(cover.bitmap, cover.isLoading, artworkItem != null, previewTitle, previewArtist, settings)
     val pending = cover.isLoading || preview?.artwork !== cover.bitmap
     val pager = rememberPagerState { WidgetPreviewOrder.size }
     val scope = rememberCoroutineScope()

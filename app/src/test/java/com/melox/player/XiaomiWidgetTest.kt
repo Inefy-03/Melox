@@ -1,6 +1,7 @@
 package com.melox.player
 
 import com.melox.player.model.AppSettings
+import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.ThemeMode
@@ -14,7 +15,9 @@ import com.melox.player.widget.XiaomiWidePlaybackWidgetProvider
 import com.melox.player.widget.XiaomiWidgetAppearance
 import com.melox.player.widget.awaitWidgetRenders
 import com.melox.player.widget.resolveXiaomiWidgetDark
-import com.melox.player.widget.widgetPalette
+import com.melox.player.widget.playbackPalette
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -147,18 +150,46 @@ class XiaomiWidgetTest {
     }
 
     @Test
-    fun paletteMatchesDarkAndLightTextColors() {
-        val dark = widgetPalette(dark = true)
-        assertTrue(dark.isDark)
-        assertEquals(0xFFFFFFFF.toInt(), dark.title)
-        assertEquals(0xD9FFFFFF.toInt(), dark.state)
-        assertEquals(0xFFFFFFFF.toInt(), dark.iconTint)
+    fun darkWidgetForegroundMatchesClassicWideWidget() {
+        for (style in PlaybackBackgroundStyle.entries) {
+            val appearance = XiaomiWidgetAppearance(backgroundStyle = style)
+            for (seed in listOf(Color.Yellow, Color.Blue)) {
+                val expected = appearance.palette.containerColors(seed, dark = true).foreground.toArgb()
+                val dark = appearance.playbackPalette(true, seed, true) { Color.Red }
+                assertEquals(expected, dark.title)
+                assertEquals(expected, dark.state)
+                assertEquals(expected, dark.iconTint)
+            }
+        }
+    }
 
-        val light = widgetPalette(dark = false)
-        assertFalse(light.isDark)
-        assertEquals(0xFF1A1A1A.toInt(), light.title)
-        assertEquals(0xB31A1A1A.toInt(), light.state)
-        assertEquals(0xFF1A1A1A.toInt(), light.iconTint)
+    @Test
+    fun monetSourceSwitchUpdatesBothWidgetForegrounds() {
+        val settings = AppSettings(dynamicColorEnabled = true, dynamicColorSource = DynamicColorSource.DESKTOP)
+        val desktop = XiaomiWidgetAppearance.from(settings)
+        val artwork = XiaomiWidgetAppearance.from(settings.copy(dynamicColorSource = DynamicColorSource.PLAYBACK_ARTWORK))
+        for (dark in listOf(false, true)) {
+            fun title(appearance: XiaomiWidgetAppearance, cover: Color) =
+                appearance.playbackPalette(dark, cover, true, dynamicColorSupported = true) { Color.Red }.title
+            assertEquals(title(artwork, Color.Red), title(desktop, Color.Blue))
+            assertTrue(title(artwork, Color.Blue) != title(desktop, Color.Blue))
+        }
+        assertEquals(0xFF282828.toInt(), desktop.playbackPalette(false, Color.Blue, false, true) { Color.Red }.title)
+    }
+
+    @Test
+    fun lightFlowMatchesPlayerTitleArtistAndPrimaryControlOpacity() {
+        val flow = XiaomiWidgetAppearance()
+        val light = flow.playbackPalette(false, Color.Yellow, true) { null }
+        assertEquals(0xFF282828.toInt(), light.title)
+        assertEquals(0x99282828.toInt(), light.state)
+        assertEquals(0xE6282828.toInt(), light.iconTint)
+
+        val dynamic = XiaomiWidgetAppearance.from(AppSettings(dynamicColorEnabled = true))
+        val accent = dynamic.playbackPalette(false, Color.Blue, true, dynamicColorSupported = true) { Color.Red }
+        assertEquals(dynamic.palette.lightPrimary(Color.Blue).toArgb(), accent.title)
+        assertEquals(0x99, accent.state ushr 24)
+        assertEquals(accent.title, accent.iconTint)
     }
 
     @Test

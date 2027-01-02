@@ -58,6 +58,7 @@ import com.melox.player.R
 import com.melox.player.model.AppSettings
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.library.extractArtworkColor
+import com.melox.player.ui.theme.desktopCmfSeed
 import com.melox.player.ui.theme.ArtworkContainerColors
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.ui.component.playback.createBlurredArtwork
@@ -70,9 +71,10 @@ import com.melox.player.widget.MediaSessionIconAlpha
 import com.melox.player.widget.widgetSymbol
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import com.melox.player.widget.XiaomiWidgetAppearance
+import com.melox.player.widget.playbackPalette
 import com.melox.player.widget.composeWidgetBackground
 import com.melox.player.widget.resolveXiaomiWidgetDark
-import com.melox.player.widget.widgetPalette
+import com.melox.player.widget.WidgetPalette
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,8 +88,8 @@ internal class WidgetPreviewFrame(
     val title: String,
     val artist: String,
     val classic: ArtworkContainerColors?,
-    val foreground: Color?,
-    val dark: Boolean,
+    val wide: WidgetPalette,
+    val playback: WidgetPalette,
     val style: PlaybackBackgroundStyle,
 ) {
     // All aspect ratios crop the same blurred square. Only flow frames depend on size.
@@ -100,21 +102,26 @@ internal class WidgetPreviewFrame(
 internal fun rememberWidgetPreviewFrame(
     artwork: Bitmap?,
     loading: Boolean,
+    hasItem: Boolean,
     title: String,
     artist: String,
     settings: AppSettings,
 ): WidgetPreviewFrame? {
+    val context = LocalContext.current
     val palette = settings.artworkPalette()
     val appearance = XiaomiWidgetAppearance.from(settings)
     val systemDark = isSystemInDarkTheme()
-    val frame by produceState<WidgetPreviewFrame?>(null, artwork, loading, title, artist, palette, appearance, systemDark) {
+    val frame by produceState<WidgetPreviewFrame?>(null, artwork, loading, hasItem, title, artist, palette, appearance, systemDark) {
         if (loading) return@produceState
         value = withContext(Dispatchers.Default) {
             val seed = artwork?.extractArtworkColor()
             val classic = seed?.let { palette.containerColors(it, systemDark) }
-            val foreground = if (systemDark) classic?.foreground else seed?.let { palette.containerColors(it, true).foreground }
-            val dark = resolveXiaomiWidgetDark(appearance, artwork, hasTrack = true, systemDark = systemDark)
-            WidgetPreviewFrame(artwork, title, artist, classic, foreground, dark, appearance.backgroundStyle)
+            val dark = resolveXiaomiWidgetDark(appearance, artwork, hasTrack = hasItem, systemDark = systemDark)
+            val playback = appearance.playbackPalette(dark, seed, hasItem) { context.desktopCmfSeed() }
+            val wide = if (dark == systemDark) playback else {
+                appearance.playbackPalette(systemDark, seed, hasItem) { context.desktopCmfSeed() }
+            }
+            WidgetPreviewFrame(artwork, title, artist, classic, wide, playback, appearance.backgroundStyle)
         }
     }
     return frame
@@ -163,7 +170,7 @@ internal fun WidgetPreview(
                 PlaybackWidgetVariant.XIAOMI_COMPACT ->
                     ClassicXiaomiCompactPreview(width, height, frame.artwork, frame.title, frame.artist, frame.classic)
                 PlaybackWidgetVariant.XIAOMI_WIDE ->
-                    ClassicXiaomiWidePreview(width, height, frame.artwork, frame.title, frame.artist, frame.classic)
+                    ClassicXiaomiWidePreview(width, height, frame.artwork, frame.title, frame.artist, frame.classic, frame.wide)
                 else -> XiaomiPreview(variant, width, height, frame.takeUnless { pending })
             }
         }
@@ -189,7 +196,7 @@ private fun XiaomiPreview(
                 cover = frame.artwork,
                 wDp = width.value.roundToInt().coerceAtLeast(64),
                 hDp = height.value.roundToInt().coerceAtLeast(64),
-                dark = frame.dark,
+                dark = frame.playback.isDark,
                 backgroundStyle = frame.style,
             )
             XiaomiPreviewBackground(frame, bitmap)
@@ -205,10 +212,11 @@ private fun XiaomiPreview(
     val artwork = rendered.frame.artwork
     val titleText = rendered.frame.title
     val artistText = rendered.frame.artist
-    val dark = rendered.frame.dark
+    val dark = rendered.frame.playback.isDark
     val output by (context.applicationContext as MeloxApplication).playbackDevice.collectAsStateWithLifecycle()
     val audioDevice = output.kind.widgetSymbol
-    val iconTint = rendered.frame.foreground ?: Color(widgetPalette(dark).iconTint)
+    val colors = rendered.frame.playback
+    val iconTint = Color(colors.iconTint)
     Box(
         modifier = Modifier
             .size(width, height)
@@ -226,8 +234,8 @@ private fun XiaomiPreview(
                 artwork = artwork,
                 titleText = titleText,
                 artistText = artistText,
-                titleColor = iconTint,
-                stateColor = iconTint,
+                titleColor = Color(colors.title),
+                stateColor = Color(colors.state),
                 iconTint = iconTint,
                 dark = dark,
                 audioDevice = audioDevice,
@@ -236,8 +244,8 @@ private fun XiaomiPreview(
                 height = height,
                 artwork = artwork,
                 titleText = titleText,
-                titleColor = iconTint,
-                stateColor = iconTint,
+                titleColor = Color(colors.title),
+                stateColor = Color(colors.state),
                 iconTint = iconTint,
                 dark = dark,
                 audioDevice = audioDevice,
@@ -245,8 +253,8 @@ private fun XiaomiPreview(
             PlaybackWidgetVariant.XIAOMI_DYNAMIC_BAR_TITLE -> XiaomiBarTitlePreviewBody(
                 titleText = titleText,
                 artistText = artistText,
-                titleColor = iconTint,
-                stateColor = iconTint,
+                titleColor = Color(colors.title),
+                stateColor = Color(colors.state),
                 iconTint = iconTint,
                 dark = dark,
             )
@@ -470,10 +478,11 @@ private fun ClassicXiaomiWidePreview(
     titleText: String,
     artistText: String,
     colors: ArtworkContainerColors?,
+    palette: WidgetPalette,
 ) {
     val dark = isSystemInDarkTheme()
     val background = colors?.background ?: if (dark) Color(0xFF121417) else Color(0xFFF5F7F9)
-    val foreground = colors?.foreground ?: if (dark) Color(0xFFF5F5F5) else Color(0xFF191919)
+    val foreground = Color(palette.iconTint)
     val coverSide = (height - 24.dp).coerceAtLeast(24.dp)
     Box(
         modifier = Modifier
@@ -494,7 +503,7 @@ private fun ClassicXiaomiWidePreview(
                 ) {
                     Text(
                         text = titleText,
-                        color = foreground,
+                        color = Color(palette.title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
@@ -503,7 +512,7 @@ private fun ClassicXiaomiWidePreview(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = artistText,
-                        color = foreground,
+                        color = Color(palette.state),
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

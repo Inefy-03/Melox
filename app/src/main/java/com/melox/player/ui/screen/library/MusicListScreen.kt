@@ -59,6 +59,7 @@ import com.melox.player.ui.component.library.AlphabetSideBar
 import com.melox.player.ui.component.library.MusicTrackRow
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.toggleTrackSelection
+import com.melox.player.ui.component.library.trackSlideSelection
 import com.melox.player.ui.component.library.offsetSectionIndices
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -198,6 +199,13 @@ fun MusicListScreen(
                 .then(locationBackdrop?.let {
                     Modifier.onGloballyPositioned { coordinates -> locationCaptureCoordinates = coordinates }.layerBackdrop(it)
                 } ?: Modifier)
+                .trackSlideSelection(
+                    scrollBehavior = scrollBehavior,
+                    state = listState, padding = listContentPadding, items = displayedTracks,
+                    itemKey = { it.id }, selectionKey = { it.contentUri },
+                    selecting = selectingTracks, selected = selectedTrackUris,
+                    onChange = onSelectionChange.takeIf { selectionAllowed },
+                )
                 .scrollEndHaptic()
                 .overScrollVertical(scrollBehavior = scrollBehavior)
                 .then(

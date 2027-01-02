@@ -92,6 +92,7 @@ import com.melox.player.ui.component.library.TrackSelectionActions
 import com.melox.player.ui.component.library.UnindexedScrollBar
 import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.library.toggleTrackSelection
+import com.melox.player.ui.component.library.trackSlideSelection
 import com.melox.player.ui.component.playlist.PlaylistNameDialog
 import com.melox.player.ui.component.playlist.PlaylistSortButton
 import com.melox.player.ui.component.rememberBlurBackdrop
@@ -491,6 +492,13 @@ fun PlaylistDetailScreen(
                     .then(locationBackdrop?.let {
                         Modifier.onGloballyPositioned { coordinates -> locationCaptureCoordinates = coordinates }.glassLayerBackdrop(it)
                     } ?: Modifier)
+                    .trackSlideSelection(
+                        scrollBehavior = scrollBehavior,
+                        state = contentListState, padding = padding, items = resultTracks,
+                        itemKey = { it.entry.id }, selectionKey = { it.entry.id },
+                        selecting = selectingTracks, selected = selectedEntryIds,
+                        onChange = if (selectionAllowed && !isDragging) ({ selectedEntryIds = it }) else null,
+                    )
                     .scrollEndHaptic()
                     .overScrollVertical(scrollBehavior = scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -84,6 +88,13 @@ internal fun handleSongListTrackClick(
     }
 }
 
+internal fun HapticFeedback.trackSelectionTick() {
+    performHapticFeedback(
+        if (android.os.Build.VERSION.SDK_INT >= 34) HapticFeedbackType.ToggleOn
+        else HapticFeedbackType.ContextClick,
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MusicTrackRow(
@@ -104,7 +115,7 @@ fun MusicTrackRow(
     contentPadding: PaddingValues = PaddingValues(
         start = 16.dp,
         top = 8.dp,
-        end = if (onMoreClick != null) 14.dp else TopAppBarDefaults.ActionIconPadding,
+        end = if (onMoreClick != null) TrackActionEndPadding else TopAppBarDefaults.ActionIconPadding,
         bottom = 8.dp,
     ),
 ) {
@@ -112,11 +123,15 @@ fun MusicTrackRow(
         ?: stringResource(R.string.music_unknown_title)
     val moreActionLabel = stringResource(R.string.music_more_actions, title)
     val rowActionLabel = stringResource(R.string.music_play_track_action, title)
+    val haptics = LocalHapticFeedback.current
     val rowGestureModifier = if (selectionMode) {
         Modifier.clickable(
             enabled = true,
             onClickLabel = rowActionLabel,
-            onClick = onClick,
+            onClick = {
+                onClick()
+                haptics.trackSelectionTick()
+            },
         )
     } else {
         Modifier.combinedClickable(
@@ -182,22 +197,32 @@ fun MusicTrackRow(
                     modifier = Modifier.size(IconButtonDefaults.MinWidth),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Checkbox(
-                        state = if (selected) {
-                            ToggleableState.On
-                        } else {
-                            ToggleableState.Off
-                        },
-                        onClick = onClick,
-                        colors = CheckboxDefaults.checkboxColors(
-                            disabledCheckedForegroundColor = MiuixTheme.colorScheme.onPrimary,
-                            disabledUncheckedForegroundColor = MiuixTheme.colorScheme.secondary,
-                            disabledCheckedBackgroundColor = MiuixTheme.colorScheme.primary,
-                            disabledUncheckedBackgroundColor = MiuixTheme.colorScheme.secondary,
-                        ),
-                        enabled = true,
-                        modifier = Modifier.scale(20f / 26f),
-                    )
+                    // Miuix emits its own toggle feedback. Normalize both directions without a second tick.
+                    val checkboxHaptics = remember(haptics) {
+                        object : HapticFeedback {
+                            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                                haptics.trackSelectionTick()
+                            }
+                        }
+                    }
+                    CompositionLocalProvider(LocalHapticFeedback provides checkboxHaptics) {
+                        Checkbox(
+                            state = if (selected) {
+                                ToggleableState.On
+                            } else {
+                                ToggleableState.Off
+                            },
+                            onClick = onClick,
+                            colors = CheckboxDefaults.checkboxColors(
+                                disabledCheckedForegroundColor = MiuixTheme.colorScheme.onPrimary,
+                                disabledUncheckedForegroundColor = MiuixTheme.colorScheme.secondary,
+                                disabledCheckedBackgroundColor = MiuixTheme.colorScheme.primary,
+                                disabledUncheckedBackgroundColor = MiuixTheme.colorScheme.secondary,
+                            ),
+                            enabled = true,
+                            modifier = Modifier.scale(20f / 26f),
+                        )
+                    }
                 }
             } else if (onMoreClick != null) {
                 Box(

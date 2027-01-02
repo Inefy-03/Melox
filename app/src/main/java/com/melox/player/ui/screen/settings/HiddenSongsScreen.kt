@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.toggleTrackSelection
+import com.melox.player.ui.component.library.trackSlideSelection
 import com.melox.player.ui.screen.library.MusicLibraryEmptyMessage
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
@@ -166,8 +168,17 @@ internal fun HiddenSongsScreen(
         Box(
             modifier = Modifier.fillMaxSize(),
         ) {
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize()
+                    .trackSlideSelection(
+                        scrollBehavior = scrollBehavior,
+                        state = listState, padding = padding, items = tracks,
+                        itemKey = { it.contentUri }, selectionKey = { it.contentUri },
+                        selecting = selectionMode, selected = selectedUris,
+                        onChange = { selectedUris = it },
+                    )
                     .scrollEndHaptic().overScrollVertical(scrollBehavior = scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding.adjustPadding(

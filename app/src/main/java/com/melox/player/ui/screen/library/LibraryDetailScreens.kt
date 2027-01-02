@@ -70,6 +70,7 @@ import com.melox.player.ui.component.library.AddSelectedTracksActions
 import com.melox.player.ui.component.library.formatDuration
 import com.melox.player.ui.component.library.participatingArtistGroups
 import com.melox.player.ui.component.library.toggleTrackSelection
+import com.melox.player.ui.component.library.trackSlideSelection
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -273,10 +274,18 @@ fun AlbumDetailScreen(
             ) { page ->
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
+                    val trackListState = rememberTaskListState("album.tracks.${album.key}")
                     LazyColumn(
-                        state = rememberTaskListState("album.tracks.${album.key}"),
+                        state = trackListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .trackSlideSelection(
+                                scrollBehavior = scrollBehavior,
+                                state = trackListState, padding = padding, items = orderedTracks,
+                                itemKey = { it.id }, selectionKey = { it.contentUri },
+                                selecting = selectionMode, selected = selectedTrackUris,
+                                onChange = { selectedTrackUris = it },
+                            )
                             .scrollEndHaptic()
                             .overScrollVertical(scrollBehavior = activeScrollBehavior)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -566,10 +575,18 @@ fun ArtistDetailScreen(
             ) { page ->
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
+                    val trackListState = rememberTaskListState("artist.tracks.${artist.key}")
                     LazyColumn(
-                        state = rememberTaskListState("artist.tracks.${artist.key}"),
+                        state = trackListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .trackSlideSelection(
+                                scrollBehavior = scrollBehavior,
+                                state = trackListState, padding = padding, items = artist.tracks,
+                                itemKey = { it.id }, selectionKey = { it.contentUri },
+                                selecting = selectionMode, selected = selectedTrackUris,
+                                onChange = { selectedTrackUris = it },
+                            )
                             .scrollEndHaptic()
                             .overScrollVertical(scrollBehavior = activeScrollBehavior)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),

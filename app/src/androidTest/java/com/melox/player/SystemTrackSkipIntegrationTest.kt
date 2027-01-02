@@ -17,10 +17,12 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.melox.player.playback.LyriconClock
 import com.melox.player.playback.PlaybackSessionPlayer
+import com.melox.player.playback.SessionLyrics
 import com.melox.player.playback.resumeAfterSystemTrackSkip
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,7 +132,7 @@ class SystemTrackSkipIntegrationTest {
             val lyricKey = "android.media.metadata.LYRIC"
             val sessionPlayer = fixture.session.player as PlaybackSessionPlayer
             for (lrc in listOf("[00:01.000]First line\n", "[00:02.000]Edited line\n")) {
-                fixture.onMain { sessionPlayer.publishSessionLyrics(fixture.player.currentMediaItem, lrc) }
+                fixture.onMain { sessionPlayer.publishSessionLyrics(fixture.player.currentMediaItem, SessionLyrics(lrc)) }
                 fixture.await {
                     val metadata = controller.metadata
                     metadata?.getString(lyricKey) == lrc &&
@@ -146,7 +148,37 @@ class SystemTrackSkipIntegrationTest {
         } finally { fixture.close() }
     }
 
-    private class Fixture(useLyricsPlayer: Boolean = false, positionMs: Long = 0L) {
+    @Test
+    fun colorOsExtrasRefreshEvenWhenTheMainLineIsUnchanged() {
+        val fixture = Fixture(useLyricsPlayer = true, colorOs = true)
+        try {
+            val controller = PlatformMediaController(fixture.context, fixture.session.platformToken)
+            val sessionPlayer = fixture.session.player as PlaybackSessionPlayer
+            val line = "[00:01.000]Test\n"
+            for (translation in listOf("测试", "テスト")) {
+                val payload = SessionLyrics(
+                    lineLrc = line,
+                    rawLyric = "[00:01.000]<00:01.000>Test<00:02.000>\n",
+                    translationLyric = "[00:01.000]$translation\n",
+                )
+                fixture.onMain { sessionPlayer.publishSessionLyrics(fixture.player.currentMediaItem, payload) }
+                fixture.await {
+                    val json = controller.metadata?.getString("lyricInfo") ?: return@await false
+                    val info = JSONObject(json)
+                    info.optString("lyric") == line &&
+                        info.optString("rawLyric") == payload.rawLyric &&
+                        info.optString("translationLyric") == payload.translationLyric
+                }
+            }
+            fixture.onMain { fixture.player.seekToNext() }
+            fixture.await {
+                val metadata = controller.metadata
+                metadata?.getString(METADATA_KEY_MEDIA_ID) == "track-2" && !metadata.containsKey("lyricInfo")
+            }
+        } finally { fixture.close() }
+    }
+
+    private class Fixture(useLyricsPlayer: Boolean = false, positionMs: Long = 0L, colorOs: Boolean = false) {
         var previousTrackRestarts = true
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -160,7 +192,7 @@ class SystemTrackSkipIntegrationTest {
             onMain {
                 player = BufferingPlayer(positionMs)
                 val sessionPlayer = if (useLyricsPlayer) {
-                    PlaybackSessionPlayer(player, context.packageName, publishColorOsMetadata = false) { previousTrackRestarts }
+                    PlaybackSessionPlayer(player, context.packageName, publishColorOsMetadata = colorOs) { previousTrackRestarts }
                 } else player
                 session = MediaSession.Builder(context, sessionPlayer)
                     .setId("skip-test-${UUID.randomUUID()}")

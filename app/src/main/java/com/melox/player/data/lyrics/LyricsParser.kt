@@ -516,6 +516,11 @@ internal object LyricsParser {
         }
         return buildDocument(lines, LyricsFormat.TTML, source, durationMs)?.copy(
             metadata = metadata,
+            sourceTtml = raw.takeIf {
+                root.localTag() == "tt" && root.namespaceURI == "http://www.w3.org/ns/ttml" &&
+                    document.doctype == null && raw.length <= MAX_SESSION_TTML_CHARS &&
+                    !raw.contains("lyricOffset", ignoreCase = true)
+            },
             agents = head?.descendants("agent").orEmpty().mapNotNull { agent ->
                 val id = agent.attributeValue("id") ?: return@mapNotNull null
                 LyricAgent(id, agent.attributeValue("type"), agent.descendants("name")
@@ -951,6 +956,7 @@ internal object LyricsParser {
     }
 
     private const val DEFAULT_AGENT = "main"
+    private const val MAX_SESSION_TTML_CHARS = 200_000
     private const val MAX_LYRICS_CHARS = 2 * 1024 * 1024
     private const val MAX_LYRIC_LINES = 10_000
     private const val MAX_OFFSET_MS = 10 * 60 * 1_000L

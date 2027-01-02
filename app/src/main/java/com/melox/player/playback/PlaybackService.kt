@@ -1,6 +1,7 @@
  package com.melox.player.playback
 
 import com.melox.player.data.library.isLocalAudioSource
+import android.app.LocaleManager
 import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +19,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
@@ -61,6 +63,7 @@ import com.melox.player.model.ThemeMode
 import com.melox.player.model.effectiveThemeMode
 import com.melox.player.model.flatEqualizerGains
 import com.melox.player.ui.locale.currentAppLanguage
+import com.melox.player.ui.locale.foregroundLanguage
 import com.melox.player.widget.PlaybackWidgetProvider
 import com.melox.player.model.PLAYBACK_SPEED_VALUES
 import com.google.common.util.concurrent.Futures
@@ -165,7 +168,7 @@ class PlaybackService : MediaLibraryService() {
         )
     }
     private var playbackLyricsSettings = AppSettings()
-    private var sessionLyricsRequest: LyricsRequest? = null
+    private var sessionLyricsRequest: SessionLyricsRequest? = null
     private var sessionLyricsJob: Job? = null
     private val deckReplayGains = mutableMapOf<Player, PlaybackReplayGain>()
     private val deckStemMixers = mutableMapOf<Player, TransitionStemMixer>()
@@ -688,8 +691,14 @@ class PlaybackService : MediaLibraryService() {
                     (settings.lyricsTranslationLanguage != previous.lyricsTranslationLanguage ||
                         settings.lyricAdvanceEnabled != previous.lyricAdvanceEnabled)
                 if (settings.lyricsOrder != previous.lyricsOrder || colorOsLyricsChanged) {
-                    updateSessionLyrics(force = colorOsLyricsChanged)
+                    updateSessionLyrics()
                 }
+            }
+        }
+        if (publishColorOsMetadata) {
+            serviceScope.launch {
+                // The foreground override takes effect before Android receives the locale change.
+                snapshotFlow { foregroundLanguage }.collect { updateSessionLyrics() }
             }
         }
         player.setPlaybackSpeed(startupSettings.playbackSpeed)
@@ -1066,17 +1075,21 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun lyricsLanguageTag() = currentAppLanguage(this).languageTag.ifEmpty {
-        resources.configuration.locales[0].toLanguageTag()
+        if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(LocaleManager::class.java).systemLocales[0].toLanguageTag()
+        } else {
+            resources.configuration.locales[0].toLanguageTag()
+        }
     }
 
-    private fun updateSessionLyrics(refreshContentUri: String? = null, force: Boolean = false) {
+    private fun updateSessionLyrics(refreshContentUri: String? = null) {
         val settings = playbackLyricsSettings
         val player = activePlayer ?: return
         val item = player.currentMediaItem
         val track = item?.toPlaybackQueueItem()?.takeIf { it.contentUri.isNotEmpty() }
         if (refreshContentUri != null && refreshContentUri != track?.contentUri) return
         val request = track?.let {
-            LyricsRequest(
+            val source = LyricsRequest(
                 mediaId = it.mediaId,
                 contentUri = it.contentUri,
                 fileName = null,
@@ -1085,23 +1098,24 @@ class PlaybackService : MediaLibraryService() {
                     ?: player.duration.coerceAtLeast(0L),
                 order = settings.lyricsOrder,
             )
+            if (sessionPlayer.publishColorOsMetadata) {
+                SessionLyricsRequest(source, lyricsLanguageTag(), settings.lyricsTranslationLanguage,
+                    settings.lyricAdvanceEnabled)
+            } else {
+                SessionLyricsRequest(source)
+            }
         }
-        val previous = sessionLyricsRequest
-        if (!force && refreshContentUri == null && request == previous) return
+        val previous = sessionLyricsRequest?.source
+        if (refreshContentUri == null && request == sessionLyricsRequest) return
         sessionLyricsRequest = request
         sessionLyricsJob?.cancel()
-        if (request?.mediaId != previous?.mediaId || request?.contentUri != previous?.contentUri) {
+        if (request?.source?.mediaId != previous?.mediaId || request?.source?.contentUri != previous?.contentUri) {
             sessionPlayer.publishSessionLyrics(null, null)
         }
         sessionLyricsJob = if (request == null) null else serviceScope.launch {
-            val colorOs = sessionPlayer.publishColorOsMetadata
-            val languageTag = if (colorOs) lyricsLanguageTag() else ""
             val payload = try {
                 withContext(Dispatchers.IO) {
-                    lyricsRepository.loadForPlayback(request, refreshContentUri != null)?.sessionLyrics(
-                        colorOs, settings.lyricsTranslationLanguage, languageTag,
-                        advance = settings.lyricAdvanceEnabled,
-                    )
+                    lyricsRepository.loadForPlayback(request.source, refreshContentUri != null)?.let(request::render)
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -1394,6 +1408,7 @@ class PlaybackService : MediaLibraryService() {
         super.onConfigurationChanged(newConfig)
         desktopLyrics.onConfigurationChanged()
         updatePlaybackLyrics()
+        if (sessionPlayer.publishColorOsMetadata) updateSessionLyrics()
         updateNotificationArtworkTheme(newConfig)
     }
 

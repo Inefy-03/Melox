@@ -1,6 +1,7 @@
 package com.melox.player.playback
 
 import com.melox.player.data.lyrics.LyricsParser
+import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
@@ -119,6 +120,21 @@ class SessionLyricsTest {
         assertTrue("x-bg" in ttml && "Echo" in ttml && "ttm:agent=\"v2\"" in ttml)
         assertFalse('\n' in ttml)
         assertEquals(document.lines.map { it.displayText }, parse(ttml).lines.map { it.displayText })
+    }
+
+    @Test
+    fun sameTrackPublishesNewAutoTranslationOnlyWhenLanguageChanges() {
+        val source = LyricsRequest("42", "content://music/42", null, null, 4_000)
+        val line = LyricLine("main", 1_000, 2_000, "青", emptyList(), null,
+            translations = listOf(LyricAuxiliaryText("蓝色", "zh"), LyricAuxiliaryText("Blue", "en")))
+        val document = LyricsDocument(listOf(line), LyricsFormat.LRC, LyricsSource.EMBEDDED)
+        val updates = listOf("zh-CN", "en", "en", "zh-CN")
+            .map { SessionLyricsRequest(source, it, LyricsTranslationLanguage.AUTO, false) }
+            .let { requests -> requests.filterIndexed { i, request -> request != requests.getOrNull(i - 1) } }
+            .map { it.render(document).info() }
+        assertEquals(listOf("蓝色", "Blue", "蓝色").map { "[00:01.000]$it\n" },
+            updates.map { it["translationLyric"]!!.jsonPrimitive.content })
+        assertTrue(updates.all { it["lyric"]!!.jsonPrimitive.content == "[00:01.000]青\n" })
     }
 
     @Test

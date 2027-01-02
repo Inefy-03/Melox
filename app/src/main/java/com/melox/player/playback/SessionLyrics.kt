@@ -1,5 +1,6 @@
 package com.melox.player.playback
 
+import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsTranslationLanguage
@@ -12,6 +13,18 @@ private const val MAX_LRC_CHARS = 32_000
 private const val MAX_EXTRA_CHARS = 160_000
 private val lineBreaks = Regex("[\\r\\n]+")
 private val xmlIndentation = Regex(""">[ \t]*[\r\n]\s*<""")
+
+// Presentation changes invalidate the session payload without invalidating the parsed document.
+internal data class SessionLyricsRequest(
+    val source: LyricsRequest,
+    val appLanguageTag: String? = null,
+    val language: LyricsTranslationLanguage = LyricsTranslationLanguage.AUTO,
+    val advance: Boolean = false,
+) {
+    fun render(document: LyricsDocument) = document.sessionLyrics(
+        colorOs = appLanguageTag != null, language, appLanguageTag.orEmpty(), advance,
+    )
+}
 
 internal data class SessionLyrics(
     val lineLrc: String,
